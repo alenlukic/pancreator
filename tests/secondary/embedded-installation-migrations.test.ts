@@ -34,9 +34,9 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
       configs: Record<string, Record<string, unknown>>
     }>(configPath)
 
-    config.active_config = 'balanced'
-    const balanced = config.configs.balanced as Record<string, unknown>
-    balanced.coder = customCoderModel
+    config.active_config = 'auto'
+    const auto = config.configs.auto as Record<string, unknown>
+    auto.coder = customCoderModel
     writeFileSync(legacyPath, `${JSON.stringify(config, null, 2)}\n`)
     rmSync(configPath)
 
@@ -54,11 +54,11 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
       configs: Record<string, Record<string, unknown>>
     }>(configPath)
 
-    assert.equal(migrated.active_config, 'balanced')
+    assert.equal(migrated.active_config, 'auto')
     assert.equal(migrated.installation_mode, 'embedded')
     assert.notEqual(
       namedConfigPersona(
-        migrated.configs.balanced as Record<string, unknown>,
+        migrated.configs.auto as Record<string, unknown>,
         'coder',
       ),
       customCoderModel,
@@ -69,7 +69,7 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
     }>(path.join(pancreatorDir, 'config_overrides.json'))
 
     assert.equal(
-      namedConfigPersona(destOverrides.configs?.balanced, 'coder'),
+      namedConfigPersona(destOverrides.configs?.auto, 'coder'),
       customCoderModel,
     )
 
@@ -109,7 +109,7 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
     'runtime',
     'repository-checks.json',
   )
-  const activeConfigName = 'ultra'
+  const activeConfigName = 'auto'
   const restoredPersona = 'planner'
   const inheritedPersona = 'meta-orchestrator'
 

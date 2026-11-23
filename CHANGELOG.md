@@ -1,5 +1,25 @@
 # Changelog
 
+## [10.19.0] - 2026-11-23
+
+### Changed
+
+- Remap default persona aliases onto `cursor:advanced` and `google:advanced` ([config](config.json), [0e5796c1](https://github.com/alenlukic/pancreator/commit/0e5796c1)).
+- Set `auto` persona values to `cursor:advanced` ([config](config.json), [0e5796c1](https://github.com/alenlukic/pancreator/commit/0e5796c1)).
+
+### Added
+
+- Accept the `google` provider in pipeline config, installer merge, and config schemas ([pipeline-config](src/lib/pipeline-config.ts), [install-support](bin/install-support), [0e5796c1](https://github.com/alenlukic/pancreator/commit/0e5796c1), [b61cb717](https://github.com/alenlukic/pancreator/commit/b61cb717)).
+- Treat an allowlisted unwrapped shell as live during stall checks ([activity](src/lib/agent-index/activity.ts), [0e5796c1](https://github.com/alenlukic/pancreator/commit/0e5796c1)).
+
+### Removed
+
+- Drop the `balanced`, `advanced`, and `ultra` named pipeline configs ([config](config.json), [0e5796c1](https://github.com/alenlukic/pancreator/commit/0e5796c1)).
+
+### Fixed
+
+- Skip CLI helper `main` during bare `node --test` discovery ([test-file-order](src/lib/test-file-order.ts), [test-scratch](src/lib/test-scratch.ts), [b61cb717](https://github.com/alenlukic/pancreator/commit/b61cb717)).
+
 ## [10.18.3] - 2026-11-20
 
 ### Changed

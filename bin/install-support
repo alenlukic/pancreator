@@ -873,7 +873,7 @@ function cursorSourceFiles(sourceRoot, hosts = DEFAULT_PROJECT_HOSTS) {
  * ...personas}` spread below resolves the same way `parsePipelineConfig` does.
  * `defaults` keeps its entries; the parser rejects an empty default.
  */
-const MODEL_ALIAS_FAMILIES = ['anthropic', 'oai', 'open', 'cursor']
+const MODEL_ALIAS_FAMILIES = ['anthropic', 'oai', 'open', 'cursor', 'google']
 const MODEL_ALIAS_TIERS = ['balanced', 'advanced', 'ultra']
 
 function isAliasTier(value) {
@@ -881,7 +881,7 @@ function isAliasTier(value) {
 }
 
 function parseAliasReference(value) {
-  const match = /^(anthropic|oai|open|cursor):([^:]+)$/u.exec(value)
+  const match = /^(anthropic|oai|open|cursor|google):([^:]+)$/u.exec(value)
 
   if (!match) {
     return null
@@ -931,7 +931,7 @@ function resolveModelAlias(spec, source, aliases) {
 
   // Actionable errors for malformed alias-like forms. Do not intercept
   // `cursor:<model>` executor strings; those are handled when projecting.
-  for (const family of ['anthropic', 'oai', 'open']) {
+  for (const family of ['anthropic', 'oai', 'open', 'google']) {
     if (!spec.startsWith(`${family}:`)) {
       continue
     }
@@ -1343,6 +1343,7 @@ function mergeEmbeddedProjectConfig(source, existing) {
     oai: mergeConfigObjects(source.oai ?? {}, existing.oai ?? {}),
     open: mergeConfigObjects(source.open ?? {}, existing.open ?? {}),
     cursor: mergeConfigObjects(source.cursor ?? {}, existing.cursor ?? {}),
+    google: mergeConfigObjects(source.google ?? {}, existing.google ?? {}),
     defaults: {
       ...(typeof source.defaults === 'object' && source.defaults !== null
         ? source.defaults

@@ -96,8 +96,7 @@ test('run preparation reports live pipeline-config drift from its snapshot', () 
   }
   const snapshotted = config.active_config
 
-  config.active_config =
-    config.active_config === 'balanced' ? 'advanced' : 'balanced'
+  config.active_config = config.active_config === 'default' ? 'auto' : 'default'
   writeJson(configPath, config)
 
   const prepared = prepareInvocation(root, state.run_id)

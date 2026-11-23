@@ -195,6 +195,60 @@ export function isShellTool(toolName: string): boolean {
   return SHELL_TOOLS.has(toolName)
 }
 
+const ALLOWLISTED_GIT_SUBCOMMANDS = new Set([
+  'status',
+  'log',
+  'diff',
+  'show',
+  'rev-parse',
+])
+const ALLOWLISTED_SIMPLE_COMMANDS = new Set(['ls', 'rg', 'cat', 'pwd', 'ps'])
+
+/**
+ * True when the open Shell summary is a DELEGATE-001 allowlisted command.
+ * Those commands MUST run unwrapped, so they never write a pan-run heartbeat
+ * and must not be treated as a stalled wrapper.
+ */
+export function allowlistedUnwrappedShell(
+  summary: string | undefined,
+): boolean {
+  if (summary === undefined || summary.length === 0) {
+    return false
+  }
+
+  if (/\bpan-run\b/u.test(summary)) {
+    return false
+  }
+
+  const stripped = summary
+    .replace(/^(?:rtk(?:\s+bypass)?\s+)/u, '')
+    .replace(/^(?:cd\s+\S+\s*&&\s*)+/u, '')
+    .trim()
+  const segments = stripped.split(/\s*(?:&&|\|\||\||;)\s*/u)
+
+  if (
+    segments.length === 0 ||
+    segments.some((segment) => segment.length === 0)
+  ) {
+    return false
+  }
+
+  return segments.every((segment) => {
+    const words = segment.trim().split(/\s+/u)
+    const command = words[0]
+
+    if (command === 'git') {
+      const subcommand = words[1]
+
+      return (
+        subcommand !== undefined && ALLOWLISTED_GIT_SUBCOMMANDS.has(subcommand)
+      )
+    }
+
+    return command !== undefined && ALLOWLISTED_SIMPLE_COMMANDS.has(command)
+  })
+}
+
 export interface ShellHeartbeat {
   record_path: string
   heartbeat_at: string
@@ -231,8 +285,9 @@ export interface AgentActivity {
   shell_records?: AgentShellRecord[]
   liveness?: AgentLiveness
   /**
-   * An open call holds off a stall verdict. A shell call holds it only while
-   * its linked `bin/pan-run` heartbeat is younger than two cadences.
+   * An open call holds off a stall verdict. A wrapped shell call holds it only
+   * while its linked `bin/pan-run` heartbeat is younger than two cadences. An
+   * allowlisted unwrapped shell has no heartbeat by policy and also holds it.
    */
   stall_suppressed: boolean
   stop: {
@@ -787,8 +842,9 @@ export function readAgentActivity(
       shell_link: link.shell_link,
     }
     stallSuppressed = shell
-      ? link.heartbeat !== null &&
-        link.heartbeat.age_seconds < 2 * cadenceSeconds
+      ? (link.heartbeat !== null &&
+          link.heartbeat.age_seconds < 2 * cadenceSeconds) ||
+        allowlistedUnwrappedShell(openEvent.summary)
       : true
   }
 

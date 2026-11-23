@@ -130,8 +130,9 @@ function agentWatchLedgerPath(root: string, agentId: string): string {
  * index registers after arming is still found. A completed stop completes on
  * the agent's own state, and the wake records whether a transcript was left;
  * an error or aborted stop fails. An open call
- * suppresses the stall verdict, but an open shell call only while its linked
- * `bin/pan-run` heartbeat stays fresh.
+ * suppresses the stall verdict. A wrapped shell call does so only while its
+ * linked `bin/pan-run` heartbeat stays fresh. An allowlisted unwrapped shell
+ * has no heartbeat by policy and still suppresses.
  *
  * The CLI exits 0 on completed, 1 on failed, 2 on stall, 3 at the bound, 6 on
  * `unregistered`, and 130 on interruption. `unregistered` covers an agent id

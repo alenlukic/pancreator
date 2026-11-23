@@ -22,6 +22,10 @@ import {
   submitStageOutput,
 } from './delivery-helpers.js'
 
+// Release-profile prefetch runs asynchronously unless disabled by bin/run-tests;
+// keep deterministic profile-execution counts under direct node --test runs too.
+process.env.PAN_PREFETCH_FULL ??= '0'
+
 // The full command writes a fixture profile at the reporter's target. Every
 // other profile records a leak marker when it sees the variable at all.
 const PROFILE_FULL_COMMAND =

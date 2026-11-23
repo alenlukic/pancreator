@@ -146,6 +146,10 @@ function main(): void {
 }
 
 function invokedAsScript(): boolean {
+  if (process.env.NODE_TEST_CONTEXT !== undefined && process.argv.length <= 2) {
+    return false
+  }
+
   const argvPath = process.argv[1]
 
   if (argvPath === undefined) {

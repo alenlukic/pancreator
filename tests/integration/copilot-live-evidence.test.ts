@@ -490,12 +490,20 @@ for (const kind of ['stage', 'evidence'] as const) {
                 'copilot:test-model[provider=openai]',
               )
             }
-            execFileSync('git', ['add', 'config.json'], { cwd: root })
-            execFileSync(
-              'git',
-              ['commit', '-qm', 'Configure Copilot fixture'],
-              { cwd: root },
-            )
+            if (
+              execFileSync(
+                'git',
+                ['status', '--porcelain', '--', 'config.json'],
+                { cwd: root, encoding: 'utf8' },
+              ).trim() !== ''
+            ) {
+              execFileSync('git', ['add', 'config.json'], { cwd: root })
+              execFileSync(
+                'git',
+                ['commit', '-qm', 'Configure Copilot fixture'],
+                { cwd: root },
+              )
+            }
           },
         },
       )

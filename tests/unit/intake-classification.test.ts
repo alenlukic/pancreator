@@ -284,13 +284,15 @@ test('named pipeline configs map test-author beside coder', () => {
     defaults: Record<string, string>
     configs: Record<string, Record<string, string>>
   }
+  const advancedAlias = /^(anthropic|oai|open|cursor|google):advanced$/u
   assert.equal(config.active_config, 'default')
-  assert.equal(config.defaults['test-author'], config.defaults.coder)
-  for (const name of ['balanced', 'advanced', 'ultra'] as const) {
-    assert.equal(
-      config.configs[name]?.['test-author'],
-      config.configs[name]?.coder,
-    )
+  assert.match(config.defaults.coder ?? '', advancedAlias)
+  assert.match(config.defaults['test-author'] ?? '', advancedAlias)
+  for (const [name, entries] of Object.entries(config.configs)) {
+    const coder = entries.coder || config.defaults.coder
+    const testAuthor = entries['test-author'] || config.defaults['test-author']
+    assert.match(coder ?? '', advancedAlias, `${name}.coder`)
+    assert.match(testAuthor ?? '', advancedAlias, `${name}.test-author`)
   }
 })
 

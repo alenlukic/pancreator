@@ -406,7 +406,7 @@ export function handoffSelfDevelopmentLocalConfig(
       const field = message.match(/\bcandidate\.([a-zA-Z0-9_.-]+)/u)?.[1]
       if (field) fields = [field]
       const missingAlias = message.match(
-        /but ((?:anthropic|oai|open|cursor)\.(?:balanced|advanced|ultra)) is not defined in model_config/u,
+        /but ((?:anthropic|oai|open|cursor|google)\.(?:balanced|advanced|ultra)) is not defined in model_config/u,
       )?.[1]
       if (missingAlias) fields.push(`model_config.${missingAlias}`)
     }

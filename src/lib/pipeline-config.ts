@@ -13,7 +13,13 @@ import { fileExists, isRecord, readJson, resolveInside, sha256 } from './io.js'
 import { harnessConfigName, readHarnessConfig } from './project-config.js'
 import type { PersonaExecutorKind } from './types.js'
 
-const MODEL_ALIAS_FAMILIES = ['anthropic', 'oai', 'cursor', 'open'] as const
+const MODEL_ALIAS_FAMILIES = [
+  'anthropic',
+  'oai',
+  'cursor',
+  'open',
+  'google',
+] as const
 type ModelAliasFamily = (typeof MODEL_ALIAS_FAMILIES)[number]
 
 const MODEL_ALIAS_TIERS = ['balanced', 'advanced', 'ultra'] as const
@@ -57,7 +63,7 @@ function isAliasTier(value: string): value is ModelAliasTier {
 function parseAliasReference(
   value: string,
 ): { family: ModelAliasFamily; tier: ModelAliasTier } | null {
-  const match = /^(anthropic|oai|open|cursor):([^:]+)$/u.exec(value)
+  const match = /^(anthropic|oai|open|cursor|google):([^:]+)$/u.exec(value)
 
   if (!match) {
     return null
@@ -97,7 +103,7 @@ function resolveModelAlias(
 
   // Actionable errors for malformed alias-like forms. Do not intercept
   // `cursor:<model>` executor strings; those are handled by parsePersonaMapping.
-  for (const family of ['anthropic', 'oai', 'open'] as const) {
+  for (const family of ['anthropic', 'oai', 'open', 'google'] as const) {
     if (!spec.startsWith(`${family}:`)) {
       continue
     }
@@ -132,6 +138,7 @@ export interface PipelineConfigFile {
   oai: ModelAliasMap
   open: ModelAliasMap
   cursor: ModelAliasMap
+  google: ModelAliasMap
   defaults: Record<string, string>
   $operator?: {
     summary?: string
@@ -456,6 +463,7 @@ export function parsePipelineConfig(
     oai: modelConfig.oai ?? {},
     open: modelConfig.open ?? {},
     cursor: modelConfig.cursor ?? {},
+    google: modelConfig.google ?? {},
   }
 
   const defaults = isRecord(value.defaults)
@@ -519,6 +527,7 @@ export function parsePipelineConfig(
     oai: aliases.oai,
     open: aliases.open,
     cursor: aliases.cursor,
+    google: aliases.google,
     defaults,
     ...(operator ? { $operator: operator } : {}),
     configs,

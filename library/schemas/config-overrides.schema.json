@@ -12,7 +12,7 @@
     },
     "provider": {
       "type": "string",
-      "enum": ["anthropic", "oai", "cursor", "open"]
+      "enum": ["anthropic", "oai", "cursor", "open", "google"]
     },
     "tier": {
       "type": "string",
@@ -26,7 +26,7 @@
     "modelConfiguration": {
       "type": "object",
       "description": "Per-checkout executor-specific model strings keyed by provider and tier.",
-      "propertyNames": { "pattern": "^(anthropic|oai|cursor|open)$" },
+      "propertyNames": { "pattern": "^(anthropic|oai|cursor|open|google)$" },
       "additionalProperties": {
         "type": "object",
         "propertyNames": { "pattern": "^(balanced|advanced|ultra)$" },
@@ -41,7 +41,7 @@
     },
     "modelAlias": {
       "type": "string",
-      "pattern": "^(anthropic|oai|cursor|open):(balanced|advanced|ultra)$"
+      "pattern": "^(anthropic|oai|cursor|open|google):(balanced|advanced|ultra)$"
     },
     "modelSpecOrAlias": {
       "anyOf": [

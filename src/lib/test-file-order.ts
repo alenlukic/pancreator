@@ -237,6 +237,7 @@ function main(): void {
 }
 
 if (
+  !(process.env.NODE_TEST_CONTEXT !== undefined && process.argv.length <= 2) &&
   process.argv[1] !== undefined &&
   realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {

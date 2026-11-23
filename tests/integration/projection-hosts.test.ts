@@ -86,7 +86,7 @@ test('model enumeration declarations do not change host projections', () => {
 
   editJson(path.join(root, 'config.json'), (config) => {
     config.executor = ['copilot', 'cursor', 'cursor-cli']
-    config.provider = ['anthropic', 'oai', 'cursor', 'open']
+    config.provider = ['anthropic', 'oai', 'cursor', 'open', 'google']
     config.tier = ['balanced', 'advanced', 'ultra']
   })
 

@@ -19,6 +19,10 @@ import {
   submitStageOutput,
 } from './delivery-helpers.js'
 
+// Release-profile prefetch runs asynchronously unless disabled by bin/run-tests;
+// keep deterministic profile-execution counts under direct node --test runs too.
+process.env.PAN_PREFETCH_FULL ??= '0'
+
 test('the minimal level records the ship release gate as disabled and delegates without running full', () => {
   const { root, runId, workflow } = checkpoint(
     'delivery@verify-prepared',

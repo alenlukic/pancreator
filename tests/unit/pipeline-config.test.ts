@@ -439,19 +439,14 @@ test('shipped profiles use environment-independent aliases', () => {
     .filter((name) => name.endsWith('.md'))
     .map((name) => name.slice(0, -3))
     .sort()
-  const alias = /^(anthropic|oai|open|cursor):(balanced|advanced|ultra)$/u
+  const alias =
+    /^(anthropic|oai|open|cursor|google):(balanced|advanced|ultra)$/u
 
   assert.equal(config.active_config, 'default')
-  assert.deepEqual(Object.keys(config.configs).sort(), [
-    'advanced',
-    'auto',
-    'balanced',
-    'default',
-    'ultra',
-  ])
+  assert.deepEqual(Object.keys(config.configs).sort(), ['auto', 'default'])
   assert.deepEqual(Object.keys(config.defaults).sort(), personas)
   assert.equal(config.model_config, undefined)
-  for (const provider of ['anthropic', 'oai', 'open', 'cursor']) {
+  for (const provider of ['anthropic', 'oai', 'open', 'cursor', 'google']) {
     assert.equal(config[provider], undefined)
   }
 
@@ -491,6 +486,30 @@ test('cursor tier aliases stay distinct from explicit executor mappings', () => 
     explicitOptions: 'gpt-5.6-sol[reasoning=xhigh,fast=false]',
     external: 'claude-code:claude-opus-5[session-resume=true]',
     openai: 'openai:gpt-6-astra[effort=high]',
+  })
+})
+
+test('google tier aliases resolve from model_config', () => {
+  const file = parsePipelineConfig({
+    schema_version: 1,
+    active_config: 'default',
+    model_config: {
+      google: {
+        balanced: 'cursor:gemini-4-neon[context=1m,reasoning_effort=high]',
+        advanced: 'cursor:gemini-4-carbon[context=1m,reasoning_effort=medium]',
+      },
+    },
+    configs: {
+      default: {
+        coder: 'google:balanced',
+        reviewer: 'google:advanced',
+      },
+    },
+  })
+
+  assert.deepEqual(file.configs.default.personas, {
+    coder: 'cursor:gemini-4-neon[context=1m,reasoning_effort=high]',
+    reviewer: 'cursor:gemini-4-carbon[context=1m,reasoning_effort=medium]',
   })
 })
 
@@ -538,13 +557,19 @@ test('model enumerations default without changing resolved persona mappings', ()
   const explicit = parsePipelineConfig({
     ...value,
     executor: ['copilot', 'cursor', 'cursor-cli'],
-    provider: ['anthropic', 'oai', 'cursor', 'open'],
+    provider: ['anthropic', 'oai', 'cursor', 'open', 'google'],
     tier: ['balanced', 'advanced', 'ultra'],
   })
 
   assert.deepEqual(explicit, defaults)
   assert.deepEqual(defaults.executor, ['copilot', 'cursor', 'cursor-cli'])
-  assert.deepEqual(defaults.provider, ['anthropic', 'oai', 'cursor', 'open'])
+  assert.deepEqual(defaults.provider, [
+    'anthropic',
+    'oai',
+    'cursor',
+    'open',
+    'google',
+  ])
   assert.deepEqual(defaults.tier, ['balanced', 'advanced', 'ultra'])
   assert.equal(
     resolveConfigPersonas(explicit, 'default').coder,
@@ -634,6 +659,7 @@ test('the model schemas constrain aliases and local executors', () => {
     'oai',
     'cursor',
     'open',
+    'google',
   ])
   assert.deepEqual(schema.$defs.tier.enum, ['balanced', 'advanced', 'ultra'])
 

@@ -177,7 +177,9 @@ export function pinFixtureCursorExecutors(
 
   const resolveAlias = (value: string): string => {
     const match =
-      /^(anthropic|oai|open|cursor):(balanced|advanced|ultra)$/u.exec(value)
+      /^(anthropic|oai|open|cursor|google):(balanced|advanced|ultra)$/u.exec(
+        value,
+      )
     const aliases = match ? config[match[1]] : undefined
     const resolved = match && isRecord(aliases) ? aliases[match[2]] : undefined
 

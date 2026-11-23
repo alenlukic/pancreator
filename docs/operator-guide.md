@@ -1355,7 +1355,7 @@ Known limits, each tracked by a probe in the host-support spec:
 
 ## Select pipeline models
 
-`config.json` is the source of truth for environment-independent persona mappings and recommended defaults. Its `executor`, `provider`, and `tier` arrays declare the complete supported values: `copilot`, `cursor`, `cursor-cli`; `anthropic`, `oai`, `cursor`, `open`; and `balanced`, `advanced`, `ultra`, respectively. These declarations do not select a model or executor. Older configurations that omit them receive the same arrays by default; supplied arrays must contain every supported value exactly once. Persona values use `provider:tier` references; concrete executor-specific model strings belong in the untracked `config_overrides.json`. Canonical artifacts live under `library/cursor/`; sync renders commands, personas, instructions, and hooks for every enabled host, while `.cursor/` is ignored local output. Set `active_config` to one of the declared configurations, then regenerate the host surfaces:
+`config.json` is the source of truth for environment-independent persona mappings and recommended defaults. Its `executor`, `provider`, and `tier` arrays declare the complete supported values: `copilot`, `cursor`, `cursor-cli`; `anthropic`, `oai`, `cursor`, `open`, `google`; and `balanced`, `advanced`, `ultra`, respectively. These declarations do not select a model or executor. Older configurations that omit them receive the same arrays by default; supplied arrays must contain every supported value exactly once. Persona values use `provider:tier` references; concrete executor-specific model strings belong in the untracked `config_overrides.json`. Canonical artifacts live under `library/cursor/`; sync renders commands, personas, instructions, and hooks for every enabled host, while `.cursor/` is ignored local output. Set `active_config` to one of the declared configurations, then regenerate the host surfaces:
 
 ```sh
 ./bin/pan models --sync
@@ -1384,7 +1384,7 @@ Tracked persona mappings use only provider-tier aliases:
 }
 ```
 
-A tracked persona mapping can reference aliases such as `anthropic:balanced` and `oai:advanced`. The untracked `config_overrides.json` maps each provider-tier pair to an executor and model. Supported providers are `anthropic`, `oai`, `cursor`, and `open`; tiers are `balanced`, `advanced`, and `ultra`; executors are `copilot`, `cursor`, and `cursor-cli`:
+A tracked persona mapping can reference aliases such as `anthropic:balanced` and `oai:advanced`. The untracked `config_overrides.json` maps each provider-tier pair to an executor and model. Supported providers are `anthropic`, `oai`, `cursor`, `open`, and `google`; tiers are `balanced`, `advanced`, and `ultra`; executors are `copilot`, `cursor`, and `cursor-cli`:
 
 Pancreator expands aliases before it snapshots runs, renders host projections, or delegates to executors. The selected executor validates its own options. Copilot uses `provider` and `effort`; Cursor options such as `thinking`, `context`, `reasoning`, and `fast` are rejected on a Copilot mapping. Explicit executor mappings remain available in local overrides. Aliases cannot reference another alias.
 
@@ -1400,6 +1400,10 @@ Pancreator expands aliases before it snapshots runs, renders host projections, o
     "cursor": {
       "balanced": "cursor-cli:composer-2.5",
       "advanced": "cursor-cli:grok-4.6[effort=high]"
+    },
+    "google": {
+      "balanced": "cursor:gemini-4-neon[context=1m,reasoning_effort=high]",
+      "advanced": "cursor:gemini-4-carbon[context=1m,reasoning_effort=medium]"
     }
   }
 }

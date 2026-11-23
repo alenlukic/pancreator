@@ -59,6 +59,7 @@ export {
   getAgentByRunInvocation,
   readAgentIndex,
   isShellTool,
+  allowlistedUnwrappedShell,
   linkedShellHeartbeat,
   readAgentActivity,
   readAgentStop,

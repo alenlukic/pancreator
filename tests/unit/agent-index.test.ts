@@ -514,6 +514,27 @@ test('AC-004: an open shell call suppresses a stall only while its pan-run heart
   assert.equal(stale?.stall_suppressed, false)
 })
 
+test('an allowlisted unwrapped shell suppresses a stall without a pan-run heartbeat', () => {
+  const root = makeRoot()
+  childStarts(root)
+  handlePreToolUse(root, {
+    event: 'preToolUse',
+    conversation_id: CHILD,
+    tool_name: 'Shell',
+    tool_use_id: 'tu-git-log',
+    tool_input: { command: 'git log --oneline -20' },
+  })
+
+  const activity = readAgentActivity(root, CHILD, Date.now(), 60)
+  assert.equal(activity?.open_call?.tool, 'Shell')
+  assert.equal(activity?.open_call?.shell_heartbeat, null)
+  assert.equal(
+    activity?.stall_suppressed,
+    true,
+    'unwrapped git log has no heartbeat by policy',
+  )
+})
+
 test('the linked shell heartbeat carries the record label, pid, and heartbeat content', () => {
   const root = makeRoot()
   childStarts(root)

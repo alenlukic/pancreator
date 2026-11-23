@@ -30,7 +30,7 @@ export const BEST_OF_N_ID_PATTERN =
 const SLOT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
 
 const TIER_ALIAS_PATTERN =
-  /^(anthropic|oai|open|cursor):(balanced|advanced|ultra)$/u
+  /^(anthropic|oai|open|cursor|google):(balanced|advanced|ultra)$/u
 
 export const TERMINAL_STATUSES = new Set<RunStatus>([
   'succeeded',
