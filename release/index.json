@@ -688,6 +688,10 @@
     {
       "version": "10.18.3",
       "commit": "19a3fdc7d31470c5b82e2f732d9b8547d3da2f08"
+    },
+    {
+      "version": "10.19.0",
+      "commit": "a34f37c8142d9138796c5aba5a19bfc30156d85f"
     }
   ]
 }
