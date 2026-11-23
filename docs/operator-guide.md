@@ -1302,16 +1302,17 @@ documents the hardening above but does not install or overwrite target
 ## Choose editor hosts
 
 Pancreator runs in Cursor and in VS Code with GitHub Copilot. The `hosts` list
-in `config.json` names the editors it projects into. A configuration without
-the key behaves as `["cursor"]`:
+in `config_overrides.json` (or in `config.json` when shared across a target
+repository) names the editors it projects into. A configuration without the key
+behaves as `["cursor"]`:
 
 ```json
 { "hosts": ["cursor", "vscode"] }
 ```
 
-Put the key in `config_overrides.json` to keep the choice local to a checkout.
-Run `./bin/pan models --sync` after every change. `pan validate`, the installer,
-and updates project the same enabled hosts.
+Keep `hosts` in `config_overrides.json` when host availability varies per
+checkout or machine. Run `./bin/pan models --sync` after every change.
+`pan validate`, the installer, and updates project the same enabled hosts.
 
 | Surface               | Cursor                         | VS Code and Copilot CLI                                                   |
 | --------------------- | ------------------------------ | ------------------------------------------------------------------------- |
@@ -1366,7 +1367,7 @@ When the local Cursor model catalog is stale or incomplete, `./bin/pan models --
 
 Run `./bin/pan models` without `--sync` to preview the active mapping and any drift without changing files.
 
-Per-checkout preferences belong in `config_overrides.json` next to `config.json` (the legacy name `config.local.json` still reads until you rename it). The file is untracked and merges over `config.json`: objects merge recursively, any other value replaces the checked-in one. Use it for `active_config`, `model_config`, local persona mappings, or an `operator_involvement.active` selection. A local preference behaves like an edit to the effective config, including drift detection against in-flight runs. Empty strings in named configs inherit the `defaults` mapping; empty strings in `defaults` are rejected.
+Per-checkout and machine-local settings belong in `config_overrides.json` next to `config.json` (the legacy name `config.local.json` still reads until you rename it). The file is untracked and merges over `config.json`: objects merge recursively, any other value replaces the checked-in one. Use it for `active_config`, `model_config`, local persona mappings, `operator_involvement.active`, `hosts`, `test_scratch`, `handoff`, `installations`, and `spend`. A local preference behaves like an edit to the effective config, including drift detection against in-flight runs. Empty strings in named configs inherit the `defaults` mapping; empty strings in `defaults` are rejected.
 
 Tracked persona mappings use only provider-tier aliases:
 
@@ -1378,8 +1379,6 @@ Tracked persona mappings use only provider-tier aliases:
   },
   "configs": {
     "balanced": { "reviewer": "oai:balanced" }
-  }
-}
   }
 }
 ```
@@ -2556,7 +2555,7 @@ reported as skipped.
 
 ### Configuration
 
-Set default model and effort in `config.json`:
+Set per-machine default model and effort picker labels in `config_overrides.json`:
 
 ```json
 {
@@ -2567,7 +2566,7 @@ Set default model and effort in `config.json`:
 }
 ```
 
-Flag arguments override configuration. Configuration overrides built-in defaults.
+Flag arguments override configuration. Configuration overrides the built-in defaults (`Claude Opus 5.5` and `High`).
 
 ### Commands
 

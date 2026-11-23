@@ -413,6 +413,8 @@ function buildFixtureTemplate(root: string): FixtureTemplateMeasurement {
   delete fixtureConfig.installations
   // A declared scratch root is a machine-local directory outside the fixture.
   delete fixtureConfig.test_scratch
+  // Picker labels are per-machine Cursor UI selections.
+  delete fixtureConfig.handoff
   // The spend sync host names this machine's deployed service.
   delete fixtureConfig.spend
 

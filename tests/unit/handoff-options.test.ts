@@ -147,14 +147,46 @@ for (const [label, flags] of [
   })
 }
 
-test('config.json ships handoff.model Claude Opus 5.5 and handoff.effort High', () => {
+test('tracked config.json omits environment-specific blocks and resolves handoff defaults', () => {
   const raw = readFileSync(path.resolve(process.cwd(), 'config.json'), 'utf8')
-  const parsed = JSON.parse(raw) as {
-    handoff?: { model?: string; effort?: string }
-  }
+  const parsed = JSON.parse(raw) as Record<string, unknown>
 
-  assert.equal(parsed.handoff?.model, 'Claude Opus 5.5')
-  assert.equal(parsed.handoff?.effort, 'High')
+  assert.equal('hosts' in parsed, false)
+  assert.equal('test_scratch' in parsed, false)
+  assert.equal('handoff' in parsed, false)
+  assert.equal('installations' in parsed, false)
+  assert.equal('spend' in parsed, false)
+
+  const tmpRoot = createTestTempDirectory('pancreator-handoff-defaults-')
+  writeFileSync(path.join(tmpRoot, 'config.json'), raw)
+  const resolved = resolveHandoffConfig(loadProjectConfig(tmpRoot), {})
+  assert.equal(resolved.model, 'Claude Opus 5.5')
+  assert.equal(resolved.effort, 'High')
+})
+
+test('loadProjectConfig merges handoff from config_overrides.json over config.json', () => {
+  const tmpRoot = createTestTempDirectory('pancreator-handoff-overrides-')
+  const base = JSON.parse(
+    readFileSync(path.resolve(process.cwd(), 'config.json'), 'utf8'),
+  ) as Record<string, unknown>
+
+  writeFileSync(
+    path.join(tmpRoot, 'config.json'),
+    `${JSON.stringify(base, null, 2)}\n`,
+  )
+  writeFileSync(
+    path.join(tmpRoot, 'config_overrides.json'),
+    `${JSON.stringify(
+      { handoff: { model: 'Override Model', effort: 'Medium' } },
+      null,
+      2,
+    )}\n`,
+  )
+
+  const loaded = loadProjectConfig(tmpRoot)
+  const resolved = resolveHandoffConfig(loaded, {})
+  assert.equal(resolved.model, 'Override Model')
+  assert.equal(resolved.effort, 'Medium')
 })
 
 test('loadProjectConfig rejects a non-object handoff block', () => {

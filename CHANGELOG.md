@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.20.0] - 2026-11-23
+
+### Changed
+
+- Keep `hosts`, `test_scratch`, and `handoff` in `config_overrides.json` rather than tracked `config.json` ([config](config.json), [6f656258](https://github.com/alenlukic/pancreator/commit/6f656258)).
+- Document those local keys in the operator guide and the primer ([operator-guide](docs/operator-guide.md), [primer](docs/target-repo-primer.md), [6f656258](https://github.com/alenlukic/pancreator/commit/6f656258)).
+- Correct the size-routed persona notes in `config.json` and the primer ([config](config.json), [primer](docs/target-repo-primer.md), [6f656258](https://github.com/alenlukic/pancreator/commit/6f656258)).
+
+### Added
+
+- Type `hosts`, `test_scratch`, `handoff`, `installations`, and `spend` on the overrides schema ([config-overrides.schema](library/schemas/config-overrides.schema.json), [6f656258](https://github.com/alenlukic/pancreator/commit/6f656258)).
+- Prove that tracked `config.json` omits those local keys and that overrides merge them ([handoff-options](tests/unit/handoff-options.test.ts), [harness-config](tests/integration/harness-config.test.ts), [6f656258](https://github.com/alenlukic/pancreator/commit/6f656258)).
+
+### Removed
+
+- Drop `hosts`, `test_scratch`, and `handoff` from the shipped `config.json` payload ([config](config.json), [6f656258](https://github.com/alenlukic/pancreator/commit/6f656258)).
+
 ## [10.19.0] - 2026-11-23
 
 ### Changed

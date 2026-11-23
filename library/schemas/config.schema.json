@@ -158,7 +158,7 @@
     },
     "spend": {
       "type": "object",
-      "description": "Multi-instance spend sync configuration.",
+      "description": "Multi-instance spend sync configuration. Values belong in config_overrides.json.",
       "additionalProperties": false,
       "properties": {
         "vercel_host": {
@@ -236,7 +236,7 @@
     },
     "test_scratch": {
       "type": "object",
-      "description": "Self-development test scratch location. bin/run-tests and tests/temp.ts place each checkout's fixtures in its own <checkout-name>-<hash>.noindex child of root, so the main checkout and its worktrees never share one. Absent, fixtures stay under runtime/tmp/tests.noindex.",
+      "description": "Self-development test scratch location. Machine-local roots belong in config_overrides.json. bin/run-tests and tests/temp.ts place each checkout's fixtures in its own <checkout-name>-<hash>.noindex child of root, so the main checkout and its worktrees never share one. Absent, fixtures stay under runtime/tmp/tests.noindex.",
       "additionalProperties": false,
       "properties": {
         "root": {
@@ -497,7 +497,7 @@
     },
     "hosts": {
       "type": "array",
-      "description": "Operator clients that receive Pancreator projections. Shared targets project for every host. Absent means [\"cursor\"]. After a change, run `pan models --sync` in self-development or `./bin/update` in a target.",
+      "description": "Operator clients that receive Pancreator projections. Per-checkout host selections belong in config_overrides.json; shared targets may set hosts here to project for every host. Absent means [\"cursor\"]. After a change, run `pan models --sync` in self-development or `./bin/update` in a target.",
       "minItems": 1,
       "uniqueItems": true,
       "items": { "enum": ["cursor", "vscode"] },
@@ -531,7 +531,7 @@
     },
     "handoff": {
       "type": "object",
-      "description": "Default model and effort for `pan handoff`. Values must match Cursor picker labels exactly. Absent fields use the built-in defaults: model `Claude Opus 5.5`, effort `High`. Flag arguments always take precedence.",
+      "description": "Default model and effort for `pan handoff`. Picker labels belong in config_overrides.json and must match Cursor picker labels exactly. Absent fields use the built-in defaults: model `Claude Opus 5.5`, effort `High`. Flag arguments always take precedence.",
       "additionalProperties": false,
       "properties": {
         "model": {

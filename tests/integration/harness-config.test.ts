@@ -5,6 +5,7 @@ import test from 'node:test'
 
 import { createFixture } from '../fixture-template.js'
 import {
+  enabledHosts,
   harnessConfigName,
   harnessPathPrefix,
   isDetachedInstallation,
@@ -13,10 +14,12 @@ import {
   loadProjectConfig,
   panCommand,
   readProjectConfig,
+  resolveHandoffConfig,
 } from '../../src/lib/project-config.js'
 import { loadPipelineConfig } from '../../src/lib/pipeline-config.js'
 import { loadOperatorInvolvementFile } from '../../src/lib/operator-involvement.js'
 import { findProjectRoot } from '../../src/lib/io.js'
+import { testScratchRoot } from '../../src/lib/test-scratch.js'
 import { createTestTempDirectory } from '../temp.js'
 
 function useLegacyConfigName(root: string): void {
@@ -89,6 +92,47 @@ test('config_overrides.json overrides project preferences without touching confi
     checkedInAfter.stage_liveness_ms,
     checkedInBefore.stage_liveness_ms,
   )
+
+  // Machine-specific blocks live in config_overrides.json without mutating config.json.
+  const customScratch = path.join(root, 'custom-scratch')
+  writeFileSync(
+    path.join(root, 'config_overrides.json'),
+    JSON.stringify({
+      hosts: ['cursor', 'vscode'],
+      test_scratch: { root: customScratch },
+      handoff: { model: 'Custom Handoff', effort: 'Low' },
+    }),
+  )
+
+  assert.deepEqual(enabledHosts(root), ['cursor', 'vscode'])
+  assert.ok(testScratchRoot(root).startsWith(customScratch))
+  assert.deepEqual(resolveHandoffConfig(loadProjectConfig(root), {}), {
+    model: 'Custom Handoff',
+    effort: 'Low',
+  })
+
+  const overridesSchema = JSON.parse(
+    readFileSync(
+      path.resolve(
+        process.cwd(),
+        'library/schemas/config-overrides.schema.json',
+      ),
+      'utf8',
+    ),
+  ) as { properties?: Record<string, unknown> }
+  for (const key of [
+    'hosts',
+    'test_scratch',
+    'handoff',
+    'installations',
+    'spend',
+  ]) {
+    assert.ok(
+      overridesSchema.properties !== undefined &&
+        key in overridesSchema.properties,
+      `config-overrides.schema.json should document '${key}'`,
+    )
+  }
 })
 
 test('loadProjectConfig reads an unmigrated installation', () => {

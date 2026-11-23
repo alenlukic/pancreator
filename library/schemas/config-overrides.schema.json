@@ -73,6 +73,54 @@
         },
         "additionalProperties": { "$ref": "#/$defs/inheritableMapping" }
       }
+    },
+    "hosts": {
+      "type": "array",
+      "description": "Per-checkout editor hosts that receive Pancreator projections.",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["cursor", "vscode"] }
+    },
+    "test_scratch": {
+      "type": "object",
+      "description": "Per-machine test scratch directory override (`null` restores `runtime/tmp/tests.noindex`).",
+      "additionalProperties": false,
+      "properties": {
+        "root": {
+          "type": ["string", "null"],
+          "minLength": 1
+        }
+      }
+    },
+    "handoff": {
+      "type": "object",
+      "description": "Per-machine Cursor picker labels for `pan handoff`.",
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "effort": { "type": "string", "minLength": 1 }
+      }
+    },
+    "installations": {
+      "type": "array",
+      "description": "Operator-declared Pancreator installation roots on this machine.",
+      "items": {
+        "type": "object",
+        "required": ["id", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "path": { "type": "string", "minLength": 1, "pattern": "^/" }
+        }
+      }
+    },
+    "spend": {
+      "type": "object",
+      "description": "Machine-local spend snapshot service configuration.",
+      "additionalProperties": false,
+      "properties": {
+        "vercel_host": { "type": "string", "minLength": 1 }
+      }
     }
   },
   "additionalProperties": true
