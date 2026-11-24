@@ -163,10 +163,30 @@ test('implementation context resolves planned target instruction paths', () => {
     workspaceFingerprint: 'fp-current',
   })
 
-  assert.deepEqual(inputs.target_instructions, {
-    changed_paths: ['src/feature/new.ts'],
-    read_paths: ['AGENTS.md', 'src/AGENTS.md'],
-  })
+  const targetInstructions = inputs.target_instructions
+
+  assert.ok(targetInstructions)
+
+  const { changed_paths: changed, read_paths: reads } = targetInstructions
+  const snapshots = targetInstructions.snapshots ?? []
+  const snapshotPaths = snapshots.map((entry) => entry.path)
+
+  assert.deepEqual(changed, ['src/feature/new.ts'])
+  assert.deepEqual(reads, ['AGENTS.md', 'src/AGENTS.md'])
+  assert.deepEqual(snapshotPaths, ['AGENTS.md', 'src/AGENTS.md'])
+
+  for (const snapshot of snapshots) {
+    const snapFile = path.join(root, snapshot.snapshot_path)
+    const srcFile = path.join(root, snapshot.path)
+    const actual = readFileSync(snapFile, 'utf8')
+    const expected = readFileSync(srcFile, 'utf8')
+
+    assert.match(
+      snapshot.snapshot_path,
+      /^runtime\/logs\/workflows\/run\/agent\/target-instructions\/\d+-[0-9a-f]{64}\.snapshot\.txt$/u,
+    )
+    assert.equal(actual, expected)
+  }
 })
 
 test('ship context selects effective records and indexes superseded history', () => {

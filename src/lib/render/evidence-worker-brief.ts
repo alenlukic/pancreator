@@ -1,5 +1,7 @@
 /** Evidence-worker skips and the evidence-worker brief. */
 
+import path from 'node:path'
+
 import {
   deferredClauseGroups,
   renderDeferredIndex,
@@ -91,6 +93,10 @@ export function renderEvidenceWorkerBrief(
       ...(item.condition ? [`  - Read when: ${item.condition}`] : []),
     ])
   const harnessRoot = invocation.harness_root
+  const resolvedWorkspace = harnessRoot
+    ? path.resolve(harnessRoot, invocation.workspace_root)
+    : invocation.workspace_root
+
   const deferred = (worker.policies ?? []).flatMap((policy) =>
     deferredClauseGroups(policy, 'agent', { shell: false, delegation: false }),
   )
@@ -105,6 +111,7 @@ export function renderEvidenceWorkerBrief(
         ),
       ]
     : []
+
   if (
     invocation.workflow.slug === 'standard' &&
     invocation.stage.slug === 'implement' &&
@@ -115,7 +122,12 @@ export function renderEvidenceWorkerBrief(
       `# Parallel source worker: ${worker.role}`,
       `**Worker role** \`${worker.role}\` · Invocation brief: \`${worker.brief_path}\``,
       '',
-      `Workspace: \`${invocation.workspace_root}\`. Harness: \`${harnessRoot ?? invocation.workspace_root}\`.`,
+      `**Workspace** \`${resolvedWorkspace}\` — target source and test paths resolve against this directory.`,
+      ...(harnessRoot
+        ? [
+            `**Harness root** \`${harnessRoot}\` — every \`runtime/…\`, \`library/…\`, \`governance/…\`, and \`docs/…\` path below resolves against this directory (write your report to \`${path.join(harnessRoot, worker.evidence_path)}\`).`,
+          ]
+        : []),
       'Read the ratified plan and target instructions before editing. Your scope is source-allowed only for your assigned files.',
       worker.scope,
       ...(invocation.rubric.some(
@@ -161,7 +173,7 @@ export function renderEvidenceWorkerBrief(
     // it inspects: a run bound to a managed worktree lives outside the main
     // checkout, and a worker that reads the main checkout reports the change
     // as missing.
-    `**Workspace** \`${invocation.workspace_root}\` — inspect this directory ` +
+    `**Workspace** \`${resolvedWorkspace}\` — inspect this directory ` +
       'read-only.',
     ...(invocation.managed_worktree
       ? [
@@ -175,7 +187,7 @@ export function renderEvidenceWorkerBrief(
       ? [
           '',
           `**Harness root** \`${harnessRoot}\` — lifecycle and evidence ` +
-            'commands run from this installation directory.',
+            `commands run from this installation directory (write your report to \`${path.join(harnessRoot, worker.evidence_path)}\`).`,
           ...(invocation.installation_mode === 'self_development' &&
           invocation.managed_worktree
             ? [

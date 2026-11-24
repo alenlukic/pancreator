@@ -15,9 +15,12 @@ import {
   handlePreToolUse,
   handleSubagentStart,
   handleSubagentStop,
+  resolveStoppedChildHarnessRoot,
 } from './lib/agent-index/hooks.js'
 import {
   AGENTS_DIR,
+  findAgentHarnessRoot,
+  parseHarnessRoot,
   type HookPayload,
   type PostToolUsePayload,
   type PreToolUsePayload,
@@ -106,21 +109,69 @@ function run(event: EventName, payloadText: string): void {
     }
 
     const hookPayload = { ...payload, event } as HookPayload
+    const dispatchToRoot = (targetRoot: string): void => {
+      switch (event) {
+        case 'preToolUse':
+          handlePreToolUse(targetRoot, hookPayload as PreToolUsePayload)
+          break
+        case 'postToolUse':
+        case 'postToolUseFailure':
+          handlePostToolUse(targetRoot, hookPayload as PostToolUsePayload)
+          break
+        case 'subagentStart':
+          handleSubagentStart(targetRoot, hookPayload as SubagentStartPayload)
+          break
+        case 'subagentStop':
+          handleSubagentStop(targetRoot, hookPayload as SubagentStopPayload)
+          break
+      }
+    }
 
-    switch (event) {
-      case 'preToolUse':
-        handlePreToolUse(root, hookPayload as PreToolUsePayload)
-        break
-      case 'postToolUse':
-      case 'postToolUseFailure':
-        handlePostToolUse(root, hookPayload as PostToolUsePayload)
-        break
-      case 'subagentStart':
-        handleSubagentStart(root, hookPayload as SubagentStartPayload)
-        break
-      case 'subagentStop':
-        handleSubagentStop(root, hookPayload as SubagentStopPayload)
-        break
+    dispatchToRoot(root)
+
+    try {
+      const startTask =
+        typeof payload.task === 'string'
+          ? payload.task
+          : typeof payload.task_text === 'string'
+            ? payload.task_text
+            : ''
+      const startChildId =
+        typeof payload.subagent_id === 'string'
+          ? payload.subagent_id
+          : typeof payload.conversation_id === 'string'
+            ? payload.conversation_id
+            : null
+      const externalRoot =
+        event === 'subagentStart'
+          ? (parseHarnessRoot(startTask) ??
+            findAgentHarnessRoot(
+              root,
+              startChildId,
+              typeof payload.tool_call_id === 'string'
+                ? payload.tool_call_id
+                : null,
+            ))
+          : event === 'subagentStop'
+            ? resolveStoppedChildHarnessRoot(
+                root,
+                hookPayload as SubagentStopPayload,
+              )
+            : findAgentHarnessRoot(
+                root,
+                typeof payload.conversation_id === 'string'
+                  ? payload.conversation_id
+                  : null,
+                typeof payload.parent_tool_call_id === 'string'
+                  ? payload.parent_tool_call_id
+                  : null,
+              )
+
+      if (externalRoot && path.resolve(externalRoot) !== path.resolve(root)) {
+        dispatchToRoot(externalRoot)
+      }
+    } catch {
+      // Mirroring to an external harness root is best-effort and never blocks.
     }
   } catch {
     // Fail open: any error just produces the default response (C-002)

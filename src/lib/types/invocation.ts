@@ -84,9 +84,17 @@ export interface TargetInstructionEvidence {
   reads?: TargetInstructionRead[]
 }
 
+/** Run-local snapshot of one declared target instruction file. */
+export interface TargetInstructionSnapshot {
+  path: string
+  snapshot_path: string
+  sha256: string
+}
+
 export interface TargetInstructionInput {
   changed_paths: string[]
   read_paths: string[]
+  snapshots?: TargetInstructionSnapshot[]
 }
 
 /**

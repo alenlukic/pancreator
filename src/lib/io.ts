@@ -450,6 +450,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+const LEADING_LIST_MARKER = /^(?:[-*+]|\d+[.)])\s+/u
+
+function normalizeEvidenceLine(line: string): string {
+  return line.trim().replace(LEADING_LIST_MARKER, '').trim()
+}
+
 /**
  * Verbatim last content line of a text, or '' when none exists. Skips empty
  * lines and Markdown divider lines (`---`, `***`, `___`).
@@ -467,4 +473,32 @@ export function lastEvidenceLine(content: string): string {
   }
 
   return ''
+}
+
+/**
+ * True when `declared` matches `expected` as final-line read evidence, allowing
+ * an omitted leading Markdown list marker (`- `, `* `, `+ `, `1. `, `1) `) when
+ * the underlying line body is non-empty and identical.
+ */
+export function evidenceLineMatches(
+  declared: string,
+  expected: string,
+): boolean {
+  const trimmedDeclared = declared.trim()
+  const trimmedExpected = expected.trim()
+
+  if (trimmedDeclared.length === 0 || trimmedExpected.length === 0) {
+    return false
+  }
+
+  if (trimmedDeclared === trimmedExpected) {
+    return true
+  }
+
+  const normalizedDeclared = normalizeEvidenceLine(trimmedDeclared)
+  const normalizedExpected = normalizeEvidenceLine(trimmedExpected)
+
+  return (
+    normalizedDeclared.length > 0 && normalizedDeclared === normalizedExpected
+  )
 }

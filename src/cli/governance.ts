@@ -38,11 +38,16 @@ import {
 } from '../lib/governance/refresh-digests.js'
 import { buildGovernanceCard } from '../lib/governance-card/build.js'
 import {
+  hasClauseReceipt,
   parseClauseCapabilities,
+  readClauseReceipts,
   recordClauseReceipt,
   resolveDeferredClause,
 } from '../lib/policy-clause.js'
-import { findInvocationWorker } from '../lib/policy-worker-scope.js'
+import {
+  findInvocationWorker,
+  resolveInvocationWorker,
+} from '../lib/policy-worker-scope.js'
 import { availableReviewDimensions } from '../lib/review-dimensions.js'
 import {
   attestSupervisorCard,
@@ -464,22 +469,19 @@ export async function governanceCommand({
       ? findInvocationWorker(root, session)
       : undefined
     const explicitWorker = option(args, '--worker')
-    if (
-      sessionWorker &&
-      explicitWorker &&
-      findInvocationWorker(root, explicitWorker)?.agent_id !==
-        sessionWorker.agent_id
-    ) {
-      throw new PanError(
-        'A worker cannot retrieve a sibling’s policy receipt.',
-        { code: 'INVALID_ARGUMENT' },
-      )
-    }
-    const worker = explicitWorker ?? (sessionWorker ? session : undefined)
+    const invocationId = option(args, '--invocation') ?? undefined
+    const worker = explicitWorker
+      ? resolveInvocationWorker(root, explicitWorker, {
+          invocationId,
+          sessionWorker,
+        }).agent_id
+      : sessionWorker
+        ? session
+        : undefined
     const resolved = resolveDeferredClause(root, {
       policyId: requiredArgument(option(args, '--policy'), '--policy'),
       trigger: requiredArgument(option(args, '--trigger'), '--trigger'),
-      invocationId: option(args, '--invocation') ?? undefined,
+      invocationId,
       workerId: worker,
       audience:
         option(args, '--audience') === 'supervisor' ? 'supervisor' : 'agent',
@@ -487,12 +489,14 @@ export async function governanceCommand({
         option(args, '--capabilities') ?? undefined,
       ),
     })
-    const receipt = recordClauseReceipt(
-      root,
-      resolved.scope,
-      resolved.group,
-      'pull',
+    const receipt = hasClauseReceipt(
+      readClauseReceipts(root, resolved.scope),
+      resolved.group.policy_id,
+      resolved.group.trigger,
+      resolved.group.sha256,
     )
+      ? resolved.receipt
+      : recordClauseReceipt(root, resolved.scope, resolved.group, 'pull')
 
     if (hasFlag(args, '--json')) {
       print({ ...receipt, text: resolved.text }, true)

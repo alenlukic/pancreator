@@ -6,8 +6,10 @@ import test from 'node:test'
 import {
   cursorAuthenticationReadiness,
   probeCursorModels,
+  probeCursorModelSpec,
   probeCursorModelSpecAsync,
   probeEnvironment,
+  resetCursorAgentCapabilities,
 } from '../../src/lib/executors/cursor-probe.js'
 import { createTestTempDirectory } from '../fixture-template.js'
 
@@ -354,4 +356,67 @@ test('readiness never discloses the credential or its length', () => {
     // The length can only surface as a number, and the report carries none.
     assert.equal(countNumbers(readiness), 0)
   })
+})
+
+test('TS-10: sync and async model probes fast-fail cleanly without uncaught stdin errors when cursor-agent is absent from PATH', async () => {
+  const emptyPathDir = makeRoot()
+  const previousPath = process.env.PATH
+  const previousBinary = process.env.PANCREATOR_CURSOR_AGENT_BIN
+
+  const uncaughtErrors: unknown[] = []
+  const onUncaught = (error: unknown): void => {
+    uncaughtErrors.push(error)
+  }
+
+  process.on('uncaughtException', onUncaught)
+
+  try {
+    process.env.PATH = emptyPathDir
+    delete process.env.PANCREATOR_CURSOR_AGENT_BIN
+    resetCursorAgentCapabilities()
+
+    const missingEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: emptyPathDir,
+    }
+    delete missingEnv.PANCREATOR_CURSOR_AGENT_BIN
+
+    const syncResult = probeCursorModelSpec('gpt-5.4-high', 5_000, missingEnv)
+
+    assert.equal(syncResult.resolved, null)
+    assert.match(syncResult.error ?? '', /cursor-agent could not run/u)
+
+    const asyncResult = await probeCursorModelSpecAsync(
+      'gpt-5.4-high',
+      5_000,
+      missingEnv,
+    )
+
+    assert.equal(asyncResult.resolved, null)
+    assert.match(asyncResult.error ?? '', /cursor-agent could not run/u)
+
+    const modelReport = await probeCursorModels(emptyPathDir, {
+      coder: 'gpt-5.4-high',
+    })
+
+    assert.equal(modelReport[0]?.resolved, null)
+    assert.match(modelReport[0]?.error ?? '', /cursor-agent could not run/u)
+    assert.deepEqual(uncaughtErrors, [])
+  } finally {
+    process.off('uncaughtException', onUncaught)
+
+    if (previousPath === undefined) {
+      delete process.env.PATH
+    } else {
+      process.env.PATH = previousPath
+    }
+
+    if (previousBinary === undefined) {
+      delete process.env.PANCREATOR_CURSOR_AGENT_BIN
+    } else {
+      process.env.PANCREATOR_CURSOR_AGENT_BIN = previousBinary
+    }
+
+    resetCursorAgentCapabilities()
+  }
 })

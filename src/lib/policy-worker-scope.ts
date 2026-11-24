@@ -7,7 +7,9 @@ import {
   resolveCanonicalId,
   type AgentEntry,
 } from './agent-index/store.js'
-import { sha256 } from './io.js'
+import { PanError } from './errors.js'
+import { asInvocationContext } from './policy-delivery.js'
+import { readJson, resolveInside, sha256 } from './io.js'
 import { listRunStatesWhere, loadState } from './state.js'
 import type { Invocation, InvocationEvidenceWorker } from './types.js'
 import type { DeliveryScope } from './governance/prompt-context/deferred.js'
@@ -80,6 +82,122 @@ export function invocationWorkers(
     })
   }
   return workers
+}
+
+function loadActiveInvocation(
+  root: string,
+  invocationId: string | null | undefined,
+): Invocation | undefined {
+  if (!invocationId) return undefined
+  const active = listRunStatesWhere(
+    root,
+    (run) => run.current_invocation?.id === invocationId,
+  ).find(
+    (run) => run.current_invocation?.id === invocationId,
+  )?.current_invocation
+  if (!active) return undefined
+  try {
+    const snapshot = readJson(resolveInside(root, active.json_path))
+    const invocation = asInvocationContext(snapshot)
+    return invocation?.invocation_id === active.id ? invocation : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function formatRegisteredWorkers(workers: readonly AgentEntry[]): string {
+  if (workers.length === 0) return '(none)'
+  return workers
+    .map((worker) => {
+      const role = worker.worker_role ?? 'unspecified'
+      const persona = worker.subagent_type ?? 'unspecified'
+      return `${worker.agent_id} (role ${role}, persona ${persona})`
+    })
+    .join(', ')
+}
+
+function workerIdentityNames(
+  root: string,
+  invocation: Invocation,
+  worker: AgentEntry,
+): Set<string> {
+  const names = new Set<string>([worker.agent_id, ...worker.aliases])
+  if (worker.worker_role) names.add(worker.worker_role)
+  if (worker.subagent_type) {
+    names.add(worker.subagent_type)
+    if (worker.subagent_type.startsWith('pan-')) {
+      names.add(worker.subagent_type.slice('pan-'.length))
+    } else {
+      names.add(`pan-${worker.subagent_type}`)
+    }
+  }
+  const evidence = evidenceRole(root, invocation, worker)
+  if (evidence) {
+    names.add(evidence.role)
+    names.add(evidence.persona)
+    names.add(evidence.agent)
+    if (!evidence.persona.startsWith('pan-')) {
+      names.add(`pan-${evidence.persona}`)
+    }
+  } else {
+    names.add(invocation.stage.persona)
+    names.add(`pan-${invocation.stage.persona}`)
+    names.add('stage')
+  }
+  return names
+}
+
+/**
+ * Resolve `--worker` to a canonical registered worker: exact handles first,
+ * then an unambiguous role or persona on the active invocation.
+ */
+export function resolveInvocationWorker(
+  root: string,
+  identity: string,
+  options?: { invocationId?: string; sessionWorker?: AgentEntry },
+): AgentEntry {
+  const token = identity.trim()
+  const exact = findInvocationWorker(root, token)
+  const invocation = loadActiveInvocation(
+    root,
+    options?.invocationId ??
+      exact?.invocation_id ??
+      options?.sessionWorker?.invocation_id,
+  )
+  const registered = invocation ? invocationWorkers(root, invocation) : []
+  const refuseSibling = (candidate: AgentEntry): AgentEntry => {
+    const session = options?.sessionWorker
+    if (session && session.agent_id !== candidate.agent_id) {
+      throw new PanError(
+        `A worker cannot retrieve a sibling’s policy receipt. Rejected --worker '${token}'. Registered workers: ${formatRegisteredWorkers(registered)}.`,
+        { code: 'INVALID_ARGUMENT' },
+      )
+    }
+    return candidate
+  }
+
+  if (exact) return refuseSibling(exact)
+  const matched = invocation
+    ? registered.filter((worker) =>
+        workerIdentityNames(root, invocation, worker).has(token),
+      )
+    : []
+  const session = options?.sessionWorker
+  if (
+    session &&
+    matched.some((worker) => worker.agent_id === session.agent_id)
+  ) {
+    return session
+  }
+  if (matched.length === 1) return refuseSibling(matched[0])
+  const reason =
+    matched.length === 0
+      ? `Unknown invocation worker: ${token}.`
+      : `Ambiguous invocation worker: ${token}.`
+  throw new PanError(
+    `${reason} Registered workers: ${formatRegisteredWorkers(registered)}.`,
+    { code: 'INVALID_ARGUMENT' },
+  )
 }
 
 /** Hash the canonical identity, not an alias or a shared persona/role name. */

@@ -285,3 +285,87 @@ test('AC-19: shell-monitor validator pass and fail cases', async (t) => {
     )
   })
 })
+
+test('TS-01: validator accepts embedded pan-run wrappers', () => {
+  const root = setupRoot()
+  const previousPolicy = process.env.PANCREATOR_CURSOR_SHELL_POLICY
+
+  process.env.PANCREATOR_CURSOR_SHELL_POLICY = 'deny'
+
+  try {
+    assert.deepEqual(collectShellMonitorIssues(root), [])
+  } finally {
+    if (previousPolicy === undefined) {
+      delete process.env.PANCREATOR_CURSOR_SHELL_POLICY
+    } else {
+      process.env.PANCREATOR_CURSOR_SHELL_POLICY = previousPolicy
+    }
+  }
+
+  const strippedHookRoot = setupRoot()
+  const strippedHookPath = path.join(strippedHookRoot, HOOK_SCRIPT)
+  const originalHook = readFileSync(strippedHookPath, 'utf8')
+  const withoutEmbeddedWrapper = originalHook
+    .replace(' or word == "./.pancreator/bin/pan-run"', '')
+    .replace(
+      '    if word.endswith("/.pancreator/bin/pan-run"):\n        return True\n',
+      '',
+    )
+
+  assert.notEqual(withoutEmbeddedWrapper, originalHook)
+  writeFileSync(strippedHookPath, withoutEmbeddedWrapper)
+
+  const embeddedIssues = collectShellMonitorIssues(strippedHookRoot).map(
+    (issue) => issue.code,
+  )
+
+  assert.deepEqual(embeddedIssues, [
+    'shell_monitor.embedded_wrapper_summary',
+    'shell_monitor.embedded_wrapper_request',
+    'shell_monitor.embedded_wrapper_host_cd',
+    'shell_monitor.embedded_wrapper_env',
+  ])
+})
+
+test('TS-02: validator flags allow and deny regressions', () => {
+  const brokenAllowRoot = setupRoot()
+  const brokenAllowHookPath = path.join(brokenAllowRoot, HOOK_SCRIPT)
+  const originalHook = readFileSync(brokenAllowHookPath, 'utf8')
+  const denyAllHook = originalHook
+    .replaceAll('"allow"', '"deny"')
+    .replaceAll("'allow'", "'deny'")
+
+  assert.notEqual(denyAllHook, originalHook)
+  writeFileSync(brokenAllowHookPath, denyAllHook)
+
+  const denyIssues = collectShellMonitorIssues(brokenAllowRoot)
+
+  assert.ok(
+    denyIssues.some(
+      (issue) =>
+        issue.code.startsWith('shell_monitor.') &&
+        issue.code !== 'shell_monitor.allowlist_drift',
+    ),
+    `expected behavioral issue on deny regression: ${JSON.stringify(denyIssues)}`,
+  )
+
+  const brokenDenyRoot = setupRoot()
+  const brokenDenyHookPath = path.join(brokenDenyRoot, HOOK_SCRIPT)
+  const allowAllHook = originalHook
+    .replaceAll('"deny"', '"allow"')
+    .replaceAll("'deny'", "'allow'")
+
+  assert.notEqual(allowAllHook, originalHook)
+  writeFileSync(brokenDenyHookPath, allowAllHook)
+
+  const allowIssues = collectShellMonitorIssues(brokenDenyRoot)
+
+  assert.ok(
+    allowIssues.some(
+      (issue) =>
+        issue.code.startsWith('shell_monitor.') &&
+        issue.code !== 'shell_monitor.allowlist_drift',
+    ),
+    `expected behavioral issue on allow regression: ${JSON.stringify(allowIssues)}`,
+  )
+})

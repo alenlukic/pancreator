@@ -7,6 +7,7 @@
 
 import { createHash } from 'node:crypto'
 import {
+  existsSync,
   readFileSync,
   writeFileSync,
   statSync,
@@ -104,6 +105,8 @@ export interface AgentEntry {
   invocation_id: string | null
   /** Explicit evidence role from its launch brief, when present. */
   worker_role?: string
+  /** External Pancreator installation root from `**Harness root**`, when distinct. */
+  harness_root?: string
   aliases: string[]
   transcript_path: string | null
   /** Parent conversation transcript path from subagentStart when valid. */
@@ -823,4 +826,69 @@ export function heartbeatDue(entry: AgentEntry, nowIso: string): boolean {
     !Number.isFinite(lastMs) ||
     Date.parse(nowIso) - lastMs >= HEARTBEAT_THROTTLE_MS
   )
+}
+
+const HARNESS_ROOT_PATTERN = /\*\*Harness root\*\* `([^`\n]+)`/u
+
+/**
+ * Extract an external Pancreator installation root from a launch prompt or
+ * brief when `**Harness root**` names an absolute directory with `config.json`.
+ */
+export function parseHarnessRoot(text: string): string | null {
+  const candidate = HARNESS_ROOT_PATTERN.exec(text)?.[1]?.trim()
+
+  if (!candidate || !path.isAbsolute(candidate)) {
+    return null
+  }
+
+  const resolved = path.resolve(candidate)
+
+  return existsSync(path.join(resolved, 'config.json')) ? resolved : null
+}
+
+/**
+ * Resolve an indexed agent's external `harness_root` when it differs from the
+ * caller's installation root and still points at a valid Pancreator root.
+ */
+export function findAgentHarnessRoot(
+  root: string,
+  rawId: string | null | undefined,
+  parentToolCallId?: string | null,
+): string | null {
+  try {
+    if (!existsSync(path.join(agentsDir(root), 'index.json'))) {
+      return null
+    }
+
+    const index = readIndex(root)
+    const canonical =
+      (rawId ? resolveCanonicalId(index, rawId) : null) ??
+      (parentToolCallId ? resolveCanonicalId(index, parentToolCallId) : null) ??
+      rawId ??
+      null
+
+    if (!canonical) {
+      return null
+    }
+
+    const entry = findAgent(index, canonical)
+    const candidate = entry?.harness_root
+
+    if (!candidate || !path.isAbsolute(candidate)) {
+      return null
+    }
+
+    const resolved = path.resolve(candidate)
+
+    if (
+      resolved === path.resolve(root) ||
+      !existsSync(path.join(resolved, 'config.json'))
+    ) {
+      return null
+    }
+
+    return resolved
+  } catch {
+    return null
+  }
 }

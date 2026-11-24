@@ -8,12 +8,20 @@ import {
   withinWriteRoots,
 } from '../../src/lib/executors/scope-custody.js'
 import {
+  initializeDelegationCustody,
   updateDelegationLiveRecord,
   writeDelegationLiveLaunch,
   type DelegationLiveRecord,
   type DelegationWriteObservation,
 } from '../../src/lib/executors/delegation-live.js'
 import { isDelegationWriteBoundary } from '../../src/lib/executors/scope-custody.js'
+import { writeJsonAtomic } from '../../src/lib/io.js'
+import type {
+  Invocation,
+  RunState,
+  StageDefinition,
+} from '../../src/lib/types.js'
+import { classifyControllerChanges } from '../../src/lib/validation/scope-custody.js'
 import { createTestTempDirectory } from '../temp.js'
 
 function deniedShellObservations(command: string) {
@@ -265,4 +273,147 @@ test('write boundary decoding rejects relative roots and inconsistent enforcemen
     }),
     false,
   )
+})
+
+test('TS-11: classifyControllerChanges records non-blocking host custody fallback when sandbox-exec is unavailable', () => {
+  const root = createTestTempDirectory('scope-custody-host-')
+  const workspace = createTestTempDirectory('scope-custody-ws-')
+  const previousSandbox = process.env.PANCREATOR_WRITE_SANDBOX
+
+  process.env.PANCREATOR_WRITE_SANDBOX = '0'
+
+  try {
+    const runId = 'run-custody-1'
+    const invocationId = '01_verify-1_custody'
+    const timestamp = '2026-11-24T00:00:00.000Z'
+    const jsonPath = `runtime/logs/workflows/${runId}/agent/invocations/${invocationId}.json`
+
+    const stage: StageDefinition = {
+      slug: 'verify',
+      title: 'Verify',
+      persona: 'reviewer',
+      workspace_policy: 'read_only',
+      gate: 'next_stage',
+      context: { request: 'omit' },
+      criteria: [],
+      transitions: {
+        success: 'succeeded',
+        failure: 'failed',
+        blocked: 'paused',
+      },
+    }
+
+    const invocation = {
+      schema_version: 1,
+      invocation_id: invocationId,
+      run_id: runId,
+      attempt: 1,
+      created_at: timestamp,
+      workspace_root: workspace,
+      stage: {
+        slug: 'verify',
+        title: 'Verify',
+        persona: 'reviewer',
+        model: 'copilot:test-model',
+        model_config: 'default',
+        workspace_policy: 'read_only',
+        gate: 'next_stage',
+        persona_executor: 'copilot',
+      },
+      policies: [],
+      evidence_workers: [],
+    } as unknown as Invocation
+
+    writeJsonAtomic(path.join(root, jsonPath), invocation)
+    initializeDelegationCustody(root, invocation)
+
+    const record: DelegationLiveRecord = {
+      schema_version: 1,
+      executor: 'copilot',
+      run_id: runId,
+      invocation_id: invocationId,
+      role: 'stage',
+      attempt: 1,
+      launch_id: 'launch-host-fallback',
+      launched_at: timestamp,
+      heartbeat_at: timestamp,
+      ended_at: timestamp,
+      exit_code: 0,
+      relay_pid: 101,
+      relay_start_identity: 'relay-start',
+      child_pid: 102,
+      child_start_identity: 'child-start',
+      sequence: 0,
+      stream_sequences: { stdout: 0, stderr: 0 },
+      truncated: false,
+      write_boundary: {
+        mode: 'none',
+        reason: 'sandbox-exec is unavailable on this host.',
+        write_roots: [workspace],
+        effective_write_roots: [workspace],
+      },
+      write_observations: [],
+    }
+
+    writeDelegationLiveLaunch(root, record)
+
+    const state: RunState = {
+      schema_version: 2,
+      run_id: runId,
+      workflow_slug: 'delivery',
+      workflow_snapshot: { path: 'workflow.json', sha256: 'a'.repeat(64) },
+      workspace_root: workspace,
+      title: 'Custody fallback run',
+      status: 'running',
+      current_stage: 'verify',
+      pending_action: {
+        type: 'invoke_agent',
+        persona: 'reviewer',
+        path: '',
+      },
+      current_invocation: {
+        id: invocationId,
+        json_path: jsonPath,
+        markdown_path: '',
+        output_path: '',
+        prepared_at: timestamp,
+        last_activity_at: timestamp,
+      },
+      request: {
+        source_path: 'request.md',
+        stored_path: 'request.md',
+        sha256: '',
+      },
+      limits: {
+        max_total_transitions: 20,
+        max_stage_attempts: 3,
+        max_consecutive_failures: 3,
+      },
+      attempts: { verify: 1 },
+      transition_count: 1,
+      consecutive_failures: 0,
+      stage_history: [],
+      revision: 1,
+      created_at: timestamp,
+      updated_at: timestamp,
+    }
+
+    const custody = classifyControllerChanges(root, workspace, state, stage, [])
+
+    assert.equal(custody.invalid, false)
+    assert.deepEqual(custody.own, [])
+    assert.deepEqual(custody.unverified, [])
+    assert.ok(
+      custody.missing.includes(
+        'Controller custody protection is unavailable on this host.',
+      ),
+      `expected host custody fallback message in missing; got: ${JSON.stringify(custody)}`,
+    )
+  } finally {
+    if (previousSandbox === undefined) {
+      delete process.env.PANCREATOR_WRITE_SANDBOX
+    } else {
+      process.env.PANCREATOR_WRITE_SANDBOX = previousSandbox
+    }
+  }
 })

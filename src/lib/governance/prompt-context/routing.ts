@@ -7,6 +7,11 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { STANDALONE_MODES } from '../../governance-card/modes.js'
+import { findAgentHarnessRoot } from '../../agent-index/store.js'
+import {
+  readInstallationIdentity,
+  registeredInstallations,
+} from '../../project-config.js'
 import {
   isRecord,
   fileExists,
@@ -426,6 +431,97 @@ function resolveRole(
     : { role: 'unbound', mode: 'unbound' }
 }
 
+function rootGovernsWorkspace(
+  root: string,
+  workspaceRoots: readonly string[],
+): boolean {
+  const resolvedRoot = path.resolve(root)
+  let identityWorkspace: string | null = null
+  try {
+    const identity = readInstallationIdentity(root)
+    identityWorkspace =
+      identity?.workspace_root !== null &&
+      identity?.workspace_root !== undefined
+        ? path.resolve(identity.workspace_root)
+        : null
+  } catch {
+    identityWorkspace = null
+  }
+
+  for (const workspaceRoot of workspaceRoots) {
+    const resolvedWorkspace = path.resolve(workspaceRoot)
+    if (resolvedRoot === path.join(resolvedWorkspace, '.pancreator')) {
+      return true
+    }
+    if (identityWorkspace === resolvedWorkspace) {
+      return true
+    }
+  }
+
+  return false
+}
+
+/**
+ * Return an external Pancreator root for the payload workspace, or null once
+ * the current root already governs it so hook routing stops in one hop.
+ */
+export function resolveTargetHarnessRoot(
+  root: string,
+  payload: {
+    conversation_id?: string | null
+    parent_tool_call_id?: string | null
+    workspace_roots?: readonly string[]
+  },
+): string | null {
+  const indexed = findAgentHarnessRoot(
+    root,
+    payload.conversation_id,
+    payload.parent_tool_call_id,
+  )
+  if (indexed) return indexed
+
+  const workspaceRoots = payload.workspace_roots ?? []
+  if (
+    workspaceRoots.length === 0 ||
+    rootGovernsWorkspace(root, workspaceRoots)
+  ) {
+    return null
+  }
+
+  const resolvedRoot = path.resolve(root)
+  for (const workspaceRoot of workspaceRoots) {
+    const embedded = path.resolve(workspaceRoot, '.pancreator')
+    if (
+      fileExists(path.join(embedded, 'config.json')) &&
+      embedded !== resolvedRoot
+    ) {
+      return embedded
+    }
+  }
+
+  try {
+    for (const installation of registeredInstallations(root)) {
+      const identity = readInstallationIdentity(installation.path)
+      const installationWorkspace = identity?.workspace_root
+      if (!installationWorkspace) continue
+      const resolvedInstallation = path.resolve(installation.path)
+      if (resolvedInstallation === resolvedRoot) continue
+      const resolvedWorkspace = path.resolve(installationWorkspace)
+      if (
+        workspaceRoots.some(
+          (workspaceRoot) => path.resolve(workspaceRoot) === resolvedWorkspace,
+        )
+      ) {
+        return resolvedInstallation
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
 /**
  * Render the same governance reminder for prompt, session, and tool hooks,
  * ending with the current operating principles from AGENTS.md. Prompts select
@@ -440,6 +536,22 @@ export function resolvePromptContext(
   now = new Date(),
   onReminderScope?: (scope: CanonicalReminderOptions) => void,
 ): PromptContextResponse {
+  try {
+    const parsed = parsePayload(JSON.parse(payloadText))
+    const externalRoot = resolveTargetHarnessRoot(root, parsed)
+
+    if (externalRoot) {
+      return resolvePromptContext(
+        externalRoot,
+        payloadText,
+        now,
+        onReminderScope,
+      )
+    }
+  } catch {
+    // Fall through to normal local-root resolution on invalid JSON.
+  }
+
   const budget = hookByteBudget(root)
   const original = resolveBaseContext(root, payloadText, now, onReminderScope)
   const base =
@@ -509,6 +621,11 @@ export function resolvePreToolDecision(
 ): PreToolDecision {
   try {
     const payload = parsePayload(JSON.parse(payloadText))
+    const externalRoot = resolveTargetHarnessRoot(root, payload)
+
+    if (externalRoot) {
+      return resolvePreToolDecision(externalRoot, payloadText, now)
+    }
 
     const delivery = deliveryScope(
       root,

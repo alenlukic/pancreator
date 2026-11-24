@@ -1,5 +1,27 @@
 # Changelog
 
+## [10.21.0] - 2026-11-24
+
+### Changed
+
+- Accept `./.pancreator/bin/pan-run` and `<path>/.pancreator/bin/pan-run` as shell-monitor wrappers ([shell-monitor](src/lib/validators/shell-monitor.ts), [DELEGATE-001](governance/policies/DELEGATE-001.json)).
+- Map an unambiguous stage persona on `pan governance clause --worker` and keep sibling isolation ([policy-clause](src/lib/policy-clause.ts)).
+- Keep `harness_root` across Task resume and resolve detached target installations ([routing](src/lib/governance/prompt-context/routing.ts)).
+- Snapshot declared target `AGENTS.md` files so shell-free workers can attest reads ([target-instruction-input](src/lib/context/target-instruction-input.ts), [workflow-authoring](docs/workflow-authoring.md)).
+
+### Added
+
+- Write a target-install build stamp after narrowing and keep `.pancreator/node_modules` on `--skip-dependencies` ([install](bin/install), [c8f31311](https://github.com/alenlukic/pancreator/commit/c8f31311)).
+- Emit resolved Workspace and Harness-root headers in worker prompts ([delivery-prompt](src/lib/render/delivery-prompt.ts), [c8f31311](https://github.com/alenlukic/pancreator/commit/c8f31311)).
+- Route outer Cursor hook events into the recorded Harness root ([hooks](src/lib/agent-index/hooks.ts), [c8f31311](https://github.com/alenlukic/pancreator/commit/c8f31311)).
+
+### Fixed
+
+- Scope self-development release-metadata `pan doctor` checks to Pancreator checkouts ([repository](src/lib/validation/repository.ts), [c8f31311](https://github.com/alenlukic/pancreator/commit/c8f31311)).
+- Accept matching `final_line` quotes when Markdown list markers differ ([io](src/lib/io.ts), [c8f31311](https://github.com/alenlukic/pancreator/commit/c8f31311)).
+- Resolve operator-overridden `prototype-trace` continuation without `TRACE_ROUTE_MISMATCH` ([trace-continuation](src/lib/intake/trace-continuation.ts), [c8f31311](https://github.com/alenlukic/pancreator/commit/c8f31311)).
+- Fast-fail the `cursor-agent` probe when the binary is absent, without leftover PIDs ([cursor-probe](src/lib/executors/cursor-probe.ts)).
+
 ## [10.20.0] - 2026-11-23
 
 ### Changed

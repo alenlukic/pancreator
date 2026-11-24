@@ -141,3 +141,46 @@ for (const [sloc, route, workflow] of [
     })
   })
 }
+
+for (const [sloc, expectedRoute, expectedWorkflow] of [
+  [45, 'standard', 'standard'],
+  [1400, 'decompose', 'planning'],
+] as const) {
+  test(`operator-overridden prototype-trace with sloc ${sloc} continues into ${expectedRoute} after approval`, () => {
+    const root = createFixture()
+    mkdirSync(path.join(root, 'runtime', 'inbox', 'queue'), { recursive: true })
+    writeFileSync(
+      path.join(root, REQUEST),
+      '# Operator prototype-trace override\n',
+    )
+
+    recordIntakeClassification({
+      root,
+      request: REQUEST,
+      estimate: {
+        sloc,
+        tssrfs: 3,
+        modules: 3,
+        layers: ['cli-engine', 'library'],
+        newIntegrationPoints: false,
+      },
+      rationale: 'Operator explicitly directed prototype-trace first.',
+      operatorWorkflow: 'prototype-trace',
+    })
+
+    const state = createRun(root, {
+      workflowSlug: 'prototype-trace',
+      requestPath: REQUEST,
+    })
+    const submitted = submitCurrentStage(root, state.run_id)
+    assert.equal(submitted.state.status, 'awaiting_operator')
+    assert.equal(
+      decideRun(root, state.run_id, 'approve', 'Approve trace contract').status,
+      'succeeded',
+    )
+
+    const continuation = traceContinuation(root, state.run_id)
+    assert.equal(continuation.route, expectedRoute)
+    assert.equal(continuation.workflow, expectedWorkflow)
+  })
+}

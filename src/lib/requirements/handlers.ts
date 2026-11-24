@@ -226,7 +226,7 @@ function invocationAttestValidateHandler(input: HandlerInput): HandlerResult {
 }
 
 function profileForInvocation(
-  invocation: Record<string, unknown> | undefined,
+  invocation: HandlerInput['invocation'],
 ): OperatorArtifactProfile {
   const stage = isRecord(invocation?.stage) ? invocation.stage : null
   const slug = stage && typeof stage.slug === 'string' ? stage.slug : ''

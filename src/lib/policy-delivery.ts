@@ -1,6 +1,7 @@
 import { isRecord, sha256 } from './io.js'
 import {
   filterPolicyInstructionsForCard,
+  normalizePolicyInstructions,
   policyInstructionLoad,
 } from './policy-instructions.js'
 import { inlineClauseGroups, renderInlinedClauses } from './policy-deferred.js'
@@ -50,6 +51,60 @@ export function isInvocationContext(value: unknown): value is Invocation {
         typeof value.capabilities.shell === 'boolean' &&
         typeof value.capabilities.delegation === 'boolean'))
   )
+}
+
+/**
+ * Read an invocation snapshot as a worker-resolution context. Catalog policies
+ * store instructions as strings; prepared cards expand them to objects.
+ * `--worker` and clause pulls accept both so a registered handle still
+ * resolves against the active invocation.
+ */
+function expandCatalogPolicy(policy: unknown, source: string): unknown {
+  if (!isRecord(policy) || !Array.isArray(policy.instructions)) return policy
+  return {
+    ...policy,
+    instructions: normalizePolicyInstructions(
+      policy.instructions,
+      source,
+      policy.load !== undefined ? { defaultLoad: policy.load } : {},
+    ),
+  }
+}
+
+export function asInvocationContext(value: unknown): Invocation | undefined {
+  if (!isRecord(value) || !Array.isArray(value.policies)) return undefined
+  try {
+    const expanded = {
+      ...value,
+      policies: value.policies.map((policy: unknown, index: number) =>
+        expandCatalogPolicy(policy, `invocation.policies[${String(index)}]`),
+      ),
+      ...(Array.isArray(value.evidence_workers)
+        ? {
+            evidence_workers: value.evidence_workers.map(
+              (worker: unknown, workerIndex: number) => {
+                if (!isRecord(worker) || !Array.isArray(worker.policies)) {
+                  return worker
+                }
+                return {
+                  ...worker,
+                  policies: worker.policies.map(
+                    (policy: unknown, policyIndex: number) =>
+                      expandCatalogPolicy(
+                        policy,
+                        `invocation.evidence_workers[${String(workerIndex)}].policies[${String(policyIndex)}]`,
+                      ),
+                  ),
+                }
+              },
+            ),
+          }
+        : {}),
+    }
+    return isInvocationContext(expanded) ? expanded : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Snapshot only the worker's actual duties, not a supervisor reminder. */

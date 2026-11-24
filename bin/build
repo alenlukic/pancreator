@@ -55,6 +55,13 @@ if [[ "${1:-}" == '--stamp-fresh' ]]; then
   exit $?
 fi
 
+# `bin/build --write-stamp` stamps a prebuilt dist against narrowed install inputs.
+if [[ "${1:-}" == '--write-stamp' ]]; then
+  [[ -d dist ]] || exit 1
+  printf '%s\n' "$current" >"$STAMP"
+  exit 0
+fi
+
 if stamp_fresh; then
   exit 0
 fi

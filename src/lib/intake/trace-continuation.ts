@@ -140,15 +140,27 @@ export function traceContinuation(root: string, runId: string) {
   )
   const contract = assertTraceContractCurrent(root, state, history)
   const record = readIntakeRecord(root, state.request.source_path)
+
   const route = record?.current.route
   const start = record?.current.start
+  const nextRoute: 'standard' | 'decompose' | null =
+    route?.length === 2 &&
+    route[0] === 'prototype-trace' &&
+    (route[1] === 'standard' || route[1] === 'decompose')
+      ? route[1]
+      : start?.kind === 'workflow' &&
+          start.workflow === 'prototype-trace' &&
+          start.source === 'operator'
+        ? record?.current.size_class === 'L' ||
+          record?.current.size_class === 'XL'
+          ? 'decompose'
+          : 'standard'
+        : null
   invariant(
     record &&
       start?.kind === 'workflow' &&
       start.workflow === 'prototype-trace' &&
-      route?.length === 2 &&
-      route[0] === 'prototype-trace' &&
-      (route[1] === 'standard' || route[1] === 'decompose'),
+      nextRoute !== null,
     'No matching classified trace continuation; inspect the intake record.',
     {
       code: 'TRACE_ROUTE_MISMATCH',
@@ -163,7 +175,7 @@ export function traceContinuation(root: string, runId: string) {
       code: 'TRACE_REQUEST_DRIFT',
     },
   )
-  const workflow = route[1] === 'decompose' ? 'planning' : 'standard'
+  const workflow = nextRoute === 'decompose' ? 'planning' : 'standard'
   invariant(
     fileExists(
       path.join(root, 'library', 'workflows', workflow, 'workflow.json'),
@@ -178,7 +190,7 @@ export function traceContinuation(root: string, runId: string) {
     request: state.request.stored_path,
     classification: path.relative(root, intakeRecordPath(root, record.request)),
     augmented_request: record.augmented_request,
-    route: route[1],
+    route: nextRoute,
     workflow,
     trace_output: history.output_path,
     interface_schema: {

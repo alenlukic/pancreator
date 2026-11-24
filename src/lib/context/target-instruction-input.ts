@@ -1,11 +1,24 @@
 /** Output changed paths and the target-instruction input of an invocation. */
 
+import { randomUUID } from 'node:crypto'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { snapshotEntryPath } from '../git.js'
-import { readJson, resolveInside, isRecord } from '../io.js'
+import {
+  ensureDir,
+  fileExists,
+  readJson,
+  resolveInside,
+  isRecord,
+  sha256,
+} from '../io.js'
 import { resolveTargetInstructionPaths } from '../target-instructions.js'
-import type { RunState, TargetInstructionInput } from '../types.js'
+import type {
+  RunState,
+  TargetInstructionInput,
+  TargetInstructionSnapshot,
+} from '../types.js'
 import type { InvocationContextOptions } from './references.js'
 
 /**
@@ -93,6 +106,57 @@ export function targetInstructionInput(
 
   const workspaceRoot = path.resolve(root, state.workspace_root || '.')
   const readPaths = resolveTargetInstructionPaths(workspaceRoot, changedPaths)
+  const snapshots = snapshotTargetInstructions(
+    root,
+    state.run_id,
+    workspaceRoot,
+    readPaths,
+  )
 
-  return { changed_paths: changedPaths, read_paths: readPaths }
+  return {
+    changed_paths: changedPaths,
+    read_paths: readPaths,
+    ...(snapshots.length > 0 ? { snapshots } : {}),
+  }
+}
+
+function writeExactBytes(filePath: string, bytes: Buffer): void {
+  ensureDir(path.dirname(filePath))
+  const tempPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`
+  writeFileSync(tempPath, bytes)
+  renameSync(tempPath, filePath)
+}
+
+function snapshotTargetInstructions(
+  root: string,
+  runId: string,
+  workspaceRoot: string,
+  readPaths: readonly string[],
+): TargetInstructionSnapshot[] {
+  const snapshots: TargetInstructionSnapshot[] = []
+
+  for (const [index, instructionPath] of readPaths.entries()) {
+    const absolute = path.resolve(workspaceRoot, instructionPath)
+
+    if (!fileExists(absolute)) {
+      continue
+    }
+
+    const bytes = readFileSync(absolute)
+    const digest = sha256(bytes)
+    const relativeSnapshot = path.join(
+      'runtime/logs/workflows',
+      runId,
+      'agent/target-instructions',
+      `${String(index)}-${digest}.snapshot.txt`,
+    )
+    writeExactBytes(resolveInside(root, relativeSnapshot), bytes)
+    snapshots.push({
+      path: instructionPath,
+      snapshot_path: relativeSnapshot,
+      sha256: digest,
+    })
+  }
+
+  return snapshots
 }

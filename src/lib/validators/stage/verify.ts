@@ -68,7 +68,7 @@ function checkVerifyItems(
 
 function currentGateEvidenceReferences(
   root: string,
-  invocation: Record<string, unknown> | undefined,
+  invocation: HandlerInput['invocation'],
 ): { path: string; profile: string; fingerprint: string }[] {
   const inputs =
     isRecord(invocation) && isRecord(invocation.inputs)
@@ -106,7 +106,7 @@ function currentGateEvidenceReferences(
  * or a scoped return assigned the `qa` dimension. A validation with no card
  * in hand cannot tell, so it keeps the requirement.
  */
-function verifyQaRan(invocation: Record<string, unknown> | undefined): boolean {
+function verifyQaRan(invocation: HandlerInput['invocation']): boolean {
   if (!invocation) {
     return true
   }

@@ -5,6 +5,7 @@
 
 import { errorMessage } from '../errors.js'
 import {
+  evidenceLineMatches,
   isRecord,
   lastEvidenceLine,
   resolveInside,
@@ -145,7 +146,7 @@ function guidanceAttestationChecks(
           typeof claim.final_line === 'string' ? claim.final_line : ''
         const finalLineMatches =
           expectedFinalLine === undefined ||
-          declaredFinalLine.trim() === expectedFinalLine.trim()
+          evidenceLineMatches(declaredFinalLine, expectedFinalLine)
 
         checks.push({
           id,

@@ -3,11 +3,13 @@
 import path from 'node:path'
 
 import {
+  evidenceLineMatches,
   isRecord,
   readJson,
   fileExists,
   lastEvidenceLine,
   readText,
+  resolveInside,
 } from '../../io.js'
 import type { HandlerInput, HandlerResult } from '../../requirements/types.js'
 import { resolveTargetInstructionPaths } from '../../target-instructions.js'
@@ -17,6 +19,69 @@ import {
   workspaceRootFromInput,
   workspaceSourceChanges,
 } from './evidence.js'
+
+/**
+ * Workspace the coverage check measures: run-state `workspace_root` first,
+ * then `invocation.workspace_root` so a target-install call that supplies the
+ * invocation without `runState` still reads the target instruction file.
+ */
+function coverageWorkspaceRoot(input: HandlerInput): string {
+  if (
+    isRecord(input.runState) &&
+    typeof input.runState.workspace_root === 'string'
+  ) {
+    return path.resolve(input.root, input.runState.workspace_root)
+  }
+
+  if (
+    isRecord(input.invocation) &&
+    typeof input.invocation.workspace_root === 'string'
+  ) {
+    return path.resolve(input.root, input.invocation.workspace_root)
+  }
+
+  return workspaceRootFromInput(input)
+}
+
+function snapshotPathsByInstruction(
+  targetInstructions: Record<string, unknown>,
+): Map<string, string> {
+  if (!Array.isArray(targetInstructions.snapshots)) {
+    return new Map()
+  }
+
+  return new Map(
+    targetInstructions.snapshots.flatMap(
+      (entry): Array<[string, string]> =>
+        isRecord(entry) &&
+        typeof entry.path === 'string' &&
+        typeof entry.snapshot_path === 'string'
+          ? [[entry.path, entry.snapshot_path]]
+          : [],
+    ),
+  )
+}
+
+function readSnapshotFinalLine(
+  root: string,
+  snapshotRelative: string | undefined,
+): string | null {
+  if (!snapshotRelative) {
+    return null
+  }
+
+  try {
+    const snapshotAbsolute = resolveInside(root, snapshotRelative)
+
+    if (!fileExists(snapshotAbsolute)) {
+      return null
+    }
+
+    return lastEvidenceLine(readText(snapshotAbsolute))
+  } catch {
+    return null
+  }
+}
 
 /** Validate AGENTS.md read evidence against declared and final changed paths. */
 export function validateTargetInstructionCoverage(
@@ -54,7 +119,8 @@ export function validateTargetInstructionCoverage(
         (item): item is string => typeof item === 'string',
       )
     : []
-  const workspaceRoot = workspaceRootFromInput(input)
+  const workspaceRoot = coverageWorkspaceRoot(input)
+  const snapshotPaths = snapshotPathsByInstruction(targetInstructions)
 
   const output = readJson(path.join(input.root, input.targetPath))
   const outputData =
@@ -130,8 +196,10 @@ export function validateTargetInstructionCoverage(
     }
 
     // A path list alone is copyable from the card; the quoted closing line is
-    // what shows the file was opened. It validates against the workspace file
-    // because instruction files bind as they exist in the tree being changed.
+    // what shows the file was opened. Prefer the workspace file as it exists
+    // in the tree being changed, or read the run-local snapshot file on disk
+    // so shell-free workers opening the snapshot satisfy coverage without
+    // persisting a copyable closing line in the invocation JSON (AC-5).
     const declaredFinalLine = reads.get(requiredPath)
 
     if (declaredFinalLine === undefined) {
@@ -147,14 +215,26 @@ export function validateTargetInstructionCoverage(
     }
 
     const instructionAbsolute = path.join(workspaceRoot, requiredPath)
+    const workspaceFinalLine = fileExists(instructionAbsolute)
+      ? lastEvidenceLine(readText(instructionAbsolute))
+      : null
+    const snapshotFinalLine = readSnapshotFinalLine(
+      input.root,
+      snapshotPaths.get(requiredPath),
+    )
 
-    if (!fileExists(instructionAbsolute)) {
+    if (workspaceFinalLine === null && snapshotFinalLine === null) {
       continue
     }
 
-    const expectedFinalLine = lastEvidenceLine(readText(instructionAbsolute))
+    const matchesWorkspace =
+      workspaceFinalLine !== null &&
+      evidenceLineMatches(declaredFinalLine, workspaceFinalLine)
+    const matchesSnapshot =
+      snapshotFinalLine !== null &&
+      evidenceLineMatches(declaredFinalLine, snapshotFinalLine)
 
-    if (declaredFinalLine.trim() !== expectedFinalLine.trim()) {
+    if (!matchesWorkspace && !matchesSnapshot) {
       issues.push(
         issue(
           'TARGET_INSTRUCTION_READ_EVIDENCE_MISMATCH',

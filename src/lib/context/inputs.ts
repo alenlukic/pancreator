@@ -113,10 +113,14 @@ export function buildInvocationInputs(
   const targetInstructions = targetInstructionInput(options)
 
   for (const instructionPath of targetInstructions?.read_paths ?? []) {
+    const snapshot = targetInstructions?.snapshots?.find(
+      (entry) => entry.path === instructionPath,
+    )
     addReference(references, {
       path: instructionPath,
-      description:
-        'Target instruction file resolved from declared changed paths',
+      description: snapshot
+        ? `Target instruction file resolved from declared changed paths (readable run-local snapshot: ${snapshot.snapshot_path})`
+        : 'Target instruction file resolved from declared changed paths',
       retrieval: 'required',
     })
   }

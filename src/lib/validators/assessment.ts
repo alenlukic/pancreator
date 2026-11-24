@@ -3,7 +3,7 @@ import type { HandlerInput, HandlerResult } from '../requirements/types.js'
 import type { CriterionEvaluation, SupervisorAssessment } from '../types.js'
 
 function expectedJudgmentCriterionIds(
-  invocation: Record<string, unknown> | undefined,
+  invocation: HandlerInput['invocation'],
 ): Set<string> {
   const rubric = Array.isArray(invocation?.rubric) ? invocation.rubric : []
 

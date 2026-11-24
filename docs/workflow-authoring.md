@@ -559,6 +559,18 @@ selects bounded output. Read-only Git calls may use `--no-pager` and `-C`;
 configuration overrides, executable helpers, and output redirection still
 require the wrapper. Long or multiline shell commands use prepared requests.
 
+Outer Cursor IDE hook executions load compiled `dist/` artifacts from the
+outer checkout. A worktree or branch edit to hook sources takes effect in that
+outer IDE only after that checkout rebuilds `dist/` (for example `./bin/build`).
+
+`pan prepare` snapshots existing declared target instruction files such as
+`AGENTS.md` into
+`runtime/logs/workflows/<run-id>/agent/target-instructions/<index>-<hash>.snapshot.txt`
+(never named `AGENTS.md`). Shell-free workers should read that snapshot when
+the live target file sits under a parent `.gitignore` or `.cursorignore` tree.
+Disposable acceptance clones that Cursor `Read` tools must open live should
+not sit under a parent ignore tree unless explicitly negated.
+
 Governance reminders cite the common operating card. They do not select a
 worktree or choose a run or session card from global runtime state. The
 operator's command and its resolved card own workspace selection.

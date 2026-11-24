@@ -34,7 +34,7 @@ import {
   type DeferredClauseGroup,
 } from '../../policy-deferred.js'
 import { loadPolicyCatalog } from '../../policies.js'
-import { isInvocationContext } from '../../policy-delivery.js'
+import { asInvocationContext } from '../../policy-delivery.js'
 import { readInstallationIdentity } from '../../project-config.js'
 import { listRunStatesWhere, runIsLive } from '../../state.js'
 import type {
@@ -178,9 +178,10 @@ export function deliveryScope(
       (run) => run.run_id === worker.run_id,
     )?.current_invocation
     if (active && active.id === worker.invocation_id) {
-      const snapshot: unknown = readJson(path.resolve(root, active.json_path))
-      if (isInvocationContext(snapshot))
-        return workerDelivery(root, snapshot, worker)
+      const snapshot = asInvocationContext(
+        readJson(path.resolve(root, active.json_path)),
+      )
+      if (snapshot) return workerDelivery(root, snapshot, worker)
     }
   }
 

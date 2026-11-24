@@ -14,10 +14,10 @@ import {
   deferredClauseGroups,
   type DeferredClauseGroup,
 } from './policy-deferred.js'
-import { isInvocationContext } from './policy-delivery.js'
+import { asInvocationContext } from './policy-delivery.js'
 import {
-  findInvocationWorker,
   invocationWorkers,
+  resolveInvocationWorker,
   workerDelivery,
 } from './policy-worker-scope.js'
 import { isPolicyLoad } from './policy-instructions.js'
@@ -45,6 +45,8 @@ export interface ResolvedClause {
   /** The text a card would render for these clauses. */
   text: string
   scope?: string
+  /** Pull receipt for this clause. Worker-scoped pulls persist it. */
+  receipt: ClauseReceipt
 }
 
 const ALL_CAPABILITIES: PolicyCapabilities = { shell: true, delegation: true }
@@ -122,12 +124,10 @@ export function resolveDeferredClause(
   // A worker's hook and card use its prepared snapshot, not a policy edited
   // after launch. Resolve a scoped pull from the same bytes.
   const worker = request.workerId
-    ? findInvocationWorker(root, request.workerId)
+    ? resolveInvocationWorker(root, request.workerId, {
+        invocationId: request.invocationId,
+      })
     : undefined
-  if (request.workerId && !worker)
-    throw new PanError(`Unknown invocation worker: ${request.workerId}`, {
-      code: 'INVALID_ARGUMENT',
-    })
   const invocationId =
     request.invocationId ?? worker?.invocation_id ?? undefined
   if (worker && worker.invocation_id !== invocationId)
@@ -145,16 +145,12 @@ export function resolveDeferredClause(
     ? readJson(resolveInside(root, active.json_path))
     : undefined
 
-  if (
-    active &&
-    (!isInvocationContext(snapshot) || snapshot.invocation_id !== active.id)
-  ) {
+  const invocation = asInvocationContext(snapshot)
+  if (active && (!invocation || invocation.invocation_id !== active.id)) {
     throw new PanError(`Invalid invocation snapshot: ${active.id}`, {
       code: 'INVALID_ARGUMENT',
     })
   }
-
-  const invocation = isInvocationContext(snapshot) ? snapshot : undefined
   if (worker && (!invocation || invocation.run_id !== worker.run_id))
     throw new PanError('Worker has no matching active invocation.', {
       code: 'INVALID_ARGUMENT',
@@ -211,9 +207,22 @@ export function resolveDeferredClause(
     )
   }
 
+  const scope = delivery?.scope ?? invocationId
+  const receipt = delivery
+    ? recordClauseReceipt(root, delivery.scope, group, 'pull')
+    : {
+        scope: receiptScope(scope),
+        policy_id: group.policy_id,
+        trigger: group.trigger,
+        sha256: group.sha256,
+        route: 'pull' as const,
+        delivered_at: new Date().toISOString(),
+      }
+
   return {
     group,
-    scope: delivery?.scope ?? invocationId,
+    scope,
+    receipt,
     text: [
       `**${policy.id} · ${policy.title}** · \`${group.trigger}\``,
       '',

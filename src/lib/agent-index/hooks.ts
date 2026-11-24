@@ -14,12 +14,14 @@ import {
   collectSecrets,
   ensureAgentsDir,
   findAgent,
+  findAgentHarnessRoot,
   heartbeatDue,
   isRecord,
   linkAlias,
   lockPath,
   newAgentEntry,
   nonEmptyString,
+  parseHarnessRoot,
   parseRunInvocation,
   parseToolInput,
   promptDigest,
@@ -427,6 +429,17 @@ export function handleSubagentStart(
       else delete child.worker_role
     }
 
+    const externalHarnessRoot = parseHarnessRoot(taskText)
+
+    if (
+      externalHarnessRoot &&
+      path.resolve(externalHarnessRoot) !== path.resolve(root)
+    ) {
+      child.harness_root = externalHarnessRoot
+    } else if (parsed && !externalHarnessRoot) {
+      delete child.harness_root
+    }
+
     if (parentTranscriptPath !== null) {
       child.parent_transcript_path = parentTranscriptPath
     }
@@ -535,6 +548,27 @@ function resolveStoppedChild(
   }
 
   return { canonical: null, rawKeys }
+}
+
+/**
+ * Resolve the stopped child's external harness root for parallel subagentStop
+ * mirroring, using stopped-child identity rather than the parent conversation.
+ */
+export function resolveStoppedChildHarnessRoot(
+  root: string,
+  payload: SubagentStopPayload,
+): string | null {
+  const rawTranscriptPath = nonEmptyString(payload.agent_transcript_path)
+  const transcriptPath =
+    rawTranscriptPath !== null
+      ? redact(rawTranscriptPath, collectSecrets(root))
+      : null
+  const { canonical } = resolveStoppedChild(
+    readIndex(root),
+    payload,
+    transcriptPath,
+  )
+  return canonical ? findAgentHarnessRoot(root, canonical) : null
 }
 
 /**

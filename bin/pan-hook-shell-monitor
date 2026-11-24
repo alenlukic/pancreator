@@ -175,7 +175,13 @@ def is_assignment(token):
 
 
 def is_pan_run(word):
-    return word in PAN_RUN_WORDS or (word.startswith("/") and word.endswith("/bin/pan-run"))
+    if ".." in word.split("/"):
+        return False
+    if word in PAN_RUN_WORDS or word == "./.pancreator/bin/pan-run":
+        return True
+    if word.endswith("/.pancreator/bin/pan-run"):
+        return True
+    return word.startswith("/") and word.endswith("/bin/pan-run")
 
 
 def is_wrapped(tokens):

@@ -445,7 +445,7 @@
       "load": "event:stall"
     },
     {
-      "text": "The `shell-monitor-validate` requirement MUST confirm that `library/cursor/hooks.json` declares a fail-closed `beforeShellExecution` entry whose command contains `pan-hook-shell-monitor`, that `bin/pan-hook-shell-monitor` and `bin/pan-run` exist and are executable, and that the hook's embedded allowlist equals the allowlist this policy states. Coverage: `tests/unit/shell-monitor-validator.test.ts`.",
+      "text": "The `shell-monitor-validate` requirement MUST confirm that `library/cursor/hooks.json` declares a fail-closed `beforeShellExecution` entry whose command contains `pan-hook-shell-monitor`, that `bin/pan-hook-shell-monitor` and `bin/pan-run` exist and are executable, that the hook's embedded allowlist equals the allowlist this policy states, and that the hook accepts `./.pancreator/bin/pan-run` and non-traversal `<path>/.pancreator/bin/pan-run` wrappers (`--summary --` and `--request`) while still denying chained, `..`-traversal, oversized, multiline, and unwrapped non-allowlisted commands. Coverage: `tests/unit/shell-monitor-validator.test.ts`.",
       "audience": ["harness"]
     },
     {

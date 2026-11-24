@@ -205,7 +205,10 @@ export function validateRepository(root: string): RepositoryValidationResult {
   errors.push(...validateShellMonitor(root))
   errors.push(...validateEvalScenarios(root))
   errors.push(...harnessRepairCategoryErrors(root))
-  errors.push(...validateReleaseMetadata(root).errors)
+
+  if (selfDevelopment) {
+    errors.push(...validateReleaseMetadata(root).errors)
+  }
 
   try {
     assertRepositoryChecksValid(root)

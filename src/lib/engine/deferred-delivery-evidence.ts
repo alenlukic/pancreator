@@ -19,6 +19,7 @@ import {
   normalizeToolPaths,
   policyToolEvidence,
 } from '../policy-tool-evidence.js'
+import { asInvocationContext } from '../policy-delivery.js'
 import {
   invocationWorkers,
   workerDelivery,
@@ -114,16 +115,17 @@ export function missingDeferredDelivery(
   root: string,
   invocation: Invocation,
 ): MissingWorkerClause[] {
-  const workers = invocationWorkers(root, invocation)
+  const context = asInvocationContext(invocation) ?? invocation
+  const workers = invocationWorkers(root, context)
   const legacy = readClauseFired(root, invocation.invocation_id)
   const mapped = new Set<ClauseFired>()
   const missing: MissingWorkerClause[] = []
   for (const worker of workers) {
-    const delivery = workerDelivery(root, invocation, worker)
+    const delivery = workerDelivery(root, context, worker)
     const receipts = readClauseReceipts(root, delivery.scope)
-    if (workerHasInlineDelivery(root, invocation, worker)) {
+    if (workerHasInlineDelivery(root, context, worker)) {
       receipts.push(
-        ...readClauseReceipts(root, invocation.invocation_id).filter(
+        ...readClauseReceipts(root, context.invocation_id).filter(
           (receipt) => receipt.route === 'inline',
         ),
       )
@@ -131,7 +133,7 @@ export function missingDeferredDelivery(
     // Match exact bytes from the pinned worker policy set, not a live catalog.
     const pending = pendingDeferredGroups(
       delivery,
-      workerEvidence(root, invocation, worker),
+      workerEvidence(root, context, worker),
       receipts,
     )
     const byClause = new Map<string, MissingWorkerClause>()

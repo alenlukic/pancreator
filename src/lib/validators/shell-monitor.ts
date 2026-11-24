@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { accessSync, constants, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -123,6 +124,9 @@ function sameEntries(
  *  - `bin/pan-hook-shell-monitor` exists and is executable.
  *  - `bin/pan-run` exists and is executable.
  *  - The hook's embedded allowlist equals the DELEGATE-001 allowlist.
+ *  - The hook accepts embedded `.pancreator/bin/pan-run` wrappers and still
+ *    denies chained, traversal, oversized, and unwrapped non-allowlisted
+ *    commands.
  */
 export function collectShellMonitorIssues(
   root: string,
@@ -315,6 +319,100 @@ export function collectShellMonitorIssues(
         `Policy states: [${[...policyAllowlist].sort().join(', ')}].`,
       pointer: HOOK_COMMAND_SUFFIX,
     })
+  }
+
+  issues.push(...collectEmbeddedWrapperIssues(hookScriptAbsolute))
+
+  return issues
+}
+
+function probeShellMonitorPermission(
+  hookPath: string,
+  command: string,
+): string | null {
+  const probeEnv = { ...process.env }
+  delete probeEnv.PANCREATOR_CURSOR_SHELL_POLICY
+
+  const result = spawnSync(hookPath, [], {
+    input: JSON.stringify({ command }),
+    env: probeEnv,
+    encoding: 'utf8',
+    timeout: 8000,
+    maxBuffer: 1024 * 1024,
+  })
+  const line = (result.stdout ?? '').trim().split('\n')[0] ?? ''
+
+  try {
+    const parsed: unknown = JSON.parse(line)
+    return isRecord(parsed) && typeof parsed.permission === 'string'
+      ? parsed.permission
+      : null
+  } catch {
+    return null
+  }
+}
+
+function collectEmbeddedWrapperIssues(hookPath: string): Issue[] {
+  const oversized = `./.pancreator/bin/pan-run --summary -- ${'x'.repeat(380)}`
+  const cases: Array<{
+    command: string
+    expect: 'allow' | 'deny'
+    code: string
+  }> = [
+    {
+      command: './.pancreator/bin/pan-run --summary -- true',
+      expect: 'allow',
+      code: 'shell_monitor.embedded_wrapper_summary',
+    },
+    {
+      command: 'rel/.pancreator/bin/pan-run --request runtime/commands/x.json',
+      expect: 'allow',
+      code: 'shell_monitor.embedded_wrapper_request',
+    },
+    {
+      command: 'cd /tmp && ./.pancreator/bin/pan-run --summary -- true',
+      expect: 'allow',
+      code: 'shell_monitor.embedded_wrapper_host_cd',
+    },
+    {
+      command: 'RTK_DISABLED=1 ./.pancreator/bin/pan-run --summary -- true',
+      expect: 'allow',
+      code: 'shell_monitor.embedded_wrapper_env',
+    },
+    {
+      command: './.pancreator/bin/pan-run --summary -- true && echo x',
+      expect: 'deny',
+      code: 'shell_monitor.embedded_wrapper_chain',
+    },
+    {
+      command: 'foo/../.pancreator/bin/pan-run --summary -- true',
+      expect: 'deny',
+      code: 'shell_monitor.embedded_wrapper_traversal',
+    },
+    {
+      command: oversized,
+      expect: 'deny',
+      code: 'shell_monitor.embedded_wrapper_oversized',
+    },
+    {
+      command: 'npm test',
+      expect: 'deny',
+      code: 'shell_monitor.unwrapped_non_allowlisted',
+    },
+  ]
+  const issues: Issue[] = []
+
+  for (const probe of cases) {
+    const permission = probeShellMonitorPermission(hookPath, probe.command)
+    if (permission !== probe.expect) {
+      issues.push({
+        code: probe.code,
+        message:
+          `${HOOK_COMMAND_SUFFIX}: expected permission '${probe.expect}' for ` +
+          `\`${probe.command.slice(0, 80)}\`, received '${permission ?? 'invalid'}'.`,
+        pointer: HOOK_COMMAND_SUFFIX,
+      })
+    }
   }
 
   return issues

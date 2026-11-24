@@ -5,6 +5,7 @@ import type {
   RunContract,
   WorkspacePolicy,
 } from '../types.js'
+import type { Invocation } from '../types/invocation.js'
 
 export interface RegistryEntry {
   id: string
@@ -65,7 +66,7 @@ export interface HandlerInput {
   }
   catalog?: import('./registry.js').RegistryCatalog
   context?: RequirementContext
-  invocation?: Record<string, unknown>
+  invocation?: Record<string, unknown> | Invocation
   stage?: Record<string, unknown>
   runState?: Record<string, unknown>
 }

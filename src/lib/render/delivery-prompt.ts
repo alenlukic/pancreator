@@ -3,6 +3,8 @@
  * prompt.
  */
 
+import path from 'node:path'
+
 import { cursorAgentName } from '../projection.js'
 import { withInitialPolicyReminder } from '../policy-delivery.js'
 import type {
@@ -223,8 +225,22 @@ export function renderInvocationDeliveryPrompt(
   const workerSections = manifest.sections.filter(
     (section) => section.owner === 'worker',
   )
+  const resolvedWorkspace = invocation.harness_root
+    ? path.resolve(invocation.harness_root, invocation.workspace_root)
+    : null
+  const contractReadPath = invocation.harness_root
+    ? path.join(invocation.harness_root, manifest.contract_path)
+    : manifest.contract_path
+
   const lines = [
     `Persona: \`${delegation?.persona ?? invocation.stage.persona}\`.`,
+    ...(invocation.harness_root
+      ? [
+          '',
+          `**Workspace** \`${resolvedWorkspace}\` — target source, test, and Git paths resolve against this directory.`,
+          `**Harness root** \`${invocation.harness_root}\` — every harness-relative path below (\`runtime/…\`, \`library/…\`, \`governance/…\`, \`docs/…\`) and every \`./bin/pan\` command resolve against this directory, not the workspace.`,
+        ]
+      : []),
     '',
     `Your complete contract for stage \`${invocation.stage.slug}\` is one file. ` +
       'Read that file before any other work.',
@@ -236,7 +252,7 @@ export function renderInvocationDeliveryPrompt(
     '',
     '## How to read the contract',
     '',
-    `1. Read \`${manifest.contract_path}\` in full, from line 1 to line ${manifest.line_count}.`,
+    `1. Read \`${contractReadPath}\` in full, from line 1 to line ${manifest.line_count}.`,
     '2. Read no other repository context before the contract.',
     '3. When the file is unreadable, stop and report a reference failure.',
     '',

@@ -417,3 +417,71 @@ test('AC-18: shell-monitor hook allow and deny cases', async (t) => {
     assert.equal(deny.status, 0, 'deny exits 0')
   })
 })
+
+test('TS-01: hook allows embedded .pancreator/bin/pan-run wrappers', () => {
+  const allowedCommands = [
+    './.pancreator/bin/pan-run --summary -- node --version',
+    './.pancreator/bin/pan-run --request runtime/commands/check.json',
+    '.pancreator/bin/pan-run --summary -- npm test',
+    'targets/app/.pancreator/bin/pan-run --summary -- npm run lint',
+    'targets/app/.pancreator/bin/pan-run --request .pancreator/runtime/commands/req.json',
+    '/workspace/app/.pancreator/bin/pan-run --summary -- git status',
+    '/workspace/app/.pancreator/bin/pan-run --request /workspace/app/.pancreator/runtime/commands/req.json',
+  ]
+
+  for (const command of allowedCommands) {
+    assert.equal(
+      permission(command),
+      'allow',
+      `expected allow for wrapped command: ${command}`,
+    )
+  }
+})
+
+test('TS-02: hook denies chained, traversal, and oversized commands', () => {
+  const deniedCommands = [
+    './.pancreator/bin/pan-run --summary -- npm test && echo extra',
+    './.pancreator/bin/pan-run --summary -- npm test; whoami',
+    './.pancreator/bin/pan-run --summary -- npm test | cat',
+    './.pancreator/bin/pan-run --request req.json > out.log',
+    './.pancreator/bin/pan-run --summary -- echo $(whoami)',
+    '../.pancreator/bin/pan-run --summary -- node --version',
+    'targets/../.pancreator/bin/pan-run --request runtime/commands/req.json',
+    '/workspace/../.pancreator/bin/pan-run --summary -- node --version',
+    './.pancreator/bin/pan-run --summary -- echo first\necho second',
+    'npm test',
+    './.pancreator/bin/pan status',
+  ]
+
+  for (const command of deniedCommands) {
+    assert.equal(
+      permission(command),
+      'deny',
+      `expected deny for command: ${command}`,
+    )
+  }
+
+  const padding = 'x'.repeat(400)
+  const oversized = `./.pancreator/bin/pan-run --summary -- echo ${padding}`
+  const oversizedDecision = runHook(oversized)
+
+  assert.equal(permission(oversized), 'deny')
+  assert.match(oversizedDecision.raw, /COMMAND_DISPLAY_TOO_LARGE|400/u)
+})
+
+test('TS-03: hook allows cd and env prefixes before embedded pan-run', () => {
+  const prefixedCommands = [
+    'cd /workspace/target-app && ./.pancreator/bin/pan-run --summary -- npm test',
+    'cd "/workspace/target app" && ./.pancreator/bin/pan-run --request .pancreator/runtime/commands/req.json',
+    'RTK_DISABLED=1 ./.pancreator/bin/pan-run --summary -- node --version',
+    'cd /workspace/target-app && RTK_DISABLED=1 ./.pancreator/bin/pan-run --request runtime/commands/req.json',
+  ]
+
+  for (const command of prefixedCommands) {
+    assert.equal(
+      permission(command),
+      'allow',
+      `expected allow for prefixed command: ${command}`,
+    )
+  }
+})

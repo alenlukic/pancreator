@@ -1147,13 +1147,18 @@ prepare_staging_payload() {
     # A built payload compiles no test sources. Copying the self-development
     # dist would otherwise reintroduce the compiled harness suite.
     rm -rf "$staging/dist/tests"
+    "$staging/bin/build" --write-stamp
   fi
 }
 
 remove_previous_payload() {
+  local staging="${1:-}"
   local entry
 
   for entry in "${SOURCE_PAYLOAD_ENTRIES[@]}" "${GENERATED_PAYLOAD_ENTRIES[@]}"; do
+    if [[ "$entry" == "node_modules" && "$SKIP_DEPENDENCIES" -eq 1 && ( -z "$staging" || ! -e "$staging/node_modules" ) ]]; then
+      continue
+    fi
     rm -rf "$PANCREATOR_DIR/$entry"
   done
 }
@@ -1270,13 +1275,17 @@ install_payload() {
 
   node "$PANCREATOR_ROOT/bin/install-support" "${cursor_args[@]}"
 
-  remove_previous_payload
+  remove_previous_payload "$staging"
 
   for entry in "${SOURCE_PAYLOAD_ENTRIES[@]}" "${GENERATED_PAYLOAD_ENTRIES[@]}"; do
     if [[ -e "$staging/$entry" ]]; then
       cp -Rp "$staging/$entry" "$PANCREATOR_DIR/$entry"
     fi
   done
+
+  if [[ "$SKIP_DEPENDENCIES" -eq 1 && -d "$PANCREATOR_DIR/dist" ]]; then
+    "$PANCREATOR_DIR/bin/build" --write-stamp
+  fi
 
   # The runtime reaches the Cursor surface as `<installation>/.cursor`. An
   # embedded harness links to its parent; a detached one MUST link absolutely.

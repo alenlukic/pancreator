@@ -136,6 +136,10 @@ export function probeCursorModelSpecAsync(
       }),
     )
     // cursor-agent consumes stdin; an open stream hangs the probe.
+    // Immediate ENOENT can still emit on stdin before the child error handler.
+    child.stdin.on('error', () => {
+      /* handled by the child 'error' listener */
+    })
     child.stdin.end()
     child.on('close', (code) => finish(readProbeStreams(stdout, stderr, code)))
   })

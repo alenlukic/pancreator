@@ -144,6 +144,7 @@ export type {
   TargetInstructionEvidence,
   TargetInstructionInput,
   TargetInstructionRead,
+  TargetInstructionSnapshot,
   WorkspaceChangeAttribution,
   WorkspaceDelta,
 } from './types/invocation.js'
