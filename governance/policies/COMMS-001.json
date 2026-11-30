@@ -42,7 +42,7 @@
     "An agent MUST report a failure with its cause and one named next action.",
     "An operator-facing agent MUST rewrite the summary of a subagent that COMMS-001 does not bind. The rewrite MUST happen before that summary reaches the operator.",
     "The operator-facing agent owns the shape of the rewritten summary. That agent MUST NOT pass raw subagent prose through to the operator.",
-    "Agents MUST NOT reproduce their own or a subagent\u0027s complete card in operator-facing chat unless the operator explicitly requests it. Agents MAY link to the card instead.",
+    "Agents MUST NOT reproduce their own or a subagent's complete card in operator-facing chat unless the operator explicitly requests it. Agents MAY link to the card instead.",
     "Chat-report issue and outcome shapes MUST remain judgment-only. The deterministic check does not test these shapes.",
     "Agents MAY use RFC 2119 requirement keywords in governance-bearing prose, because those keywords are terms of art in this repository rather than ordinary wording.",
     {
