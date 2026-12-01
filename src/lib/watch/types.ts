@@ -172,11 +172,12 @@ export interface WatchObservation {
   fingerprint: string
 }
 
-/** Why an agent stop ended a run-scoped watch without a completion. */
+/** Why a run-scoped watch ended without verified completion. */
 export type AgentStopReason =
   | 'agent_stopped_error'
   | 'agent_stopped_aborted'
   | 'agent_stopped_without_output'
+  | 'agent_index_missing'
 
 /**
  * An observation gap between two watch sessions of one invocation.

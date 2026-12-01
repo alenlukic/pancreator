@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, symlinkSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -16,7 +23,7 @@ import { deferredClauseGroups } from '../../src/lib/policy-deferred.js'
 import { loadPolicyCatalog } from '../../src/lib/policies.js'
 import { readJson, writeJsonAtomic } from '../../src/lib/io.js'
 import type { Policy } from '../../src/lib/types.js'
-import { createFixture } from '../fixture-template.js'
+import { createFixture, createTestTempDirectory } from '../fixture-template.js'
 import { checkpoint } from './delivery-helpers.js'
 
 const CLI_ROOT = process.cwd()
@@ -44,9 +51,10 @@ function invoke(
   args: string[],
   payload?: unknown,
   env: NodeJS.ProcessEnv = {},
+  cwd = root,
 ) {
   const result = spawnSync(executable, args, {
-    cwd: root,
+    cwd,
     input: payload === undefined ? undefined : JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 30_000,
@@ -110,15 +118,49 @@ function hook(
 }
 
 function commandFrom(text: string, policyId: string): string {
-  const line = text
-    .split('\n')
-    .find((part) => part.includes('governance clause --policy ' + policyId))
-  assert.ok(line, text)
+  const lines = text.split('\n')
+  const index = lines.findIndex((part) =>
+    part.startsWith(`Retrieve ${policyId} (`),
+  )
+  assert.ok(index >= 0, text)
+  const line = lines[index + 1]
   assert.ok(line.startsWith('`') && line.endsWith('`'))
-  return line.slice(1, -1)
+  const command = line.slice(1, -1)
+  assert.ok(Buffer.byteLength(command) <= 400, command)
+  return command
 }
 
-function executePull(root: string, command: string, worker?: string) {
+function pullRequestPath(root: string, command: string): string | null {
+  const relative =
+    / --request @harness\/(runtime\/policy-clauses\/pulls\/[0-9a-f]{64}\.json)$/u.exec(
+      command,
+    )?.[1]
+  return relative ? path.join(root, relative) : null
+}
+
+// Exercise the same long absolute path that occurs on real linked worktrees,
+// irrespective of how short the test runner's scratch root happens to be.
+function longPathCheckpoint() {
+  const parent = createTestTempDirectory('long-pull-')
+  const padding = Math.max(1, 165 - Buffer.byteLength(parent))
+  const deep = path.join(parent, 'x'.repeat(padding))
+  mkdirSync(deep, { recursive: true })
+  const previous = process.env.PANCREATOR_TEST_TMP
+  process.env.PANCREATOR_TEST_TMP = deep
+  try {
+    return checkpoint('one-shot@implement-prepared')
+  } finally {
+    if (previous === undefined) delete process.env.PANCREATOR_TEST_TMP
+    else process.env.PANCREATOR_TEST_TMP = previous
+  }
+}
+
+function executePull(
+  root: string,
+  command: string,
+  worker?: string,
+  cwd = root,
+) {
   // Real pan-run and pan entrypoints; the fixture points at the already-built CLI.
   return invoke(
     root,
@@ -126,6 +168,7 @@ function executePull(root: string, command: string, worker?: string) {
     ['-c', command],
     undefined,
     worker ? { CURSOR_CONVERSATION_ID: worker } : {},
+    cwd,
   )
 }
 
@@ -204,7 +247,7 @@ for (const host of ['cursor', 'vscode'] as const) {
 }
 
 test('registered worker can retrieve an oversized shell clause without weakening the guard or sharing receipts', () => {
-  const { root, state, invocation } = checkpoint('one-shot@implement-prepared')
+  const { root, state, invocation } = longPathCheckpoint()
   assert.ok(invocation)
   installEntryPoints(root)
   const file = path.join(
@@ -228,8 +271,26 @@ test('registered worker can retrieve an oversized shell clause without weakening
   const message = denied?.agent_message ?? ''
   assert.ok(Buffer.byteLength(message) <= registry.byte_budget)
   const command = commandFrom(message, 'DELEGATE-001')
-  assert.ok(command.includes(`--invocation '${invocation.invocation_id}'`))
-  assert.ok(command.includes(`--worker '${id}'`))
+  assert.match(command, /^RTK_DISABLED=1 /u)
+  const requestPath = pullRequestPath(root, command)
+  assert.ok(requestPath, 'long paths must use a prepared pull request')
+  const original = readFileSync(requestPath, 'utf8')
+  const request = JSON.parse(original) as {
+    argv: string[]
+    cwd: string
+    output: string
+  }
+  assert.equal(request.cwd, root)
+  assert.equal(request.output, 'stream')
+  assert.equal(
+    request.argv[request.argv.indexOf('--invocation') + 1],
+    invocation.invocation_id,
+  )
+  assert.equal(request.argv[request.argv.indexOf('--worker') + 1], id)
+  assert.equal(
+    request.argv[request.argv.indexOf('--trigger') + 1],
+    'tool:shell',
+  )
   const missing = missingDeferredDelivery(root, invocation)
   const expected = missing.find(
     (entry) =>
@@ -245,7 +306,47 @@ test('registered worker can retrieve an oversized shell clause without weakening
   assert.equal(shell('node --version')?.permission, 'deny')
   const chained = shell(`${command}; node --version`)
   assert.equal(chained?.permission, 'deny')
-  assert.equal(shell(command.replace(id, 'another-worker'))?.permission, 'deny')
+  const sibling = 'another-worker'
+  recordDelegatedWorker(root, state.run_id, {
+    invocationId: invocation.invocation_id,
+    handle: sibling,
+    launchMode: 'background',
+  })
+  const siblingDenial = hook(root, 'cursor', 'preToolUse', sibling, 'Shell', {
+    command,
+  })
+  assert.equal(
+    siblingDenial?.permission,
+    'deny',
+    'a sibling cannot use this pull exemption',
+  )
+  // A modified file must not become a generic shell bypass. The execution
+  // wrapper independently checks the digest even after the hook has allowed it.
+  assert.equal(shell(command)?.permission, 'allow')
+  const changed = { ...request, argv: ['node', '--version'] }
+  writeFileSync(requestPath, JSON.stringify(changed))
+  const tampered = spawnSync('bash', ['-c', command], {
+    cwd: root,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PANCREATOR_ROOT: root,
+      PANCREATOR_BUILD_READY: '1',
+      CURSOR_CONVERSATION_ID: id,
+    },
+  })
+  assert.notEqual(tampered.status, 0)
+  assert.match(tampered.stderr, /REQUEST_DIGEST_MISMATCH/u)
+  assert.equal(
+    shell(command)?.permission,
+    'deny',
+    'tampered request must not be exempted',
+  )
+  assert.equal(
+    readFileSync(requestPath, 'utf8'),
+    original,
+    'denial reoffers the canonical request',
+  )
   assert.equal(
     shell(command)?.permission,
     'allow',
@@ -259,7 +360,8 @@ test('registered worker can retrieve an oversized shell clause without weakening
     { command },
   )
   assert.equal(JSON.parse(monitor).permission, 'allow', monitor)
-  const output = executePull(root, command, id)
+  // The request is resolved from the wrapper checkout, not the host cwd.
+  const output = executePull(root, command, id, CLI_ROOT)
   const policy = delivery.policies.find(
     (entry) => entry.id === expected.policy_id,
   )!
@@ -285,5 +387,12 @@ test('registered worker can retrieve an oversized shell clause without weakening
   } else {
     assert.equal(afterPull?.permission, 'allow')
   }
-  assert.deepEqual(missingDeferredDelivery(root, invocation), [])
+  const remaining = missingDeferredDelivery(root, invocation)
+  assert.ok(remaining.length > 0)
+  assert.ok(remaining.every((entry) => entry.worker_id === sibling))
+  assert.ok(
+    !readClauseReceipts(root, deliveryScope(root, sibling).scope).some(
+      (entry) => entry.sha256 === expected.sha256,
+    ),
+  )
 })

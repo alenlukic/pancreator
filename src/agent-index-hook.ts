@@ -9,6 +9,8 @@
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { resolveLaunchHarnessRoot } from './lib/agent-index/launch-root.js'
+import { recordHookHealth } from './lib/agent-index/health.js'
 
 import {
   handlePostToolUse,
@@ -16,18 +18,22 @@ import {
   handleSubagentStart,
   handleSubagentStop,
   resolveStoppedChildHarnessRoot,
+  subagentLaunchTools,
 } from './lib/agent-index/hooks.js'
 import {
   AGENTS_DIR,
   findAgentHarnessRoot,
-  parseHarnessRoot,
+  parseToolInput,
+  readIndex,
+  resolveCanonicalId,
   type HookPayload,
   type PostToolUsePayload,
   type PreToolUsePayload,
   type SubagentStartPayload,
   type SubagentStopPayload,
 } from './lib/agent-index/store.js'
-import { findProjectRoot } from './lib/io.js'
+import { findProjectRoot, isPancreatorRoot } from './lib/io.js'
+import { fileURLToPath } from 'node:url'
 
 type EventName =
   | 'preToolUse'
@@ -92,16 +98,50 @@ function captureProbe(
 function run(event: EventName, payloadText: string): void {
   const defaultResponse = eventDefaultResponse(event)
 
+  let diagnosticRoot = fileURLToPath(new URL('../../', import.meta.url))
   try {
+    const root = findProjectRoot()
+    diagnosticRoot = root
+    recordHookHealth(root, event, 'arrived')
     const payload = JSON.parse(payloadText) as unknown
 
     if (!isRecord(payload)) {
+      recordHookHealth(root, event, 'invalid_payload')
       process.stdout.write(defaultResponse + '\n')
       return
     }
 
-    const root = findProjectRoot()
-
+    const identifiers = Object.fromEntries(
+      [
+        'conversation_id',
+        'subagent_id',
+        'tool_use_id',
+        'tool_call_id',
+        'parent_tool_call_id',
+        'tool_name',
+      ].flatMap((key) => {
+        const value = payload[key]
+        return typeof value === 'string' &&
+          /^[A-Za-z0-9._:-]{1,128}$/u.test(value)
+          ? [[key, value]]
+          : []
+      }),
+    )
+    const hasIdentity =
+      typeof payload.conversation_id === 'string' ||
+      typeof payload.subagent_id === 'string'
+    recordHookHealth(
+      root,
+      event,
+      hasIdentity ? 'recognized' : 'identity_missing',
+      {
+        ...identifiers,
+        fields: Object.keys(payload)
+          .filter((key) => /^[A-Za-z0-9_]{1,64}$/u.test(key))
+          .sort()
+          .slice(0, 40),
+      },
+    )
     try {
       captureProbe(root, event, payload)
     } catch {
@@ -128,6 +168,7 @@ function run(event: EventName, payloadText: string): void {
     }
 
     dispatchToRoot(root)
+    recordHookHealth(root, event, 'dispatched', identifiers)
 
     try {
       const startTask =
@@ -142,9 +183,53 @@ function run(event: EventName, payloadText: string): void {
           : typeof payload.conversation_id === 'string'
             ? payload.conversation_id
             : null
+      // The parent Task return carries the platform handle, not the child
+      // conversation id. Mirror both sides of the launch to the same index so
+      // the worktree can link the handle to the child it is actually watching.
+      const launchRoot = (() => {
+        if (
+          !['preToolUse', 'postToolUse', 'postToolUseFailure'].includes(
+            event,
+          ) ||
+          typeof payload.tool_name !== 'string' ||
+          !subagentLaunchTools(root).has(payload.tool_name)
+        )
+          return null
+
+        const input = parseToolInput(payload.tool_input)
+        const explicit =
+          typeof input?.prompt === 'string'
+            ? resolveLaunchHarnessRoot(root, input.prompt)
+            : null
+        if (explicit) return explicit
+
+        const index = readIndex(root)
+        const parent =
+          typeof payload.conversation_id === 'string'
+            ? (resolveCanonicalId(index, payload.conversation_id) ??
+              payload.conversation_id)
+            : null
+        return (
+          index.pending_launches.find(
+            (launch) =>
+              launch.parent_agent_id === parent &&
+              launch.tool_use_id === payload.tool_use_id,
+          )?.harness_root ?? null
+        )
+      })()
       const externalRoot =
-        event === 'subagentStart'
-          ? (parseHarnessRoot(startTask) ??
+        launchRoot ??
+        (event === 'subagentStart'
+          ? (resolveLaunchHarnessRoot(root, startTask) ??
+            (() => {
+              if (typeof payload.tool_call_id !== 'string') return null
+              const launches = readIndex(root).pending_launches.filter(
+                (item) =>
+                  item.tool_use_id === payload.tool_call_id &&
+                  item.harness_root,
+              )
+              return launches.length === 1 ? launches[0]!.harness_root : null
+            })() ??
             findAgentHarnessRoot(
               root,
               startChildId,
@@ -165,16 +250,22 @@ function run(event: EventName, payloadText: string): void {
                 typeof payload.parent_tool_call_id === 'string'
                   ? payload.parent_tool_call_id
                   : null,
-              )
+              ))
 
       if (externalRoot && path.resolve(externalRoot) !== path.resolve(root)) {
         dispatchToRoot(externalRoot)
+        recordHookHealth(externalRoot, event, 'mirrored', identifiers)
+        recordHookHealth(root, event, 'mirror_dispatched', {
+          ...identifiers,
+          target_root: externalRoot,
+        })
       }
     } catch {
-      // Mirroring to an external harness root is best-effort and never blocks.
+      recordHookHealth(root, event, 'mirror_failed')
     }
   } catch {
-    // Fail open: any error just produces the default response (C-002)
+    if (isPancreatorRoot(diagnosticRoot))
+      recordHookHealth(diagnosticRoot, event, 'dispatch_failed')
   }
 
   process.stdout.write(defaultResponse + '\n')

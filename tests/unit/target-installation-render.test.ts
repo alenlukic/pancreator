@@ -38,6 +38,10 @@ test('delivery prompt and evidence worker briefs emit resolved Workspace and Har
   const embeddedHarness = path.join(targetDir, '.pancreator')
   mkdirSync(embeddedHarness, { recursive: true })
   writeFileSync(path.join(embeddedHarness, 'config.json'), '{}\n')
+  writeFileSync(
+    path.join(embeddedHarness, 'package.json'),
+    JSON.stringify({ name: 'pancreator-v2-prototype' }),
+  )
 
   const targetInvocation = {
     ...invocation,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
@@ -363,17 +364,27 @@ test('a current-path harness-managed worktree resolves the owning installation r
     'wt',
   )
 
-  mkdirSync(worktree, { recursive: true })
-  mkdirSync(runtimeWorktree, { recursive: true })
-  // A linked worktree carries a `.git` file that names its gitdir.
-  writeFileSync(
-    path.join(worktree, '.git'),
-    'gitdir: ../../../.git/worktrees/wt\n',
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root })
+  execFileSync(
+    'git',
+    [
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      'commit',
+      '--allow-empty',
+      '-qm',
+      'base',
+    ],
+    { cwd: root },
   )
-  writeFileSync(
-    path.join(runtimeWorktree, '.git'),
-    'gitdir: ../../../../.git/worktrees/wt\n',
-  )
+  execFileSync('git', ['worktree', 'add', '-qb', 'first', worktree], {
+    cwd: root,
+  })
+  execFileSync('git', ['worktree', 'add', '-qb', 'second', runtimeWorktree], {
+    cwd: root,
+  })
 
   assert.equal(
     repositoryChecksSourcePath(worktree),

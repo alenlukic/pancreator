@@ -4,6 +4,8 @@
  */
 
 import path from 'node:path'
+import { recordHookHealth } from './health.js'
+import { resolveLaunchHarnessRoot } from './launch-root.js'
 import { policyToolEvidence } from '../policy-tool-evidence.js'
 
 import {
@@ -21,7 +23,6 @@ import {
   lockPath,
   newAgentEntry,
   nonEmptyString,
-  parseHarnessRoot,
   parseRunInvocation,
   parseToolInput,
   promptDigest,
@@ -34,6 +35,7 @@ import {
   touch,
   withLock,
   writeIndex,
+  type AgentEntry,
   type AgentIndex,
   type AgentStatus,
   type EventKind,
@@ -54,13 +56,25 @@ import { allHostToolNames, loadHostToolRegistry } from '../host-tools.js'
 // Public event handlers
 // ---------------------------------------------------------------------------
 
+function updateIndex(root: string, body: () => void): void {
+  if (!withLock(lockPath(root), body))
+    recordHookHealth(root, 'index_update', 'index_lock_unavailable')
+}
+
+function launchRole(text: string): string | undefined {
+  return (
+    /\*\*Worker role\*\* `([A-Za-z0-9_-]+)`/u.exec(text)?.[1] ??
+    /\.([A-Za-z0-9_-]+)-brief(?:\.attempt-\d+)?\.md\b/u.exec(text)?.[1]
+  )
+}
+
 const AGENT_HANDLE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u
 
 /**
  * Every host's subagent launch tool. A hook must still record a Cursor
  * launch when the registry is unreadable, so `Task` is the fallback.
  */
-function subagentLaunchTools(root: string): ReadonlySet<string> {
+export function subagentLaunchTools(root: string): ReadonlySet<string> {
   try {
     return new Set(
       allHostToolNames(loadHostToolRegistry(root), 'subagent_launch'),
@@ -95,11 +109,27 @@ function canonicalAgentId(
   )
 }
 
+function childTranscriptPath(
+  entry: AgentEntry,
+  rawId: string,
+  transcript: string | null,
+): string | null {
+  return transcript &&
+    entry.parent_agent_id &&
+    path.basename(path.dirname(transcript)) === 'subagents' &&
+    [entry.agent_id, ...entry.aliases, rawId].some(
+      (id) => path.basename(transcript) === `${id}.jsonl`,
+    )
+    ? transcript
+    : null
+}
+
 function appendToolEvent(
   root: string,
   rawId: string,
   parentToolCallId: string | null,
   event: AgentEvent,
+  transcriptPath: string | null = null,
 ): void {
   const index = readIndex(root)
   const fileId = resolveEventFileId(index, rawId, parentToolCallId)
@@ -108,8 +138,31 @@ function appendToolEvent(
     canonicalAgentId(index, rawId, parentToolCallId),
   )
 
+  // A fresh terminal record appended after this boundary is stronger evidence
+  // than comparing a filesystem mtime with a hook's wall-clock timestamp.
+  const transcript =
+    event.kind === 'call_started' && agent?.parent_agent_id
+      ? readTranscriptState(
+          {
+            ...agent,
+            transcript_path:
+              childTranscriptPath(agent, rawId, transcriptPath) ??
+              agent.transcript_path,
+          },
+          Date.now(),
+        )
+      : null
+
   appendEvent(root, fileId, {
     ...event,
+    ...(transcript
+      ? {
+          transcript_before_call: {
+            path: transcript.path,
+            size: transcript.size,
+          },
+        }
+      : {}),
     agent_id: canonicalAgentId(index, rawId, parentToolCallId),
     ...(agent?.run_id && agent.invocation_id
       ? { run_id: agent.run_id, invocation_id: agent.invocation_id }
@@ -149,18 +202,28 @@ export function handlePreToolUse(
   ensureAgentsDir(root)
   const parentToolCallId = nonEmptyString(payload.parent_tool_call_id)
 
-  appendToolEvent(root, rawId, parentToolCallId, {
-    schema_version: SCHEMA_VERSION,
-    kind: 'call_started',
-    agent_id: rawId,
-    timestamp: nowIso,
-    tool_name: toolName,
-    tool_use_id: toolUseId,
-    ...(summary !== undefined ? { summary } : {}),
-    policy_context: policyContext,
-  })
+  const rawTranscript = nonEmptyString(payload.transcript_path)
+  const transcript = validatedParentTranscriptPath(
+    rawTranscript ? redact(rawTranscript, secrets) : null,
+  )
+  appendToolEvent(
+    root,
+    rawId,
+    parentToolCallId,
+    {
+      schema_version: SCHEMA_VERSION,
+      kind: 'call_started',
+      agent_id: rawId,
+      timestamp: nowIso,
+      tool_name: toolName,
+      tool_use_id: toolUseId,
+      ...(summary !== undefined ? { summary } : {}),
+      policy_context: policyContext,
+    },
+    transcript,
+  )
 
-  withLock(lockPath(root), () => {
+  updateIndex(root, () => {
     const index = readIndex(root)
     const { entry, changed } = resolveActor(
       index,
@@ -169,8 +232,19 @@ export function handlePreToolUse(
       nowIso,
     )
 
+    // The child tool payload may be the only event with a transcript path.
+    // Do not accept an unrelated parent's transcript as a child stop receipt.
+    const childTranscript = childTranscriptPath(entry, rawId, transcript)
+    if (childTranscript) entry.transcript_path = childTranscript
+
     if (subagentLaunchTools(root).has(toolName)) {
       const input = parseToolInput(payload.tool_input)
+      const prompt = nonEmptyString(input?.prompt) ?? ''
+      const parsed = parseRunInvocation(prompt)
+      const role = launchRole(prompt)
+      const launchRoot =
+        resolveLaunchHarnessRoot(root, prompt) ??
+        findAgentHarnessRoot(root, resumeTarget(input?.resume))
       const launch: PendingLaunch = {
         parent_agent_id: entry.agent_id,
         tool_use_id: toolUseId,
@@ -184,7 +258,11 @@ export function handlePreToolUse(
             ? boundedSummary(input.description as string, secrets)
             : null,
         requested_at: nowIso,
+        ...(transcript ? { parent_transcript_path: transcript } : {}),
         resume_of: resumeTarget(input?.resume),
+        ...(launchRoot ? { harness_root: launchRoot } : {}),
+        ...(parsed ?? {}),
+        ...(role ? { worker_role: role } : {}),
         handle: null,
         resolved_agent_id: null,
       }
@@ -204,7 +282,7 @@ export function handlePreToolUse(
       return
     }
 
-    if (changed || heartbeatDue(entry, nowIso)) {
+    if (changed || childTranscript || heartbeatDue(entry, nowIso)) {
       touch(entry, nowIso, 'call_started')
       writeIndex(root, index, nowIso)
     }
@@ -272,7 +350,7 @@ export function handlePostToolUse(
     })
   }
 
-  withLock(lockPath(root), () => {
+  updateIndex(root, () => {
     const index = readIndex(root)
     const { entry, changed } = resolveActor(
       index,
@@ -347,7 +425,6 @@ export function handleSubagentStart(
   const secrets = collectSecrets(root)
   const taskText =
     nonEmptyString(payload.task) ?? nonEmptyString(payload.task_text) ?? ''
-  const parsed = parseRunInvocation(taskText)
   const digest = promptDigest(taskText)
   const rawParentTranscript = nonEmptyString(payload.transcript_path)
   const parentTranscriptPath = validatedParentTranscriptPath(
@@ -364,7 +441,7 @@ export function handleSubagentStart(
     ...(toolCallId ? { tool_use_id: toolCallId } : {}),
   })
 
-  withLock(lockPath(root), () => {
+  updateIndex(root, () => {
     const index = readIndex(root)
     const parentCanonical =
       parentId !== null
@@ -383,6 +460,11 @@ export function handleSubagentStart(
         ? open.find((pl) => pl.tool_use_id === toolCallId)
         : undefined) ??
       (digest ? open.find((pl) => pl.prompt_digest === digest) : undefined)
+    const parsed =
+      parseRunInvocation(taskText) ??
+      (launch?.run_id && launch.invocation_id
+        ? { run_id: launch.run_id, invocation_id: launch.invocation_id }
+        : null)
     const resumeOf = launch?.resume_of ?? null
     // A resumed child keeps its conversation and transcript, so the resume
     // launch joins the entry it resumes rather than starting an empty one.
@@ -420,28 +502,31 @@ export function handleSubagentStart(
     touch(child, nowIso, 'registered')
 
     if (parsed) {
+      const sameInvocation =
+        child.run_id === parsed.run_id &&
+        child.invocation_id === parsed.invocation_id
       child.run_id = parsed.run_id
       child.invocation_id = parsed.invocation_id
-      const role =
-        /\*\*Worker role\*\* `([A-Za-z0-9_-]+)`/u.exec(taskText)?.[1] ??
-        /\.([A-Za-z0-9_-]+)-brief(?:\.attempt-\d+)?\.md\b/u.exec(taskText)?.[1]
+      const role = launchRole(taskText) ?? launch?.worker_role
       if (role) child.worker_role = role
-      else delete child.worker_role
+      else if (!sameInvocation) delete child.worker_role
     }
 
-    const externalHarnessRoot = parseHarnessRoot(taskText)
+    const externalHarnessRoot =
+      resolveLaunchHarnessRoot(root, taskText) ?? launch?.harness_root ?? null
 
     if (
       externalHarnessRoot &&
       path.resolve(externalHarnessRoot) !== path.resolve(root)
     ) {
       child.harness_root = externalHarnessRoot
-    } else if (parsed && !externalHarnessRoot) {
+    } else if (externalHarnessRoot) {
       delete child.harness_root
     }
 
-    if (parentTranscriptPath !== null) {
-      child.parent_transcript_path = parentTranscriptPath
+    if (parentTranscriptPath !== null || launch?.parent_transcript_path) {
+      child.parent_transcript_path =
+        parentTranscriptPath ?? launch?.parent_transcript_path ?? null
     }
 
     for (const alias of [toolCallId, childConversationId]) {
@@ -620,7 +705,7 @@ export function handleSubagentStop(
       : {}),
   })
 
-  withLock(lockPath(root), () => {
+  updateIndex(root, () => {
     const index = readIndex(root)
     const resolved =
       resolveStoppedChild(index, payload, transcriptPath).canonical ?? target

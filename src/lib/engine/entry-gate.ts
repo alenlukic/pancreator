@@ -256,7 +256,7 @@ function entryGateLaneGap(
   let declared: Record<string, { commands: string[] }> = {}
 
   try {
-    declared = loadRepositoryChecks(root).profiles
+    declared = loadRepositoryChecks(root, state.workspace_root).profiles
   } catch {
     // An unreadable profile file leaves only the lane table to decide.
   }

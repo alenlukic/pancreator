@@ -158,7 +158,7 @@ test('every role resolves its declared canonical selectors within budget', () =>
     assert.match(rendered.content, new RegExp(`Role: ${role}`, 'u'))
     assert.match(
       rendered.content,
-      /Active card: AGENTS\.md \(sha256:[a-f0-9]{64}\)$/u,
+      /Operating reference: AGENTS\.md \(sha256:[a-f0-9]{64}\)$/u,
     )
 
     for (const line of rendered.lines) {
@@ -200,7 +200,7 @@ test('an installed harness cites the card by the path the target workspace opens
     assert.equal(rendered.card.path, expectedPath, mode)
     assert.ok(
       rendered.content.endsWith(
-        `Active card: ${expectedPath} (sha256:${digest})`,
+        `Operating reference: ${expectedPath} (sha256:${digest})`,
       ),
       `${mode}: ${rendered.content.split('\n').at(-1)}`,
     )

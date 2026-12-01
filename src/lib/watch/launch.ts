@@ -19,7 +19,7 @@ import {
 } from './types.js'
 import { backgroundMarkerPath, watchRecordPath } from './paths.js'
 import { PLATFORM_ACTION_CATEGORY } from './redline.js'
-import { recoverRecordedProcessRetry } from './retry.js'
+import { ensureCurrentWorkerEpoch } from './retry.js'
 
 /**
  * When the worker behind one invocation was launched, and how well the
@@ -182,7 +182,7 @@ export function resolveLaunchMs(
   ) {
     invariant(
       Date.parse(options.launchedAt) === Date.parse(existing.launched_at),
-      'An established supervisor launch clock cannot be changed.',
+      `An established supervisor launch clock cannot be changed. Omit --launched-at on rearm or reuse ${existing.launched_at}.`,
       { code: 'WATCH_LAUNCH_IDENTITY_MISMATCH' },
     )
   }
@@ -208,7 +208,13 @@ export function recordInvocationLaunch(
   invocationId: string,
   options: LaunchRecordOptions,
 ): LaunchRecord {
-  recoverRecordedProcessRetry(root, runId, invocationId, options.workerHandle)
+  const workerHandle = ensureCurrentWorkerEpoch(
+    root,
+    runId,
+    invocationId,
+    options.workerHandle,
+  )
+  options = { ...options, ...(workerHandle ? { workerHandle } : {}) }
   const existing = readLaunchRecord(root, runId, invocationId)
   invariant(
     !existing?.worker_handle ||

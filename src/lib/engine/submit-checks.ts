@@ -31,6 +31,8 @@ import {
   processBackedExecutor,
 } from '../watch/executor-process.js'
 import { workerActivityRefusal } from '../watch/liveness.js'
+import { currentWorkerCompletion } from '../watch/worker-completion.js'
+import { ensureCurrentWorkerEpoch } from '../watch/retry.js'
 import type {
   Invocation,
   PersonaExecutorKind,
@@ -338,13 +340,20 @@ export function assertWorkerNotStillActive(
     return
   }
 
+  ensureCurrentWorkerEpoch(root, invocation.run_id, invocation.invocation_id)
   const activity = watchedAgentActivity(
     root,
     invocation,
     Date.now(),
     DEFAULT_WATCH_CADENCE_SECONDS,
   )
-  const reason = workerActivityRefusal(activity)
+  const completion = currentWorkerCompletion(root, invocation, activity)
+  const reason =
+    workerActivityRefusal(
+      activity,
+      completion.confirmed,
+      completion.cadenceSeconds ?? DEFAULT_WATCH_CADENCE_SECONDS,
+    ) ?? completion.refusal
 
   invariant(reason === null, reason ?? 'Worker still active.', {
     code: WORKER_STILL_ACTIVE,

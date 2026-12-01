@@ -82,7 +82,7 @@ test('the CLI emits the declared reminder for every governed role', () => {
     assert.match(response.additional_context ?? '', /^\[COMMS-001\]$/mu)
     assert.match(
       response.additional_context ?? '',
-      /^Active card: .+ \(sha256:[a-f0-9]{64}\)$/mu,
+      /^Operating reference: .+ \(sha256:[a-f0-9]{64}\)$/mu,
     )
     assert.ok(response.additional_context?.endsWith(principlesReminder(root)))
     assert.equal(

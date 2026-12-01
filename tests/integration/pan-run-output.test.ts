@@ -173,3 +173,34 @@ if (process.argv[1]?.endsWith('/.pan-run.cjs') && process.argv[2] === 'filter') 
   assert.doesNotMatch(result.stdout, /\[truncated; original=/u)
   assert.ok(!result.stdout.includes(secret))
 })
+
+test('governance card path is not lost to the summary or line preview', () => {
+  const root = createTestTempDirectory('pan-run-card-path-')
+  const cli = path.join(root, 'cli.js')
+  const cardPath = '/harness/' + 'nested/'.repeat(50) + 'pair-card.md'
+  const expected = {
+    status: 'ready',
+    card_absolute_path: cardPath,
+    card_path: 'runtime/pair-card.md',
+  }
+
+  writeFileSync(cli, `console.log(JSON.stringify(${JSON.stringify(expected)}))`)
+  const result = runPanRun(
+    [
+      '--summary',
+      '--cwd',
+      root,
+      '--',
+      'node',
+      cli,
+      'governance',
+      'card',
+      '--mode',
+      'pair',
+    ],
+    { root, env: { PAN_RUN_LINE_WIDTH: '80' } },
+  )
+
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout), expected)
+})

@@ -16,6 +16,7 @@ import {
   type WatchStallCause,
 } from './types.js'
 import { processRunning, processStartIdentity } from './process-evidence.js'
+import { shellRecordRoots } from './process.js'
 import { defaultSleep } from './session.js'
 import type { AgentLiveness } from './liveness.js'
 import { agentLiveness } from './liveness.js'
@@ -213,6 +214,60 @@ function inspectLedger(
   }
 }
 
+function resolveAttachLedger(root: string, ledger: string): string {
+  const roots = shellRecordRoots(root)
+
+  if (path.isAbsolute(ledger)) {
+    for (const candidate of roots) {
+      try {
+        const logsRoot = resolveInside(candidate, 'runtime/logs')
+        const absolute = resolveInside(candidate, ledger)
+
+        if (
+          absolute === logsRoot ||
+          absolute.startsWith(`${logsRoot}${path.sep}`)
+        ) {
+          return absolute
+        }
+      } catch {
+        // An absolute path under a linked worktree's main checkout escapes the
+        // linked worktree root; check the remaining candidate roots first.
+      }
+    }
+
+    const fallbackLogs = resolveInside(root, 'runtime/logs')
+    const fallbackAbsolute = resolveInside(root, ledger)
+
+    invariant(
+      fallbackAbsolute === fallbackLogs ||
+        fallbackAbsolute.startsWith(`${fallbackLogs}${path.sep}`),
+      `--attach ledger must be within runtime/logs: ${ledger}`,
+      { code: 'PATH_ESCAPE' },
+    )
+    return fallbackAbsolute
+  }
+
+  const primaryLogs = resolveInside(root, 'runtime/logs')
+  const primaryAbsolute = resolveInside(root, ledger)
+
+  invariant(
+    primaryAbsolute === primaryLogs ||
+      primaryAbsolute.startsWith(`${primaryLogs}${path.sep}`),
+    `--attach ledger must be within runtime/logs: ${ledger}`,
+    { code: 'PATH_ESCAPE' },
+  )
+
+  for (const candidate of roots) {
+    const candidateAbsolute = resolveInside(candidate, ledger)
+
+    if (fileExists(candidateAbsolute)) {
+      return candidateAbsolute
+    }
+  }
+
+  return primaryAbsolute
+}
+
 export async function watchAttach(
   root: string,
   options: WatchAttachOptions,
@@ -223,22 +278,18 @@ export async function watchAttach(
     { code: 'INVALID_ARGUMENT' },
   )
 
-  const logsRoot = resolveInside(root, 'runtime/logs')
+  const resolvedLedgers = new Map<string, string>()
 
   for (const ledger of options.ledgers) {
-    const abs = resolveInside(root, ledger)
+    const abs = resolveAttachLedger(root, ledger)
 
-    invariant(
-      abs === logsRoot || abs.startsWith(`${logsRoot}${path.sep}`),
-      `--attach ledger must be within runtime/logs: ${ledger}`,
-      { code: 'PATH_ESCAPE' },
-    )
     invariant(
       readLedgerEntries(abs).some((entry) => entry.event === 'session_started'),
       `--attach ledger ${ledger} records no watch session to follow. Arm a ` +
         `watch with './bin/pan watch' instead.`,
       { code: WATCH_ATTACH_NO_SESSION },
     )
+    resolvedLedgers.set(ledger, abs)
   }
 
   const timeoutSeconds = options.timeoutSeconds ?? DEFAULT_WATCH_TIMEOUT_SECONDS
@@ -272,7 +323,9 @@ export async function watchAttach(
   const pinned = new Map(
     options.ledgers.map((ledger) => [
       ledger,
-      inspectLedger(resolveInside(root, ledger)),
+      inspectLedger(
+        resolvedLedgers.get(ledger) ?? resolveAttachLedger(root, ledger),
+      ),
     ]),
   )
 
@@ -284,7 +337,9 @@ export async function watchAttach(
         continue
       }
 
-      const abs = resolveInside(root, session.ledger)
+      const abs =
+        resolvedLedgers.get(session.ledger) ??
+        resolveAttachLedger(root, session.ledger)
 
       if (!fileExists(abs)) {
         session.state = 'orphaned'
@@ -409,7 +464,11 @@ export async function watchAttach(
       parentIdentity &&
       typeof target.sessionId === 'string'
     ) {
-      appendBlockingReceipt(resolveInside(root, session.ledger), {
+      const receiptLedger =
+        resolvedLedgers.get(session.ledger) ??
+        resolveAttachLedger(root, session.ledger)
+
+      appendBlockingReceipt(receiptLedger, {
         schema_version: 1,
         ledger: session.ledger,
         watch_session_id: target.sessionId,

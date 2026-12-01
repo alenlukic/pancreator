@@ -108,11 +108,13 @@ test('chat boundary: the submitted command contains only a request path and retu
   )
 })
 
-test('bootstrap lifecycle argv receives bounded output without explicit wrapper flags', () => {
+test('governance card bootstrap returns the complete card locator without explicit wrapper flags', () => {
   const root = createTestTempDirectory('pan-run-bootstrap-')
   const executable = path.join(root, 'pan')
   const payload = JSON.stringify({
     status: 'ready',
+    card_path: 'runtime/logs/sessions/card.md',
+    card_absolute_path: path.join(root, 'runtime/logs/sessions/card.md'),
     details: Array.from({ length: 120 }, (_, index) => ({ index })),
   })
 
@@ -130,10 +132,8 @@ test('bootstrap lifecycle argv receives bounded output without explicit wrapper 
   )
 
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /status: ready/u)
-  assert.doesNotMatch(result.stdout, /"details"|"index"/u)
-  assert.ok(result.stdout.trim().split('\n').length <= 10)
-  assert.equal(readRecord(root).summary, true)
+  assert.deepEqual(JSON.parse(result.stdout), JSON.parse(payload))
+  assert.equal(readRecord(root).summary, false)
 })
 
 test('chat boundary: long inline programs and multiline calls are refused before execution', () => {

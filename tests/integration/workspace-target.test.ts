@@ -52,6 +52,11 @@ test('repository checks run in an explicitly targeted workspace', () => {
   const workspace = path.join(root, 'nested-workspace')
 
   mkdirSync(workspace)
+  const configPath = path.join(root, 'config.json')
+  writeJson(configPath, {
+    ...JSON.parse(readFileSync(configPath, 'utf8')),
+    workspace_root: path.relative(root, workspace),
+  })
 
   writeJson(path.join(root, 'runtime/repository-checks.json'), {
     schema_version: 1,
@@ -76,6 +81,11 @@ test('a profile command resolves the targeted workspace as its own root', () => 
   const observed = path.join(root, 'observed-root')
 
   mkdirSync(workspace)
+  const configPath = path.join(root, 'config.json')
+  writeJson(configPath, {
+    ...JSON.parse(readFileSync(configPath, 'utf8')),
+    workspace_root: path.relative(root, workspace),
+  })
   writeFileSync(
     path.join(workspace, 'package.json'),
     `${JSON.stringify({ name: 'pancreator-v2-prototype' }, null, 2)}\n`,
@@ -114,6 +124,11 @@ test('a profile command in a target workspace keeps the installation root', () =
   const observed = path.join(root, 'observed-root')
 
   mkdirSync(workspace)
+  const configPath = path.join(root, 'config.json')
+  writeJson(configPath, {
+    ...JSON.parse(readFileSync(configPath, 'utf8')),
+    workspace_root: path.relative(root, workspace),
+  })
   writeJson(path.join(root, 'runtime/repository-checks.json'), {
     schema_version: 1,
     profiles: {
@@ -269,4 +284,22 @@ test('scope guard catches edits inside the targeted nested repo during a non-sou
   assert.ok(scope)
   assert.equal(scope.passed, false)
   assert.equal(submitted.record.outcome, 'failure')
+})
+
+test('foreign workspace is refused before a self-development check or workflow can execute', () => {
+  const root = createFixture()
+  const foreign = makeNestedRepo(root, 'foreign')
+  assert.throws(
+    () => runRepositoryCheck(root, 'fast', { workspace: foreign }),
+    /Repository-check configuration belongs/u,
+  )
+  assert.throws(
+    () =>
+      createRun(root, {
+        workflowSlug: 'standard',
+        requestPath: 'request.md',
+        workspace: 'foreign',
+      }),
+    /Repository-check configuration belongs/u,
+  )
 })

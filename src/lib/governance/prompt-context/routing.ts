@@ -426,7 +426,7 @@ function resolveRole(
     return { role: stored.role, mode: stored.mode }
   }
 
-  return inferred
+  return inferred && !payload.conversation_id
     ? { role: inferred, mode: 'supervisor' }
     : { role: 'unbound', mode: 'unbound' }
 }

@@ -550,6 +550,28 @@ test('all six migrated policies deliver for matching paths and stay quiet otherw
   })
 })
 
+function assertPullCommand(
+  text: string,
+  policy: string,
+  trigger: string,
+): void {
+  const lines = text.split('\n')
+  const index = lines.indexOf(`Retrieve ${policy} (\`${trigger}\`):`)
+  assert.ok(index >= 0, text)
+  const line = lines[index + 1]
+  assert.match(line, /^`RTK_DISABLED=1 .*bin\/pan-run'/u)
+  assert.ok(Buffer.byteLength(line.slice(1, -1)) <= 400)
+  assert.ok(
+    line.includes(
+      `governance clause --policy ${policy} --trigger ${trigger}`,
+    ) ||
+      / --request @harness\/runtime\/policy-clauses\/pulls\/[0-9a-f]{64}\.json`$/u.test(
+        line,
+      ),
+    line,
+  )
+}
+
 test('budget fitting delivers only whole groups, reserves the base and re-offers an unresolved one-off event', () => {
   withTempRoot((root) => {
     const huge = '界🙂'.repeat(2000)
@@ -566,8 +588,7 @@ test('budget fitting delivers only whole groups, reserves the base and re-offers
       ],
     }
     const base = 'Complete eager reminder.'
-    // Recovery commands embed quoted absolute pan and pan-run paths, so the
-    // budget must clear two of those plus the small inlined group.
+    // Leave room for a complete pull command plus the small inlined group.
     const budget = 2000
     const response = deliverDeferredClauses(
       root,
@@ -581,10 +602,7 @@ test('budget fitting delivers only whole groups, reserves the base and re-offers
     assert.ok(response.startsWith(base))
     assert.ok(Buffer.byteLength(response) <= budget)
     assert.ok(response.includes(BROWSER))
-    assert.match(
-      response,
-      /governance clause --policy RECOVER-001 --trigger event:tool_failure/u,
-    )
+    assertPullCommand(response, 'RECOVER-001', 'event:tool_failure')
     assert.ok(!response.includes(huge))
     assert.deepEqual(
       readClauseReceipts(root, delivery.scope).map((entry) => entry.policy_id),
@@ -600,7 +618,7 @@ test('budget fitting delivers only whole groups, reserves the base and re-offers
       { base, budget, includeOutstanding: true },
     )
     assert.ok(repeat)
-    assert.ok(repeat.includes('governance clause --policy RECOVER-001'))
+    assertPullCommand(repeat, 'RECOVER-001', 'event:tool_failure')
     assert.ok(!repeat.includes(BROWSER))
     assert.equal(readClauseReceipts(root, delivery.scope).length, 1)
   })
@@ -622,7 +640,7 @@ test('a full reminder that leaves no room for the pull is replaced by an explici
     assert.ok(response)
     assert.ok(Buffer.byteLength(response) <= budget)
     assert.match(response, /Read the complete active governance card/u)
-    assert.match(response, /governance clause --policy BROWSER-001/u)
+    assertPullCommand(response, 'BROWSER-001', 'tool:browser')
     assert.ok(!response.includes('界'))
     assert.deepEqual(readClauseReceipts(root, delivery.scope), [])
   })

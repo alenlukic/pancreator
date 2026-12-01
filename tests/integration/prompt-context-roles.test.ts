@@ -130,6 +130,22 @@ test('only /pan-horizon selects the long-horizon supervisor', () => {
     role(
       resolvePromptContext(horizonRoot, payload('bystander', 'ordinary reply')),
     ),
+    'unbound',
+    'an unstarted conversation must remain unbound alongside a live run',
+  )
+  assert.equal(
+    role(
+      resolvePromptContext(horizonRoot, payload('supervisor', '/pan-start')),
+    ),
+    'regular-supervisor',
+  )
+  assert.equal(
+    role(
+      resolvePromptContext(
+        horizonRoot,
+        payload('supervisor', 'ordinary reply'),
+      ),
+    ),
     'regular-supervisor',
     'a live long-horizon run alone must not select the long-horizon role',
   )
@@ -156,6 +172,16 @@ test('live run records distinguish cohort supervisors', () => {
   }
   persist(cohortRoot, cohortRun, 'prompt_context_fixture_cohort')
 
+  assert.equal(
+    role(
+      resolvePromptContext(cohortRoot, payload('bystander', 'ordinary reply')),
+    ),
+    'unbound',
+  )
+  assert.equal(
+    role(resolvePromptContext(cohortRoot, payload('cohort', '/pan-start'))),
+    'regular-supervisor',
+  )
   assert.equal(
     role(resolvePromptContext(cohortRoot, payload('cohort', 'ordinary reply'))),
     'cohort-supervisor',

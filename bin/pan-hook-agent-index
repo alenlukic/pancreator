@@ -13,31 +13,9 @@ EVENT="${1:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HARNESS_ROOT="$(dirname "$SCRIPT_DIR")"
 
-# A linked worktree resolves to the main checkout (same as bin/pan-run).
-resolve_root() {
-  if [[ -n "${PANCREATOR_ROOT:-}" ]]; then
-    printf '%s' "$PANCREATOR_ROOT"
-    return
-  fi
-  local candidate common main
-  candidate="$HARNESS_ROOT"
-  if [[ -f "$candidate/.git" ]]; then
-    common="$(git -C "$candidate" rev-parse --git-common-dir 2>/dev/null || true)"
-    if [[ -n "$common" ]]; then
-      [[ "$common" == /* ]] || common="$candidate/$common"
-      main="$(dirname "$common")"
-      if [[ -f "$main/bin/pan-run" && -f "$main/config.json" ]]; then
-        printf '%s' "$main"
-        return
-      fi
-    fi
-  fi
-  printf '%s' "$candidate"
-}
-
-# Code runs from the harness beside this wrapper; the index lives at the
-# resolved root.
-RESOLVED_ROOT="$(resolve_root)"
+# Keep the index local to the hook's installation/worktree. A launch that
+# names another harness is additionally mirrored by the TypeScript handler.
+RESOLVED_ROOT="${PANCREATOR_ROOT:-$HARNESS_ROOT}"
 DIST="$HARNESS_ROOT/dist/src/agent-index-hook.js"
 
 # Determine the event-appropriate fallback response (C-002).
@@ -52,6 +30,19 @@ fallback_response() {
   esac
 }
 
+# A missing/stale executable must not look like a healthy silent hook.
+launcher_failure() {
+  local diagnostic_root="$RESOLVED_ROOT"
+  [[ -f "$diagnostic_root/package.json" ]] || diagnostic_root="$HARNESS_ROOT"
+  local directory="$diagnostic_root/runtime/logs/agents"
+  mkdir -p "$directory" 2>/dev/null || return 0
+  local file="$directory/hook-launch-health.log"
+  if [[ -f "$file" ]] && [[ $(wc -c < "$file") -gt 65536 ]]; then
+    mv -f "$file" "$file.previous" 2>/dev/null || true
+  fi
+  printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" >> "$file" 2>/dev/null || true
+}
+
 # Read the full payload from stdin before attempting any dispatch.
 PAYLOAD="$(cat 2>/dev/null || true)"
 
@@ -61,6 +52,7 @@ if [[ -z "$EVENT" ]]; then
 fi
 
 if [[ ! -f "$DIST" ]] || ! command -v node >/dev/null 2>&1; then
+  launcher_failure executable_unavailable
   fallback_response
   exit 0
 fi
@@ -72,6 +64,7 @@ fi
 if response="$(printf '%s' "$PAYLOAD" | PANCREATOR_ROOT="$RESOLVED_ROOT" node "$DIST" "$EVENT" 2>/dev/null)" && [[ -n "$response" ]]; then
   printf '%s\n' "$response"
 else
+  launcher_failure dispatch_failed
   fallback_response
 fi
 

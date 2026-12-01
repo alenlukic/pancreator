@@ -3,10 +3,17 @@
  * review scope, and write the durable card.
  */
 
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { invariant } from '../errors.js'
-import { fileExists, resolveInside, ensureDir, writeTextAtomic } from '../io.js'
+import {
+  fileExists,
+  resolveInside,
+  ensureDir,
+  readText,
+  writeTextAtomic,
+} from '../io.js'
 import { keywordRunSuffix } from '../naming.js'
 import { makeUniqueRunId } from '../state.js'
 import { resolvePolicies } from '../policies.js'
@@ -206,12 +213,6 @@ export function buildGovernanceCard(
       ))
     : null
   const worktreeHost = releaseWorktree?.root ?? root
-  const relativePath =
-    options.outputPath ??
-    `runtime/logs/sessions/${makeUniqueRunId(
-      path.join(root, 'runtime', 'logs', 'sessions'),
-      keywordRunSuffix(options.mode),
-    )}/${options.mode}-card.md`
 
   const baseConduct = options.baseRef
     ? (() => {
@@ -249,10 +250,38 @@ export function buildGovernanceCard(
     worktree,
     panCommand: panCommand(root),
   })
+  const sessions = 'runtime/logs/sessions'
+  const sessionRoot = path.join(root, sessions)
+  let reusablePath: string | undefined
+
+  // Keep temporal session names so normal retention still archives these cards.
+  // Compare complete content, not the mode alone (which can bind another worktree).
+  if (!options.outputPath && ['unbound', 'pair'].includes(options.mode)) {
+    ensureDir(sessionRoot)
+    for (const entry of readdirSync(sessionRoot, { withFileTypes: true }).sort(
+      (left, right) => left.name.localeCompare(right.name),
+    )) {
+      if (!entry.isDirectory() || entry.name === 'archive') continue
+      const candidate = `${sessions}/${entry.name}/${options.mode}-card.md`
+      const absolute = resolveInside(root, candidate)
+      if (fileExists(absolute) && readText(absolute) === markdown) {
+        reusablePath = candidate
+        break
+      }
+    }
+  }
+
+  const relativePath =
+    options.outputPath ??
+    reusablePath ??
+    `${sessions}/${makeUniqueRunId(sessionRoot, keywordRunSuffix(options.mode))}/${options.mode}-card.md`
+
   const absolute = resolveInside(root, relativePath)
 
   ensureDir(path.dirname(absolute))
-  writeTextAtomic(absolute, markdown)
+  if (!fileExists(absolute) || readText(absolute) !== markdown) {
+    writeTextAtomic(absolute, markdown)
+  }
 
   return {
     mode: options.mode,

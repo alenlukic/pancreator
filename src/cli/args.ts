@@ -18,6 +18,7 @@ import {
 import { HELP_BODY, validatePanInvocation } from '../lib/pan-command-grammar.js'
 import {
   readWorktreeIndex,
+  worktreeIndexHost,
   resolveOrCreateWorktree,
   resolveWorktreeWorkspace,
   type WorktreeRecord,
@@ -331,9 +332,16 @@ export function assertRunWorktreeBinding(
     return
   }
 
-  const resolved = readWorktreeIndex(root).worktrees.find(
+  const owner = worktreeIndexHost(root, binding.name)
+  const record = readWorktreeIndex(owner).worktrees.find(
     (entry) => entry.name === binding.name,
   )
+  const resolved = record
+    ? {
+        ...record,
+        path: path.relative(root, path.resolve(owner, record.path)) || '.',
+      }
+    : undefined
 
   if (
     !resolved ||

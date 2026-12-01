@@ -604,6 +604,7 @@ export function workerCommand({ root, args, json }: CliContext): void {
     const model = option(args, '--model')
     const launch = recordDelegatedWorker(root, runId, {
       handle: requiredArgument(option(args, '--handle'), '--handle'),
+      requireRole: true,
       ...(invocationId ? { invocationId } : {}),
       ...(role ? { role } : {}),
       ...(agent ? { agent } : {}),

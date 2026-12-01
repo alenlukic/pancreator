@@ -6,7 +6,7 @@
  *    registrations, holds, and receipts to an external `harness_root`.
  */
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -64,7 +64,16 @@ test('validateRepository skips release metadata errors outside self-development'
 
   const installRes = spawnSync(
     path.join(process.cwd(), 'bin/install'),
-    ['--target', targetDir, '--skip-dependencies', '--skip-shell-alias'],
+    [
+      '--target',
+      targetDir,
+      '--skip-dependencies',
+      '--skip-shell-alias',
+      '--source-commit',
+      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      '--source-indexed',
+      'false',
+    ],
     { encoding: 'utf8', timeout: 30_000 },
   )
   assert.equal(installRes.status, 0, installRes.stderr)
@@ -78,7 +87,16 @@ test('validateRepository skips release metadata errors outside self-development'
 
   const refreshRes = spawnSync(
     path.join(process.cwd(), 'bin/install'),
-    ['--target', targetDir, '--skip-dependencies', '--skip-shell-alias'],
+    [
+      '--target',
+      targetDir,
+      '--skip-dependencies',
+      '--skip-shell-alias',
+      '--source-commit',
+      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      '--source-indexed',
+      'false',
+    ],
     { encoding: 'utf8', timeout: 30_000 },
   )
   assert.equal(refreshRes.status, 0, refreshRes.stderr)
@@ -166,7 +184,16 @@ test('agent index and prompt-context hooks route external Harness root workers t
 
   const installRes = spawnSync(
     path.join(process.cwd(), 'bin/install'),
-    ['--target', targetDir, '--skip-dependencies', '--skip-shell-alias'],
+    [
+      '--target',
+      targetDir,
+      '--skip-dependencies',
+      '--skip-shell-alias',
+      '--source-commit',
+      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      '--source-indexed',
+      'false',
+    ],
     { env: cleanEnv, encoding: 'utf8', timeout: 30_000 },
   )
   assert.equal(installRes.status, 0, installRes.stderr)
@@ -730,6 +757,18 @@ const GITIGNORED_TARGET_VARIANT: CheckpointVariant = {
 
     mkdirSync(path.join(targetDir, 'src'), { recursive: true })
     writeFileSync(path.join(targetDir, 'AGENTS.md'), IGNORED_AGENTS)
+    const configPath = path.join(root, 'config.json')
+    const config = JSON.parse(readFileSync(configPath, 'utf8')) as Record<
+      string,
+      unknown
+    >
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ...config,
+        workspace_root: path.relative(root, targetDir),
+      }) + '\n',
+    )
     writeFileSync(
       path.join(targetDir, 'src/invoice.ts'),
       'export const rate = 1\n',

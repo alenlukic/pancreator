@@ -301,3 +301,171 @@ test('AC-009: concurrent tool calls and stops keep every event line and a valid 
     false,
   )
 })
+
+test('outer hook mirrors parent launch, child registration, handle and stop into worktree index', () => {
+  const outer = harnessRoot()
+  const inner = harnessRoot()
+  writeFileSync(path.join(inner, 'config.json'), '{}\n')
+  const env = { PANCREATOR_ROOT: outer }
+  const prompt = `**Harness root** \`${inner}\`\nRead runtime/logs/workflows/63278_Oct-01-0956_chunk-subage/agent/invocations/99_implement-1_65919ef7.md first.`
+  runHook(
+    'preToolUse',
+    {
+      conversation_id: 'parent',
+      tool_name: 'Task',
+      tool_use_id: 'task-1',
+      tool_input: { prompt },
+    },
+    env,
+  )
+  runHook(
+    'subagentStart',
+    {
+      subagent_id: 'child',
+      conversation_id: 'parent',
+      parent_conversation_id: 'parent',
+      tool_call_id: 'task-1',
+      task: prompt,
+    },
+    env,
+  )
+  runHook(
+    'postToolUse',
+    {
+      conversation_id: 'parent',
+      tool_name: 'Task',
+      tool_use_id: 'task-1',
+      tool_output: { agent_id: 'platform-handle' },
+    },
+    env,
+  )
+  runHook(
+    'subagentStop',
+    { subagent_id: 'child', conversation_id: 'parent', status: 'completed' },
+    env,
+  )
+  const index = JSON.parse(
+    readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
+  )
+  assert.equal(index.aliases['platform-handle'], 'child')
+  assert.equal(
+    index.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === 'child',
+    )?.status,
+    'completed',
+  )
+
+  runHook(
+    'preToolUse',
+    {
+      conversation_id: 'parent',
+      tool_name: 'Task',
+      tool_use_id: 'task-2',
+      tool_input: { prompt: 'Continue the work', resume: 'platform-handle' },
+    },
+    env,
+  )
+  runHook(
+    'subagentStart',
+    {
+      subagent_id: 'resumed-child',
+      conversation_id: 'parent',
+      parent_conversation_id: 'parent',
+      tool_call_id: 'task-2',
+      task: 'Continue the work',
+    },
+    env,
+  )
+  runHook(
+    'postToolUse',
+    {
+      conversation_id: 'parent',
+      tool_name: 'Task',
+      tool_use_id: 'task-2',
+      tool_output: { agent_id: 'new-handle' },
+    },
+    env,
+  )
+  const resumed = JSON.parse(
+    readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
+  )
+  assert.equal(resumed.aliases['new-handle'], 'child')
+  assert.equal(
+    resumed.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === 'child',
+    )?.status,
+    'running',
+  )
+  runHook(
+    'subagentStop',
+    {
+      subagent_id: 'resumed-child',
+      conversation_id: 'parent',
+      status: 'completed',
+    },
+    env,
+  )
+  const finished = JSON.parse(
+    readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
+  )
+  assert.equal(
+    finished.agents.find(
+      (agent: { agent_id: string }) => agent.agent_id === 'child',
+    )?.status,
+    'completed',
+  )
+})
+
+test('absolute brief reference routes a taskless start, return and stop, with bounded health evidence', () => {
+  const outer = harnessRoot()
+  const inner = harnessRoot()
+  writeFileSync(path.join(inner, 'config.json'), '{}\n')
+  const brief = path.join(
+    inner,
+    'runtime/logs/workflows/example/agent/invocations/99_implement-1_deadbeef.test-author-brief.md',
+  )
+  mkdirSync(path.dirname(brief), { recursive: true })
+  writeFileSync(brief, '# Worker brief\n')
+  const env = { PANCREATOR_ROOT: outer }
+  runHook(
+    'preToolUse',
+    {
+      conversation_id: 'parent',
+      tool_use_id: 'launch',
+      tool_name: 'Task',
+      tool_input: {
+        prompt: `Read \`${brief}\``,
+        subagent_type: 'pan-test-author',
+      },
+    },
+    env,
+  )
+  runHook(
+    'subagentStart',
+    {
+      conversation_id: 'parent',
+      subagent_id: 'child',
+      parent_conversation_id: 'parent',
+      tool_call_id: 'launch',
+    },
+    env,
+  )
+  runHook('subagentStop', { subagent_id: 'child', status: 'completed' }, env)
+  const index = JSON.parse(
+    readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
+  )
+  const child = index.agents.find(
+    (entry: { agent_id: string }) => entry.agent_id === 'child',
+  )
+  assert.equal(child.run_id, 'example')
+  assert.equal(child.invocation_id, '99_implement-1_deadbeef')
+  assert.equal(child.worker_role, 'test-author')
+  assert.equal(child.status, 'completed')
+  const health = readFileSync(
+    path.join(inner, 'runtime/logs/agents/hook-health.jsonl'),
+    'utf8',
+  )
+  assert.match(health, /"outcome":"mirrored"/u)
+  assert.match(health, /"entry_sha256":"[a-f0-9]{64}"/u)
+  assert.ok(!health.includes(brief))
+})

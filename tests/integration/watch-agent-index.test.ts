@@ -284,3 +284,21 @@ test('AC-005: a multiplexed wait ends unverified when one target agent stops wit
     [second.invocationId],
   )
 })
+
+test('quiet watch with a pinned but unindexed worker reports unverified, not stalled', async () => {
+  const { root, state } = preparedRun()
+  const result = await watchInvocation(root, state.run_id, {
+    cadenceSeconds: CADENCE_SECONDS,
+    workerHandle: 'missing-index-worker',
+    stallWakes: 3,
+    timeoutSeconds: CADENCE_SECONDS * 6,
+    ...fakeClock(),
+  })
+
+  assert.equal(result.state, 'unverified')
+  assert.equal(result.stall_evidence?.agent_id, null)
+  assert.equal(
+    lastWake(root, result.record_path).unverified_reason,
+    'agent_index_missing',
+  )
+})

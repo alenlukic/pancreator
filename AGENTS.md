@@ -65,8 +65,8 @@ An operator directive is final for its covered action.
 Resolve and read your governance card first. Do this before repository exploration and before your first substantive response.
 
 - A workflow worker reads the invocation card its delegation names.
-- A standalone mode runs `./bin/pan governance card --mode <mode>` and reads the card that command writes.
-- Every other agent runs `./bin/pan governance card --mode unbound` and reads that card.
+- A standalone mode runs `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode <mode>` and reads the returned `card_absolute_path`.
+- Every other agent runs `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode unbound` and reads the returned `card_absolute_path`.
 
 This file, `docs/target-repo-primer.md`, and `runtime/repository-checks.json` do not satisfy that step. They carry no policy body. An agent that reads only them has not read its governance.
 
@@ -84,9 +84,9 @@ Do not launch `pan-orchestrator` for an ordinary run. A nested supervisor loses 
 
 A workflow worker follows its named persona and invocation. It writes only the declared output and permitted evidence.
 
-A standalone mode follows the card from `./bin/pan governance card --mode <mode>`. It holds no workflow run, stage contract, or gate.
+A standalone mode follows the card from `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode <mode>`. It holds no workflow run, stage contract, or gate.
 
-An unbound agent handles an ad-hoc operator request outside every run and named mode. Before its first substantive response, it MUST take its governance from `./bin/pan governance card --mode unbound`.
+An unbound agent handles an ad-hoc operator request outside every run and named mode. Before its first substantive response, it MUST take its governance from `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode unbound`.
 
 Best-of-N uses the projected `pan-meta-orchestrator` agent. That agent directly supervises each child run and delegates only run-scoped workers.
 

@@ -193,7 +193,7 @@ function renderReminderContent(
     `Profile: ${profile}`,
     '',
     ...sections,
-    `Active card: ${card.path} (sha256:${card.sha256})`,
+    `Operating reference: ${card.path} (sha256:${card.sha256})`,
   ].join('\n')
 }
 

@@ -541,6 +541,7 @@ export async function governanceCommand({
       mode: 'supervisor',
       run_id: card.run_id,
       card_path: card.path,
+      card_absolute_path: path.resolve(root, card.path),
       sha256: card.sha256,
       attested: card.attested,
       attest_command: card.attest_command,
@@ -561,6 +562,7 @@ export async function governanceCommand({
       status: 'attested',
       run_id: runId,
       card_path: card.path,
+      card_absolute_path: path.resolve(root, card.path),
       sha256: card.sha256,
       attested_at: card.attested_at,
       session_generation: card.session_generation,
@@ -593,7 +595,9 @@ export async function governanceCommand({
     print({
       status: 'ready',
       mode: card.mode,
+      sha256: sha256(card.markdown),
       card_path: card.path,
+      card_absolute_path: path.resolve(root, card.path),
       ...(card.review_dimensions
         ? { review_dimensions: card.review_dimensions }
         : {}),

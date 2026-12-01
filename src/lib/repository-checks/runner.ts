@@ -24,7 +24,10 @@ import {
   type RepositoryCheckStreamingOptions,
   type RepositorySetupResult,
 } from './config.js'
-import { repositoryChecksSourcePath } from './paths.js'
+import {
+  assertRepositoryCheckWorkspace,
+  repositoryChecksSourcePath,
+} from './paths.js'
 
 /** Set by `bin/run-built` for a process tree whose build is current. */
 export const BUILD_READY_ENV = 'PANCREATOR_BUILD_READY'
@@ -100,11 +103,12 @@ export function runRepositorySetup(
   root: string,
   options: RepositoryCheckRunOptions = {},
 ): RepositorySetupResult {
-  const config = loadRepositoryChecks(root)
   const workspaceRoot = path.resolve(
     root,
     options.workspace ?? configuredWorkspaceRoot(root),
   )
+  assertRepositoryCheckWorkspace(root, workspaceRoot)
+  const config = loadRepositoryChecks(root, workspaceRoot)
   const commands = config.setup ?? []
   const timeoutMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS
 
@@ -567,11 +571,12 @@ export function runRepositoryCheck(
   profileName: string,
   options: RepositoryCheckRunOptions = {},
 ): RepositoryCheckResult {
-  const config = loadRepositoryChecks(root)
-  const configPath = repositoryChecksSourcePath(root)
-  const profile = config.profiles[profileName]
-
   const workspaceRoot = repositoryCheckWorkspaceRoot(root, options.workspace)
+  if (options.workspace_authority !== 'benchmark')
+    assertRepositoryCheckWorkspace(root, workspaceRoot)
+  const config = loadRepositoryChecks(root, workspaceRoot)
+  const configPath = repositoryChecksSourcePath(root, workspaceRoot)
+  const profile = config.profiles[profileName]
   const timeoutMs = effectiveTimeout(
     config,
     profileName,
@@ -672,11 +677,12 @@ export async function runRepositoryCheckStreaming(
   profileName: string,
   options: RepositoryCheckStreamingOptions = {},
 ): Promise<RepositoryCheckResult> {
-  const config = loadRepositoryChecks(root)
-  const configPath = repositoryChecksSourcePath(root)
-  const profile = config.profiles[profileName]
-
   const workspaceRoot = repositoryCheckWorkspaceRoot(root, options.workspace)
+  if (options.workspace_authority !== 'benchmark')
+    assertRepositoryCheckWorkspace(root, workspaceRoot)
+  const config = loadRepositoryChecks(root, workspaceRoot)
+  const configPath = repositoryChecksSourcePath(root, workspaceRoot)
+  const profile = config.profiles[profileName]
   const timeoutMs = effectiveTimeout(
     config,
     profileName,

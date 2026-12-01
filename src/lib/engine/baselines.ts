@@ -36,6 +36,7 @@ import {
   FAST_WALL_SERIES_ROOT_ENV,
 } from '../fast-wall-series.js'
 import { configuredWorkspaceRoot } from '../project-config.js'
+import { assertRepositoryCheckWorkspace } from '../repository-checks/paths.js'
 import { effectiveRepositoryCheckProfile } from '../verification.js'
 import {
   adoptedBaselineWorkspaceDivergence,
@@ -186,7 +187,7 @@ export function findAdoptableRepositoryCheckBaseline(
  * workers that test the workspace. A planning or design run does none of
  * these, so its worktree needs no dependencies or compiled output.
  */
-function workflowNeedsProvisionedWorkspace(
+export function workflowNeedsProvisionedWorkspace(
   workflow: WorkflowDefinition,
 ): boolean {
   return workflow.stages.some(
@@ -225,6 +226,12 @@ export function ensureWorkspaceProvisioned(
   workflow: WorkflowDefinition,
   onProgress?: (message: string) => void,
 ): boolean {
+  if (workflowNeedsProvisionedWorkspace(workflow)) {
+    assertRepositoryCheckWorkspace(
+      root,
+      path.resolve(root, state.workspace_root || '.'),
+    )
+  }
   const recorded = state.workspace_setup?.status
 
   if (recorded === 'passed' || recorded === 'not_configured') {
@@ -280,7 +287,8 @@ export function ensureWorkspaceProvisioned(
     )
   }
 
-  const setupCommands = loadRepositoryChecks(root).setup ?? []
+  const setupCommands =
+    loadRepositoryChecks(root, workspaceAbsolute).setup ?? []
 
   if (setupCommands.length === 0) {
     state.workspace_setup = { status: 'not_configured', recorded_at: now() }
@@ -478,7 +486,7 @@ function captureRepositoryCheckBaselines(
   onProgress?: (message: string) => void,
 ): boolean {
   const profiles = collectStageRepositoryCheckProfiles(workflow.stages, state)
-  const repositoryChecks = loadRepositoryChecks(root)
+  const repositoryChecks = loadRepositoryChecks(root, state.workspace_root)
   const preCaptureWorkspace = workspaceSnapshotForRun(root, state)
   const provenance = baselineWorkspaceProvenance(
     root,
@@ -498,7 +506,10 @@ function captureRepositoryCheckBaselines(
   }
 
   const baselines: NonNullable<RunState['repository_check_baselines']> = {}
-  const checksConfigDigest = repositoryChecksConfigDigest(root)
+  const checksConfigDigest = repositoryChecksConfigDigest(
+    root,
+    state.workspace_root,
+  )
   // A cohort shares this pointer with runs that own a different worktree, so
   // the pointer has to say where the evidence was produced. Without it a host
   // failure of the capturing tree is indistinguishable from a regression.

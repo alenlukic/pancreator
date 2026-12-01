@@ -957,3 +957,19 @@ test('a target review card keeps its closure at the installation root', () => {
     /\*\*GLOBAL-002 · base text\*\*/u,
   )
 })
+
+test('pair and unbound card recovery reuses the exact resolved content', () => {
+  const root = createFixture()
+
+  for (const mode of ['pair', 'unbound']) {
+    const first = buildGovernanceCard(root, { mode })
+    const second = buildGovernanceCard(root, { mode })
+
+    assert.equal(second.path, first.path)
+    assert.match(first.path, /sessions\/\d+_[A-Z][a-z]{2}-\d{2}-\d{4}_/u)
+    assert.equal(
+      readFileSync(path.join(root, second.path), 'utf8'),
+      first.markdown,
+    )
+  }
+})

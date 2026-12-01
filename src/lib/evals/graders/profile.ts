@@ -72,9 +72,10 @@ export function collectProfileExecutions(records: RunRecords): {
 
   try {
     profileCommands = Object.fromEntries(
-      Object.entries(loadRepositoryChecks(records.root).profiles).map(
-        ([name, profile]) => [name, profile.commands],
-      ),
+      Object.entries(
+        loadRepositoryChecks(records.root, records.state.workspace_root)
+          .profiles,
+      ).map(([name, profile]) => [name, profile.commands]),
     )
   } catch {
     profileCommands = {}

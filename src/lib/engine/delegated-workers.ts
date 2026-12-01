@@ -3,16 +3,17 @@
  * and the worker state it reads back.
  */
 
+import { writeInvocationSnapshot } from '../artifact-storage.js'
 import { statSync } from 'node:fs'
+import {
+  findAgent,
+  readIndex,
+  resolveCanonicalId,
+} from '../agent-index/store.js'
 
 import { readEvidenceReady } from '../watch-evidence.js'
 import { invariant } from '../errors.js'
-import {
-  resolveInside,
-  withOperationMutex,
-  writeJsonAtomic,
-  writeTextAtomic,
-} from '../io.js'
+import { resolveInside, withOperationMutex, writeTextAtomic } from '../io.js'
 import {
   evidenceWorkerAttemptPaths,
   nextAttemptOrdinal,
@@ -50,6 +51,7 @@ export interface RecordDelegatedWorkerOptions {
   handle: string
   /** Evidence-worker role, or `worker` for the stage worker itself. */
   role?: string
+  requireRole?: boolean
   invocationId?: string
   agent?: string
   model?: string
@@ -108,7 +110,7 @@ function rerenderInvocationArtifacts(
     )
   }
 
-  writeJsonAtomic(resolveInside(root, jsonPath), invocation)
+  writeInvocationSnapshot(resolveInside(root, jsonPath), invocation)
 }
 
 /** The run already recorded a stage-worker launch for this invocation. */
@@ -154,7 +156,62 @@ export function recordDelegatedWorker(
       state,
       invocationId,
     )
-    const role = (options.role ?? STAGE_WORKER_ROLE).trim() || STAGE_WORKER_ROLE
+    const index = readIndex(root)
+    const observed = findAgent(
+      index,
+      resolveCanonicalId(index, handle) ?? handle,
+    )
+    const scoped =
+      observed?.run_id === runId && observed.invocation_id === invocationId
+    const observedRole = scoped
+      ? observed.worker_role === 'stage'
+        ? STAGE_WORKER_ROLE
+        : observed.worker_role
+      : undefined
+    const duplicate = (state.delegated_workers ?? []).find(
+      (item) =>
+        item.invocation_id === invocationId &&
+        (item.handle === handle ||
+          (scoped &&
+            resolveCanonicalId(index, item.handle) === observed.agent_id)),
+    )
+    const explicitRole = options.role?.trim() || undefined
+    invariant(
+      !observed?.run_id || !observed.invocation_id || scoped,
+      `Handle ${handle} belongs to another run or invocation.`,
+      { code: 'WORKER_IDENTITY_MISMATCH' },
+    )
+    invariant(
+      !observedRole || !explicitRole || observedRole === explicitRole,
+      `Handle ${handle} was observed as role ${observedRole}, not ${explicitRole}.`,
+      { code: 'WORKER_ROLE_MISMATCH' },
+    )
+    invariant(
+      !options.requireRole ||
+        explicitRole ||
+        observedRole ||
+        duplicate ||
+        !invocation.evidence_workers?.length,
+      'Worker role is ambiguous. Supply --role worker for the stage worker or an explicit evidence role.',
+      { code: 'WORKER_ROLE_REQUIRED' },
+    )
+    const role =
+      explicitRole ?? observedRole ?? duplicate?.role ?? STAGE_WORKER_ROLE
+    if (duplicate) {
+      invariant(
+        duplicate.role === role,
+        `Handle already recorded for ${duplicate.role}.`,
+        { code: 'WORKER_ROLE_MISMATCH' },
+      )
+      const evidenceAttempt = invocation.evidence_workers
+        ?.find((worker) => worker.role === role)
+        ?.attempts?.find((item) => item.attempt === duplicate.attempt)
+      if (!options.newAttempt)
+        return {
+          record: duplicate,
+          ...(evidenceAttempt ? { evidence_attempt: evidenceAttempt } : {}),
+        }
+    }
     const recordedForRole = (state.delegated_workers ?? []).filter(
       (item) => item.invocation_id === invocationId && item.role === role,
     )
@@ -262,7 +319,7 @@ export function recordDelegatedWorker(
         // and the worker-state view see it; only the card the running worker
         // holds stays as it read it.
         if (recordedStageWorker(state, invocationId)) {
-          writeJsonAtomic(resolveInside(root, jsonPath), invocation)
+          writeInvocationSnapshot(resolveInside(root, jsonPath), invocation)
         } else {
           rerenderInvocationArtifacts(root, invocation, jsonPath)
         }
@@ -277,7 +334,18 @@ export function recordDelegatedWorker(
       ...(options.agent ? { agent: options.agent } : {}),
       ...(options.model ? { model: options.model } : {}),
       launch_mode: options.launchMode ?? 'unknown',
-      launched_at: now(),
+      // The host often starts a worker before returning its handle. Keep
+      // the record clock distinct from the first observed launch clock.
+      launched_at:
+        !duplicate &&
+        scoped &&
+        observed &&
+        Date.parse(observed.registered_at) >=
+          Date.parse(invocation.created_at) &&
+        Date.parse(observed.registered_at) <= Date.now()
+          ? observed.registered_at
+          : now(),
+      recorded_at: now(),
       declared_paths: declaredPaths,
       ...(harnessPaths.length > 0 ? { harness_paths: harnessPaths } : {}),
     }
@@ -339,6 +407,7 @@ export async function armWorkerWatch(
       recordDelegatedWorker(root, runId, {
         handle,
         invocationId,
+        role: STAGE_WORKER_ROLE,
         ...(options.workerAgent ? { agent: options.workerAgent } : {}),
         ...(options.workerModel ? { model: options.workerModel } : {}),
         launchMode: options.markBackground ? 'background' : 'unknown',

@@ -11,10 +11,14 @@ HARNESS_ROOT="$(dirname "$SCRIPT_DIR")"
 # The payload travels in the environment because stdin carries the program.
 PAN_HOOK_PAYLOAD="$(cat 2>/dev/null || true)" \
   PAN_HOOK_PAN_RUN="$HARNESS_ROOT/bin/pan-run" \
+  PAN_HOOK_ROOT="$HARNESS_ROOT" \
   python3 - 2>/dev/null <<'PYTHON_EOF' ||
 import json
 import os
 import re
+import datetime
+import fcntl
+import hashlib
 
 # The adapter sets this in the child environment from the stage policy.
 # Payload fields and command assignments cannot override that launch decision.
@@ -340,6 +344,8 @@ def verdict(command):
         return None
     if is_allowlisted(tokens):
         return None
+    if re.search(r"(?:^|\s)rtk\s+(?:bypass\s+)?(?:[^\s]*/)?pan-run(?:\s|$)", command):
+        return "RTK_REWROTE_WRAPPER: retry the original command with RTK_DISABLED=1 before bin/pan-run; never wrap pan-run in rtk."
     return ""
 
 
@@ -357,11 +363,48 @@ def deny_message(reason, pan_run):
     )
 
 
+def audit_rtk(command, reason, payload):
+    # This is the effective command seen by the hook, not proof of an
+    # automatic rewrite. Never store command contents or environment values.
+    if not re.search(r"(?:^|\s)(?:[^\s]*/)?rtk(?:\s|$)|(?:^|\s)RTK_DISABLED=1(?:\s|$)", command):
+        return
+    try:
+        directory = os.path.join(os.environ["PAN_HOOK_ROOT"], "runtime", "logs", "agents")
+        os.makedirs(directory, exist_ok=True)
+        file = os.path.join(directory, "shell-rewrite-health.jsonl")
+        encoded = command.encode("utf-8")
+        record = {
+            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "effective_command_sha256": hashlib.sha256(encoded).hexdigest(),
+            "effective_command_bytes": len(encoded),
+            "rtk_prefix_seen": bool(re.search(r"(?:^|\s)(?:[^\s]*/)?rtk(?:\s|$)", command)),
+            "disabled_assignment_seen": bool(re.search(r"(?:^|\s)RTK_DISABLED=1(?:\s|$)", command)),
+            "permission": "allow" if reason is None else "deny",
+            "wrapper_rewrite_rejected": bool(reason and reason.startswith("RTK_REWROTE_WRAPPER:")),
+        }
+        for key in ("conversation_id", "tool_use_id", "session_id"):
+            value = payload.get(key)
+            if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", value):
+                record[key] = value
+        line = json.dumps(record) + "\n"
+        with open(file + ".lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.path.exists(file) and os.path.getsize(file) + len(line.encode("utf-8")) > 512 * 1024:
+                os.replace(file, file + ".previous")
+            with open(file, "a") as output:
+                output.write(line)
+    except Exception:
+        # Audit must never change shell permission.
+        pass
+
+
 try:
     payload = json.loads(os.environ.get("PAN_HOOK_PAYLOAD", ""))
     command = payload.get("command", "") if isinstance(payload, dict) else ""
     command = command if isinstance(command, str) else ""
     reason = verdict(command)
+    if isinstance(payload, dict):
+        audit_rtk(command, reason, payload)
 except Exception:
     reason = "Shell monitor could not read the hook payload."
 

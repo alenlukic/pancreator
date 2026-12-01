@@ -75,6 +75,11 @@ function isVolatileSummaryLine(line: string): boolean {
     /^#\s+(?:tests|suites|pass|fail|cancelled|skipped|todo|duration_ms)\b/iu.test(
       line,
     ) ||
+    // npm's diagnostic log pointer is a timestamped location, not the error.
+    // Match only the complete npm notice, never arbitrary dated paths.
+    /^npm (?:error|ERR!) A complete log of this run can be found in:\s*.+\/_logs\/\d{4}-\d{2}-\d{2}T[\d_:.Z-]+-debug-\d+\.log$/u.test(
+      line,
+    ) ||
     /^=+\s+.*\b(?:failed|passed|error|errors)\b.*=+$/iu.test(line) ||
     // A pytest warnings-summary attribution line counts warnings per file, and
     // the file a warning attaches to shifts with xdist scheduling.

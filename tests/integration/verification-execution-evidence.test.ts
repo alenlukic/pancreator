@@ -19,6 +19,7 @@ import {
   resolveVerificationExecutionOperations,
   verificationExecutionGaps,
 } from '../../src/lib/engine/verification-execution.js'
+import { verificationExecutionAssessment } from '../../src/lib/validators/verification-execution.js'
 import { isRecord, readJson, writeJsonAtomic } from '../../src/lib/io.js'
 import { loadState, statePath } from '../../src/lib/state.js'
 import { stageBySlug } from '../../src/lib/workflow.js'
@@ -411,6 +412,9 @@ test('raw observations and a scaffold exist before read-only delegation and cach
     assert.equal(record.status, 'gap')
     assert.match(record.error ?? '', /enforcement unavailable/u)
     assert.ok(verificationExecutionGaps(root, invocation).length > 0)
+    const assessment = verificationExecutionAssessment(root, invocation)
+    assert.deepEqual(assessment.issues, [], JSON.stringify(assessment))
+    assert.equal(assessment.unavailable.length, 1)
   }
   const work = '{"worker":"completed independent grading"}\n'
   writeFileSync(path.join(root, invocation.output.path), work)

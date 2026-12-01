@@ -11,6 +11,7 @@ import {
 } from '../verification-evidence.js'
 
 import { invariant } from '../errors.js'
+import { verificationExecutionAssessment } from '../validators/verification-execution.js'
 import { traceContractIdentity } from '../intake/trace-continuation.js'
 import { evidenceGapOnlyFailure, evidenceGapRisks } from '../evidence-gaps.js'
 import {
@@ -440,6 +441,13 @@ export function submitOutput(
         invocation,
         state.current_invocation.output_path,
         submittedValue,
+      )
+      const requests = isRecord(submittedValue.data)
+        ? (submittedValue.data.verification_execution_requests ?? [])
+        : []
+      advise(
+        'evidence_gap',
+        verificationExecutionAssessment(root, invocation, requests).unavailable,
       )
     }
 

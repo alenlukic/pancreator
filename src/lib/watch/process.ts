@@ -306,7 +306,7 @@ export interface ShellRecordTarget {
  * then the main checkout of a linked worktree. `bin/pan-run` resolves the
  * same main checkout when it picks where to write.
  */
-function shellRecordRoots(root: string): string[] {
+export function shellRecordRoots(root: string): string[] {
   const roots = [root]
 
   try {

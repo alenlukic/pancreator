@@ -7,6 +7,13 @@ cd "$ROOT"
 EXEC_ROOT_REQUEST="${PANCREATOR_EXEC_ROOT:-}"
 
 if [[ -z "$EXEC_ROOT_REQUEST" ]]; then
+  # A watch is an observer of an already prepared invocation. Never rebuild
+  # against a parallel worker's half-written sources/tests while observing it.
+  # Prepare/build before launching workers; an absent build still uses the
+  # ordinary build path, as do all mutating lifecycle commands.
+  if [[ "${1:-}" == watch && -f "$ROOT/dist/.build-stamp" && -f "$ROOT/dist/src/cli.js" ]]; then
+    exec node "$ROOT/dist/src/cli.js" "$@"
+  fi
   exec "$ROOT/bin/run-built" -- node "$ROOT/dist/src/cli.js" "$@"
 fi
 

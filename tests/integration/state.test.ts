@@ -10,6 +10,7 @@ import {
   liveRunsBoundToWorktree,
   loadState,
   loadStateRevision,
+  readStageHistoryDetails,
   persist,
   statePath,
 } from '../../src/lib/state.js'
@@ -213,16 +214,90 @@ test('audited-scale stage history stays within the state budget', () => {
 
   assert.ok(
     Buffer.byteLength(readFileSync(statePath(root, state.run_id)), 'utf8') <
-      1024 * 1024,
+      100_000,
   )
   assert.ok(
     state.stage_history.every((history) =>
       history.deterministic.every(
         (result) =>
-          result.repository_check_delta?.new.length === 10 &&
+          result.repository_check_delta?.new.length === 0 &&
           result.repository_check_delta.full_delta_ref !== undefined,
       ),
     ),
+  )
+})
+
+test('ordinary historical diagnostics and successful self-criteria are compacted without loss', () => {
+  const root = createFixture()
+  const state = createRun(root, {
+    workflowSlug: 'delivery',
+    requestPath: 'request.md',
+  })
+  const diagnostic = {
+    kind: 'command' as const,
+    command: 'npm test',
+    diagnostic: 'diagnostic '.repeat(500),
+    count: 1,
+  }
+  const history: StageHistoryItem = {
+    stage: 'implement',
+    attempt: 1,
+    invocation_id: 'implement-1',
+    output_path: 'output.json',
+    outcome: 'failure',
+    submitted_at: new Date().toISOString(),
+    workspace_fingerprint: 'fixture',
+    validation_errors: [],
+    deterministic: [
+      {
+        id: 'implement.tests',
+        type: 'shell',
+        hard: true,
+        passed: false,
+        workspace_fingerprint: 'fixture',
+        repository_check_delta: { new: [diagnostic], carried: [], fixed: [] },
+      },
+    ],
+    self_criteria: [
+      {
+        id: 'passed',
+        result: 'pass',
+        evidence: ['evidence.md'],
+        explanation: 'passed '.repeat(500),
+      },
+      {
+        id: 'failed',
+        result: 'fail',
+        evidence: ['failure.md'],
+        explanation: 'preserve retry context',
+      },
+    ],
+  }
+
+  state.stage_history.push(history)
+  persist(root, state, 'stage_recorded')
+  const compact = loadState(root, state.run_id).stage_history[0]!
+
+  assert.ok(compact.details_ref)
+  assert.deepEqual(compact.deterministic[0]?.repository_check_delta?.counts, {
+    new: 1,
+    carried: 0,
+    fixed: 0,
+  })
+  assert.equal(
+    compact.self_criteria?.[1]?.explanation,
+    'preserve retry context',
+  )
+  assert.deepEqual(readStageHistoryDetails(root, compact), {
+    deterministic: history.deterministic,
+    self_criteria: history.self_criteria,
+  })
+  persist(root, state, 'another_transition')
+  assert.deepEqual(state.stage_history[0]?.details_ref, compact.details_ref)
+  writeFileSync(path.join(root, compact.details_ref!.path), '{}')
+  assert.throws(
+    () => readStageHistoryDetails(root, compact),
+    /checksum mismatch/u,
   )
 })
 
@@ -486,4 +561,55 @@ test('a transferred-away claim unbinds the subsumed run without touching livenes
       .sort(),
     ['adopting-run', 'other-worktree-release'],
   )
+})
+
+test('100 completed transitions are paged, checksum verified and recoverable', () => {
+  const root = createFixture()
+  const state = createRun(root, {
+    workflowSlug: 'delivery',
+    requestPath: 'request.md',
+  })
+  const previous = readFileSync(statePath(root, state.run_id), 'utf8')
+  for (let i = 0; i < 100; i++) {
+    state.stage_history.push({
+      stage: 'implement',
+      attempt: i + 1,
+      invocation_id: `implement-${i}`,
+      output_path: `output-${i}.json`,
+      outcome: 'failure',
+      submitted_at: new Date().toISOString(),
+      workspace_fingerprint: `fp-${i}`,
+      validation_errors: [],
+      deterministic: [
+        {
+          id: 'gate',
+          type: 'shell',
+          hard: true,
+          passed: false,
+          explanation: 'diagnostic '.repeat(400),
+          workspace_fingerprint: `fp-${i}`,
+        },
+      ],
+    })
+  }
+  persist(root, state, 'hundred_transitions')
+  const file = statePath(root, state.run_id)
+  const raw = readFileSync(file, 'utf8')
+  assert.ok(Buffer.byteLength(raw) < 100_000)
+  assert.ok(JSON.parse(raw).stage_history_pages.length > 0)
+  assert.deepEqual(
+    loadState(root, state.run_id).stage_history,
+    state.stage_history,
+  )
+  writeFileSync(file, previous)
+  const recovered = loadState(root, state.run_id)
+  assert.deepEqual(recovered.stage_history, state.stage_history)
+  assert.equal(readFileSync(file, 'utf8'), raw)
+  const ref = JSON.parse(raw).stage_history_pages[0]
+  const page = path.join(
+    path.dirname(file),
+    `stage-history-page-${ref.sha256}.json`,
+  )
+  writeFileSync(page, '[]\n')
+  assert.throws(() => loadState(root, state.run_id), /checksum mismatch/u)
 })

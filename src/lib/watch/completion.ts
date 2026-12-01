@@ -20,7 +20,7 @@ import {
   watchRecordPath,
 } from './paths.js'
 import type { AgentActivity } from '../agent-index/activity.js'
-import { DEFAULT_STALL_TIMEOUT_SECONDS } from './types.js'
+import { workerActivityState } from './liveness.js'
 import {
   isTerminalObservation,
   observeInvocation,
@@ -53,41 +53,7 @@ export function agentActiveWithinCadence(
   activity: AgentActivity | null | undefined,
   cadenceSeconds: number,
 ): boolean {
-  if (!activity || activity.stop) {
-    return false
-  }
-
-  if (
-    activity.transcript?.readable &&
-    !activity.transcript.turn_ended &&
-    activity.transcript.age_seconds < cadenceSeconds
-  ) {
-    return true
-  }
-
-  if (
-    activity.last_event_age_seconds !== null &&
-    activity.last_event_age_seconds < cadenceSeconds
-  ) {
-    return true
-  }
-
-  const open = activity.open_call
-
-  if (open?.shell_heartbeat) {
-    return open.shell_heartbeat.age_seconds < 2 * cadenceSeconds
-  }
-
-  if (open) {
-    const startedMs = Date.parse(open.started_at)
-
-    return (
-      Number.isFinite(startedMs) &&
-      (Date.now() - startedMs) / 1000 < DEFAULT_STALL_TIMEOUT_SECONDS
-    )
-  }
-
-  return false
+  return workerActivityState(activity, cadenceSeconds) === 'active'
 }
 
 export function completionEvidenceForObservation(
@@ -117,6 +83,11 @@ export function completionEvidenceForObservation(
   }
 
   if (agentState === 'completed') {
+    if (
+      activity?.open_call &&
+      agentActiveWithinCadence(activity, cadenceSeconds)
+    )
+      return { strength: 'weak', reason: 'agent_active' }
     return agentStateEvidence && !transcriptOpen
       ? { strength: 'strong', basis: 'agent_state' }
       : { strength: 'weak', reason: 'agent_completion_basis_missing' }

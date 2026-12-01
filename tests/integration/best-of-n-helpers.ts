@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync, renameSync } from 'node:fs'
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 
 import { sharedTemplate } from '../shared-template.js'
@@ -249,6 +255,18 @@ export function repairClonedWorktrees(
   root: string,
   relativeWorktreePaths: string[],
 ): void {
+  // A cloned linked checkout still contains the template's absolute gitdir.
+  // Repoint both ends inside the clone before asking Git to repair them.
+  for (const relative of relativeWorktreePaths) {
+    const pointer = path.join(root, relative, '.git')
+    const original = readFileSync(pointer, 'utf8').trim()
+    assert.match(original, /^gitdir: /u)
+    const name = path.basename(original.slice('gitdir: '.length))
+    const gitdir = path.join(root, '.git', 'worktrees', name)
+    assert.ok(existsSync(path.join(gitdir, 'gitdir')), 'cloned gitdir exists')
+    writeFileSync(pointer, `gitdir: ${gitdir}\n`)
+    writeFileSync(path.join(gitdir, 'gitdir'), `${pointer}\n`)
+  }
   if (relativeWorktreePaths.length > 0) {
     execFileSync(
       'git',

@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.22.0] - 2026-12-01
+
+### Changed
+
+- Reconcile worker start, watch, and close records ([delegated-workers](src/lib/engine/delegated-workers.ts), [e2d2672c](https://github.com/alenlukic/pancreator/commit/e2d2672c)).
+- Omit the self-development worktrees block from a target install ([install-support](bin/install-support), [d7906f46](https://github.com/alenlukic/pancreator/commit/d7906f46)).
+
+### Added
+
+- Store closure evidence after a worker ends ([artifact-storage](src/lib/artifact-storage.ts), [e2d2672c](https://github.com/alenlukic/pancreator/commit/e2d2672c)).
+- Record agent-index health for a live worker ([health](src/lib/agent-index/health.ts), [8fb867b2](https://github.com/alenlukic/pancreator/commit/8fb867b2)).
+
+### Fixed
+
+- Align watch attach and retry with the worker lifecycle ([retry](src/lib/watch/retry.ts), [8fb867b2](https://github.com/alenlukic/pancreator/commit/8fb867b2)).
+
 ## [10.21.0] - 2026-11-24
 
 ### Changed

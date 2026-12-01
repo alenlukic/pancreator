@@ -1,7 +1,7 @@
 /** The verify stage-output validator and its gate-evidence helpers. */
 
 import path from 'node:path'
-import { verificationExecutionGaps } from '../verification-execution.js'
+import { verificationExecutionAssessment } from '../verification-execution.js'
 import {
   canonicalVerificationEvidencePath,
   normalizeVerificationEvidence,
@@ -146,13 +146,13 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
   normalizeVerificationEvidence(value)
 
   if (value.result === 'success' && input.invocation) {
-    for (const gap of verificationExecutionGaps(
+    for (const gap of verificationExecutionAssessment(
       input.root,
       input.invocation,
       isRecord(value.data)
         ? (value.data.verification_execution_requests ?? [])
         : [],
-    )) {
+    ).issues) {
       issues.push(issue('verify.execution_evidence', gap))
     }
   }

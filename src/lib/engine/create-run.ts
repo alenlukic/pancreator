@@ -5,6 +5,8 @@
 
 import { copyFileSync } from 'node:fs'
 import path from 'node:path'
+import { assertRepositoryCheckWorkspace } from '../repository-checks/paths.js'
+import { workflowNeedsProvisionedWorkspace } from './baselines.js'
 
 import { COHORT_PLAN_WORKFLOW_SLUG } from '../cohorts/state.js'
 import { buildContextReference } from '../context.js'
@@ -480,6 +482,10 @@ export function createRun(root: string, options: CreateRunOptions): RunState {
     )
   }
 
+  const workspaceRoot = normalizeWorkspaceRoot(root, options.workspace)
+  if (workflowNeedsProvisionedWorkspace(workflow)) {
+    assertRepositoryCheckWorkspace(root, path.resolve(root, workspaceRoot))
+  }
   const sourceAbsolute = resolveInside(root, requestPath)
 
   invariant(
@@ -543,7 +549,6 @@ export function createRun(root: string, options: CreateRunOptions): RunState {
     const storedRequest = layout.request(requestExtension).relative
     copyFileSync(source, resolveInside(root, storedRequest))
 
-    const workspaceRoot = normalizeWorkspaceRoot(root, options.workspace)
     const roots = resolveRoots({
       installation_root: root,
       workspace_root: path.resolve(root, workspaceRoot),

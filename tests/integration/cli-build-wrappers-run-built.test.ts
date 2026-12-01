@@ -526,3 +526,36 @@ test('a long-lived wrapped command does not delay a rebuild on its root', async 
     rmSync(fixture.root, { recursive: true, force: true })
   }
 })
+
+test('pan watch uses a completed build without recompiling unfinished worker edits', () => {
+  const fixture = createBuildScriptFixture()
+  const root = fixture.root
+  copyFileSync(path.join(ROOT, 'bin/pan'), path.join(root, 'bin/pan'))
+  chmodSync(path.join(root, 'bin/pan'), 0o755)
+  mkdirSync(path.join(root, 'dist/src'), { recursive: true })
+  writeFileSync(
+    path.join(root, 'dist/.build-stamp'),
+    'previous-successful-build\n',
+  )
+  writeFileSync(
+    path.join(root, 'dist/src/cli.js'),
+    'console.log(JSON.stringify(process.argv.slice(2)))\n',
+  )
+  writeFileSync(
+    path.join(root, 'bin/build'),
+    '#!/usr/bin/env bash\nexit 73\n',
+    { mode: 0o755 },
+  )
+  const env = { ...fixture.env }
+  delete env.PANCREATOR_EXEC_ROOT
+  const run = (command: string) =>
+    spawnSync(path.join(root, 'bin/pan'), [command, 'example'], {
+      env,
+      encoding: 'utf8',
+    })
+
+  const watch = run('watch')
+  assert.equal(watch.status, 0, watch.stderr)
+  assert.deepEqual(JSON.parse(watch.stdout), ['watch', 'example'])
+  assert.equal(run('prepare').status, 73)
+})

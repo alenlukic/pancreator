@@ -86,9 +86,8 @@ function shellQuoteCommandPath(value) {
 }
 // Kept in sync with GUIDANCE_DIGEST_OWNERSHIP in src/lib/policy-guidance.ts.
 const GUIDANCE_DIGEST_OWNERSHIP =
-  'The harness computed this digest when it wrote the card. Read the source ' +
-  'file directly and do not recompute the digest. Read the selection from ' +
-  'the invocation JSON snapshot only when the source is missing or unreadable.'
+  'Harness-computed; do not rehash. Read the source directly; if unavailable, ' +
+  'use the invocation snapshot when present, otherwise report the missing source.'
 
 // Installer-time mirror of src/lib/cursor-content.ts. The installer runs before
 // the staged payload is built, so it cannot import the compiled module.
@@ -2386,6 +2385,26 @@ function targetFastWall(shipped, existing) {
   return { ...rest, ceiling_ms: null }
 }
 
+/**
+ * A target's worktree preparation. Pancreator's own `worktrees` block runs
+ * `npm ci` and `npm run build` and requires `node_modules` and `dist`, which
+ * belongs only to self-development. Fresh installs omit the block so
+ * `worktreesConfig` defaults to no setup commands and no readiness paths;
+ * refreshes preserve a target-configured block and strip an unmodified block
+ * leaked by an earlier install.
+ */
+function targetWorktrees(shipped, existing) {
+  if (typeof existing !== 'object' || existing === null) {
+    return undefined
+  }
+
+  if (JSON.stringify(existing) === JSON.stringify(shipped)) {
+    return undefined
+  }
+
+  return existing
+}
+
 function writeProject() {
   const source = path.resolve(requiredOption('--source'))
   const destination = path.resolve(requiredOption('--destination'))
@@ -2401,6 +2420,7 @@ function writeProject() {
   delete sourceOverrides.active_config
   delete sourceOverrides.defaults
   delete sourceOverrides.configs
+  delete sourceOverrides.worktrees
   const sourceModelConfig = modelConfigFromLegacy(sourceConfig)
   sourceOverrides.model_config = mergeConfigObjects(
     sourceModelConfig,
@@ -2431,6 +2451,15 @@ function writeProject() {
     new Set(Object.keys(sourceConfig.defaults ?? {})),
   )
   config.fast_wall = targetFastWall(config.fast_wall, existing?.fast_wall)
+  const resolvedWorktrees = targetWorktrees(
+    sourceConfig.worktrees,
+    existing?.worktrees,
+  )
+  if (resolvedWorktrees === undefined) {
+    delete config.worktrees
+  } else {
+    config.worktrees = resolvedWorktrees
+  }
 
   // A detached harness has no stable relative path to its target, so the target
   // is recorded absolutely and the mode is distinguished from `embedded`.

@@ -890,3 +890,18 @@ test('actual impacted wrapper metadata does not change failure identities', () =
     },
   ])
 })
+
+test('npm log filename churn is not a new missing-script diagnostic', () => {
+  const text = (script: string, time: string) =>
+    `npm error Missing script: "${script}"\nnpm error A complete log of this run can be found in: /home/user/.npm/_logs/${time}-debug-0.log\n`
+  const baseline = failedCheck(text('lint', '2026-11-26T06_40_46_516Z'))
+  const current = failedCheck(text('lint', '2026-11-26T06_50_11_924Z'))
+  assert.equal(compareRepositoryCheckToBaseline(baseline, current).passed, true)
+  assert.equal(
+    compareRepositoryCheckToBaseline(
+      baseline,
+      failedCheck(text('validate', '2026-11-26T06_50_11_924Z')),
+    ).passed,
+    false,
+  )
+})

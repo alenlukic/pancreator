@@ -18,6 +18,7 @@ import type {
   VerificationExecutionOperation,
   VerificationExecutionSource,
 } from '../types/verification-execution.js'
+import { resolveWriteSandbox } from '../executors/write-sandbox.js'
 import { profileCommandInArgv } from './profile-command.js'
 const MAX_TIMEOUT_MS = 120_000
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
@@ -343,10 +344,11 @@ export function currentRecord(
 }
 
 /** Fail passing verification on absent, stale, failed, or substituted evidence. */
-export function verificationExecutionGaps(
+function collectVerificationExecutionIssues(
   root: string,
   value: unknown,
   requests: unknown = [],
+  unavailable: string[] = [],
 ): string[] {
   if (!areExecutionRequests(requests)) {
     return ['Execution requests must select only authorized ids and reasons.']
@@ -392,7 +394,8 @@ export function verificationExecutionGaps(
     return [`Missing execution manifest: ${contract.manifest_path}`]
   const current = fingerprint(workspace)
   const secrets = [...collectSecrets(root), ...collectSecrets(workspace)]
-  const gaps = manifest.gaps.map((gap) => `${gap.id}: ${gap.reason}`)
+  const gaps: string[] = []
+  const environmental = new Map<string, string>()
   for (const request of selected) {
     if (
       !contract.operations.some((entry) => entry.operation.id === request.id) ||
@@ -401,13 +404,13 @@ export function verificationExecutionGaps(
       gaps.push(`Requested observation is unavailable: ${request.id}`)
     }
   }
-  if (
+  const manifestMismatch =
     manifest.invocation_id !== invocation.invocation_id ||
     manifest.run_id !== invocation.run_id ||
     manifest.attempt !== invocation.attempt ||
     (!current && contract.operations.length > 0) ||
     manifest.source_fingerprint !== current
-  ) {
+  if (manifestMismatch) {
     gaps.push(
       'Execution manifest belongs to a different source, invocation, or attempt.',
     )
@@ -417,6 +420,43 @@ export function verificationExecutionGaps(
       (item) => item.operation_id === entry.operation.id,
     )
     if (entry.operation.required === false && !record) continue
+    const sourcePath = resolveInside(root, entry.source.path)
+    const sourceCurrent =
+      fileExists(sourcePath) &&
+      sha256(readText(sourcePath)) === entry.source.sha256
+    const sandbox = resolveWriteSandbox(
+      entry.operation.write_roots.map((item) => path.resolve(workspace, item)),
+      { strict: true, denySubprocesses: true },
+    )
+    const reason = `Write enforcement unavailable: ${sandbox.reason}`
+    if (
+      !manifestMismatch &&
+      sourceCurrent &&
+      record &&
+      matchingRecordInputs(record, invocation, entry, current, secrets) &&
+      sandbox.mode === 'none' &&
+      record.enforcement.mode === 'none' &&
+      record.enforcement.reason === sandbox.reason &&
+      record.enforcement.processes === 'unverified' &&
+      record.status === 'gap' &&
+      record.error === reason &&
+      manifest.records.filter(
+        (item) => item.operation_id === entry.operation.id,
+      ).length === 1 &&
+      manifest.gaps.some(
+        (gap) => gap.id === entry.operation.id && gap.reason === reason,
+      ) &&
+      record.exit_code === null &&
+      record.signal === null &&
+      !record.timed_out &&
+      record.stdout === '' &&
+      record.stderr === '' &&
+      record.observations.length === 0
+    ) {
+      environmental.set(entry.operation.id, reason)
+      unavailable.push(`${entry.operation.id}: ${reason}`)
+      continue
+    }
     if (
       !record ||
       !currentRecord(record, invocation, entry, current, secrets) ||
@@ -437,13 +477,44 @@ export function verificationExecutionGaps(
     ) {
       gaps.push(`Missing current successful observation: ${entry.operation.id}`)
     }
-    const sourcePath = resolveInside(root, entry.source.path)
-    if (
-      !fileExists(sourcePath) ||
-      sha256(readText(sourcePath)) !== entry.source.sha256
-    ) {
+    if (!sourceCurrent) {
       gaps.push(`Execution authority source changed: ${entry.source.path}`)
     }
   }
+  for (const gap of manifest.gaps) {
+    if (environmental.get(gap.id) !== gap.reason)
+      gaps.push(`${gap.id}: ${gap.reason}`)
+  }
   return gaps
+}
+
+/** Independent grading: unsupported containment is not a test pass, but
+ * cannot send a coding worker into remediation. Integrity failures still block. */
+export function verificationExecutionAssessment(
+  root: string,
+  value: unknown,
+  requests: unknown = [],
+): { issues: string[]; unavailable: string[] } {
+  const unavailable: string[] = []
+  const issues = collectVerificationExecutionIssues(
+    root,
+    value,
+    requests,
+    unavailable,
+  )
+  return { issues, unavailable }
+}
+
+/** Compatibility/reporting API includes both hard issues and unavailable observations. */
+export function verificationExecutionGaps(
+  root: string,
+  value: unknown,
+  requests: unknown = [],
+): string[] {
+  const { issues, unavailable } = verificationExecutionAssessment(
+    root,
+    value,
+    requests,
+  )
+  return [...issues, ...unavailable]
 }

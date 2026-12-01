@@ -195,3 +195,34 @@ test('worker state reports no worker rather than failing when none was recorded'
 
   assert.deepEqual(describeDelegatedWorkers(root, state.run_id), [])
 })
+
+test('ambiguous role is rejected before allocation and repeated registration is idempotent', () => {
+  const { root, state, invocation } = preparedVerifyRun()
+  const handle = 'closure-role'
+  assert.throws(
+    () =>
+      recordDelegatedWorker(root, state.run_id, { handle, requireRole: true }),
+    /Worker role is ambiguous/u,
+  )
+  const role = invocation.evidence_workers![0].role
+  const first = recordDelegatedWorker(root, state.run_id, {
+    handle,
+    role,
+    requireRole: true,
+  })
+  const second = recordDelegatedWorker(root, state.run_id, {
+    handle,
+    role,
+    requireRole: true,
+  })
+  assert.deepEqual(second.record, first.record)
+  assert.throws(
+    () =>
+      recordDelegatedWorker(root, state.run_id, {
+        handle,
+        role: 'worker',
+        requireRole: true,
+      }),
+    /already recorded/u,
+  )
+})

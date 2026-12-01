@@ -77,9 +77,8 @@ export function guidanceDigestToken(
  * line says so, and names the only case the snapshot copy exists for.
  */
 export const GUIDANCE_DIGEST_OWNERSHIP =
-  'The harness computed this digest when it wrote the card. Read the source ' +
-  'file directly and do not recompute the digest. Read the selection from ' +
-  'the invocation JSON snapshot only when the source is missing or unreadable.'
+  'Harness-computed; do not rehash. Read the source directly; if unavailable, ' +
+  'use the invocation snapshot when present, otherwise report the missing source.'
 
 /**
  * Who owns a context-reference digest. The harness hashes the source when it

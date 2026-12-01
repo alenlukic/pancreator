@@ -31,6 +31,7 @@ import {
   observeInvocation,
   OUTPUT_SCAFFOLD_ORDER_ADVISORY,
   watchedAgentStopped,
+  watchedAgentId,
 } from './observe.js'
 import { markDelegationBackground, recordInvocationLaunch } from './launch.js'
 import {
@@ -508,8 +509,14 @@ export async function watchInvocation(
             agentState !== 'running' &&
             quietStallApplies(activityNow)
           ) {
-            if (observation.output_is_scaffold) {
+            if (
+              (!activityNow && watchedAgentId(root, invocation) !== null) ||
+              observation.output_is_scaffold
+            ) {
               terminal = 'unverified'
+              if (!activityNow && watchedAgentId(root, invocation) !== null) {
+                unverifiedReason = 'agent_index_missing'
+              }
             } else {
               terminal = 'stalled'
               stallCause = 'quiet_fallback'

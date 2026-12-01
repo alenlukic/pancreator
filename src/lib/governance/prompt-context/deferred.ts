@@ -5,9 +5,10 @@
  * pull route (`pan governance clause`) writes the same receipts.
  */
 
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { readJson } from '../../io.js'
+import { readJson, sha256, writeJsonAtomic } from '../../io.js'
 import {
   normalizeToolPaths,
   policyToolEvidence,
@@ -303,7 +304,7 @@ function shellWord(value: string): string {
 }
 
 /** Use the actual harness root even when the worker is in another worktree. */
-function recoveryCommand(
+function inlineRecoveryCommand(
   root: string,
   delivery: DeliveryScope,
   group: DeferredClauseGroup,
@@ -313,7 +314,87 @@ function recoveryCommand(
     group.trigger,
     shellWord(path.resolve(root, 'bin/pan')),
   )
-  return `${shellWord(path.resolve(root, 'bin/pan-run'))} --stream -- ${command}${group.pullArgs ? ` ${group.pullArgs}` : ''}${delivery.invocationId ? ` --invocation ${shellWord(delivery.invocationId)}` : ''}${delivery.workerId ? ` --worker ${shellWord(delivery.workerId)}` : ''}`
+  return `RTK_DISABLED=1 ${shellWord(path.resolve(root, 'bin/pan-run'))} --stream -- ${command}${group.pullArgs ? ` ${group.pullArgs}` : ''}${delivery.invocationId ? ` --invocation ${shellWord(delivery.invocationId)}` : ''}${delivery.workerId ? ` --worker ${shellWord(delivery.workerId)}` : ''}`
+}
+
+// Match the shell monitor's UTF-8 display limit. Keep short commands inline;
+// for deep worktrees or long worker identities, spool the exact argv instead.
+const SHELL_DISPLAY_LIMIT = 400
+const PULL_REQUEST_DIR = 'runtime/policy-clauses/pulls'
+
+interface RecoveryPlan {
+  command: string
+  request?: { path: string; value: object; digest: string }
+}
+
+function fitsShellDisplay(command: string): boolean {
+  return bytes(command) <= SHELL_DISPLAY_LIMIT && !command.includes('\n')
+}
+
+function recoveryPlan(
+  root: string,
+  delivery: DeliveryScope,
+  group: DeferredClauseGroup,
+): RecoveryPlan | null {
+  const command = inlineRecoveryCommand(root, delivery, group)
+
+  if (fitsShellDisplay(command)) return { command }
+
+  const value = {
+    label: 'deferred-policy-pull',
+    cwd: path.resolve(root),
+    output: 'stream',
+    argv: [
+      path.resolve(root, 'bin/pan'),
+      'governance',
+      'clause',
+      '--policy',
+      group.policy_id,
+      '--trigger',
+      group.trigger,
+      '--audience',
+      delivery.audiences.includes('supervisor') ? 'supervisor' : 'agent',
+      '--capabilities',
+      (['shell', 'delegation'] as const)
+        .filter((capability) => delivery.capabilities[capability])
+        .join(','),
+      ...(delivery.invocationId ? ['--invocation', delivery.invocationId] : []),
+      ...(delivery.workerId ? ['--worker', delivery.workerId] : []),
+    ],
+  }
+  const digest = sha256(`${JSON.stringify(value, null, 2)}\n`)
+  const relative = `${PULL_REQUEST_DIR}/${digest}.json`
+  // Anchor the request to the wrapper's own checkout, not the host cwd or
+  // the common Git directory. This avoids repeating a long absolute path.
+  const prepared = `RTK_DISABLED=1 ${shellWord(path.resolve(root, 'bin/pan-run'))} --request @harness/${relative}`
+
+  return fitsShellDisplay(prepared)
+    ? {
+        command: prepared,
+        request: { path: path.resolve(root, relative), value, digest },
+      }
+    : null
+}
+
+function requestMatches(plan: RecoveryPlan): boolean {
+  if (!plan.request) return true
+
+  try {
+    return sha256(readFileSync(plan.request.path)) === plan.request.digest
+  } catch {
+    return false
+  }
+}
+
+function materializeRecovery(plan: RecoveryPlan): boolean {
+  if (!plan.request || requestMatches(plan)) return true
+
+  try {
+    writeJsonAtomic(plan.request.path, plan.request.value)
+    return requestMatches(plan)
+  } catch {
+    return false
+  }
 }
 
 interface DeliveryOptions {
@@ -368,16 +449,32 @@ export function deliverDeferredClauses(
       ...group.texts.map((text) => `- ${text}`),
     ].join('\n'),
   )
-  const commands = pending.map(
-    ({ group }) =>
-      `Retrieve ${group.policy_id} (\`${group.trigger}\`):\n\`${recoveryCommand(root, delivery, group)}\``,
-  )
   if (bytes(compose(full)) <= budget) {
     pending.forEach(({ group }) =>
       recordClauseReceipt(root, delivery.scope, group, 'hook', now),
     )
     return compose(full)
   }
+
+  const plans = pending.map(({ group }) => recoveryPlan(root, delivery, group))
+  const unavailable =
+    'No usable pull command: ask the supervisor to recover the clause from the owning harness with a shorter path or restore pull request storage.'
+  const commands = pending.map(({ group }, index) => {
+    const plan = plans[index]
+    return `Retrieve ${group.policy_id} (\`${group.trigger}\`):\n${plan ? `\`${plan.command}\`` : unavailable}`
+  })
+  const materialize = (parts: string[]) =>
+    parts.map((part) => {
+      const index = commands.indexOf(part)
+      const plan = plans[index]
+      if (!plan || materializeRecovery(plan)) return part
+
+      const group = pending[index].group
+      const failure = `Retrieve ${group.policy_id} (\`${group.trigger}\`): pull request unavailable; ask supervisor.`
+      return bytes(failure) <= bytes(part)
+        ? failure
+        : 'Pull request unavailable.'
+    })
 
   // Reserve recovery instructions for *every* group before fitting bodies.
   // If even the commands cannot fit, the compact notice plus as many complete
@@ -401,7 +498,7 @@ export function deliverDeferredClauses(
       if (bytes(compose([...parts, command], true)) <= budget)
         parts.push(command)
     }
-    return compose(parts, true)
+    return compose(materialize(parts), true)
   }
 
   // A small group can be delivered alongside a large group's pull fallback.
@@ -413,7 +510,7 @@ export function deliverDeferredClauses(
       delivered.push(pending[index].group)
     }
   }
-  const text = compose(parts, true)
+  const text = compose(materialize(parts), true)
   delivered.forEach((group) =>
     recordClauseReceipt(root, delivery.scope, group, 'hook', now),
   )
@@ -445,9 +542,18 @@ export function isDeferredRecoveryPull(
     fired,
     receiptsFor(root, delivery),
     readClauseFired(root, delivery.scope),
-  ).some(
-    ({ group }) => command.trim() === recoveryCommand(root, delivery, group),
-  )
+  ).some(({ group }) => {
+    const plan = recoveryPlan(root, delivery, group)
+    if (plan && command.trim() === plan.command) return requestMatches(plan)
+
+    // In-flight cards may still name the pre-upgrade exact inline command.
+    // Never exempt a different request file or a chained/oversized command.
+    const legacy = inlineRecoveryCommand(root, delivery, group).replace(
+      /^RTK_DISABLED=1 /u,
+      '',
+    )
+    return fitsShellDisplay(legacy) && command.trim() === legacy
+  })
 }
 
 /**

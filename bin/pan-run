@@ -6,6 +6,8 @@
 #   pan-run [options] -- <argv...>      run argv without a shell
 #   pan-run [options] -c '<string>'     spool the string and run bash <file>
 #   pan-run --request <file.json>      run a prepared request with a concise result
+#   Generated deferred pulls use @harness/runtime/policy-clauses/pulls/<sha256>.json
+#   relative to this script's checkout, with content verification before execution.
 #
 # Options:
 #   --label <name>            human-readable name for the wait
@@ -151,9 +153,9 @@ select_command_output() {
       # A watch is itself the live observer. Capturing it hides worker activity.
       LIVE_WATCH=1; QUIET=0; SUMMARY=0 ;;
     governance)
-      if [[ "${COMMAND_ARGV[$((index + 1))]:-}" == clause ]]; then
-        # A policy pull is a delivery route. The agent needs the complete
-        # redacted clause, not a summary or a per-line truncated preview.
+      if [[ "${COMMAND_ARGV[$((index + 1))]:-}" == clause || "${COMMAND_ARGV[$((index + 1))]:-}" == card ]]; then
+        # Governance delivery needs complete redacted text or card paths,
+        # not a summary or a per-line truncated preview.
         RAW_OUTPUT=1; QUIET=0; SUMMARY=0
       elif [[ "$OUTPUT_EXPLICIT" -eq 0 ]]; then QUIET=1; SUMMARY=1; fi ;;
     init|status|prepare|submit|pause|resume|decide|worktree|waive-gate|set-stage|attribute|release)
@@ -282,11 +284,17 @@ function redact(text, secrets) {
   return text;
 }
 
-function request(file) {
+function request(file, digest) {
   try {
     const stat = fs.statSync(file);
     if (!stat.isFile() || stat.size > 1024 * 1024) throw new Error();
-    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    const contents = fs.readFileSync(file);
+    if (digest && require("node:crypto").createHash("sha256").update(contents).digest("hex") !== digest) {
+      process.stderr.write("pan-run: REQUEST_DIGEST_MISMATCH: regenerate the deferred pull request.\n");
+      process.exitCode = 2;
+      return;
+    }
+    const value = JSON.parse(contents.toString("utf8"));
     const string = (v) => typeof v === "string" && !v.includes("\0");
     if (!value || Array.isArray(value) || typeof value !== "object") throw new Error();
     if (Object.keys(value).some((key) => !["label", "cwd", "argv", "script", "output"].includes(key))) throw new Error();
@@ -901,7 +909,7 @@ function beat() {
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === "redact") process.stdout.write(redact(fs.readFileSync(0, "utf8"), collectSecrets()));
 else if (mode === "spool") spool(rest[0]);
-else if (mode === "request") request(rest[0]);
+else if (mode === "request") request(rest[0], rest[1]);
 else if (mode === "result") resultSummary(rest[0]);
 else if (mode === "summarize") {
   const text = fs.readFileSync(0, "utf8");
@@ -918,8 +926,14 @@ else { process.stderr.write(`pan-run helper: unknown mode ${mode}\n`); process.e
 HELPER_JS_EOF
 
 if [[ -n "$REQUEST_PATH" ]]; then
+  REQUEST_DIGEST=""
+  if [[ "$REQUEST_PATH" == @harness/* ]]; then
+    [[ "$REQUEST_PATH" =~ ^@harness/runtime/policy-clauses/pulls/([0-9a-f]{64})\.json$ ]] || usage_error 'invalid harness-relative pull request'
+    REQUEST_DIGEST="${BASH_REMATCH[1]}"
+    REQUEST_PATH="$(dirname "$SCRIPT_DIR")/${REQUEST_PATH#@harness/}"
+  fi
   FIELDS=()
-  while IFS= read -r -d '' FIELD; do FIELDS+=("$FIELD"); done < <(node "$HELPER" request "$REQUEST_PATH")
+  while IFS= read -r -d '' FIELD; do FIELDS+=("$FIELD"); done < <(node "$HELPER" request "$REQUEST_PATH" "$REQUEST_DIGEST")
   FIELD_COUNT=${#FIELDS[@]}
   if [[ "$FIELD_COUNT" -lt 6 || "${FIELDS[FIELD_COUNT-1]}" != PAN_REQUEST_COMPLETE ]]; then
     exit 2

@@ -66,6 +66,8 @@ export interface RepositoryCheckRunOptions {
    * checkout.
    */
   workspace?: string
+  /** Internal, explicitly selected operator benchmark sides; never a run or CLI profile override. */
+  workspace_authority?: 'benchmark'
   /**
    * Extra environment variables for the profile commands, layered over the
    * harness process environment. A gate uses this to hand the test reporter
@@ -223,8 +225,11 @@ function validateProfileSemantics(
  * fast profile that duplicates full, or a superset profile with a shorter
  * timeout than its subset.
  */
-export function loadRepositoryChecks(root: string): RepositoryChecksConfig {
-  const filePath = repositoryChecksSourcePath(root)
+export function loadRepositoryChecks(
+  root: string,
+  workspace?: string,
+): RepositoryChecksConfig {
+  const filePath = repositoryChecksSourcePath(root, workspace)
 
   if (!fileExists(filePath)) {
     return { schema_version: 1, profiles: {} }

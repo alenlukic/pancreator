@@ -41,6 +41,7 @@ import {
   option,
   print,
   requiredArgument,
+  requiredPositional,
   sharedWorktreeWorkspace,
 } from './args.js'
 
@@ -260,8 +261,8 @@ export function delegateCommand({ root, pan, args }: CliContext): void {
 
 /** `pan submit`. */
 export function submitCommand({ root, args }: CliContext): void {
-  const runId = requiredArgument(args[0], 'run-id')
-  const outputPath = requiredArgument(args[1], 'output-json')
+  const runId = requiredPositional(args[0], 'run-id')
+  const outputPath = requiredPositional(args[1], 'output-json')
 
   assertRunWorktreeBinding(root, runId, args)
 

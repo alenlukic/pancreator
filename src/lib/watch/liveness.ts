@@ -4,7 +4,8 @@
 
 import type { AgentActivity } from '../agent-index/activity.js'
 import type { ShellRecordState } from '../agent-index/shell-records.js'
-import type { WatchStallCause } from './types.js'
+import { DEFAULT_STALL_TIMEOUT_SECONDS, type WatchStallCause } from './types.js'
+import { SHELL_TOOLS } from '../agent-index/store.js'
 
 export type AgentLivenessState =
   | 'finished'
@@ -142,27 +143,54 @@ export function quietStallApplies(activity: AgentActivity | null): boolean {
   return activity.transcript === null || activity.transcript.readable !== true
 }
 
+/** A missing close event is not positive liveness evidence forever. Shell
+ * calls and readable open transcript turns, however, cannot expire this way.
+ * A stale non-shell call is uncertainty, not a stop receipt. */
+export function workerActivityState(
+  activity: AgentActivity | null | undefined,
+  cadenceSeconds: number,
+  nowMs = Date.now(),
+): 'stopped' | 'active' | 'stale_call' | 'quiet' | 'unknown' {
+  if (!activity) return 'unknown'
+  if (activity.stop) return 'stopped'
+  if (activity.transcript?.readable && !activity.transcript.turn_ended)
+    return 'active'
+  if (
+    activity.last_event_age_seconds !== null &&
+    activity.last_event_age_seconds < cadenceSeconds
+  )
+    return 'active'
+  const open = activity.open_call
+  if (!open) return 'quiet'
+  if (SHELL_TOOLS.has(open.tool) || open.shell_heartbeat) return 'active'
+  const started = Date.parse(open.started_at)
+  if (
+    !Number.isFinite(started) ||
+    nowMs - started < DEFAULT_STALL_TIMEOUT_SECONDS * 1000
+  )
+    return 'active'
+  return 'stale_call'
+}
+
 export function workerActivityRefusal(
   activity: AgentActivity | null,
+  confirmedQuiet = false,
+  cadenceSeconds = 60,
+  nowMs = Date.now(),
 ): string | null {
-  if (!activity) {
-    return null
-  }
-
-  if (
-    activity.transcript?.readable === true &&
-    activity.transcript.turn_ended === false
-  ) {
+  if (!activity || activity.stop) return null
+  if (activity.transcript?.readable && !activity.transcript.turn_ended) {
     return (
       `Worker ${activity.agent_id} still has an open transcript turn. ` +
       `Rearm pan watch and resume the subagent if its turn was lost.`
     )
   }
-
   if (
-    activity.transcript?.readable !== true &&
     activity.open_call &&
-    !activity.stop
+    !(
+      confirmedQuiet &&
+      workerActivityState(activity, cadenceSeconds, nowMs) === 'stale_call'
+    )
   ) {
     return (
       `Worker ${activity.agent_id} still has open call ` +
@@ -170,6 +198,5 @@ export function workerActivityRefusal(
       `Rearm pan watch before submitting.`
     )
   }
-
   return null
 }

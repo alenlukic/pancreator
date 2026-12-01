@@ -5,7 +5,7 @@ alwaysApply: true
 
 The terms MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY use RFC 2119 meanings.
 
-You MUST resolve and read your governance card before you read anything else and before your first substantive response. A workflow worker reads the invocation card its delegation names. A standalone mode, including every `/pan-*` command, runs `./.pancreator/bin/pan governance card --mode <mode>` and reads the card that command writes. Every other agent runs `./.pancreator/bin/pan governance card --mode unbound` and reads that card.
+You MUST resolve and read your governance card before you read anything else and before your first substantive response. A workflow worker reads the invocation card its delegation names. A standalone mode, including every `/pan-*` command, runs `RTK_DISABLED=1 ./.pancreator/bin/pan-run -- ./.pancreator/bin/pan governance card --mode <mode>` and reads the returned `card_absolute_path`. Every other agent runs `RTK_DISABLED=1 ./.pancreator/bin/pan-run -- ./.pancreator/bin/pan governance card --mode unbound` and reads the returned `card_absolute_path`.
 
 An `AGENTS.md`, a primer, and a repository-check profile do not satisfy this step. They carry no policy body, so reading them is not reading your governance. `COMMS-001` governs every report you write to the operator in chat, and it binds your first response, before you resolve any card. Hidden reasoning, a Thinking block, and raw tool output do not satisfy it.
 

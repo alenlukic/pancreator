@@ -190,6 +190,8 @@ export interface TranscriptState {
   last_record_type: string | null
   turn_ended: boolean
   turn_status: string | null
+  /** Byte offset of the last readable JSONL record. */
+  last_record_start?: number
 }
 
 function isAbsoluteJsonl(pathValue: string): boolean {
@@ -282,7 +284,7 @@ export function readTranscriptState(
       continue
     }
 
-    let tail = ''
+    let tail = Buffer.alloc(0)
 
     try {
       const size = stats.size
@@ -311,7 +313,7 @@ export function readTranscriptState(
         closeSync(fd)
       }
 
-      tail = buffer.toString('utf8')
+      tail = buffer
     } catch {
       return {
         path: candidate,
@@ -325,7 +327,14 @@ export function readTranscriptState(
       }
     }
 
-    const last = parseLastCompleteLine(tail)
+    const last = parseLastCompleteLine(tail.toString('utf8'))
+    // Ignore trailing whitespace-only lines, but count offsets in bytes.
+    // A new blank line cannot make an old terminal record a fresh stop.
+    let end = tail.length
+    while (end > 0 && [9, 10, 13, 32].includes(tail[end - 1] ?? 0)) {
+      end -= 1
+    }
+    const start = stats.size - tail.length + tail.lastIndexOf(0x0a, end - 1) + 1
     const recordType = last && typeof last.type === 'string' ? last.type : null
     const turnEnded = recordType === 'turn_ended'
     const turnStatus =
@@ -340,6 +349,7 @@ export function readTranscriptState(
       last_record_type: recordType,
       turn_ended: turnEnded,
       turn_status: turnStatus,
+      ...(last !== null ? { last_record_start: start } : {}),
     }
   }
 

@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { invariant } from './errors.js'
+import { hydrateStoredJson, projectRunState } from './artifact-storage.js'
 import {
   RUN_SUFFIX_MAX_LENGTH,
   keywordRunSuffix,
@@ -14,6 +15,7 @@ import {
   fileExists,
   isRecord,
   readJson,
+  readJsonRaw,
   readText,
   resolveInside,
   sha256,
@@ -21,7 +23,7 @@ import {
 } from './io.js'
 import { resolveRunLayout } from './run-layout.js'
 import { loadProjectConfig } from './project-config.js'
-import type { RunState, RunStatus } from './types.js'
+import type { RunState, RunStatus, StageHistoryItem } from './types.js'
 
 const DEFAULT_STATE_SIZE_BUDGET_BYTES = 1024 * 1024
 const MAX_EVENT_LINE_BYTES = 64 * 1024
@@ -371,7 +373,7 @@ function stateFromEvent(
     return null
   }
 
-  const referenced = readJson(stateReferencePath)
+  const referenced = readJsonRaw(stateReferencePath)
 
   invariant(
     sha256(referenced) === event.state_ref.sha256,
@@ -379,7 +381,10 @@ function stateFromEvent(
     { code: 'INVALID_STATE' },
   )
 
-  return parseRunState(referenced, `${source}.state_ref`)
+  return parseRunState(
+    hydrateStoredJson(stateReferencePath, referenced),
+    `${source}.state_ref`,
+  )
 }
 
 /**
@@ -431,7 +436,13 @@ export function loadState(root: string, runId: string): RunState {
 
   if (recovered && recovered.revision > state.revision) {
     state = recovered
-    writeJsonAtomic(filePath, state)
+    writeJsonAtomic(
+      filePath,
+      projectRunState(
+        resolveRunLayout(root, state.run_id).agent.absolute,
+        state,
+      ),
+    )
   }
 
   return state
@@ -548,6 +559,99 @@ function externalizeRepositoryCheckDeltas(root: string, state: RunState): void {
   }
 }
 
+/** Keep detailed historical diagnostics outside the hot state projection. */
+function compactStageHistory(root: string, state: RunState): void {
+  const layout = resolveRunLayout(root, state.run_id)
+
+  state.stage_history = state.stage_history.map((history) => {
+    if (history.details_ref) return history
+
+    const details = JSON.parse(
+      JSON.stringify({
+        deterministic: history.deterministic,
+        self_criteria: history.self_criteria,
+      }),
+    ) as Pick<StageHistoryItem, 'deterministic' | 'self_criteria'>
+
+    if (Buffer.byteLength(JSON.stringify(details), 'utf8') < 1024) {
+      return history
+    }
+
+    const digest = sha256(details)
+    const artifact = layout.artifactJson(`stage-history-detail-${digest}.json`)
+
+    if (!fileExists(artifact.absolute)) {
+      writeJsonAtomic(artifact.absolute, details)
+    }
+
+    return {
+      ...history,
+      details_ref: { sha256: digest, path: artifact.relative },
+      deterministic: history.deterministic.map((result) => {
+        const { failure_classifications: _classifications, ...summary } = result
+        if (
+          summary.passed &&
+          !summary.skipped &&
+          !summary.waived &&
+          !summary.overridden
+        ) {
+          delete summary.explanation
+        }
+        const delta = summary.repository_check_delta
+
+        if (delta) {
+          summary.repository_check_delta = {
+            ...delta,
+            counts: delta.counts ?? {
+              new: delta.new.length,
+              fixed: delta.fixed.length,
+              carried: delta.carried.length,
+            },
+            new: [],
+            fixed: [],
+            carried: [],
+          }
+        }
+
+        return summary
+      }),
+      ...(history.self_criteria
+        ? {
+            self_criteria: history.self_criteria.map((criterion) => ({
+              ...criterion,
+              evidence: [],
+              explanation:
+                criterion.result === 'pass' ? '' : criterion.explanation,
+            })),
+          }
+        : {}),
+    }
+  })
+}
+
+/** Read complete stage diagnostics, including legacy inline records. */
+export function readStageHistoryDetails(
+  root: string,
+  history: StageHistoryItem,
+): Pick<StageHistoryItem, 'deterministic' | 'self_criteria'> {
+  if (!history.details_ref) {
+    return {
+      deterministic: history.deterministic,
+      self_criteria: history.self_criteria,
+    }
+  }
+
+  const details = readJson(resolveInside(root, history.details_ref.path))
+
+  invariant(
+    sha256(details) === history.details_ref.sha256,
+    'Stage history detail checksum mismatch.',
+    { code: 'INVALID_STATE' },
+  )
+
+  return details as Pick<StageHistoryItem, 'deterministic' | 'self_criteria'>
+}
+
 function writeStateReference(
   root: string,
   state: RunState,
@@ -619,11 +723,19 @@ export function persist(
   }
 
   externalizeRepositoryCheckDeltas(root, state)
+  compactStageHistory(root, state)
 
   const stateSizeBudgetBytes =
     loadProjectConfig(root).state_size_budget_bytes ??
     DEFAULT_STATE_SIZE_BUDGET_BYTES
-  const stateBytes = Buffer.byteLength(JSON.stringify(state), 'utf8')
+  const projectedState = projectRunState(
+    resolveRunLayout(root, state.run_id).agent.absolute,
+    state,
+  )
+  const stateBytes = Buffer.byteLength(
+    `${JSON.stringify(projectedState, null, 2)}\n`,
+    'utf8',
+  )
 
   invariant(
     stateBytes <= stateSizeBudgetBytes,
@@ -636,7 +748,7 @@ export function persist(
     },
   )
 
-  const stateReference = writeStateReference(root, state)
+  const stateReference = writeStateReference(root, projectedState)
   let event: Record<string, unknown> = {
     schema_version: 1,
     event_id: randomUUID(),
@@ -682,7 +794,7 @@ export function persist(
   }
 
   appendJsonLine(eventPath(root, state.run_id), event)
-  writeJsonAtomic(statePath(root, state.run_id), state)
+  writeJsonAtomic(statePath(root, state.run_id), projectedState)
   appendJsonLine(
     path.join(root, 'runtime', 'logs', 'orchestrator', 'events.jsonl'),
     {

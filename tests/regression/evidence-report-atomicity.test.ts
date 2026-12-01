@@ -54,7 +54,10 @@ test('a report truncated part way through keeps every case recorded before it', 
 
   // The worker learns the rule from its own brief, so the contract that
   // makes the recovery above possible is delivered rather than assumed.
-  const brief = renderEvidenceWorkerBrief(invocation, worker)
+  const brief = renderEvidenceWorkerBrief(
+    { ...invocation, harness_root: prepared.root },
+    worker,
+  )
 
   assert.ok(brief.includes(EVIDENCE_REPORT_COMPLETE_MARKER))
 })

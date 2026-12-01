@@ -365,6 +365,8 @@ export interface DelegatedWorkerRecord {
   model?: string
   launch_mode: 'background' | 'foreground' | 'unknown'
   launched_at: string
+  /** The time the supervisor recorded the handle, potentially after host start. */
+  recorded_at?: string
   /** Paths this attempt owns, so a later attempt never reuses them. */
   declared_paths: string[]
   /**

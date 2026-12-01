@@ -280,7 +280,10 @@ function workspaceChangedFromInvocation(
 /**
  * Discovery is permitted only before a launch pins the worker handle.
  */
-function watchedAgentId(root: string, invocation: Invocation): string | null {
+export function watchedAgentId(
+  root: string,
+  invocation: Invocation,
+): string | null {
   const handle = readLaunchRecord(
     root,
     invocation.run_id,

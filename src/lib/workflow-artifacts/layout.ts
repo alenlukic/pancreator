@@ -12,6 +12,7 @@ import { invariant } from '../errors.js'
 import { inboxTemporalScanDirectories } from '../inbox.js'
 import { isRecord, writeJsonAtomic } from '../io.js'
 import { loadState } from '../state.js'
+import { projectRunState } from '../artifact-storage.js'
 import type { RunState } from '../types.js'
 import { isInvocationAliasFile, recordInvocationAliases } from './aliases.js'
 import {
@@ -37,7 +38,7 @@ import {
  * are immutable history and are never rewritten.
  */
 export function isContentAddressedArtifact(filePath: string): boolean {
-  return /(?:^|[/\\])(?:state-revision-\d+-[a-f0-9]{64}|event-payload-[a-f0-9]{64}|repository-check-delta-[a-f0-9]{64})\.json$/u.test(
+  return /(?:^|[/\\])(?:state-revision-\d+-[a-f0-9]{64}|event-payload-[a-f0-9]{64}|repository-check-delta-[a-f0-9]{64}|stage-history-detail-[a-f0-9]{64}|stage-history-page-[a-f0-9]{64}|policy-snapshot-[a-f0-9]{64})\.json$/u.test(
     filePath,
   )
 }
@@ -458,7 +459,7 @@ export function rewriteWorkflowArtifacts(
     replaceRunStateObject(state, layout.mappings)
     writeJsonAtomic(
       path.join(agentDirectory(runDirectory), 'state.json'),
-      state,
+      projectRunState(agentDirectory(runDirectory), state),
     )
   }
 

@@ -675,6 +675,7 @@ function resolveStop(
     const recordedMs = Date.parse(recordedAt)
 
     return (
+      Number.isFinite(recordedMs) &&
       !(recordedMs + leadMs < lastStartMs) &&
       (notBeforeMs === null || !(recordedMs + invocationLeadMs < notBeforeMs))
     )
@@ -708,13 +709,16 @@ function resolveStop(
     : null
   let registeredCount = 0
   let hasCallSinceRegistration = false
+  let callBoundary: AgentEvent['transcript_before_call']
 
   for (const event of events) {
     if (event.kind === 'registered') {
       registeredCount += 1
       hasCallSinceRegistration = false
+      callBoundary = undefined
     } else if (event.kind === 'call_started') {
       hasCallSinceRegistration = true
+      callBoundary = event.transcript_before_call
     }
   }
   const lastTaskDigest =
@@ -736,20 +740,37 @@ function resolveStop(
     atRegistration != null &&
     transcript?.path === atRegistration.path &&
     transcript.size > atRegistration.size
+  const sameCallTranscript =
+    callBoundary?.path === transcript?.path && callBoundary !== undefined
+  const appendedAfterCall =
+    sameCallTranscript &&
+    callBoundary !== undefined &&
+    transcript?.last_record_start !== undefined &&
+    transcript.last_record_start >= callBoundary.size
+  // Even on the initial attempt, a newly appended terminal record can be
+  // stamped just before the tool hook clock. Conversely, an old terminal
+  // record must not become current just because its mtime changed.
   const transcriptLeadMs =
     (registeredCount === 1 && !hasCallSinceRegistration) ||
-    appendedSinceRegistration
+    (appendedSinceRegistration && !hasCallSinceRegistration) ||
+    appendedAfterCall
       ? TRANSCRIPT_STOP_LEAD_MS
       : 0
+  const appendedInInvocation =
+    appendedAfterCall && (notBeforeMs === null || lastStartMs >= notBeforeMs)
 
   if (
     transcript?.turn_ended &&
     !awaitingResumedPrompt &&
+    (!sameCallTranscript || appendedAfterCall) &&
     transcriptRecordedAt !== null &&
     current(
       transcriptRecordedAt,
       transcriptLeadMs,
-      appendedSinceRegistration ? TRANSCRIPT_STOP_LEAD_MS : 0,
+      (appendedSinceRegistration && !hasCallSinceRegistration) ||
+        appendedInInvocation
+        ? TRANSCRIPT_STOP_LEAD_MS
+        : 0,
     )
   ) {
     return {

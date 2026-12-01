@@ -2,6 +2,7 @@
  * The delegation contract and the card artifacts of a prepared invocation.
  */
 
+import { writeInvocationSnapshot } from '../artifact-storage.js'
 import { scaffoldOperatorBrief } from '../briefs/scaffold.js'
 import { initializeDelegationCustody } from '../executors/delegation-live.js'
 import {
@@ -326,7 +327,7 @@ export function writeInvocationArtifacts(
   }
 
   initializeDelegationCustody(root, invocation)
-  writeJsonAtomic(resolveInside(root, jsonPath), invocation)
+  writeInvocationSnapshot(resolveInside(root, jsonPath), invocation)
   writeTextAtomic(resolveInside(root, markdownPath), renderedMarkdown)
 
   if (

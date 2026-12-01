@@ -161,9 +161,15 @@ test('submit reports the sole operator brief and removes its source', () => {
       file,
     ),
   )
-  const nonStateAdditions = added.filter(
-    (file) => !stateRevisions.includes(file),
+  const historyDetails = added.filter((file) =>
+    /^agent\/artifacts\/json\/stage-history-detail-[a-f0-9]{64}\.json$/u.test(
+      file,
+    ),
   )
+  const nonStateAdditions = added.filter(
+    (file) => !stateRevisions.includes(file) && !historyDetails.includes(file),
+  )
+  assert.ok(historyDetails.length <= 1)
 
   assert.ok(stateRevisions.length <= 1)
   assert.deepEqual(nonStateAdditions, [

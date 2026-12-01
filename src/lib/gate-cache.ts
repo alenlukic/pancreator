@@ -9,6 +9,7 @@ import {
   writeJsonAtomic,
 } from './io.js'
 
+import { repositoryChecksSourcePath } from './repository-checks/paths.js'
 import type { RepositoryCheckResult } from './repository-checks/config.js'
 import type { WorkspaceSnapshot } from './types.js'
 
@@ -130,10 +131,12 @@ export function gateCacheEnabled(): boolean {
  * profile command means. The cache key and the baseline reuse index share this
  * one definition so a result accepted by one cannot be rejected by the other.
  */
-export function repositoryChecksConfigDigest(root: string): string {
-  const configPath = path.join(root, 'runtime/repository-checks.json')
-
+export function repositoryChecksConfigDigest(
+  root: string,
+  workspace?: string,
+): string {
   try {
+    const configPath = repositoryChecksSourcePath(root, workspace)
     return sha256(readFileSync(configPath))
   } catch {
     return 'no-repository-checks'
@@ -162,11 +165,12 @@ export function gateCacheKey(
   root: string,
   workspaceFingerprint: string,
   command: string,
+  workspace?: string,
 ): string {
   return sha256({
     fingerprint: workspaceFingerprint,
     command,
-    checks_config: repositoryChecksConfigDigest(root),
+    checks_config: repositoryChecksConfigDigest(root, workspace),
   })
 }
 

@@ -1,13 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { sha256 } from '../../src/lib/io.js'
+import { readJson, sha256 } from '../../src/lib/io.js'
 import { parsePersonaMapping } from '../../src/lib/executors/mapping.js'
 import { parsePipelineConfig } from '../../src/lib/pipeline-config.js'
 import { readHarnessConfig } from '../../src/lib/project-config.js'
 
 export function read(pathname: string): unknown {
-  return JSON.parse(readFileSync(pathname, 'utf8')) as unknown
+  return readJson(pathname)
 }
 
 export function writeJson(pathname: string, value: unknown): void {

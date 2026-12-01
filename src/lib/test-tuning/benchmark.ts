@@ -203,6 +203,7 @@ function captureBenchmarkSample(
     )
     const result = runRepositoryCheck(root, profileName, {
       workspace: absoluteWorkspace,
+      workspace_authority: 'benchmark',
       env: { [TEST_PROFILE_ENV]: profilePath },
     })
     const profile = loadSuiteProfile(

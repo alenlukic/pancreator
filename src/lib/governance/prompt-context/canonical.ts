@@ -3,7 +3,13 @@
 import path from 'node:path'
 
 import { PanError } from '../../errors.js'
-import { canonicalize, readText, resolveInside, sha256 } from '../../io.js'
+import {
+  canonicalize,
+  readJson,
+  readText,
+  resolveInside,
+  sha256,
+} from '../../io.js'
 import { loadPolicyCatalog } from '../../policies.js'
 import { deferredClauseGroups } from '../../policy-deferred.js'
 import {
@@ -68,7 +74,7 @@ function reminderSources(
 
     const source = resolveInside(root, options.invocation)
     const snapshotText = readText(source)
-    const invocation: unknown = JSON.parse(snapshotText)
+    const invocation = readJson(source)
 
     if (
       !isInvocationContext(invocation) ||

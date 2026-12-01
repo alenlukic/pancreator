@@ -4,6 +4,7 @@
  */
 
 import path from 'node:path'
+import { sameWorkspaceRepository } from '../repository-checks/paths.js'
 import { proceduralExceptionContext } from '../procedural-exceptions.js'
 import { initialPolicyReminder } from '../policy-delivery.js'
 import { recordClauseReceipt } from '../policy-clause.js'
@@ -348,11 +349,11 @@ export function prepareInvocation(
       })
     }
 
-    // INDEX-001: a worker on Pancreator's own source reads the function index
-    // of the workspace it edits, so the harness regenerates it here rather
-    // than asking any worker to. The pages are gitignored, so the workspace
-    // fingerprint does not move, and a failure only leaves the index as it was.
-    if (isSelfDevelopmentInstallation(root)) {
+    // INDEX-001: regenerate orientation only in a Pancreator checkout.
+    if (
+      isSelfDevelopmentInstallation(root) &&
+      sameWorkspaceRepository(root, workspaceDirectory(root, state))
+    ) {
       try {
         writeFunctionIndex(workspaceDirectory(root, state))
       } catch {
@@ -650,9 +651,7 @@ export function prepareInvocation(
       ...(state.managed_worktree
         ? { managed_worktree: state.managed_worktree }
         : {}),
-      ...(state.workspace_root && state.workspace_root !== '.'
-        ? { harness_root: root }
-        : {}),
+      harness_root: root,
       ...(state.gate_overrides ? { gate_overrides: state.gate_overrides } : {}),
       ...(state.operator_involvement
         ? { operator_involvement: state.operator_involvement }

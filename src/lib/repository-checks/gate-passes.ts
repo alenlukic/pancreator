@@ -253,7 +253,12 @@ export function recordProfileGatePass(
   }
 
   const command = repositoryCheckGateCommand(profileName)
-  const cacheKey = gateCacheKey(root, snapshot.fingerprint, command)
+  const cacheKey = gateCacheKey(
+    root,
+    snapshot.fingerprint,
+    command,
+    result.workspace_root,
+  )
   const attempt =
     options.attempt ??
     nextAgentGatePassAttempt(root, runId, profileName, snapshot.fingerprint)

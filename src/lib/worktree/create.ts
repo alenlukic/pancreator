@@ -11,7 +11,12 @@ import {
   gitCurrentBranch,
   gitSwitchBranch,
 } from '../git/branches.js'
-import { gitHead, gitRevParse, gitBranchExists } from '../git/core.js'
+import {
+  gitHead,
+  gitRevParse,
+  gitBranchExists,
+  gitCommonDir,
+} from '../git/core.js'
 import {
   gitWorktreeAddOnBranch,
   gitWorktreeIsDirty,
@@ -300,6 +305,11 @@ export function listWorktrees(root: string): ListedWorktree[] {
 
 /** Workspace path a command targeting the named worktree should use. */
 export function resolveWorktreeWorkspace(root: string, name: string): string {
+  const host = worktreeIndexHost(root, name)
+  if (host !== path.resolve(root)) {
+    const relative = resolveWorktreeWorkspace(host, name)
+    return path.relative(root, path.resolve(host, relative)) || '.'
+  }
   const index = readWorktreeIndex(root)
   const record = recordByName(index, name)
   const repositoryRoot = recordRepositoryRoot(root, record)
@@ -372,17 +382,18 @@ export function resolveOrCreateWorktree(
   name: string,
   description: string,
 ): WorktreeRecord {
-  const existing = readWorktreeIndex(root).worktrees.find(
-    (entry) => entry.name === name,
-  )
+  const host = worktreeIndexHost(root, name)
+  const existing = indexedWorktree(host, name)
 
   if (!existing) {
     return createWorktree(root, name, { description })
   }
 
-  resolveWorktreeWorkspace(root, name)
-
-  return existing
+  const workspace = resolveWorktreeWorkspace(host, name)
+  return {
+    ...existing,
+    path: path.relative(root, path.resolve(host, workspace)) || '.',
+  }
 }
 
 function indexedWorktree(root: string, name: string): WorktreeRecord | null {
@@ -411,6 +422,31 @@ function worktreePathMatches(
   }
 }
 
+/** A sibling lookup requires a recorded, registered source and target in
+ * the same Git repository. An arbitrary nested directory has no authority. */
+function indexedSibling(
+  host: string,
+  target: WorktreeRecord,
+  candidate: string,
+): boolean {
+  try {
+    const source = readWorktreeIndex(host).worktrees.find((record) =>
+      worktreePathMatches(host, record, candidate),
+    )
+    if (!source) return false
+    const repository = recordRepositoryRoot(host, source)
+    const targetPath = absoluteWorktreePath(host, target)
+    const registered = registeredWorktreePaths(repository)
+    return (
+      isPresent(registered, candidate) &&
+      isPresent(registered, targetPath) &&
+      gitCommonDir(candidate) === gitCommonDir(targetPath)
+    )
+  } catch {
+    return false
+  }
+}
+
 /**
  * Installation that owns the named worktree's index record.
  *
@@ -432,7 +468,11 @@ export function worktreeIndexHost(root: string, name: string): string {
     seen.add(current)
     const record = indexedWorktree(current, name)
 
-    if (record && worktreePathMatches(current, record, start)) {
+    if (
+      record &&
+      (worktreePathMatches(current, record, start) ||
+        indexedSibling(current, record, start))
+    ) {
       return current
     }
 

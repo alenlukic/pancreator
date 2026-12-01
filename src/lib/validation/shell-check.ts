@@ -408,7 +408,7 @@ export function runShellCheck(
     !resolution.removed_reason &&
     gateCacheableSnapshot(workspace) &&
     !baselineLoad?.reason
-      ? gateCacheKey(root, workspaceFingerprint, command)
+      ? gateCacheKey(root, workspaceFingerprint, command, workspaceDir)
       : null
   const cacheAcceptance = cacheKey
     ? gateCacheLookupForGate(root, cacheKey)

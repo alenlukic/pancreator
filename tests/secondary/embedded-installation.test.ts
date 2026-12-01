@@ -113,6 +113,11 @@ test('embedded installer creates a runnable-layout harness under .pancreator', (
   }
 
   assert.equal('model_config' in config, false)
+  assert.equal(
+    'worktrees' in config,
+    false,
+    'fresh target config.json MUST NOT inherit self-development worktrees.setup or readiness_paths',
+  )
   const overrides = readJson<{ model_config: Record<string, unknown> }>(
     path.join(project, '.pancreator', 'config_overrides.json'),
   )
@@ -691,8 +696,25 @@ test('embedded installer warns on existing Cursor state, preserves custom files,
 
     assert.equal(result.status, 0, result.stderr)
     assert.ok(
-      result.stdout.includes(`replaced  ${vscodeCollision}`),
+      result.stdout.includes('replaced  .cursor/agents/pan-coder.md'),
       result.stdout,
+    )
+    assert.equal(
+      readFileSync(path.join(project, vscodeCollision), 'utf8'),
+      'custom instructions\n',
+    )
+
+    writeFileSync(
+      path.join(project, '.pancreator', 'config_overrides.json'),
+      `${JSON.stringify({ hosts: ['cursor', 'vscode'] }, null, 2)}\n`,
+    )
+
+    const refresh = runInstaller(project, ['--yes'])
+
+    assert.equal(refresh.status, 0, refresh.stderr)
+    assert.ok(
+      refresh.stdout.includes(`replaced  ${vscodeCollision}`),
+      refresh.stdout,
     )
     assert.equal(
       readFileSync(
@@ -731,14 +753,27 @@ test('embedded installer warns on existing Cursor state, preserves custom files,
       ),
       'custom coder\n',
     )
+    assert.notEqual(
+      readFileSync(path.join(project, vscodeCollision), 'utf8'),
+      'custom instructions\n',
+    )
 
     const backupBase = path.join(project, '.pancreator', 'backups', 'cursor')
     const backupRuns = readdirSync(backupBase)
+    const vscodeBackupRun = backupRuns.find((entry) =>
+      existsSync(path.join(backupBase, entry, vscodeCollision)),
+    )
+    const coderBackupRun = backupRuns.find((entry) =>
+      existsSync(
+        path.join(backupBase, entry, '.cursor', 'agents', 'pan-coder.md'),
+      ),
+    )
 
-    assert.equal(backupRuns.length, 1)
+    assert.ok(vscodeBackupRun)
+    assert.ok(coderBackupRun)
     assert.equal(
       readFileSync(
-        path.join(backupBase, backupRuns[0], vscodeCollision),
+        path.join(backupBase, vscodeBackupRun, vscodeCollision),
         'utf8',
       ),
       'custom instructions\n',
@@ -747,7 +782,7 @@ test('embedded installer warns on existing Cursor state, preserves custom files,
       readFileSync(
         path.join(
           backupBase,
-          backupRuns[0],
+          coderBackupRun,
           '.cursor',
           'agents',
           'pan-coder.md',

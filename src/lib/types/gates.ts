@@ -249,6 +249,8 @@ export interface StageHistoryItem {
   }
   validation_errors: string[]
   governance_artifact_warnings?: string[]
+  /** Complete historical gate and self-criterion evidence, when compacted. */
+  details_ref?: { sha256: string; path: string }
   deterministic: DeterministicResult[]
   /**
    * The attempt's own criterion self-evaluations. Deterministic results are

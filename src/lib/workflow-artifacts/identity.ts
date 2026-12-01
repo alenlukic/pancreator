@@ -1,3 +1,4 @@
+import { hydrateStoredJson, projectRunState } from '../artifact-storage.js'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -374,7 +375,7 @@ function finalHistoryIds(
     return []
   }
 
-  const value = parseJsonFile(statePath)
+  const value = hydrateStoredJson(statePath, parseJsonFile(statePath))
 
   if (!isRecord(value) || !Array.isArray(value.stage_history)) {
     return []
@@ -670,11 +671,11 @@ export function rewriteStructuredFiles(
   if (existsSync(stateFile)) {
     const original = readFileSync(stateFile, 'utf8')
     const state = rewriteRunStateValue(
-      JSON.parse(original) as unknown,
+      hydrateStoredJson(stateFile, JSON.parse(original) as unknown),
       occurrences,
       mappings,
     )
-    const updated = `${JSON.stringify(state, null, 2)}\n`
+    const updated = `${JSON.stringify(isRecord(state) && Array.isArray(state.stage_history) ? projectRunState(machineDirectory, state as unknown as import('../types.js').RunState) : state, null, 2)}\n`
 
     if (updated !== original) {
       writeFileSync(stateFile, updated, 'utf8')

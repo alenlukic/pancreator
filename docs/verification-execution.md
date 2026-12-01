@@ -154,3 +154,7 @@ the genuine isolated browser observation or record an environment gap.
 A non-Git workspace with no declared execution operations owes no execution
 fingerprint. A declared operation still requires a source fingerprint; without
 one, collection records an explicit gap and required evidence cannot pass.
+A locally confirmed unavailable write-sandbox capability is recorded as an
+execution evidence gap, not a successful observation or a remediation trigger.
+The collector does not execute uncontained operations. Missing, stale,
+contradictory, or failed execution records remain validation failures.

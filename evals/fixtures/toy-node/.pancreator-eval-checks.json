@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "configuration": { "probes": [], "commands": ["npm run validate"] },
+    "static": { "probes": [], "commands": ["npm run lint"] },
+    "fast": { "probes": [], "commands": ["npm test"] },
+    "trace": {
+      "probes": [],
+      "commands": ["node --test \"$PANCREATOR_TRACE_TEST_FILE\""]
+    },
+    "secondary": { "probes": [], "commands": ["npm run test:secondary"] },
+    "full": { "probes": [], "commands": ["npm run check"] },
+    "impacted": { "probes": [], "commands": ["npm test"] },
+    "impacted-integration": {
+      "probes": [],
+      "commands": ["npm run test:secondary"]
+    }
+  }
+}

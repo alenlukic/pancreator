@@ -14,6 +14,7 @@ import {
 import path from 'node:path'
 
 import { errorMessage, invariant, isNodeError, PanError } from './errors.js'
+import { hydrateStoredJson } from './artifact-storage.js'
 
 function isPathWithinRoot(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate)
@@ -119,6 +120,11 @@ export function ensureDir(dirPath: string): void {
 
 /** Reads and parses a JSON file. Throws `INVALID_JSON` when it cannot be read or parsed. */
 export function readJson(filePath: string): unknown {
+  return hydrateStoredJson(filePath, readJsonRaw(filePath))
+}
+
+/** Read the on-disk representation for content-addressed integrity checks. */
+export function readJsonRaw(filePath: string): unknown {
   try {
     return JSON.parse(readFileSync(filePath, 'utf8')) as unknown
   } catch (error) {

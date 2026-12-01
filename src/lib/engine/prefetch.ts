@@ -333,6 +333,7 @@ export function pendingReleaseProfilePrefetch(
         root,
         workspaceFingerprint,
         repositoryCheckGateCommand(profile),
+        state.workspace_root,
       ),
     ).entry
   ) {

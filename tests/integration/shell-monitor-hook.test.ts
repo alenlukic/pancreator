@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { mkdirSync, copyFileSync, readFileSync } from 'node:fs'
+import { createTestTempDirectory } from '../temp.js'
 import test from 'node:test'
 
 const HOOK = path.join(process.cwd(), 'bin', 'pan-hook-shell-monitor')
@@ -484,4 +486,46 @@ test('TS-03: hook allows cd and env prefixes before embedded pan-run', () => {
       `expected allow for prefixed command: ${command}`,
     )
   }
+})
+
+test('RTK wrapper rewrite gives explicit recovery without weakening the guard', () => {
+  const result = runHook('rtk bypass ./bin/pan-run -- npm test')
+
+  assert.match(result.raw, /RTK_REWROTE_WRAPPER/u)
+  assert.match(result.raw, /RTK_DISABLED=1/u)
+  assert.equal(permission('rtk bypass ./bin/pan-run -- npm test'), 'deny')
+  assert.equal(permission('RTK_DISABLED=1 ./bin/pan-run -- npm test'), 'allow')
+})
+
+test('RTK hook health records effective command identity without exposing contents', () => {
+  const root = createTestTempDirectory('rtk-hook-health-')
+  mkdirSync(path.join(root, 'bin'))
+  const hook = path.join(root, 'bin', 'pan-hook-shell-monitor')
+  copyFileSync(HOOK, hook)
+  for (const command of [
+    'rtk ./bin/pan-run -- echo synthetic-sensitive-value',
+    'RTK_DISABLED=1 ./bin/pan-run -- echo synthetic-sensitive-value',
+  ]) {
+    const result = spawnSync('bash', [hook], {
+      input: JSON.stringify({ command, conversation_id: 'test-session' }),
+      encoding: 'utf8',
+      timeout: TIMEOUT_MS,
+    })
+    assert.equal(result.status, 0, result.stderr)
+  }
+  const raw = readFileSync(
+    path.join(root, 'runtime/logs/agents/shell-rewrite-health.jsonl'),
+    'utf8',
+  )
+  assert.doesNotMatch(raw, /synthetic-sensitive-value/u)
+  const [denied, allowed] = raw
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  assert.equal(denied.permission, 'deny')
+  assert.equal(denied.wrapper_rewrite_rejected, true)
+  assert.equal(allowed.permission, 'allow')
+  assert.equal(allowed.disabled_assignment_seen, true)
+  assert.equal(allowed.conversation_id, 'test-session')
+  assert.match(allowed.effective_command_sha256, /^[a-f0-9]{64}$/u)
 })

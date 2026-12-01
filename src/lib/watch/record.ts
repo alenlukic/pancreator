@@ -331,7 +331,7 @@ export function readWatchRecord(
  * confirming wake to settle it. When that wake never ran, the hold is still
  * pending, so the observation is not final-output evidence.
  */
-function lastWakeObservedFinalOutput(
+export function lastWakeObservedFinalOutput(
   root: string,
   wake: WatchRecordEntry | undefined,
 ): boolean {

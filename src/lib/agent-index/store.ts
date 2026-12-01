@@ -125,8 +125,14 @@ export interface PendingLaunch {
   subagent_type: string | null
   description: string | null
   requested_at: string
+  parent_transcript_path?: string
   /** Agent id the parent's Task call resumed, when it named one. */
   resume_of?: string | null
+  /** Harness selected by the launch prompt or resume target. */
+  harness_root?: string
+  run_id?: string
+  invocation_id?: string
+  worker_role?: string
   /** Handle the parent's Task call returned, once seen. */
   handle?: string | null
   /** Child the launch linked to, once `subagentStart` matched it. */
@@ -158,6 +164,8 @@ export interface AgentEvent {
   status?: AgentStatus
   /** On a `stopped` line, so the stop survives a dropped index update. */
   transcript_path?: string
+  /** Child transcript boundary observed before this tool call began. */
+  transcript_before_call?: { path: string; size: number }
 }
 
 // ---------------------------------------------------------------------------
@@ -171,6 +179,7 @@ export interface PreToolUsePayload {
   tool_name?: string
   tool_use_id?: string
   tool_input?: unknown
+  transcript_path?: string
 }
 
 export interface PostToolUsePayload {
@@ -588,8 +597,9 @@ export function writeIndex(
 
   try {
     renameSync(tmp, file)
-  } catch {
+  } catch (error) {
     rmSync(tmp, { force: true })
+    throw error
   }
 }
 
@@ -832,8 +842,24 @@ const HARNESS_ROOT_PATTERN = /\*\*Harness root\*\* `([^`\n]+)`/u
 
 /**
  * Extract an external Pancreator installation root from a launch prompt or
- * brief when `**Harness root**` names an absolute directory with `config.json`.
+ * brief when `**Harness root**` names an absolute Pancreator installation.
  */
+export function isHarnessDirectory(root: string): boolean {
+  try {
+    const pkg: unknown = JSON.parse(
+      readFileSync(path.join(root, 'package.json'), 'utf8'),
+    )
+
+    return (
+      isRecord(pkg) &&
+      pkg.name === 'pancreator-v2-prototype' &&
+      existsSync(path.join(root, 'config.json'))
+    )
+  } catch {
+    return false
+  }
+}
+
 export function parseHarnessRoot(text: string): string | null {
   const candidate = HARNESS_ROOT_PATTERN.exec(text)?.[1]?.trim()
 
@@ -843,7 +869,7 @@ export function parseHarnessRoot(text: string): string | null {
 
   const resolved = path.resolve(candidate)
 
-  return existsSync(path.join(resolved, 'config.json')) ? resolved : null
+  return isHarnessDirectory(resolved) ? resolved : null
 }
 
 /**
@@ -880,10 +906,7 @@ export function findAgentHarnessRoot(
 
     const resolved = path.resolve(candidate)
 
-    if (
-      resolved === path.resolve(root) ||
-      !existsSync(path.join(resolved, 'config.json'))
-    ) {
+    if (resolved === path.resolve(root) || !isHarnessDirectory(resolved)) {
       return null
     }
 

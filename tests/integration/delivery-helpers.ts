@@ -11,6 +11,7 @@ import {
 import path from 'node:path'
 
 import { sharedTemplate } from '../shared-template.js'
+import { readJson } from '../../src/lib/io.js'
 import { installLegacyReleaseEntry } from './delivery-legacy-entry.js'
 
 import { decideRun } from '../../src/lib/engine/decide.js'
@@ -888,18 +889,25 @@ function buildTemplate(
   parent: Template | null,
 ): Template {
   const family = familyOf(name)
-  const wrap = family.wrap ?? ((_root, body) => body())
+  const wrap =
+    family.wrap ??
+    ((root, body) =>
+      existsSync(claudeStubPath(root))
+        ? withStub(claudeStubPath(root), null, body)
+        : body())
 
   if (parent === null) {
     const root = createFixture()
 
     variant?.fixture?.(root)
 
-    const runId = (
-      variant?.createRun?.(root) ?? family.createRun(root, variant?.run ?? {})
-    ).run_id
-
-    variant?.afterCreate?.(root, runId)
+    const runId = wrap(root, () => {
+      const id = (
+        variant?.createRun?.(root) ?? family.createRun(root, variant?.run ?? {})
+      ).run_id
+      variant?.afterCreate?.(root, id)
+      return id
+    })
 
     return { root, runId }
   }
@@ -948,11 +956,8 @@ function template(
 function readClone(root: string, runId: string): CheckpointClone {
   const state = getRunState(root, runId)
   const invocation = state.current_invocation
-    ? (JSON.parse(
-        readFileSync(
-          path.join(root, state.current_invocation.json_path),
-          'utf8',
-        ),
+    ? (readJson(
+        path.join(root, state.current_invocation.json_path),
       ) as Invocation)
     : null
 
