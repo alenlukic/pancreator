@@ -7,6 +7,7 @@ import {
   agentDirectory,
   parseJsonFile,
   replaceMappings,
+  replacementMappings,
   toRepoRelative,
   type StageOccurrence,
 } from './identity.js'
@@ -43,31 +44,55 @@ export function isInvocationAliasFile(filePath: string): boolean {
   return path.basename(filePath) === INVOCATION_ALIAS_FILE
 }
 
-function readInvocationAliases(filePath: string): Record<string, string> {
+function readInvocationAliases(
+  filePath: string,
+  runId: string,
+  strict = false,
+): Record<string, string> {
   if (!existsSync(filePath)) {
     return {}
   }
 
+  const invalid = (): Record<string, string> => {
+    invariant(!strict, `Invalid invocation aliases for ${runId}: ${filePath}`, {
+      code: 'INVALID_INVOCATION_ALIASES',
+    })
+    return {}
+  }
   let parsed: unknown
 
   try {
     parsed = parseJsonFile(filePath)
   } catch {
-    return {}
+    return invalid()
   }
 
-  if (!isRecord(parsed) || !isRecord(parsed.aliases)) {
-    return {}
+  if (
+    !isRecord(parsed) ||
+    !isRecord(parsed.aliases) ||
+    parsed.schema_version !== 1 ||
+    parsed.run_id !== runId
+  ) {
+    return invalid()
   }
 
   const aliases: Record<string, string> = {}
 
   for (const [from, to] of Object.entries(parsed.aliases)) {
-    if (typeof to === 'string' && to.length > 0 && from !== to) {
+    if (
+      typeof to === 'string' &&
+      /^[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(from) &&
+      /^[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(to) &&
+      from !== to
+    ) {
       aliases[from] = to
+    } else if (strict) {
+      return invalid()
     }
   }
 
+  if (strict && Object.values(aliases).some((to) => Object.hasOwn(aliases, to)))
+    return invalid()
   return aliases
 }
 
@@ -85,21 +110,25 @@ export function recordInvocationAliases(
   occurrences: StageOccurrence[],
 ): void {
   const filePath = invocationAliasPath(runDirectory)
-  const existing = readInvocationAliases(filePath)
+  const existing = readInvocationAliases(filePath, runId)
+  const mappings = replacementMappings(occurrences)
   const renames = new Map(
+    occurrences.flatMap(({ oldInvocationId, newInvocationId }) =>
+      mappings.get(oldInvocationId) === newInvocationId &&
+      oldInvocationId !== newInvocationId
+        ? [[oldInvocationId, newInvocationId] as const]
+        : [],
+    ),
+  )
+  const ambiguous = new Set(
     occurrences
-      .filter(
-        (occurrence) =>
-          occurrence.oldInvocationId !== occurrence.newInvocationId,
-      )
-      .map((occurrence) => [
-        occurrence.oldInvocationId,
-        occurrence.newInvocationId,
-      ]),
+      .filter(({ oldInvocationId }) => !mappings.has(oldInvocationId))
+      .map(({ oldInvocationId }) => oldInvocationId),
   )
   const aliases: Record<string, string> = {}
 
   for (const [from, to] of Object.entries(existing)) {
+    if (ambiguous.has(from) || ambiguous.has(to)) continue
     const current = renames.get(to) ?? to
 
     if (from !== current) {
@@ -111,7 +140,7 @@ export function recordInvocationAliases(
     aliases[from] = to
   }
 
-  if (Object.keys(aliases).length === 0) {
+  if (Object.keys(aliases).length === 0 && !existsSync(filePath)) {
     return
   }
 
@@ -128,6 +157,34 @@ export function recordInvocationAliases(
 
   mkdirSync(path.dirname(filePath), { recursive: true })
   writeJsonAtomic(filePath, record)
+}
+
+/** Exact historical ids belonging to this run invocation, current id first.
+ * Never infer equivalence from stage names or suffixes: retries are distinct.
+ * Raw lifecycle and policy ledgers retain the identity used when written.
+ */
+export function invocationEvidenceIds(
+  root: string,
+  runId: string,
+  invocationId: string,
+): string[] {
+  if (!runId) return [invocationId]
+  const active = resolveInside(root, `runtime/logs/workflows/${runId}`)
+  const directory = existsSync(active)
+    ? active
+    : resolveInside(root, `runtime/logs/workflows/archive/${runId}`)
+  const aliases = readInvocationAliases(
+    invocationAliasPath(directory),
+    runId,
+    true,
+  )
+  const current = Object.hasOwn(aliases, invocationId)
+    ? aliases[invocationId]
+    : invocationId
+  return [
+    current,
+    ...Object.keys(aliases).filter((id) => aliases[id] === current),
+  ]
 }
 
 /** What one citation of a run's artifact resolves to today. */
@@ -188,7 +245,7 @@ export function resolveRunCitation(
   })
 
   const filePath = invocationAliasPath(runDirectory)
-  const aliases = readInvocationAliases(filePath)
+  const aliases = readInvocationAliases(filePath, runId)
   const resolved = replaceMappings(citation, new Map(Object.entries(aliases)))
   const candidates = [
     resolved,

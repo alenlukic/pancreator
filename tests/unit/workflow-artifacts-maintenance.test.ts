@@ -636,7 +636,7 @@ test('the runtime name standardizer holds one traversal helper', () => {
   assert.equal(standardizer.match(/readdirSync\(/gu)?.length, 1, standardizer)
   assert.match(
     standardizer,
-    /standardizeTemporalFileNamesIn\(\s*root,\s*parentRelative,\s*mappings,\s*mutableFileSet,/u,
+    /standardizeTemporalFileNamesIn\(\s*root,\s*parentRelative,\s*mappings,\s*classificationMappings,\s*mutableFileSet,/u,
   )
 })
 

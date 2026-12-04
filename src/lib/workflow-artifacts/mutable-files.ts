@@ -67,6 +67,17 @@ function runtimeRootFiles(runtimeRoot: string): string[] {
     .map((entry) => path.join(runtimeRoot, entry.name))
 }
 
+/** Only the index records are mutable; augmented request bytes are pinned. */
+function intakeClassifications(runtimeRoot: string): string[] {
+  const directory = path.join(runtimeRoot, 'intake')
+  if (!existsSync(directory)) return []
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (!entry.isDirectory()) return []
+    const file = path.join(directory, entry.name, 'classification.json')
+    return existsSync(file) && statSync(file).isFile() ? [file] : []
+  })
+}
+
 /**
  * Every runtime file that may be rewritten when a temporal name changes.
  *
@@ -81,6 +92,7 @@ export function mutableRuntimeFiles(runtimeRoot: string): string[] {
 
   return [
     ...runtimeRootFiles(runtimeRoot),
+    ...intakeClassifications(runtimeRoot),
     ...MUTABLE_RUNTIME_DIRECTORIES.flatMap((directory) =>
       listFiles(path.join(runtimeRoot, directory)),
     ),

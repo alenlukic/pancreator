@@ -35,6 +35,7 @@ import {
   readAgentShellRecords,
   type AgentShellRecord,
 } from './shell-records.js'
+import { invocationEvidenceIds } from '../workflow-artifacts/aliases.js'
 import { agentLiveness, type AgentLiveness } from '../watch/liveness.js'
 
 // A pan-run record that started this long before a shell call cannot be its.
@@ -169,10 +170,14 @@ export function getAgentByRunInvocation(
   runId: string,
   invocationId: string,
 ): AgentEntry | null {
+  const ids = new Set(invocationEvidenceIds(root, runId, invocationId))
   return (
     readIndex(root)
       .agents.filter(
-        (a) => a.run_id === runId && a.invocation_id === invocationId,
+        (a) =>
+          a.run_id === runId &&
+          a.invocation_id !== null &&
+          ids.has(a.invocation_id),
       )
       .sort((a, b) => b.registered_at.localeCompare(a.registered_at))[0] ?? null
   )

@@ -8,6 +8,7 @@ import {
   type AgentEntry,
 } from './agent-index/store.js'
 import { PanError } from './errors.js'
+import { invocationEvidenceIds } from './workflow-artifacts/aliases.js'
 import { asInvocationContext } from './policy-delivery.js'
 import { readJson, resolveInside, sha256 } from './io.js'
 import { listRunStatesWhere, loadState } from './state.js'
@@ -24,7 +25,15 @@ export function findInvocationWorker(
     (identity ? resolveCanonicalId(index, identity) : null) ??
     (parentToolCallId ? resolveCanonicalId(index, parentToolCallId) : null)
   const worker = canonical ? findAgent(index, canonical) : null
-  if (worker?.run_id && worker.invocation_id) return worker
+  if (worker?.run_id && worker.invocation_id)
+    return {
+      ...worker,
+      invocation_id: invocationEvidenceIds(
+        root,
+        worker.run_id,
+        worker.invocation_id,
+      )[0],
+    }
   // A supervisor launch record is independent of subagentStart. If the host
   // omitted that hook, a known handle still identifies the worker.
   const identities = new Set(
@@ -57,21 +66,25 @@ export function invocationWorkers(
   invocation: Invocation,
 ): AgentEntry[] {
   const index = readIndex(root)
+  const ids = new Set(
+    invocationEvidenceIds(root, invocation.run_id, invocation.invocation_id),
+  )
   const workers = index.agents.filter(
     (worker) =>
       worker.run_id === invocation.run_id &&
-      worker.invocation_id === invocation.invocation_id,
+      worker.invocation_id !== null &&
+      ids.has(worker.invocation_id),
   )
   if (!invocation.run_id) return workers // older minimal test fixtures
   for (const record of loadState(root, invocation.run_id).delegated_workers ??
     []) {
-    if (record.invocation_id !== invocation.invocation_id) continue
+    if (!ids.has(record.invocation_id)) continue
     const id = resolveCanonicalId(index, record.handle) ?? record.handle
     if (workers.some((worker) => worker.agent_id === id)) continue
     const indexed = findAgent(index, id)
     if (
       indexed?.invocation_id &&
-      indexed.invocation_id !== invocation.invocation_id
+      (indexed.run_id !== invocation.run_id || !ids.has(indexed.invocation_id))
     )
       continue
     workers.push({
@@ -217,11 +230,13 @@ function evidenceRole(
   const workers = invocation.evidence_workers ?? []
   if (!workers.length) return undefined
   const ids = new Set([agent.agent_id, ...agent.aliases])
+  const invocationIds = new Set(
+    invocationEvidenceIds(root, invocation.run_id, invocation.invocation_id),
+  )
   const record = (
     loadState(root, invocation.run_id).delegated_workers ?? []
   ).find(
-    (entry) =>
-      entry.invocation_id === invocation.invocation_id && ids.has(entry.handle),
+    (entry) => invocationIds.has(entry.invocation_id) && ids.has(entry.handle),
   )
   if (record) return workers.find((worker) => worker.role === record.role)
   if (agent.worker_role)
@@ -258,6 +273,7 @@ export function workerDelivery(
       : (invocation.capabilities ?? { shell: true, delegation: true }),
     audiences: ['agent'],
     invocationId: invocation.invocation_id,
+    runId: invocation.run_id,
     workerId: agent.agent_id,
     ...(typeof invocation.workspace_root === 'string'
       ? { workspaceRoot: path.resolve(root, invocation.workspace_root) }

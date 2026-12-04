@@ -2,6 +2,10 @@ import { existsSync, readdirSync, renameSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { inboxTemporalScanDirectories } from '../inbox.js'
 import { findProjectRoot } from '../io.js'
+import {
+  planIntakeRecordRename,
+  applyIntakeRecordRename,
+} from '../intake/record-migration.js'
 import { keywordRunSuffixFrom, temporalNamePrefix } from '../naming.js'
 import { deterministicUuidSuffix, textFileContent } from './identity.js'
 import {
@@ -157,6 +161,7 @@ function standardizeTemporalFileNamesIn(
   root: string,
   parentRelative: string,
   mappings: Map<string, string>,
+  classificationMappings: Map<string, string>,
   mutableFileSet?: RuntimeMutableFileSet,
 ): void {
   const parent = path.join(root, parentRelative)
@@ -190,7 +195,24 @@ function standardizeTemporalFileNamesIn(
     taken.add(target)
     const targetAbsolute = path.join(parent, target)
 
+    const classification = INBOX_TEMPORAL_SCAN_DIRECTORIES.includes(
+      parentRelative,
+    )
+      ? planIntakeRecordRename(root, absolute, targetAbsolute)
+      : null
     renameSync(absolute, targetAbsolute)
+    if (classification) {
+      applyIntakeRecordRename(classification)
+      relocateRuntimeMutablePaths(
+        mutableFileSet,
+        classification.from,
+        classification.to,
+      )
+      classificationMappings.set(
+        path.relative(root, classification.from),
+        path.relative(root, classification.to),
+      )
+    }
     relocateRuntimeMutablePaths(mutableFileSet, absolute, targetAbsolute)
     mappings.set(
       `${parentRelative}/${entry.name}`,
@@ -214,19 +236,24 @@ export function standardizeRuntimeFileNames(
   ).flat(),
 ): RuntimeNameStandardizationSummary {
   const mappings = new Map<string, string>()
+  const classificationMappings = new Map<string, string>()
 
   for (const parentRelative of directories) {
     standardizeTemporalFileNamesIn(
       root,
       parentRelative,
       mappings,
+      classificationMappings,
       mutableFileSet,
     )
   }
 
   const updatedFiles =
     mappings.size > 0
-      ? updateFileCount(runtimeMutablePaths(mutableFileSet), mappings)
+      ? updateFileCount(
+          runtimeMutablePaths(mutableFileSet),
+          new Map([...mappings, ...classificationMappings]),
+        )
       : 0
 
   return {

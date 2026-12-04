@@ -12,6 +12,7 @@ import {
 import { decideRunAsAway } from '../../src/lib/engine/decide.js'
 import { traceContinuation } from '../../src/lib/intake/trace-continuation.js'
 import { recordIntakeClassification } from '../../src/lib/intake/record.js'
+import { standardizeRuntimeFileNames } from '../../src/lib/workflow-artifacts.js'
 import { sha256 } from '../../src/lib/io.js'
 import { createFixture } from '../helpers.js'
 import { createRun } from '../run-helpers.js'
@@ -104,6 +105,11 @@ for (const [sloc, route, workflow] of [
       decideRun(root, state.run_id, 'approve', 'Approve schema').status,
       'succeeded',
     )
+    const renamed = standardizeRuntimeFileNames(root)
+    const migrated = getRunState(root, state.run_id)
+    assert.ok(
+      Object.values(renamed.renames).includes(migrated.request.source_path),
+    )
     const result = traceContinuation(root, state.run_id)
     assert.equal(result.route, route)
     assert.equal(result.workflow, workflow)
@@ -112,7 +118,7 @@ for (const [sloc, route, workflow] of [
     assert.equal(result.augmented_request?.path, AUGMENTED)
     assert.equal(
       result.classification,
-      'runtime/intake/new-interface/classification.json',
+      `runtime/intake/${path.basename(migrated.request.source_path, '.md')}/classification.json`,
     )
     const cli = spawnSync(
       process.execPath,

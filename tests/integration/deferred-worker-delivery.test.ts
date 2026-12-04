@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   copyFileSync,
+  unlinkSync,
   existsSync,
   readFileSync,
   symlinkSync,
@@ -16,7 +17,11 @@ import {
   handleSubagentStart,
   handleSubagentStop,
 } from '../../src/lib/agent-index/hooks.js'
-import { getRunState } from '../../src/lib/engine.js'
+import {
+  decideRun,
+  getRunState,
+  prepareInvocation,
+} from '../../src/lib/engine.js'
 import { recordDelegatedWorker } from '../../src/lib/engine/delegated-workers.js'
 import { missingDeferredDelivery } from '../../src/lib/engine/deferred-delivery-evidence.js'
 import {
@@ -24,6 +29,8 @@ import {
   preToolDecision,
 } from '../../src/lib/governance/prompt-context/deferred.js'
 import {
+  clauseReceiptPath,
+  readInvocationClauseReceipts,
   readClauseFired,
   readClauseReceipts,
   recordClauseReceipt,
@@ -31,7 +38,15 @@ import {
   resolveDeferredClause,
 } from '../../src/lib/policy-clause.js'
 import type { Invocation } from '../../src/lib/types.js'
-import { submitAsSupervisor } from '../run-helpers.js'
+import { getAgentByRunInvocation } from '../../src/lib/agent-index/activity.js'
+import {
+  readWorkerHookHealth,
+  retainWorkerHookHealth,
+} from '../../src/lib/agent-index/health-worker.js'
+import { invocationWorkers } from '../../src/lib/policy-worker-scope.js'
+import { readJson } from '../../src/lib/io.js'
+import { createFixture } from '../helpers.js'
+import { createRun, submitAsSupervisor } from '../run-helpers.js'
 import { checkpoint, submitCurrentStage } from './delivery-helpers.js'
 
 function register(
@@ -326,4 +341,118 @@ test('a new attempt is not covered by a prior worker receipt and an independent 
   assert.ok(missing.every((entry) => entry.worker_id === 'retry-worker'))
   assert.deepEqual(readClauseFired(root, retry.scope), [])
   recover(root, invocation, 'retry-worker')
+})
+
+test('finalized trace correlates original worker events, receipts and build provenance without rewriting ledgers', () => {
+  const root = createFixture()
+  const run = createRun(root, {
+    workflowSlug: 'prototype-trace',
+    requestPath: 'request.md',
+  })
+  const invocation = prepareInvocation(root, run.run_id).invocation
+  assert.ok(invocation)
+  const worker = 'trace-worker'
+  register(root, invocation, worker)
+  const delivery = deliveryScope(root, worker)
+  const tool = {
+    conversation_id: worker,
+    tool_name: 'Shell',
+    tool_use_id: 'trace-shell',
+    tool_input: { command: 'node --version' },
+  }
+  handlePreToolUse(root, { ...tool, event: 'preToolUse' })
+  handlePostToolUse(root, { ...tool, event: 'postToolUse' })
+  const missing = missingDeferredDelivery(root, invocation)
+  assert.ok(
+    missing.some(
+      (entry) =>
+        entry.policy_id === 'DELEGATE-001' && entry.trigger === 'tool:shell',
+    ),
+  )
+  for (const clause of missing) {
+    assert.ok(clause.sha256)
+    recordClauseReceipt(
+      root,
+      delivery.scope,
+      { ...clause, sha256: clause.sha256 },
+      'hook',
+    )
+  }
+  stop(root, worker)
+  const indexed = getAgentByRunInvocation(
+    root,
+    run.run_id,
+    invocation.invocation_id,
+  )
+  assert.ok(indexed)
+  retainWorkerHookHealth(root, indexed, {
+    at: new Date().toISOString(),
+    event: 'subagentStop',
+    outcome: 'dispatched',
+    entry_sha256: 'build',
+    build_stamp_sha256: 'stamp',
+  })
+  const file = clauseReceiptPath(root, delivery.scope)
+  const bytes = readFileSync(file)
+  assert.equal(
+    submitCurrentStage(root, run.run_id).state.status,
+    'awaiting_operator',
+  )
+  const done = decideRun(root, run.run_id, 'approve', 'Approve trace')
+  assert.equal(done.status, 'succeeded')
+  const history = done.stage_history.at(-1)!
+  assert.notEqual(history.invocation_id, invocation.invocation_id)
+  const final = readJson(
+    path.join(
+      root,
+      'runtime/logs/workflows',
+      run.run_id,
+      'agent/invocations',
+      history.invocation_id + '.json',
+    ),
+  ) as Invocation
+  assert.deepEqual(
+    invocationWorkers(root, final).map((entry) => entry.agent_id),
+    [indexed.agent_id],
+  )
+  assert.equal(
+    getAgentByRunInvocation(root, run.run_id, history.invocation_id)?.agent_id,
+    indexed.agent_id,
+  )
+  assert.equal(
+    readWorkerHookHealth(root, indexed.agent_id, {
+      runId: run.run_id,
+      invocationId: history.invocation_id,
+    }).length,
+    1,
+  )
+  assert.deepEqual(
+    readInvocationClauseReceipts(
+      root,
+      run.run_id,
+      history.invocation_id,
+      indexed.agent_id,
+    ),
+    readClauseReceipts(root, delivery.scope),
+  )
+  assert.deepEqual(
+    readInvocationClauseReceipts(
+      root,
+      run.run_id,
+      history.invocation_id,
+      'different-worker',
+    ),
+    [],
+  )
+  assert.deepEqual(missingDeferredDelivery(root, final), [])
+  assert.deepEqual(readFileSync(file), bytes)
+  // Loss of the original receipt must not be reported as an empty obligation set.
+  unlinkSync(file)
+  assert.ok(
+    missingDeferredDelivery(root, final).some(
+      (entry) =>
+        entry.worker_id === indexed.agent_id &&
+        entry.policy_id === 'DELEGATE-001',
+    ),
+  )
 })

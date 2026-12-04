@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -12,10 +18,13 @@ import {
   type SizeClass,
 } from '../../src/lib/intake/classification.js'
 import {
+  intakeRecordPath,
+  locateIntakeRecord,
   readIntakeRecord,
   recordIntakeClassification,
 } from '../../src/lib/intake/record.js'
 import { createTestTempDirectory } from '../temp.js'
+import { standardizeRuntimeFileNames } from '../../src/lib/workflow-artifacts.js'
 import { intakeNextCommand } from '../../src/cli/intake.js'
 
 const REQUEST = 'runtime/inbox/queue/1_request.md'
@@ -330,4 +339,105 @@ test('decomposition starts with the original classified request, not augmented.m
     `/pan-decompose ${REQUEST}`,
   )
   assert.equal(readIntakeRecord(root, augmented), null)
+})
+
+test('temporal inbox migration moves the classification, retains augmented input and history, and preserves reclassification', () => {
+  const root = fixture(['one-shot'])
+  const augmented = 'runtime/intake/1_request/augmented.md'
+  mkdirSync(path.dirname(path.join(root, augmented)), { recursive: true })
+  writeFileSync(path.join(root, augmented), 'Pinned augmented bytes.\n')
+  const options = {
+    root,
+    request: REQUEST,
+    estimate: estimate(60),
+    rationale: 'Classify.',
+    augmented,
+  }
+  const before = recordIntakeClassification(options)
+  // Lifecycle directory changed after classification.
+  const active = 'runtime/inbox/active/1_request.md'
+  mkdirSync(path.dirname(path.join(root, active)), { recursive: true })
+  renameSync(path.join(root, REQUEST), path.join(root, active))
+  const summary = standardizeRuntimeFileNames(root)
+  const next = summary.renames[active]
+  assert.ok(next)
+  assert.equal(existsSync(intakeRecordPath(root, REQUEST)), false)
+  assert.deepEqual(readIntakeRecord(root, next), { ...before, request: next })
+  assert.equal(
+    readFileSync(path.join(root, augmented), 'utf8'),
+    'Pinned augmented bytes.\n',
+  )
+  assert.throws(
+    () => recordIntakeClassification({ ...options, request: next }),
+    { code: 'RECLASSIFY_REASON_REQUIRED' },
+  )
+  const after = recordIntakeClassification({
+    ...options,
+    request: next,
+    reason: 'New information.',
+  })
+  assert.equal(after.history.length, 2)
+  assert.equal(standardizeRuntimeFileNames(root).renamed_files, 0)
+})
+
+test('legacy renamed intake is resolved only by a matching name and digest without copying the record', () => {
+  const root = fixture(['one-shot'])
+  const options = {
+    root,
+    request: REQUEST,
+    estimate: estimate(60),
+    rationale: 'Classify.',
+  }
+  const before = recordIntakeClassification(options)
+  const old = intakeRecordPath(root, REQUEST)
+  const original = readFileSync(old)
+  const next = 'runtime/inbox/queue/63218_Nov-30-0115_1-request.md'
+  renameSync(path.join(root, REQUEST), path.join(root, next))
+  assert.deepEqual(locateIntakeRecord(root, next), {
+    path: old,
+    record: before,
+  })
+  assert.deepEqual(readIntakeRecord(root, next), { ...before, request: next })
+  assert.equal(existsSync(intakeRecordPath(root, next)), false)
+  assert.deepEqual(readFileSync(old), original)
+  assert.throws(
+    () => recordIntakeClassification({ ...options, request: next }),
+    { code: 'RECLASSIFY_REASON_REQUIRED' },
+  )
+  writeFileSync(path.join(root, next), 'Different request.')
+  assert.equal(locateIntakeRecord(root, next), null)
+  writeFileSync(path.join(root, next), '# Request\n')
+  writeFileSync(path.join(root, REQUEST), '# Request\n')
+  assert.equal(
+    locateIntakeRecord(root, next),
+    null,
+    'live legacy request cannot be mistaken for a renamed one',
+  )
+})
+
+test('temporal migration refuses a conflicting classification before moving its request', () => {
+  const root = fixture(['one-shot'])
+  // Embedded date gives a deterministic target name.
+  const request = 'runtime/inbox/queue/2026-08-14-archive-utils.md'
+  renameSync(path.join(root, REQUEST), path.join(root, request))
+  const before = recordIntakeClassification({
+    root,
+    request,
+    estimate: estimate(60),
+    rationale: 'Classify.',
+  })
+  const next = 'runtime/inbox/queue/63326_Aug-14-0720_archive-utils.md'
+  const target = intakeRecordPath(root, next)
+  mkdirSync(path.dirname(target), { recursive: true })
+  writeFileSync(
+    target,
+    JSON.stringify({ ...before, request: next, request_sha256: 'unrelated' }),
+  )
+  assert.throws(() => standardizeRuntimeFileNames(root), {
+    code: 'MIGRATION_COLLISION',
+  })
+  assert.ok(existsSync(path.join(root, request)))
+  assert.equal(existsSync(path.join(root, next)), false)
+  assert.deepEqual(readIntakeRecord(root, request), before)
+  assert.equal(readIntakeRecord(root, next)?.request_sha256, 'unrelated')
 })

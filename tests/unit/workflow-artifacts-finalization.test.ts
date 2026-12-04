@@ -6,6 +6,7 @@ import test from 'node:test'
 import { PanError } from '../../src/lib/errors.js'
 import {
   INVOCATION_ALIAS_FILE,
+  invocationEvidenceIds,
   finalizeWorkflowArtifacts,
   migrateWorkflowNames,
   migratedRunId,
@@ -13,6 +14,7 @@ import {
   resolveRunCitation,
   rewriteWorkflowArtifacts,
 } from '../../src/lib/workflow-artifacts.js'
+import { recordInvocationAliases } from '../../src/lib/workflow-artifacts/aliases.js'
 import { inboxTemporalScanDirectories } from '../../src/lib/inbox.js'
 import { createTestTempDirectory } from '../temp.js'
 import {
@@ -188,6 +190,17 @@ test('finalization leaves an alias from every in-flight invocation prefix to its
     [intermediate[1]]: final[1],
   })
 
+  assert.deepEqual(
+    new Set(invocationEvidenceIds(root, runId, final[0])),
+    new Set([original[0], intermediate[0], final[0]]),
+  )
+  assert.deepEqual(
+    new Set(invocationEvidenceIds(root, runId, original[1])),
+    new Set([original[1], intermediate[1], final[1]]),
+  )
+  assert.deepEqual(invocationEvidenceIds(root, 'another-run', final[0]), [
+    final[0],
+  ])
   // The oldest citation resolves to a path that exists, which is the whole
   // point of keeping the map.
   const resolved = resolveRunCitation(root, runId, citation)
@@ -607,4 +620,37 @@ test('the finalization rewrite reaches a run-owned inbox item in every lifecycle
       assert.equal(existsSync(path.join(root, match[1])), true, match[1])
     }
   }
+})
+
+test('ambiguous legacy invocation occurrences never become interchangeable evidence scopes', () => {
+  const root = createTestTempDirectory('pancreator-alias-ambiguity-')
+  const run = '63308_Sep-01-0091_aliases'
+  const directory = path.join(root, 'runtime/logs/workflows', run)
+  mkdirSync(directory, { recursive: true })
+  recordInvocationAliases(directory, run, [
+    {
+      oldInvocationId: 'trace-1-aaaaaaaa',
+      newInvocationId: '99_trace-1_aaaaaaaa',
+    },
+  ])
+  recordInvocationAliases(directory, run, [
+    {
+      oldInvocationId: '99_trace-1_aaaaaaaa',
+      newInvocationId: '01_trace-1_aaaaaaaa',
+    },
+    {
+      oldInvocationId: '99_trace-1_aaaaaaaa',
+      newInvocationId: '00_trace-1_aaaaaaaa',
+    },
+  ])
+  assert.deepEqual(invocationEvidenceIds(root, run, '01_trace-1_aaaaaaaa'), [
+    '01_trace-1_aaaaaaaa',
+  ])
+  assert.deepEqual(invocationEvidenceIds(root, run, '00_trace-1_aaaaaaaa'), [
+    '00_trace-1_aaaaaaaa',
+  ])
+  write(path.join(directory, INVOCATION_ALIAS_FILE), '{broken json')
+  assert.throws(() => invocationEvidenceIds(root, run, '00_trace-1_aaaaaaaa'), {
+    code: 'INVALID_INVOCATION_ALIASES',
+  })
 })

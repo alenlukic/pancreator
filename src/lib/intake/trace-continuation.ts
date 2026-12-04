@@ -13,7 +13,7 @@ import {
 } from '../io.js'
 import { loadState, eventPath } from '../state.js'
 import type { RunState, StageHistoryItem } from '../types.js'
-import { intakeRecordPath, readIntakeRecord } from './record.js'
+import { locateIntakeRecord } from './record.js'
 
 /** Capture only trace data: terminal finalization may rename output artifacts. */
 export function traceContractIdentity(
@@ -139,7 +139,12 @@ export function traceContinuation(root: string, runId: string) {
     },
   )
   const contract = assertTraceContractCurrent(root, state, history)
-  const record = readIntakeRecord(root, state.request.source_path)
+  const located = locateIntakeRecord(
+    root,
+    state.request.source_path,
+    state.request.stored_path,
+  )
+  const record = located?.record
 
   const route = record?.current.route
   const start = record?.current.start
@@ -157,7 +162,8 @@ export function traceContinuation(root: string, runId: string) {
           : 'standard'
         : null
   invariant(
-    record &&
+    located &&
+      record &&
       start?.kind === 'workflow' &&
       start.workflow === 'prototype-trace' &&
       nextRoute !== null,
@@ -188,7 +194,7 @@ export function traceContinuation(root: string, runId: string) {
   return {
     trace_run_id: runId,
     request: state.request.stored_path,
-    classification: path.relative(root, intakeRecordPath(root, record.request)),
+    classification: path.relative(root, located.path),
     augmented_request: record.augmented_request,
     route: nextRoute,
     workflow,

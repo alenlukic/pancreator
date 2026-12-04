@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.23.0] - 2026-12-04
+
+### Changed
+
+- Follow invocation aliases for worker health, watch lifetime, and deferred clause receipts ([aliases](src/lib/workflow-artifacts/aliases.ts), [a4c1dff6](https://github.com/alenlukic/pancreator/commit/a4c1dff6)).
+- Move intake classification records with inbox temporal names ([record-migration](src/lib/intake/record-migration.ts), [a4c1dff6](https://github.com/alenlukic/pancreator/commit/a4c1dff6)).
+
+### Added
+
+- Resolve historical invocation ids for one run ([aliases](src/lib/workflow-artifacts/aliases.ts), [a4c1dff6](https://github.com/alenlukic/pancreator/commit/a4c1dff6)).
+- Locate an intake classification after an inbox rename ([record](src/lib/intake/record.ts), [a4c1dff6](https://github.com/alenlukic/pancreator/commit/a4c1dff6)).
+
+### Fixed
+
+- Keep prototype-trace continuation on a relocated intake record ([trace-continuation](src/lib/intake/trace-continuation.ts), [a4c1dff6](https://github.com/alenlukic/pancreator/commit/a4c1dff6)).
+- Reject an invalid invocation alias map ([aliases](src/lib/workflow-artifacts/aliases.ts), [a4c1dff6](https://github.com/alenlukic/pancreator/commit/a4c1dff6)).
+
 ## [10.22.0] - 2026-12-01
 
 ### Changed

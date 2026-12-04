@@ -1,3 +1,4 @@
+import { invocationEvidenceIds } from '../workflow-artifacts/aliases.js'
 /** Worker clocks are process/stop receipts, never output file timestamps. */
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -124,10 +125,12 @@ export function workerLifetime(
   }
   if (launch.worker_handle && !launch.worker_handle.startsWith('copilot:')) {
     const handle = launch.worker_handle
+    const ids = new Set(invocationEvidenceIds(root, runId, invocationId))
     const agents = readAgentIndex(root).agents.filter(
       (agent) =>
         agent.run_id === runId &&
-        agent.invocation_id === invocationId &&
+        agent.invocation_id !== null &&
+        ids.has(agent.invocation_id) &&
         (agent.agent_id === handle || agent.aliases.includes(handle)),
     )
     const agent = agents.length === 1 ? agents[0] : undefined

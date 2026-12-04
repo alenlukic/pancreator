@@ -10,6 +10,7 @@ export type {
 } from './workflow-artifacts/identity.js'
 export {
   INVOCATION_ALIAS_FILE,
+  invocationEvidenceIds,
   resolveRunCitation,
 } from './workflow-artifacts/aliases.js'
 export type { ResolvedRunCitation } from './workflow-artifacts/aliases.js'

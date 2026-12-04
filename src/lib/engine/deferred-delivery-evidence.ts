@@ -9,8 +9,8 @@ import {
   type FiredContext,
 } from '../governance/prompt-context/deferred.js'
 import {
-  readClauseReceipts,
-  readClauseFired,
+  readInvocationClauseReceipts,
+  readInvocationClauseFired,
   hasClauseReceipt,
   type ClauseFired,
 } from '../policy-clause.js'
@@ -25,6 +25,7 @@ import {
   workerDelivery,
   workerHasInlineDelivery,
 } from '../policy-worker-scope.js'
+import { invocationEvidenceIds } from '../workflow-artifacts/aliases.js'
 import type { Invocation } from '../types.js'
 
 export interface MissingWorkerClause extends ClauseFired {
@@ -57,6 +58,9 @@ function workerEvidence(
   // arrives. The prepared invocation, not the registration timestamp, is
   // the earliest boundary for evidence owned by its canonical identity.
   const since = Date.parse(invocation.created_at)
+  const invocationIds = new Set(
+    invocationEvidenceIds(root, invocation.run_id, invocation.invocation_id),
+  )
   const add = (context: FiredContext) => {
     context.classes.forEach((value) => classes.add(value))
     context.events.forEach((value) => events.add(value))
@@ -68,8 +72,7 @@ function workerEvidence(
     if (
       !ids.has(event.agent_id) ||
       Date.parse(event.timestamp) < since ||
-      (event.invocation_id &&
-        event.invocation_id !== invocation.invocation_id) ||
+      (event.invocation_id && !invocationIds.has(event.invocation_id)) ||
       (event.run_id && event.run_id !== invocation.run_id)
     )
       continue
@@ -117,17 +120,28 @@ export function missingDeferredDelivery(
 ): MissingWorkerClause[] {
   const context = asInvocationContext(invocation) ?? invocation
   const workers = invocationWorkers(root, context)
-  const legacy = readClauseFired(root, invocation.invocation_id)
+  const legacy = readInvocationClauseFired(
+    root,
+    context.run_id,
+    context.invocation_id,
+  )
   const mapped = new Set<ClauseFired>()
   const missing: MissingWorkerClause[] = []
   for (const worker of workers) {
     const delivery = workerDelivery(root, context, worker)
-    const receipts = readClauseReceipts(root, delivery.scope)
+    const receipts = readInvocationClauseReceipts(
+      root,
+      context.run_id,
+      context.invocation_id,
+      worker.agent_id,
+    )
     if (workerHasInlineDelivery(root, context, worker)) {
       receipts.push(
-        ...readClauseReceipts(root, context.invocation_id).filter(
-          (receipt) => receipt.route === 'inline',
-        ),
+        ...readInvocationClauseReceipts(
+          root,
+          context.run_id,
+          context.invocation_id,
+        ).filter((receipt) => receipt.route === 'inline'),
       )
     }
     // Match exact bytes from the pinned worker policy set, not a live catalog.
@@ -162,7 +176,12 @@ export function missingDeferredDelivery(
         worker_id: worker.agent_id,
       })
     }
-    for (const entry of readClauseFired(root, delivery.scope)) {
+    for (const entry of readInvocationClauseFired(
+      root,
+      context.run_id,
+      context.invocation_id,
+      worker.agent_id,
+    )) {
       if (
         hasClauseReceipt(receipts, entry.policy_id, entry.trigger, entry.sha256)
       )
@@ -186,7 +205,11 @@ export function missingDeferredDelivery(
   }
   // Keep the old scope for obligations that cannot be attributed to a
   // registered worker (including historical and unbound invocations).
-  const legacyReceipts = readClauseReceipts(root, invocation.invocation_id)
+  const legacyReceipts = readInvocationClauseReceipts(
+    root,
+    context.run_id,
+    context.invocation_id,
+  )
   missing.push(
     ...legacy.filter(
       (entry) =>

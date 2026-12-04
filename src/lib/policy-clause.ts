@@ -19,7 +19,9 @@ import {
   invocationWorkers,
   resolveInvocationWorker,
   workerDelivery,
+  workerReceiptScope,
 } from './policy-worker-scope.js'
+import { invocationEvidenceIds } from './workflow-artifacts/aliases.js'
 import { isPolicyLoad } from './policy-instructions.js'
 import { loadPolicyCatalog } from './policies.js'
 import { listRunStatesWhere } from './state.js'
@@ -128,8 +130,11 @@ export function resolveDeferredClause(
         invocationId: request.invocationId,
       })
     : undefined
+  const requestedId = request.invocationId ?? worker?.invocation_id ?? undefined
   const invocationId =
-    request.invocationId ?? worker?.invocation_id ?? undefined
+    worker?.run_id && requestedId
+      ? invocationEvidenceIds(root, worker.run_id, requestedId)[0]
+      : requestedId
   if (worker && worker.invocation_id !== invocationId)
     throw new PanError('Worker belongs to another invocation.', {
       code: 'INVALID_ARGUMENT',
@@ -161,7 +166,11 @@ export function resolveDeferredClause(
     invocation &&
     !worker &&
     invocationWorkers(root, invocation).length > 0 &&
-    !undeliveredClauses(root, invocation.invocation_id).some(
+    !undeliveredInvocationClauses(
+      root,
+      invocation.run_id,
+      invocation.invocation_id,
+    ).some(
       (entry) =>
         entry.policy_id === request.policyId &&
         entry.trigger === request.trigger,
@@ -383,6 +392,55 @@ export function readClauseFired(
         return []
       }
     })
+}
+
+/** Read the original ledgers for one invocation across resequencing. A worker
+ * scope always includes the same run and canonical worker hash; neither a
+ * sibling receipt nor a different attempt is eligible. Do not rewrite rows.
+ */
+export function invocationReceiptScopes(
+  root: string,
+  runId: string,
+  invocationId: string,
+  workerId?: string,
+): string[] {
+  return invocationEvidenceIds(root, runId, invocationId).map((id) =>
+    workerId ? workerReceiptScope(id, workerId, runId) : id,
+  )
+}
+
+export function readInvocationClauseReceipts(
+  root: string,
+  runId: string,
+  invocationId: string,
+  workerId?: string,
+): ClauseReceipt[] {
+  return invocationReceiptScopes(root, runId, invocationId, workerId)
+    .flatMap((scope) => readClauseReceipts(root, scope))
+    .sort((a, b) => a.delivered_at.localeCompare(b.delivered_at))
+}
+
+export function readInvocationClauseFired(
+  root: string,
+  runId: string,
+  invocationId: string,
+  workerId?: string,
+): ClauseFired[] {
+  return invocationReceiptScopes(root, runId, invocationId, workerId)
+    .flatMap((scope) => readClauseFired(root, scope))
+    .sort((a, b) => a.fired_at.localeCompare(b.fired_at))
+}
+
+function undeliveredInvocationClauses(
+  root: string,
+  runId: string,
+  invocationId: string,
+): ClauseFired[] {
+  const receipts = readInvocationClauseReceipts(root, runId, invocationId)
+  return readInvocationClauseFired(root, runId, invocationId).filter(
+    (entry) =>
+      !hasClauseReceipt(receipts, entry.policy_id, entry.trigger, entry.sha256),
+  )
 }
 
 /** Fired triggers of a scope that hold no receipt. */

@@ -23,6 +23,8 @@ import {
   clauseReceiptPath,
   hasClauseReceipt,
   readClauseReceipts,
+  readInvocationClauseReceipts,
+  readInvocationClauseFired,
   readClauseFired,
   recordClauseFired,
   recordClauseReceipt,
@@ -151,6 +153,7 @@ export interface DeliveryScope {
   audiences: ('agent' | 'supervisor')[]
   /** Pinned workspace for a registered invocation, independent of host cwd. */
   workspaceRoot?: string
+  runId?: string
   invocationId?: string
   workerId?: string
 }
@@ -204,7 +207,15 @@ function receiptsFor(
   root: string,
   delivery: DeliveryScope,
 ): readonly ClauseReceipt[] {
-  const own = readClauseReceipts(root, delivery.scope)
+  const own =
+    delivery.runId && delivery.invocationId && delivery.workerId
+      ? readInvocationClauseReceipts(
+          root,
+          delivery.runId,
+          delivery.invocationId,
+          delivery.workerId,
+        )
+      : readClauseReceipts(root, delivery.scope)
 
   if (
     delivery.scope === SESSION_RECEIPT_SCOPE ||
@@ -214,6 +225,20 @@ function receiptsFor(
   }
 
   return [...own, ...readClauseReceipts(root, SESSION_RECEIPT_SCOPE)]
+}
+
+function firedFor(
+  root: string,
+  delivery: DeliveryScope,
+): ReturnType<typeof readClauseFired> {
+  return delivery.runId && delivery.invocationId && delivery.workerId
+    ? readInvocationClauseFired(
+        root,
+        delivery.runId,
+        delivery.invocationId,
+        delivery.workerId,
+      )
+    : readClauseFired(root, delivery.scope)
 }
 
 /** Deferred groups the fired context triggers and the scope has no receipt for. */
@@ -421,7 +446,7 @@ export function deliverDeferredClauses(
     delivery,
     fired,
     receiptsFor(root, delivery),
-    options.includeOutstanding ? readClauseFired(root, delivery.scope) : [],
+    options.includeOutstanding ? firedFor(root, delivery) : [],
   )
   if (pending.length === 0) return null
 
@@ -541,7 +566,7 @@ export function isDeferredRecoveryPull(
     delivery,
     fired,
     receiptsFor(root, delivery),
-    readClauseFired(root, delivery.scope),
+    firedFor(root, delivery),
   ).some(({ group }) => {
     const plan = recoveryPlan(root, delivery, group)
     if (plan && command.trim() === plan.command) return requestMatches(plan)

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { writeJsonAtomic } from '../io.js'
+import { invocationEvidenceIds } from '../workflow-artifacts/aliases.js'
 import { AGENTS_DIR, type AgentEntry } from './store.js'
 
 const digest = (value: string): string =>
@@ -65,9 +66,15 @@ export function retainWorkerHookHealth(
 export function readWorkerHookHealth(
   root: string,
   agentId: string,
+  invocation?: { runId: string; invocationId: string },
 ): WorkerHookHealth[] {
   const dir = directory(root, agentId)
   if (!existsSync(dir)) return []
+  const ids = invocation
+    ? new Set(
+        invocationEvidenceIds(root, invocation.runId, invocation.invocationId),
+      )
+    : null
   return readdirSync(dir)
     .filter((name) => /^[a-f0-9]{64}\.json$/u.test(name))
     .flatMap((name) => {
@@ -76,6 +83,10 @@ export function readWorkerHookHealth(
           readFileSync(path.join(dir, name), 'utf8'),
         ) as WorkerHookHealth
         return row.agent_id === agentId &&
+          (!invocation ||
+            (row.run_id === invocation.runId &&
+              row.invocation_id !== null &&
+              ids?.has(row.invocation_id))) &&
           typeof row.entry_sha256 === 'string' &&
           Number.isFinite(Date.parse(row.at))
           ? [row]
