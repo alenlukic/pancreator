@@ -10,12 +10,10 @@ import {
 import path from 'node:path'
 import test from 'node:test'
 
-import { LOCAL_CATALOG_RELATIVE_PATH } from '../../src/lib/executors/cursor-catalog.js'
 import {
   createCursorAgentAdapter,
   resetCursorAgentCapabilities,
 } from '../../src/lib/executors/cursor-agent.js'
-import { expectedCursorModelForSpec } from '../../src/lib/executors/cursor-probe.js'
 import { driveRun } from '../../src/lib/headless-driver.js'
 import { isRecord } from '../../src/lib/io.js'
 import {
@@ -34,7 +32,6 @@ import {
   attachTargetInstructionEvidence,
   createFixture,
   makeOutput,
-  writeFixtureCursorCatalog,
   writeJson,
 } from '../helpers.js'
 import { pinFixturePersonaModel } from '../fixture-template.js'
@@ -199,7 +196,7 @@ test('the Cursor adapter delivers stdin, records roots, and rejects model drift'
     }).run('canonical prompt')
 
     assert.equal(drifted.ok, false)
-    assert.match(drifted.error ?? '', /local catalog predicts/u)
+    assert.match(drifted.error ?? '', /predicted variant/u)
 
     // Without a prediction the delegation still runs, and the record says so
     // rather than looking like a comparison that matched.
@@ -278,32 +275,17 @@ test('headless delegation dispatches Cursor and needs no watch record', () => {
   const run = checkpoint('delivery@created', {
     key: 'cursor-model-verification',
     fixture: (root) => {
-      // Model verification uses a synthetic catalog so account-local parameter
-      // definitions cannot change the fixture's configured variant.
-      rmSync(path.join(root, LOCAL_CATALOG_RELATIVE_PATH), { force: true })
       pinFixturePersonaModel(
         root,
         'coder',
         'cursor:claude-sonnet-5[effort=high]',
       )
-      writeFixtureCursorCatalog(root)
     },
   })
   const root = run.root
-  const snapshot = loadPipelineConfigSnapshot(
-    root,
-    run.state.pipeline_config?.path ?? '',
-  )
-  const mapping = resolvePersonaMapping(snapshot, 'coder')
+  const reported = 'Cursor Test Variant'
 
-  const expected = expectedCursorModelForSpec(root, mapping.model_spec)
-
-  assert.ok(
-    expected,
-    'the fixture catalog must predict a variant for the coder spec',
-  )
-
-  withCursorFixture(root, expected, (_binary, promptPath) => {
+  withCursorFixture(root, reported, (_binary, promptPath) => {
     const prepared = prepareInvocation(root, run.runId)
     const invocation = prepared.invocation
 
@@ -340,11 +322,8 @@ test('headless delegation dispatches Cursor and needs no watch record', () => {
     assert.ok(execution)
     assert.equal(execution.executor, 'cursor')
     assert.equal(execution.delegated_by, 'harness')
-    assert.equal(execution.reported_model, expected)
-    assert.deepEqual(execution.model_verification, {
-      status: 'compared',
-      expected_model: expected,
-    })
+    assert.equal(execution.reported_model, reported)
+    assert.equal(execution.model_verification?.status, 'unverifiable')
     assert.deepEqual(execution.tool_policy?.granted_roots, [
       path.join(root, run.state.workspace_root),
       path.join(root, 'runtime'),
@@ -392,13 +371,10 @@ test('the driver advances a verify stage whose evidence workers map to Cursor', 
   writeJson(outputSource, output)
 
   // `makeOutput` leaves behind the reports a compliant supervisor would have
-  // collected. Remove them so the drive has to collect them itself, and
-  // remove any catalog so the unpredicted branch is the same on every host.
+  // collected. Remove them so the drive has to collect them itself.
   for (const worker of workers) {
     rmSync(path.join(root, worker.evidence_path), { force: true })
   }
-
-  rmSync(path.join(root, LOCAL_CATALOG_RELATIVE_PATH), { force: true })
 
   withCursorFixture(root, 'Cursor Test Variant', () => {
     process.env.FAKE_CURSOR_OUTPUT_SOURCE = outputSource

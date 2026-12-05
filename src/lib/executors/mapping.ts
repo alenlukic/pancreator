@@ -298,12 +298,12 @@ function validateCopilotOptions(
   }
 }
 
-// Cursor option names and values are validated against the model catalog
-// registry at resolution time (resolveCursorModelSlug), never here: which
-// parameters exist, and with which values, is per-model data owned by Cursor.
-// Hardcoded per-key checks in this file twice rejected or mangled specs
-// Cursor itself generates (the v3.5.0 `reasoning` rejection, and a `context`
-// pattern that predated the 1m window).
+// Cursor option names and values stay grammar-only here. Which parameters
+// exist, and with which values, is per-model data owned by Cursor. Live
+// confirmation runs on projection via `pan models --sync`. Hardcoded per-key
+// checks in this file twice rejected or mangled specs Cursor itself generates
+// (the v3.5.0 `reasoning` rejection, and a `context` pattern that predated
+// the 1m window).
 
 /**
  * Parse one persona mapping string into its executor, model, and options.

@@ -1,10 +1,7 @@
 import path from 'node:path'
 
 import { invariant } from './errors.js'
-import {
-  createCursorModelResolver,
-  resolveCursorModelSlug,
-} from './executors/cursor-catalog.js'
+import { resolveCursorModelSlug } from './executors/cursor-model.js'
 import {
   parsePersonaMapping,
   type ParsedPersonaMapping,
@@ -540,14 +537,10 @@ export function parsePipelineConfig(
  * personas and a digest of the effective config. Throws
  * `INVALID_PIPELINE_CONFIG` when the file is missing or the config is
  * undefined or invalid.
- *
- * When a local Cursor model catalog exists, every Cursor or Cursor CLI persona
- * of every named config is also checked against it; `skipCatalog` bypasses that check.
  */
 export function loadPipelineConfig(
   root: string,
   name?: string,
-  options: { skipCatalog?: boolean } = {},
 ): LoadedPipelineConfig {
   const configName = harnessConfigName(root) ?? CONFIG_PATH
   const filePath = path.join(root, configName)
@@ -572,30 +565,6 @@ export function loadPipelineConfig(
     { code: 'INVALID_PIPELINE_CONFIG' },
   )
 
-  // Every named config receives strict validation here when the operator has
-  // supplied an account-local Cursor model catalog. Without one, model specs
-  // remain grammar-only because model availability is account-specific.
-  // `skipCatalog` is the models --sync --force path: project a stale or
-  // incomplete catalog instead of refusing the configured specs.
-  if (!options.skipCatalog) {
-    const resolveModel = createCursorModelResolver(root)
-
-    for (const candidate of Object.keys(file.configs)) {
-      for (const [persona, model] of Object.entries(
-        resolveConfigPersonas(file, candidate),
-      )) {
-        const mapping = parsePersonaMapping(model, `${candidate}.${persona}`)
-
-        if (
-          mapping.executor === 'cursor' ||
-          mapping.executor === 'cursor-cli'
-        ) {
-          resolveModel(mapping, `${candidate}.${persona}`)
-        }
-      }
-    }
-  }
-
   return {
     name: resolvedName,
     config: {
@@ -611,9 +580,8 @@ export function loadPipelineConfig(
 /**
  * Every persona mapping the file declares, across every named config.
  *
- * The diagnostic commands read this to report which mappings a stale catalog
- * cannot resolve, instead of failing at config load the way a lifecycle
- * command still does.
+ * Diagnostic and snapshot callers read every declared mapping without loading
+ * only the active config.
  */
 export function pipelineConfigPersonaMappings(
   file: PipelineConfigFile,

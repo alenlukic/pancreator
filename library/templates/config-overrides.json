@@ -1,0 +1,31 @@
+{
+  "model_config": {
+    "cursor": {
+      "advanced": "cursor:inherit"
+    }
+  },
+  "defaults": {
+    "orchestrator": "cursor:inherit",
+    "meta-orchestrator": "cursor:inherit",
+    "planner": "cursor:inherit",
+    "coder": "cursor:inherit",
+    "test-author": "cursor:inherit",
+    "metacritic": "cursor:inherit",
+    "reviewer": "cursor:inherit",
+    "verifier": "cursor:inherit",
+    "remediator": "cursor:inherit",
+    "remediator-severe": "cursor:inherit",
+    "shepherd-reviewer": "cursor:inherit",
+    "qa-tester": "cursor:inherit",
+    "designer": "cursor:inherit",
+    "design-reviewer": "cursor:inherit",
+    "design-qa": "cursor:inherit",
+    "release-steward": "cursor:inherit",
+    "librarian": "cursor:inherit",
+    "decomposer": "cursor:inherit",
+    "spotfixer": "cursor:inherit",
+    "harness-technician": "cursor:inherit",
+    "harness-workflow-qa": "cursor:inherit",
+    "debloater": "cursor:inherit"
+  }
+}

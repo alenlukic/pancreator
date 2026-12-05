@@ -70,7 +70,7 @@ export function syncSelfDevelopmentWorktreeProjection(
           process.execPath,
           '--input-type=module',
           '--eval',
-          'import { syncCursorProjection } from "./dist/src/lib/projection.js"; syncCursorProjection(process.cwd(), { write: true });',
+          'import { refreshCursorProjection } from "./dist/src/lib/projection.js"; await refreshCursorProjection(process.cwd());',
         ],
         { cwd: worktreePath, env, encoding: 'utf8' },
       )
@@ -82,8 +82,16 @@ export function syncSelfDevelopmentWorktreeProjection(
       )
       return
     }
-    // Minimal installations without harness source use the installed renderer.
+    // Minimal installations without harness source write projections here.
+    // Live confirmation still runs when `bin/pan` is present.
     syncCursorProjection(worktreePath, { write: true })
+    const panBin = path.join(worktreePath, 'bin', 'pan')
+    if (fileExists(panBin)) {
+      spawnSync(panBin, ['models', '--check-live'], {
+        cwd: worktreePath,
+        encoding: 'utf8',
+      })
+    }
   }
 }
 

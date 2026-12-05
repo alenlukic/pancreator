@@ -18,10 +18,7 @@ import {
   recordInvocationModelEvidence,
   recordSupervisorModelEvidence,
 } from '../../src/lib/engine.js'
-import {
-  expectedCursorModelForSpec,
-  resetCursorAgentCapabilities,
-} from '../../src/lib/executors/cursor-probe.js'
+import { resetCursorAgentCapabilities } from '../../src/lib/executors/cursor-probe.js'
 import { operationMutexPath, statePath } from '../../src/lib/state.js'
 import {
   MODEL_EVIDENCE_VARIANT,
@@ -34,9 +31,7 @@ test('the run mutex spans the evidence write, not the live probe', () => {
     MODEL_EVIDENCE_VARIANT,
   )
 
-  const expected = expectedCursorModelForSpec(root, invocation.stage.model)
-
-  assert.ok(expected)
+  const expected = 'GPT 5.6 Sol'
 
   const mutexPath = operationMutexPath(root, run.run_id)
   const observationPath = path.join(root, 'probe-observation.json')
@@ -91,7 +86,7 @@ test('the run mutex spans the evidence write, not the live probe', () => {
       invocation.invocation_id,
     )
 
-    assert.equal(evidence.result, 'match')
+    assert.equal(evidence.result, 'recorded')
 
     const observed = JSON.parse(readFileSync(observationPath, 'utf8')) as {
       held: boolean
@@ -121,9 +116,7 @@ test('a lifecycle command succeeds while a probe is in its live call', async () 
     MODEL_EVIDENCE_VARIANT,
   )
 
-  const expected = expectedCursorModelForSpec(root, invocation.stage.model)
-
-  assert.ok(expected)
+  const expected = 'GPT 5.6 Sol'
 
   const bin = path.join(root, 'window-bin')
   const barrier = path.join(root, 'probe-window')
@@ -213,7 +206,7 @@ test('a lifecycle command succeeds while a probe is in its live call', async () 
   )
 
   // The pause must not cost the probe its answer either.
-  assert.equal(evidence?.result, 'match')
+  assert.equal(evidence?.result, 'recorded')
   assert.equal(getRunState(root, run.run_id).pause_reason, paused.pause_reason)
 })
 
@@ -222,9 +215,7 @@ test('two concurrent probes serialize their evidence writes', async () => {
     MODEL_EVIDENCE_VARIANT,
   )
 
-  const expected = expectedCursorModelForSpec(root, invocation.stage.model)
-
-  assert.ok(expected)
+  const expected = 'GPT 5.6 Sol'
 
   const bin = path.join(root, 'concurrent-bin')
   const barrier = path.join(root, 'probe-barrier')
@@ -335,8 +326,8 @@ test('two concurrent probes serialize their evidence writes', async () => {
       result: outcome.result ?? outcome.code,
     })),
     [
-      { ok: true, result: 'match' },
-      { ok: true, result: 'match' },
+      { ok: true, result: 'recorded' },
+      { ok: true, result: 'recorded' },
     ],
   )
 
@@ -351,7 +342,7 @@ test('two concurrent probes serialize their evidence writes', async () => {
       (event) =>
         event.type === 'model_evidence_recorded' &&
         event.invocation_id === invocation.invocation_id &&
-        event.result === 'match',
+        event.result === 'recorded',
     )
 
   // A lost write is the failure this criterion names: the queued probe must

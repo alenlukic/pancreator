@@ -7,12 +7,42 @@
   "required": ["schema_version"],
   "not": {
     "anyOf": [
-      { "required": ["model_config"] },
-      { "required": ["anthropic"] },
-      { "required": ["oai"] },
-      { "required": ["open"] },
-      { "required": ["cursor"] },
-      { "required": ["google"] }
+      {
+        "required": ["model_config"]
+      },
+      {
+        "required": ["anthropic"]
+      },
+      {
+        "required": ["oai"]
+      },
+      {
+        "required": ["open"]
+      },
+      {
+        "required": ["cursor"]
+      },
+      {
+        "required": ["google"]
+      },
+      {
+        "required": ["defaults"]
+      },
+      {
+        "required": ["schedule"]
+      },
+      {
+        "required": ["away_mode"]
+      },
+      {
+        "required": ["installation_mode"]
+      },
+      {
+        "required": ["test_scratch"]
+      },
+      {
+        "required": ["handoff"]
+      }
     ]
   },
   "$defs": {
@@ -41,20 +71,40 @@
     },
     "modelSpecOrAlias": {
       "anyOf": [
-        { "$ref": "#/$defs/modelSpec" },
-        { "$ref": "#/$defs/modelAlias" }
+        {
+          "$ref": "#/$defs/modelSpec"
+        },
+        {
+          "$ref": "#/$defs/modelAlias"
+        }
       ]
     },
     "inheritableMapping": {
-      "anyOf": [{ "const": "" }, { "$ref": "#/$defs/modelAlias" }]
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "$ref": "#/$defs/modelAlias"
+        }
+      ]
     },
     "inheritableOverrideMapping": {
-      "anyOf": [{ "const": "" }, { "$ref": "#/$defs/modelSpecOrAlias" }]
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "$ref": "#/$defs/modelSpecOrAlias"
+        }
+      ]
     },
     "aliasValue": {
       "description": "A tier alias resolves to an explicit model spec, including its executor and options. The mapping is validated by that executor; recursive aliases are refused.",
       "allOf": [
-        { "$ref": "#/$defs/modelSpec" },
+        {
+          "$ref": "#/$defs/modelSpec"
+        },
         {
           "not": {
             "pattern": "^(anthropic|oai|open|cursor|google):(balanced|advanced|ultra)$"
@@ -70,11 +120,17 @@
     "modelConfiguration": {
       "type": "object",
       "description": "Per-checkout model strings keyed by provider and tier. This belongs in config_overrides.json.",
-      "propertyNames": { "pattern": "^(anthropic|oai|cursor|open|google)$" },
+      "propertyNames": {
+        "pattern": "^(anthropic|oai|cursor|open|google)$"
+      },
       "additionalProperties": {
         "type": "object",
-        "propertyNames": { "pattern": "^(balanced|advanced|ultra)$" },
-        "additionalProperties": { "$ref": "#/$defs/modelConfigValue" }
+        "propertyNames": {
+          "pattern": "^(balanced|advanced|ultra)$"
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/modelConfigValue"
+        }
       }
     }
   },
@@ -84,21 +140,27 @@
     },
     "executor": {
       "type": "array",
-      "items": { "$ref": "#/$defs/executor" },
+      "items": {
+        "$ref": "#/$defs/executor"
+      },
       "uniqueItems": true,
       "minItems": 3,
       "maxItems": 3
     },
     "provider": {
       "type": "array",
-      "items": { "$ref": "#/$defs/provider" },
+      "items": {
+        "$ref": "#/$defs/provider"
+      },
       "uniqueItems": true,
       "minItems": 5,
       "maxItems": 5
     },
     "tier": {
       "type": "array",
-      "items": { "$ref": "#/$defs/tier" },
+      "items": {
+        "$ref": "#/$defs/tier"
+      },
       "uniqueItems": true,
       "minItems": 3,
       "maxItems": 3
@@ -234,26 +296,9 @@
         }
       }
     },
-    "test_scratch": {
-      "type": "object",
-      "description": "Self-development test scratch location. Machine-local roots belong in config_overrides.json. bin/run-tests and tests/temp.ts place each checkout's fixtures in its own <checkout-name>-<hash>.noindex child of root, so the main checkout and its worktrees never share one. Absent, fixtures stay under runtime/tmp/tests.noindex.",
-      "additionalProperties": false,
-      "properties": {
-        "root": {
-          "type": ["string", "null"],
-          "minLength": 1,
-          "description": "Directory that holds every checkout's scratch. A leading ~/ expands to the home directory, and a relative path resolves against the checkout. null restores the default, so config_overrides.json can undo a checked-in value."
-        }
-      }
-    },
     "active_config": {
       "type": "string",
       "minLength": 1
-    },
-    "defaults": {
-      "type": "object",
-      "description": "Environment-independent persona mappings every named config inherits. Values MUST use provider:tier aliases; executor-specific model strings belong in config_overrides.json.",
-      "additionalProperties": { "$ref": "#/$defs/modelAlias" }
     },
     "$operator": {
       "type": "object",
@@ -279,10 +324,14 @@
           "personas": {
             "type": "object",
             "description": "Legacy-compatible nested persona mappings. Values use provider:tier aliases; an empty string inherits the default.",
-            "additionalProperties": { "$ref": "#/$defs/inheritableMapping" }
+            "additionalProperties": {
+              "$ref": "#/$defs/inheritableMapping"
+            }
           }
         },
-        "additionalProperties": { "$ref": "#/$defs/inheritableMapping" }
+        "additionalProperties": {
+          "$ref": "#/$defs/inheritableMapping"
+        }
       }
     },
     "operator_involvement": {
@@ -348,7 +397,9 @@
                 "required": ["enabled"],
                 "additionalProperties": false,
                 "properties": {
-                  "enabled": { "type": "boolean" },
+                  "enabled": {
+                    "type": "boolean"
+                  },
                   "guardrails": {
                     "type": "object",
                     "additionalProperties": false,
@@ -376,131 +427,14 @@
         }
       }
     },
-    "schedule": {
-      "type": "object",
-      "description": "Calendar jobs evaluated by pan schedule tick. The shipped configuration is disabled.",
-      "required": ["enabled", "jobs"],
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "catch_up_window_minutes": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 360
-        },
-        "grace_period_minutes": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 60
-        },
-        "jobs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["id", "enabled", "hour", "minute", "action"],
-            "additionalProperties": false,
-            "oneOf": [
-              {
-                "required": ["workspace"],
-                "not": { "required": ["worktree"] }
-              },
-              { "required": ["worktree"], "not": { "required": ["workspace"] } }
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
-              },
-              "enabled": { "type": "boolean" },
-              "hour": { "type": "integer", "minimum": 0, "maximum": 23 },
-              "minute": { "type": "integer", "minimum": 0, "maximum": 59 },
-              "weekdays": {
-                "type": "array",
-                "minItems": 1,
-                "uniqueItems": true,
-                "items": { "type": "integer", "minimum": 0, "maximum": 6 }
-              },
-              "timezone": { "type": "string", "minLength": 1 },
-              "catch_up_window_minutes": { "type": "integer", "minimum": 0 },
-              "grace_period_minutes": { "type": "integer", "minimum": 0 },
-              "workspace": { "type": "string", "minLength": 1 },
-              "worktree": { "type": "string", "minLength": 1 },
-              "self_development_only": {
-                "type": "boolean",
-                "description": "When true, skip this job outside a self_development installation."
-              },
-              "action": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "required": ["kind", "command"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "kind": { "const": "command" },
-                      "command": { "type": "string", "minLength": 1 }
-                    }
-                  },
-                  {
-                    "type": "object",
-                    "required": ["kind", "workflow", "request_path"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "kind": { "const": "workflow" },
-                      "workflow": { "type": "string", "minLength": 1 },
-                      "request_path": { "type": "string", "minLength": 1 },
-                      "involvement": { "type": "string", "minLength": 1 },
-                      "verification": { "type": "string", "minLength": 1 },
-                      "pipeline_config": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "attest_supervisor_card": { "type": "boolean" }
-                    }
-                  },
-                  {
-                    "type": "object",
-                    "required": ["kind", "queue_path"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "kind": { "const": "session" },
-                      "queue_path": { "type": "string", "minLength": 1 },
-                      "involvement": { "type": "string", "minLength": 1 }
-                    }
-                  },
-                  {
-                    "type": "object",
-                    "required": ["kind", "prompt"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "kind": { "const": "prompt" },
-                      "prompt": { "type": "string", "minLength": 1 },
-                      "workflow": { "type": "string", "minLength": 1 },
-                      "involvement": { "type": "string", "minLength": 1 },
-                      "verification": { "type": "string", "minLength": 1 },
-                      "pipeline_config": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "attest_supervisor_card": { "type": "boolean" }
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "installation_mode": {
-      "description": "self_development is the Pancreator source checkout. embedded installs the harness at <target>/.pancreator. detached installs it outside the target tree, requiring an absolute workspace_root.",
-      "enum": ["self_development", "embedded", "detached"]
-    },
     "hosts": {
       "type": "array",
       "description": "Operator clients that receive Pancreator projections. Per-checkout host selections belong in config_overrides.json; shared targets may set hosts here to project for every host. Absent means [\"cursor\"]. After a change, run `pan models --sync` in self-development or `./bin/update` in a target.",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["cursor", "vscode"] },
+      "items": {
+        "enum": ["cursor", "vscode"]
+      },
       "default": ["cursor"]
     },
     "worktrees": {
@@ -526,23 +460,6 @@
             "type": "string",
             "minLength": 1
           }
-        }
-      }
-    },
-    "handoff": {
-      "type": "object",
-      "description": "Default model and effort for `pan handoff`. Picker labels belong in config_overrides.json and must match Cursor picker labels exactly. Absent fields use the built-in defaults: model `Claude Opus 5.5`, effort `High`. Flag arguments always take precedence.",
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Default Cursor model picker label, e.g. `Claude Opus 5.5`."
-        },
-        "effort": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Default Cursor effort picker label, e.g. `High`."
         }
       }
     }

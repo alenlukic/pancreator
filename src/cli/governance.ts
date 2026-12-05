@@ -15,6 +15,7 @@ import {
 import { loadHorizonSession } from '../lib/horizon/session.js'
 import { personaExecutorOf } from '../lib/executors/mapping.js'
 import { probeCursorModels } from '../lib/executors/cursor-probe.js'
+import { checkLiveCursorModels } from '../lib/executors/cursor-live-models.js'
 import { PanError } from '../lib/errors.js'
 import {
   harnessConfigName,
@@ -24,11 +25,12 @@ import {
 import {
   loadPipelineConfig,
   parsePipelineConfig,
-  pipelineConfigPersonaMappings,
 } from '../lib/pipeline-config.js'
-import { cursorCatalogStatus } from '../lib/executors/cursor-catalog.js'
 import { migratePipelineOverrides } from '../lib/pipeline-config-migration.js'
-import { syncCursorProjection } from '../lib/projection.js'
+import {
+  refreshCursorProjection,
+  syncCursorProjection,
+} from '../lib/projection.js'
 import { fileExists, readJson, sha256, writeJsonAtomic } from '../lib/io.js'
 import { buildValidationMap } from '../lib/requirements/map.js'
 import { auditDirectives } from '../lib/governance/audit-directives.js'
@@ -215,25 +217,24 @@ export async function modelsCommand({ root, args }: CliContext): Promise<void> {
     })
   }
 
-  // A bare `pan models` is diagnosis, so it reports a stale catalog
-  // instead of failing at config load. `--sync` writes projections, so it
-  // keeps catalog validation unless `--force` waives it.
-  const skipCatalog = force || !syncRequested
-  const loaded = loadPipelineConfig(root, undefined, { skipCatalog })
-  const modelCatalog = cursorCatalogStatus(
-    root,
-    pipelineConfigPersonaMappings(loaded.file),
-  )
-  const changes = syncCursorProjection(root, {
-    write: syncRequested,
-    skipCatalog,
-    pipeline: loaded,
-  })
+  const loaded = loadPipelineConfig(root)
+  const refreshed = syncRequested
+    ? await refreshCursorProjection(root, { pipeline: loaded })
+    : null
+  const liveModelCheck =
+    refreshed?.live_model_check ??
+    (hasFlag(args, '--check-live')
+      ? await checkLiveCursorModels(root, loaded.config.personas)
+      : null)
+  const changes =
+    refreshed?.changes ??
+    syncCursorProjection(root, {
+      write: false,
+      pipeline: loaded,
+    })
 
-  // Static validation proves each spec is well-formed for the catalog
-  // snapshot; --probe proves what it launches today by spending one
-  // minimal cursor-agent call per distinct spec and comparing the echoed
-  // variant against the catalog's prediction.
+  // --probe runs one cursor-agent call per distinct spec and reports the
+  // variant echoed by Cursor.
   const probes = hasFlag(args, '--probe')
     ? await probeCursorModels(root, loaded.config.personas)
     : null
@@ -251,8 +252,7 @@ export async function modelsCommand({ root, args }: CliContext): Promise<void> {
       ),
       sync_requested: syncRequested,
       force,
-      catalog_skipped: skipCatalog,
-      cursor_model_catalog: modelCatalog,
+      ...(liveModelCheck ? { live_model_check: liveModelCheck } : {}),
       changed_projections: changes.filter((entry) => entry.changed),
       ...(migration ? { migration } : {}),
       ...(probes ? { probes } : {}),

@@ -13,7 +13,39 @@ import {
   resolvePersonaModel,
   type PipelineConfigSnapshot,
 } from '../../src/lib/pipeline-config.js'
+import { readHarnessConfig } from '../../src/lib/project-config/files.js'
 import { createTestTempDirectory } from '../temp.js'
+
+test('portable defaults fill a fresh configuration without shadowing local values', () => {
+  const root = createTestTempDirectory('pipeline-config-starter-')
+  const config = path.join(root, 'config.json')
+  const local = path.join(root, 'config_overrides.json')
+  const template = path.join(root, 'library/templates/config-overrides.json')
+  mkdirSync(path.dirname(template), { recursive: true })
+  writeFileSync(config, JSON.stringify({ schema_version: 1 }))
+  writeFileSync(
+    template,
+    JSON.stringify({
+      defaults: { coder: 'cursor:inherit', reviewer: 'cursor:inherit' },
+    }),
+  )
+  assert.deepEqual(readHarnessConfig(root, config), {
+    schema_version: 1,
+    defaults: { coder: 'cursor:inherit', reviewer: 'cursor:inherit' },
+  })
+  writeFileSync(local, JSON.stringify({ defaults: { coder: 'cursor:local' } }))
+  assert.deepEqual(readHarnessConfig(root, config), {
+    schema_version: 1,
+    defaults: { coder: 'cursor:local', reviewer: 'cursor:inherit' },
+  })
+  writeFileSync(
+    config,
+    JSON.stringify({ defaults: { coder: 'cursor:legacy' } }),
+  )
+  assert.deepEqual(readHarnessConfig(root, config), {
+    defaults: { coder: 'cursor:local' },
+  })
+})
 
 test('config_overrides.json preferences override the checked-in pipeline config', () => {
   // The merge depends on config.json and config_overrides.json alone, so the
@@ -426,13 +458,18 @@ test('pipeline aliases preserve Copilot mappings and validate their options', ()
   }
 })
 
-test('shipped profiles use environment-independent aliases', () => {
+test('shipped profiles separate local defaults from shared aliases', () => {
   const config = JSON.parse(
     readFileSync(path.join(process.cwd(), 'config.json'), 'utf8'),
   ) as Record<string, unknown> & {
-    defaults: Record<string, string>
     configs: Record<string, Record<string, unknown>>
   }
+  const starter = JSON.parse(
+    readFileSync(
+      path.join(process.cwd(), 'library/templates/config-overrides.json'),
+      'utf8',
+    ),
+  ) as { defaults: Record<string, string> }
   const personas = readdirSync(
     path.join(process.cwd(), 'library/cursor/agents'),
   )
@@ -444,14 +481,15 @@ test('shipped profiles use environment-independent aliases', () => {
 
   assert.equal(config.active_config, 'default')
   assert.deepEqual(Object.keys(config.configs).sort(), ['auto', 'default'])
-  assert.deepEqual(Object.keys(config.defaults).sort(), personas)
+  assert.equal(config.defaults, undefined)
+  assert.deepEqual(Object.keys(starter.defaults).sort(), personas)
   assert.equal(config.model_config, undefined)
   for (const provider of ['anthropic', 'oai', 'open', 'cursor', 'google']) {
     assert.equal(config[provider], undefined)
   }
 
-  for (const mapping of Object.values(config.defaults)) {
-    assert.match(mapping, alias)
+  for (const mapping of Object.values(starter.defaults)) {
+    assert.equal(mapping, 'cursor:inherit')
   }
   for (const [name, entries] of Object.entries(config.configs)) {
     for (const [persona, mapping] of Object.entries(entries)) {
@@ -619,9 +657,7 @@ test('the model schemas constrain aliases and local executors', () => {
         minItems: number
         maxItems: number
       }
-    > & {
-      defaults: { additionalProperties: { $ref: string } }
-    }
+    >
     not: { anyOf: { required?: string[] }[] }
   }
   const overrideSchema = JSON.parse(
@@ -634,6 +670,7 @@ test('the model schemas constrain aliases and local executors', () => {
       modelConfigValue: { pattern: string }
       modelSpec: { pattern: string }
     }
+    properties: Record<string, { additionalProperties?: { $ref: string } }>
   }
 
   const localModelSpec = new RegExp(overrideSchema.$defs.modelSpec.pattern, 'u')
@@ -689,9 +726,23 @@ test('the model schemas constrain aliases and local executors', () => {
     false,
   )
   assert.equal(
-    schema.properties.defaults.additionalProperties.$ref,
-    '#/$defs/modelAlias',
+    overrideSchema.properties.defaults.additionalProperties?.$ref,
+    '#/$defs/modelSpecOrAlias',
   )
+  for (const key of [
+    'defaults',
+    'schedule',
+    'away_mode',
+    'installation_mode',
+    'test_scratch',
+    'handoff',
+  ]) {
+    assert.ok(
+      schema.not.anyOf.some((rule) => rule.required?.includes(key)),
+      key,
+    )
+    assert.ok(overrideSchema.properties[key], key)
+  }
   assert.ok(
     schema.not.anyOf.some((rule) => rule.required?.includes('model_config')),
   )
@@ -785,7 +836,7 @@ test('unused aliases do not require account-catalog availability', () => {
   assert.equal(snapshot.personas.coder, 'cursor:claude-sonnet-5')
 })
 
-test('loadPipelineConfig skipCatalog projects a spec the catalog rejects', () => {
+test('loadPipelineConfig ignores a legacy local catalog', () => {
   const root = createTestTempDirectory('forced-model-catalog-')
   const catalogPath = path.join(
     root,
@@ -824,13 +875,7 @@ test('loadPipelineConfig skipCatalog projects a spec the catalog rejects', () =>
     }),
   )
 
-  assert.throws(
-    () => loadPipelineConfig(root),
-    /not in the Cursor model catalog/u,
-  )
-
-  // The skipped catalog echoes the spec verbatim, options included.
-  const loaded = loadPipelineConfig(root, undefined, { skipCatalog: true })
+  const loaded = loadPipelineConfig(root)
 
   assert.equal(
     loaded.config.personas.coder,

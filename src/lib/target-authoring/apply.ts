@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import { projectCursorContent } from '../cursor-content.js'
 import { invariant } from '../errors.js'
-import { createCursorModelResolver } from '../executors/cursor-catalog.js'
+import { resolveCursorModelSlug } from '../executors/cursor-model.js'
 import { parsePersonaMapping } from '../executors/mapping.js'
 import {
   fileExists,
@@ -104,7 +104,7 @@ export function renderProjection(
     draft.model ?? '',
     `target persona ${draft.extension_id}`,
   )
-  const model = createCursorModelResolver(root)(
+  const model = resolveCursorModelSlug(
     mapping,
     `target persona ${draft.extension_id}`,
   )

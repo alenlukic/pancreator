@@ -1227,14 +1227,30 @@ function personaModelsFromConfig(configPath) {
 
 function personaModelsForProjection(personaConfigPath, sourceRoot) {
   const sourceConfigPath = path.join(sourceRoot, 'config.json')
-  const sourceConfig = readJson(sourceConfigPath)
+  const template = readJson(
+    path.join(sourceRoot, 'library/templates/config-overrides.json'),
+  )
+  const sourceConfig = mergeConfigObjects(template, readJson(sourceConfigPath))
+  const sourceAliases = mergeConfigObjects(
+    aliasCatalogFromConfig(sourceConfig),
+    aliasCatalogFromConfig(readConfigWithOverrides(sourceConfigPath)),
+  )
   const sourceDefaults =
     typeof sourceConfig.defaults === 'object' && sourceConfig.defaults !== null
       ? sourceConfig.defaults
       : {}
 
   if (!personaConfigPath) {
-    return personaModelsFromConfig(sourceConfigPath)
+    const active = sourceConfig.configs?.[sourceConfig.active_config]
+    return Object.fromEntries(
+      Object.entries({
+        ...sourceDefaults,
+        ...personaMapFromNamedConfig(active),
+      }).map(([persona, spec]) => [
+        persona,
+        resolveModelAlias(spec, `config.json.${persona}`, sourceAliases),
+      ]),
+    )
   }
 
   const targetConfig = readConfigWithOverrides(personaConfigPath)
@@ -1259,7 +1275,7 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
   }
 
   const mergedAliases = mergeConfigObjects(
-    aliasCatalogFromConfig(readConfigWithOverrides(sourceConfigPath)),
+    sourceAliases,
     aliasCatalogFromConfig(targetConfig),
   )
   const mergedSource = {
@@ -2410,17 +2426,12 @@ function writeProject() {
   const destination = path.resolve(requiredOption('--destination'))
   const workspaceId = requiredOption('--workspace-id')
   const sourceConfig = readJson(source)
-  const sourceOverrides = normalizeConfigOverrides(readConfigOverrides(source))
-  // The source checkout's named-config selection and persona executor
-  // mappings are source-local. Copying them onto dest would change dest
-  // `active_config` without a dest operator direction, and would project the
-  // source operator's executors instead of dest's shipped aliases. Non-Cursor
-  // mappings omit Cursor subagents, so a leaked source override fails a
-  // fresh dest that must still receive the shipped Cursor agents.
-  delete sourceOverrides.active_config
-  delete sourceOverrides.defaults
-  delete sourceOverrides.configs
-  delete sourceOverrides.worktrees
+  const sourceOverrides = readJson(
+    path.join(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../library/templates/config-overrides.json',
+    ),
+  )
   const sourceModelConfig = modelConfigFromLegacy(sourceConfig)
   sourceOverrides.model_config = mergeConfigObjects(
     sourceModelConfig,
@@ -2436,7 +2447,15 @@ function writeProject() {
   let legacyModelOverrides = {}
 
   if (existing) {
-    legacyModelOverrides = modelOverridesFromExisting(sourceConfig, existing)
+    legacyModelOverrides = modelOverridesFromExisting(
+      mergeConfigObjects(sourceConfig, sourceOverrides),
+      existing,
+    )
+    for (const key of ['schedule', 'away_mode', 'test_scratch', 'handoff']) {
+      if (existing[key] !== undefined) {
+        legacyModelOverrides[key] = existing[key]
+      }
+    }
     config = mergeEmbeddedProjectConfig(
       config,
       stripInheritedPlaceholders(existing),
@@ -2448,7 +2467,7 @@ function writeProject() {
       mergeConfigObjects(sourceOverrides, legacyModelOverrides),
       existingOverrides,
     ),
-    new Set(Object.keys(sourceConfig.defaults ?? {})),
+    new Set(Object.keys(sourceOverrides.defaults ?? {})),
   )
   config.fast_wall = targetFastWall(config.fast_wall, existing?.fast_wall)
   const resolvedWorktrees = targetWorktrees(
@@ -2470,7 +2489,9 @@ function writeProject() {
     ? path.resolve(detachedWorkspace)
     : '..'
   config.state_root = 'runtime'
-  config.installation_mode = detachedWorkspace ? 'detached' : 'embedded'
+  outputOverrides.installation_mode = detachedWorkspace
+    ? 'detached'
+    : 'embedded'
   delete config.self_development
 
   // Drop self_development_only jobs from the staged config. They are not
@@ -2478,22 +2499,19 @@ function writeProject() {
   // leaves scheduling with no jobs, disable it so the target does not start a
   // scheduler with nothing to run.
   if (
-    config.schedule !== null &&
-    typeof config.schedule === 'object' &&
-    Array.isArray(config.schedule.jobs)
+    outputOverrides.schedule !== null &&
+    typeof outputOverrides.schedule === 'object' &&
+    Array.isArray(outputOverrides.schedule.jobs)
   ) {
-    config.schedule.jobs = config.schedule.jobs.filter(
+    outputOverrides.schedule.jobs = outputOverrides.schedule.jobs.filter(
       (job) => !job.self_development_only,
     )
-    if (config.schedule.jobs.length === 0) {
-      config.schedule.enabled = false
+    if (outputOverrides.schedule.jobs.length === 0) {
+      outputOverrides.schedule.enabled = false
     }
   }
 
-  config.defaults =
-    typeof sourceConfig.defaults === 'object' && sourceConfig.defaults !== null
-      ? sourceConfig.defaults
-      : {}
+  const defaults = sourceOverrides.defaults ?? {}
   // Only a named configuration that will exist in the destination can be
   // retained. Do not fall back to the source operator's local selection.
   const existingActive = existing?.active_config
@@ -2515,8 +2533,6 @@ function writeProject() {
     delete config[family]
   }
 
-  const defaults = config.defaults
-
   for (const [name, namedConfig] of Object.entries(config.configs ?? {})) {
     if (typeof namedConfig !== 'object' || namedConfig === null) {
       continue
@@ -2532,6 +2548,17 @@ function writeProject() {
         ),
       ),
     }
+  }
+
+  for (const key of [
+    'defaults',
+    'schedule',
+    'away_mode',
+    'installation_mode',
+    'test_scratch',
+    'handoff',
+  ]) {
+    delete config[key]
   }
 
   if (config.$operator?.note) {

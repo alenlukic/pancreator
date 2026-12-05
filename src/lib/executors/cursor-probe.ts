@@ -2,12 +2,6 @@ import { spawn, spawnSync } from 'node:child_process'
 import { isRecord } from '../io.js'
 import type { ExternalModelVerification } from '../types.js'
 import {
-  expectedVariantDisplayName,
-  loadCursorCatalog,
-  LOCAL_CATALOG_RELATIVE_PATH,
-  type CursorCatalog,
-} from './cursor-catalog.js'
-import {
   resetCursorAgentCapabilities,
   withSupportedFlags,
 } from './cursor-agent.js'
@@ -27,10 +21,7 @@ export interface CursorModelProbe {
   personas: string[]
   /** Variant display name Cursor's init event echoed, null when unreadable. */
   resolved: string | null
-  /**
-   * Variant display name the catalog predicts for this spec. Null for a bare
-   * id or `auto`, whose variant choice is delegated to Cursor.
-   */
+  /** Always null: there is no local catalog of predicted variants. */
   expected: string | null
   ok: boolean
   error?: string
@@ -188,73 +179,36 @@ function readProbeStreams(
 }
 
 /**
- * Display name of the Cursor variant the local model catalog predicts a
- * bracketed model spec launches, or null when no catalog exists, the spec has
- * no bracketed options, or the catalog does not know the model.
+ * There is no local catalog of predicted variants. Kept so callers that once
+ * compared a probe against a catalog continue to compile.
  */
 export function expectedCursorModelForSpec(
-  root: string,
-  spec: string,
+  _root: string,
+  _spec: string,
 ): string | null {
-  return expectedFor(loadCursorCatalog(root), spec)
+  return null
 }
 
 /**
- * Whether the local catalog predicts the variant a spec launches. The catalog
- * is operator-local, optional, and gitignored, so an absent prediction is a
- * state of its own rather than a match: the delegation records why no drift
- * check ran instead of looking like a check that passed.
+ * Cursor model prediction is unverifiable without a maintained catalog. Live
+ * confirmation of configured ids happens on projection via `pan models --sync`.
  */
 export function cursorModelPredictionForSpec(
-  root: string,
+  _root: string,
   spec: string,
 ): ExternalModelVerification {
-  const catalog = loadCursorCatalog(root)
-
-  if (catalog === null) {
-    return {
-      status: 'unverifiable',
-      reason:
-        `No Cursor model catalog exists at ${LOCAL_CATALOG_RELATIVE_PATH}, ` +
-        `so no variant is predicted for '${spec}'. Run 'pan models --sync' ` +
-        'to enable model-drift enforcement.',
-    }
+  return {
+    status: 'unverifiable',
+    reason:
+      `No local Cursor model catalog predicts a variant for '${spec}'. ` +
+      `Run 'pan models --sync' to confirm configured ids against Cursor's ` +
+      'current account list.',
   }
-
-  const expected = expectedFor(catalog, spec)
-
-  return expected === null
-    ? {
-        status: 'unverifiable',
-        reason:
-          `The catalog at ${LOCAL_CATALOG_RELATIVE_PATH} predicts no variant ` +
-          `for '${spec}': the spec declares no bracketed parameters, or the ` +
-          'catalog carries no entry for its model.',
-      }
-    : { status: 'compared', expected_model: expected }
-}
-
-function expectedFor(
-  catalog: CursorCatalog | null,
-  spec: string,
-): string | null {
-  if (catalog === null || !spec.includes('[')) {
-    return null
-  }
-
-  const mapping = parsePersonaMapping(spec, 'probe')
-  const model =
-    catalog.models.get(mapping.model) ??
-    catalog.models.get(catalog.aliases.get(mapping.model)?.[0] ?? '')
-
-  return model ? expectedVariantDisplayName(model, mapping.options) : null
 }
 
 /**
  * Probe every distinct Cursor or Cursor CLI model spec of the active pipeline
- * config against live Cursor and compare the resolved variant with an
- * available local catalog's prediction. Static validation proves a spec is
- * well-formed for that catalog; this proves what it launches today.
+ * config against live Cursor. This records the variant Cursor launches today.
  *
  * Every spec resolves together, because an operator waiting on this command
  * has no reason to pay for one round trip after another.
@@ -263,7 +217,6 @@ export async function probeCursorModels(
   root: string,
   personas: Record<string, string>,
 ): Promise<CursorModelProbe[]> {
-  const catalog = loadCursorCatalog(root)
   const env = probeEnvironment(root)
   const bySpec = new Map<string, string[]>()
 
@@ -286,7 +239,6 @@ export async function probeCursorModels(
     [...bySpec.entries()]
       .sort()
       .map(async ([spec, specPersonas]): Promise<CursorModelProbe> => {
-        const expected = expectedFor(catalog, spec)
         const { resolved, error } = await probeCursorModelSpecAsync(
           spec,
           PROBE_TIMEOUT_MS,
@@ -297,8 +249,8 @@ export async function probeCursorModels(
           spec,
           personas: specPersonas.sort(),
           resolved,
-          expected,
-          ok: resolved !== null && (expected === null || resolved === expected),
+          expected: null,
+          ok: resolved !== null,
           ...(error ? { error } : {}),
         }
       }),

@@ -17,7 +17,6 @@
 .github/hooks/pan-*.json
 .github/instructions/pan-*.instructions.md
 .github/instructions/pancreator.instructions.md
-governance/registries/cursor_model_catalog.json
 
 projects/
 runtime/

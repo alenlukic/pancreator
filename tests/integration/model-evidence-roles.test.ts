@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, rmSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -8,39 +8,23 @@ import {
   getRunState,
   probeRunInvocationModel,
   recordInvocationModelEvidence,
-  recordSupervisorModelEvidence,
 } from '../../src/lib/engine.js'
 import { PanError } from '../../src/lib/errors.js'
-import { expectedCursorModelForSpec } from '../../src/lib/executors/cursor-probe.js'
 import { statePath } from '../../src/lib/state.js'
 import { stageBySlug, loadWorkflow } from '../../src/lib/workflow.js'
 import { makeOutput, writeCanonicalDelegation, writeJson } from '../helpers.js'
 import { submitAsSupervisor } from '../run-helpers.js'
 import type { CheckpointVariant } from './delivery-helpers.js'
 import {
-  CURSOR_MODEL_VARIANT,
   MODEL_EVIDENCE_VARIANT,
   preparedRunCheckpoint,
   verifyRun,
   withFakeCursorAgent,
 } from './model-evidence-helpers.js'
 
-const CATALOGLESS_MODEL_EVIDENCE_VARIANT: CheckpointVariant = {
-  key: 'catalogless-model-evidence',
-  fixture: (root) => {
-    CURSOR_MODEL_VARIANT.fixture?.(root)
-    rmSync(path.join(root, 'governance/registries/cursor_model_catalog.json'), {
-      force: true,
-    })
-  },
-  afterCreate: (root, runId) => {
-    recordSupervisorModelEvidence(
-      root,
-      runId,
-      'GPT 5.6 Sol',
-      'Cursor session metadata',
-    )
-  },
+const RECORDED_SPEC_VARIANT: CheckpointVariant = {
+  ...MODEL_EVIDENCE_VARIANT,
+  key: 'recorded-spec-model-evidence',
 }
 
 test('manual invocation evidence accepts declared roles and records launch handles', () => {
@@ -310,11 +294,21 @@ test('submission refuses evidence that contradicts the run snapshot', () => {
     MODEL_EVIDENCE_VARIANT,
   )
 
-  const probed = withFakeCursorAgent(root, 'Unexpected Model', () =>
+  const probed = withFakeCursorAgent(root, 'Recorded Variant', () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
   )
 
-  assert.equal(probed.result, 'mismatch')
+  assert.equal(probed.result, 'recorded')
+
+  const state = getRunState(root, run.run_id)
+  writeJson(statePath(root, run.run_id), {
+    ...state,
+    model_evidence: (state.model_evidence ?? []).map((item) =>
+      item.role === 'worker'
+        ? { ...item, declared_spec: 'cursor:other-model' }
+        : item,
+    ),
+  })
 
   const stage = stageBySlug(
     loadWorkflow(root, 'delivery'),
@@ -327,19 +321,14 @@ test('submission refuses evidence that contradicts the run snapshot', () => {
   )
   writeCanonicalDelegation(root, invocation)
 
-  // The stage ran on a model this run did not declare, so its verdict is not
-  // the verdict the run asked for.
+  // The recorded spec no longer matches the run snapshot.
   assert.throws(
     () => submitAsSupervisor(root, run.run_id, invocation.output.path),
     (error: unknown) =>
       error instanceof PanError && error.code === 'MODEL_EVIDENCE_MISMATCH',
   )
 
-  // A repaired probe clears the refusal without an operator override.
-  const expected = expectedCursorModelForSpec(root, invocation.stage.model)
-
-  assert.ok(expected)
-  withFakeCursorAgent(root, expected, () =>
+  withFakeCursorAgent(root, 'Recorded Variant', () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
   )
 
@@ -352,11 +341,9 @@ test('submission refuses evidence that contradicts the run snapshot', () => {
   )
 })
 
-// `bin/install` omits the catalog from a target payload because the catalog
-// covers one Cursor account.
-test('a bracketed spec without an installed catalog records rather than blocks', () => {
+test('a bracketed spec records rather than blocks', () => {
   const { root, run, invocation } = preparedRunCheckpoint(
-    CATALOGLESS_MODEL_EVIDENCE_VARIANT,
+    RECORDED_SPEC_VARIANT,
   )
 
   assert.ok(
@@ -390,7 +377,7 @@ test('a bracketed spec without an installed catalog records rather than blocks',
       (item) => item.invocation_id === invocation.invocation_id,
     ),
   )
-  // An absent catalog is not a gap, so it earns no advisory.
+  // A recorded probe is not a gap, so it earns no advisory.
   assert.doesNotMatch(
     readFileSync(
       path.join(

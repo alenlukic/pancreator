@@ -551,10 +551,10 @@ export interface CursorAgentAdapterOptions {
   modelSpec: string
   shellPolicy: 'allow' | 'deny'
   /**
-   * Whether the local catalog predicts a variant for `modelSpec`. An
-   * `unverifiable` prediction still delegates, and its reason reaches the
-   * delegation record, so a delegation that ran no drift check cannot be
-   * mistaken for one that ran and matched.
+   * Whether a predicted variant exists for `modelSpec`. An `unverifiable`
+   * prediction still delegates, and its reason reaches the delegation record,
+   * so a delegation that ran no drift check cannot be mistaken for one that
+   * ran and matched.
    */
   modelVerification: ExternalModelVerification
   timeoutMs?: number
@@ -703,7 +703,7 @@ export function createCursorAgentAdapter(
         result.ok && !reported
           ? 'Cursor agent returned no system/init model variant.'
           : result.ok && expected !== null && reported !== expected
-            ? `Cursor agent reported model '${reported}' but the local catalog predicts '${expected}'.`
+            ? `Cursor agent reported model '${reported}' but the predicted variant is '${expected}'.`
             : null
 
       return {

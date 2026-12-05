@@ -7,11 +7,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 import { invariant } from '../errors.js'
-import {
-  expectedCursorModelForSpec,
-  probeCursorModelSpec,
-  probeEnvironment,
-} from '../executors/cursor-probe.js'
+import { probeCursorModelSpec, probeEnvironment } from '../executors/cursor-probe.js'
 import { resolveInside, withOperationMutex, writeJsonAtomic } from '../io.js'
 import { resolveRunLayout } from '../run-layout.js'
 import { operationMutexPath, loadState, now } from '../state.js'
@@ -546,46 +542,21 @@ interface ProbedModelSpec {
   error?: string
 }
 
-/** One live Cursor call, judged against the catalog prediction for the spec. */
+/** One live Cursor call. A resolved variant is recorded, not catalog-matched. */
 function probeModelSpec(root: string, declaredSpec: string): ProbedModelSpec {
-  // A bare (bracket-less) spec delegates the variant choice to Cursor, so
-  // any successfully resolved variant is the declared behavior — the same
-  // contract `probeCursorModels` applies. Only a bracketed spec carries a
-  // catalog-predicted display name to compare against; a spec id is never
-  // compared literally with a display name.
-  const bareSpec = !declaredSpec.includes('[')
-  const expected = expectedCursorModelForSpec(root, declaredSpec)
   const probe = probeCursorModelSpec(
     declaredSpec,
     undefined,
     probeEnvironment(root),
   )
-  // Only a failed probe is unavailable. A bracketed spec with no catalog
-  // prediction is `recorded`, because a target installation carries no
-  // catalog.
-  const result = ((): RunModelEvidence['result'] => {
-    if (probe.resolved === null || probe.error !== undefined) {
-      return 'unavailable'
-    }
-
-    if (bareSpec) {
-      return 'match'
-    }
-
-    if (expected === null) {
-      return 'recorded'
-    }
-
-    return normalizedModelName(probe.resolved) === normalizedModelName(expected)
-      ? 'match'
-      : 'mismatch'
-  })()
+  const result: RunModelEvidence['result'] =
+    probe.resolved === null || probe.error !== undefined
+      ? 'unavailable'
+      : 'recorded'
   const error =
     result === 'unavailable'
       ? (probe.error ?? 'Cursor reported no resolvable model.')
-      : result === 'mismatch'
-        ? `Cursor resolved '${probe.resolved}', but the run snapshot expects '${expected}'.`
-        : undefined
+      : undefined
 
   return { resolved: probe.resolved, result, ...(error ? { error } : {}) }
 }
@@ -658,8 +629,8 @@ export function settleSubmissionModelEvidence(
       continue
     }
 
-    // `recorded` means the probe resolved a model with no local catalog to
-    // predict it, which is normal in a target installation.
+    // `recorded` means the probe resolved a model. There is no local catalog
+    // of predicted display names.
     if (
       recorded.result === 'mismatch' ||
       recorded.persona !== declared.persona ||

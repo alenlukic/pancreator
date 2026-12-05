@@ -19,10 +19,7 @@ import {
   probeCursorModelSpec,
   resetCursorAgentCapabilities,
 } from '../../src/lib/executors/cursor-probe.js'
-import {
-  loadPipelineConfig,
-  resolvePersonaModel,
-} from '../../src/lib/pipeline-config.js'
+
 import { watchInvocation } from '../../src/lib/watch.js'
 import { stageBySlug, loadWorkflow } from '../../src/lib/workflow.js'
 import {
@@ -32,8 +29,9 @@ import {
   makeOutput,
   writeCanonicalDelegation,
   writeJson,
-  writeFixtureCursorCatalog,
 } from '../helpers.js'
+
+const RECORDED_MODEL = 'GPT 5.6 Sol'
 import { submitAsSupervisor } from '../run-helpers.js'
 import { claudeStubPath, checkpoint, withStub } from './delivery-helpers.js'
 import { CADENCE_SECONDS } from './watch-helpers.js'
@@ -268,12 +266,9 @@ test('supervisor evidence activates future worker-card enforcement', async () =>
 test('a bare model spec accepts any resolved Cursor variant', () => {
   const root = createFixture()
 
-  writeFixtureCursorCatalog(root)
-
-  // A bare spec has no catalog prediction, but a bracketed spec of the same
-  // model does.
+  // Local catalogs no longer predict a display name for any spec.
   assert.equal(expectedCursorModelForSpec(root, 'auto-smart'), null)
-  assert.notEqual(expectedCursorModelForSpec(root, 'auto-smart[]'), null)
+  assert.equal(expectedCursorModelForSpec(root, 'auto-smart[]'), null)
 
   const resolved = withFakeCursorAgent(root, 'Auto Balance', () =>
     probeCursorModelSpec('auto-smart'),
@@ -291,28 +286,24 @@ test('a bare model spec accepts any resolved Cursor variant', () => {
   assert.match(missing.error ?? '', /no system\/init event/u)
 })
 
-test('worker probes persist matches, mismatches, and missing metadata alike', () => {
+test('worker probes persist recorded answers and missing metadata alike', () => {
   const { root, run, invocation } = preparedRunCheckpoint(
     MODEL_EVIDENCE_VARIANT,
   )
 
-  const expected = expectedCursorModelForSpec(root, invocation.stage.model)
-
-  assert.ok(expected)
-
-  const matching = withFakeCursorAgent(root, expected, () =>
+  const matching = withFakeCursorAgent(root, RECORDED_MODEL, () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
   )
 
-  assert.equal(matching.result, 'match')
-  assert.equal(matching.effective_model, expected)
+  assert.equal(matching.result, 'recorded')
+  assert.equal(matching.effective_model, RECORDED_MODEL)
 
-  const mismatched = withFakeCursorAgent(root, 'Unexpected Model', () =>
+  const other = withFakeCursorAgent(root, 'Unexpected Model', () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
   )
 
-  assert.equal(mismatched.result, 'mismatch')
-  assert.match(String(mismatched.error), /run snapshot expects/u)
+  assert.equal(other.result, 'recorded')
+  assert.equal(other.effective_model, 'Unexpected Model')
 
   const unavailable = withFakeCursorAgent(root, null, () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
@@ -321,15 +312,14 @@ test('worker probes persist matches, mismatches, and missing metadata alike', ()
   assert.equal(unavailable.result, 'unavailable')
   assert.match(String(unavailable.error), /no system\/init event/u)
 
-  // A repaired probe supersedes the failed evidence, so the marked card
-  // submits once the recorded worker model matches the run snapshot.
+  // A repaired probe supersedes the failed evidence.
   assert.equal(invocation.model_evidence_required, true)
 
-  const repaired = withFakeCursorAgent(root, expected, () =>
+  const repaired = withFakeCursorAgent(root, RECORDED_MODEL, () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
   )
 
-  assert.equal(repaired.result, 'match')
+  assert.equal(repaired.result, 'recorded')
 
   const stage = stageBySlug(
     loadWorkflow(root, 'delivery'),
@@ -359,10 +349,6 @@ test('the run-scoped probe returns a pending marker and a detached child records
     MODEL_EVIDENCE_VARIANT,
   )
 
-  const expected = expectedCursorModelForSpec(root, invocation.stage.model)
-
-  assert.ok(expected)
-
   const pending = recordPendingWorkerModelProbe(
     root,
     run.run_id,
@@ -380,7 +366,7 @@ test('the run-scoped probe returns a pending marker and a detached child records
   )
 
   // The detached child performs the live call and replaces the marker.
-  withFakeCursorAgent(root, expected, () =>
+  withFakeCursorAgent(root, RECORDED_MODEL, () =>
     probeRunInvocationModel(root, run.run_id, invocation.invocation_id),
   )
 
@@ -388,8 +374,8 @@ test('the run-scoped probe returns a pending marker and a detached child records
     (item) => item.role === 'worker',
   )
 
-  assert.equal(landed?.result, 'match')
-  assert.equal(landed?.effective_model, expected)
+  assert.equal(landed?.result, 'recorded')
+  assert.equal(landed?.effective_model, RECORDED_MODEL)
 })
 
 test('prepare defaults the projected agent and keeps the explicit label override', async () => {
@@ -397,22 +383,14 @@ test('prepare defaults the projected agent and keeps the explicit label override
   // every Cursor worker launch: prepare, write the delegation file, probe.
   const { root, run } = createdRunCheckpoint('delivery@created')
 
-  writeFixtureCursorCatalog(root)
-
-  recordSupervisorModelEvidence(root, run.run_id, 'GPT 5.6 Sol', 'metadata')
+  recordSupervisorModelEvidence(root, run.run_id, RECORDED_MODEL, 'metadata')
 
   const stage = stageBySlug(
     loadWorkflow(root, 'delivery'),
     getRunState(root, run.run_id).current_stage ?? '',
   )
-  const expected = expectedCursorModelForSpec(
-    root,
-    resolvePersonaModel(loadPipelineConfig(root).config, stage.persona),
-  )
 
-  assert.ok(expected)
-
-  const prepared = withFakeCursorAgent(root, expected, () =>
+  const prepared = withFakeCursorAgent(root, RECORDED_MODEL, () =>
     prepareInvocation(root, run.run_id, { agent: 'custom-coder' }),
   )
   const invocation = prepared.invocation
@@ -458,7 +436,7 @@ test('prepare defaults the projected agent and keeps the explicit label override
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 
-  assert.equal(landed?.effective_model, expected)
+  assert.equal(landed?.effective_model, RECORDED_MODEL)
   assert.notEqual(landed?.result, 'pending')
 
   // The landed record is what clears the submit advisory for this invocation.
@@ -485,19 +463,7 @@ test('prepare defaults the projected agent and keeps the explicit label override
 test('bare prepare resolves the projected agent while external prepare explains its skip', () => {
   const { root, run } = createdRunCheckpoint('delivery@created')
 
-  writeFixtureCursorCatalog(root)
-  const stage = stageBySlug(
-    loadWorkflow(root, 'delivery'),
-    getRunState(root, run.run_id).current_stage ?? '',
-  )
-  const expected = expectedCursorModelForSpec(
-    root,
-    resolvePersonaModel(loadPipelineConfig(root).config, stage.persona),
-  )
-
-  assert.ok(expected)
-
-  const prepared = withFakeCursorAgent(root, expected, () =>
+  const prepared = withFakeCursorAgent(root, RECORDED_MODEL, () =>
     prepareInvocation(root, run.run_id, { prepareDelegation: true }),
   )
   const invocation = prepared.invocation
@@ -521,10 +487,9 @@ test('bare prepare resolves the projected agent while external prepare explains 
   // with the CLI wiring deleted.
   const cliCreated = createdRunCheckpoint('delivery@created')
 
-  writeFixtureCursorCatalog(cliCreated.root)
   attestRunCard(cliCreated.root, cliCreated.run.run_id)
 
-  const cliPrepared = withFakeCursorAgent(cliCreated.root, expected, () =>
+  const cliPrepared = withFakeCursorAgent(cliCreated.root, RECORDED_MODEL, () =>
     spawnSync(
       process.execPath,
       [

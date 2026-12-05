@@ -290,18 +290,24 @@ test('named pipeline configs map test-author beside coder', () => {
     readFileSync(path.join(process.cwd(), 'config.json'), 'utf8'),
   ) as {
     active_config: string
-    defaults: Record<string, string>
     configs: Record<string, Record<string, string>>
   }
-  const advancedAlias = /^(anthropic|oai|open|cursor|google):advanced$/u
+  const starter = JSON.parse(
+    readFileSync(
+      path.join(process.cwd(), 'library/templates/config-overrides.json'),
+      'utf8',
+    ),
+  ) as { defaults: Record<string, string> }
+  const modelMapping =
+    /^(?:cursor:inherit|(?:anthropic|oai|open|cursor|google):advanced)$/u
   assert.equal(config.active_config, 'default')
-  assert.match(config.defaults.coder ?? '', advancedAlias)
-  assert.match(config.defaults['test-author'] ?? '', advancedAlias)
+  assert.match(starter.defaults.coder ?? '', modelMapping)
+  assert.match(starter.defaults['test-author'] ?? '', modelMapping)
   for (const [name, entries] of Object.entries(config.configs)) {
-    const coder = entries.coder || config.defaults.coder
-    const testAuthor = entries['test-author'] || config.defaults['test-author']
-    assert.match(coder ?? '', advancedAlias, `${name}.coder`)
-    assert.match(testAuthor ?? '', advancedAlias, `${name}.test-author`)
+    const coder = entries.coder || starter.defaults.coder
+    const testAuthor = entries['test-author'] || starter.defaults['test-author']
+    assert.match(coder ?? '', modelMapping, `${name}.coder`)
+    assert.match(testAuthor ?? '', modelMapping, `${name}.test-author`)
   }
 })
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.24.0] - 2026-12-05
+
+### Changed
+
+- Keep environment-specific settings (`defaults`, `schedule`, `away_mode`, `installation_mode`, `test_scratch`, `handoff`) in untracked `config_overrides.json` rather than tracked `config.json` ([config](config.json), [overrides template](library/templates/config-overrides.json)).
+- Confirm configured Cursor model ids against the live account list whenever projections regenerate (`pan models --sync`, worktree refresh, installer, and `refreshCursorProjection`) ([live-models](src/lib/executors/cursor-live-models.ts), [projection](src/lib/projection.ts)).
+- Record a resolved worker probe as `recorded` instead of matching a local catalog prediction ([model-evidence](src/lib/engine/model-evidence.ts), [cursor-probe](src/lib/executors/cursor-probe.ts)).
+
+### Added
+
+- Fetch Cursor Cloud Agents `GET /v1/models` and mark each configured id `verified` or `unverified` ([live-models](src/lib/executors/cursor-live-models.ts), [models CLI](src/cli/governance.ts)).
+- Copy a starter `config_overrides.json` on install and preserve existing schedule, away_mode, test_scratch, and handoff values ([install-support](bin/install-support)).
+
+### Removed
+
+- Drop the maintained Cursor model catalog, codec, validation, and `cursor_model_catalog.json` payload path ([cursor-model](src/lib/executors/cursor-model.ts)).
+
 ## [10.23.0] - 2026-12-04
 
 ### Changed

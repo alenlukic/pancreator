@@ -23,11 +23,7 @@ import {
 } from '../lib/project-config/resolve.js'
 import { integrationBranchReadiness, isGitRepository } from '../lib/git.js'
 import { loadState as loadRunState } from '../lib/state.js'
-import {
-  loadPipelineConfig,
-  pipelineConfigPersonaMappings,
-} from '../lib/pipeline-config.js'
-import { cursorCatalogStatus } from '../lib/executors/cursor-catalog.js'
+import { loadPipelineConfig } from '../lib/pipeline-config.js'
 import { resolveInside, writeJsonAtomic } from '../lib/io.js'
 import { validateRepository } from '../lib/validation/repository.js'
 import { PRIMER_BODY_FRESHNESS_LIMIT } from '../lib/validators/target-repo-primer.js'
@@ -460,16 +456,7 @@ export async function handoffCommand({
 export function doctorCommand({ root, args }: CliContext): void {
   const worktreeWorkspace = sharedWorktreeWorkspace(root, args)
   const validation = validateRepository(root)
-  // Doctor is the command an operator reaches for when a command fails,
-  // so it is exempt from the catalog validation that runs at config load.
-  // It reports the catalog state instead of dying with the rest.
-  const pipelineConfig = loadPipelineConfig(root, undefined, {
-    skipCatalog: true,
-  })
-  const modelCatalog = cursorCatalogStatus(
-    root,
-    pipelineConfigPersonaMappings(pipelineConfig.file),
-  )
+  const pipelineConfig = loadPipelineConfig(root)
 
   // Doctor's report must survive a malformed repository-checks file:
   // validateRepository already records the same defect, and aborting here
@@ -522,10 +509,6 @@ export function doctorCommand({ root, args }: CliContext): void {
       active: pipelineConfig.name,
       personas: pipelineConfig.config.personas,
     },
-    // Advisory: the catalog is account-local and optional, so a stale one
-    // MUST NOT fail doctor. It fails the lifecycle commands, which is
-    // exactly why this report has to survive it.
-    cursor_model_catalog: modelCatalog,
     gate_cache: {
       ...gateCacheStatus(root),
       disable_with: `${GATE_CACHE_ENV}=0`,

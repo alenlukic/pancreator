@@ -352,6 +352,9 @@ test('root-driven worktree resolution uses the candidate build and never overwri
       '  if (root !== process.cwd() || !options.write || process.env.PANCREATOR_BUILD_READY || process.env.PANCREATOR_EXEC_ROOT) throw Error("wrong build context");',
       '  writeFileSync(".cursor/agents/pan-coder.md", "candidate renderer\\n");',
       '}',
+      'export async function refreshCursorProjection(root) {',
+      '  syncCursorProjection(root, { write: true });',
+      '}',
     ].join('\n'),
   )
   const wrapper = path.join(workspace, 'bin', 'run-built')
@@ -383,7 +386,7 @@ test('root-driven worktree resolution uses the candidate build and never overwri
   assert.equal(readFileSync(projection, 'utf8'), 'candidate renderer\n')
   writeFileSync(
     path.join(built, 'projection.js'),
-    'export function syncCursorProjection() { throw Error("candidate broken"); }',
+    'export async function refreshCursorProjection() { throw Error("candidate broken"); }',
   )
   assert.throws(
     () => resolveWorktreeWorkspace(root, record.name),

@@ -24,7 +24,7 @@ import {
   validateProjectionDrift,
 } from '../../src/lib/projection.js'
 import { loadPipelineConfig } from '../../src/lib/pipeline-config.js'
-import { resolveCursorModelSlug } from '../../src/lib/executors/cursor-catalog.js'
+import { resolveCursorModelSlug } from '../../src/lib/executors/cursor-model.js'
 import { parsePersonaMapping } from '../../src/lib/executors/mapping.js'
 import { panCommand } from '../../src/lib/project-config/resolve.js'
 import { createFixture, fixtureGit } from '../fixture-template.js'

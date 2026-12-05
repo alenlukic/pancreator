@@ -8,7 +8,11 @@ import {
 } from './cursor-content.js'
 import { invariant } from './errors.js'
 import { parsePersonaMapping } from './executors/mapping.js'
-import { createCursorModelResolver } from './executors/cursor-catalog.js'
+import { resolveCursorModelSlug } from './executors/cursor-model.js'
+import {
+  checkLiveCursorModels,
+  type LiveModelCheck,
+} from './executors/cursor-live-models.js'
 import { loadPolicyCatalog } from './policies.js'
 import { policySectionDigest } from './policy-guidance.js'
 import { resolvePolicyCoverage } from './policy-delivery.js'
@@ -340,8 +344,6 @@ export interface RenderProjectionsOptions {
   only?: readonly string[]
   /** A pipeline config the caller already loaded, to skip a second load. */
   pipeline?: LoadedPipelineConfig
-  /** Project configured specs without the local Cursor model catalog. */
-  skipCatalog?: boolean
   /** Merge canonical hooks against the local target. */
   mergeHooks?: boolean
 }
@@ -359,12 +361,8 @@ function renderProjections(
   const harnessPrefix = harnessPathPrefix(root)
   const hosts = enabledHosts(root)
 
-  const pipeline =
-    options.pipeline ??
-    loadPipelineConfig(root, undefined, { skipCatalog: options.skipCatalog })
-  const resolveModel = createCursorModelResolver(root, {
-    skipCatalog: options.skipCatalog,
-  })
+  const pipeline = options.pipeline ?? loadPipelineConfig(root)
+  const resolveModel = resolveCursorModelSlug
   const only = options.only === undefined ? null : new Set(options.only)
 
   const rendered: RenderedProjection[] = []
@@ -593,7 +591,7 @@ export function projectPersonaVariants(
 
   const mode = installationMode(root)
   const harnessPrefix = harnessPathPrefix(root)
-  const resolveModel = createCursorModelResolver(root)
+  const resolveModel = resolveCursorModelSlug
   const changes: CursorProjectionChange[] = []
 
   for (const [persona, model] of Object.entries(personas)) {
@@ -806,6 +804,31 @@ export function syncCursorProjection(
   }
 
   return changes.sort((left, right) => left.path.localeCompare(right.path))
+}
+
+/**
+ * Write projections and confirm configured Cursor model strings against the
+ * live account list. Absence from that list is unverified, not a hard fail.
+ */
+export async function refreshCursorProjection(
+  root: string,
+  options: { write?: boolean } & RenderProjectionsOptions = {},
+): Promise<{
+  changes: CursorProjectionChange[]
+  live_model_check: LiveModelCheck
+}> {
+  const pipeline = options.pipeline ?? loadPipelineConfig(root)
+  const changes = syncCursorProjection(root, {
+    ...options,
+    write: options.write ?? true,
+    pipeline,
+  })
+  const live_model_check = await checkLiveCursorModels(
+    root,
+    pipeline.config.personas,
+  )
+
+  return { changes, live_model_check }
 }
 
 /**

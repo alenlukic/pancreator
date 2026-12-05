@@ -77,7 +77,7 @@ It spawns no agent and prepares no invocation.
 
 ## Configure away mode
 
-Away mode is disabled by default. Enable it in `config.json` with optional
+Away mode is disabled by default. Enable it in `config_overrides.json` with optional
 guardrails:
 
 ```json
@@ -178,13 +178,13 @@ workers launch before the stage delegation, so the same preflight runs ahead
 of the first of them and pauses the run with the same remedy.
 
 The adapter pipes the rendered `<invocation-id>.delivery.md` body on stdin and
-preserves the snapshotted model spec verbatim. It compares the stream's
-`system/init` model against the local Cursor catalog prediction and fails on a
-mismatch. The catalog is operator-local and optional, so the delegation record
-states which of the two happened: `model_verification` is `compared` with the
-predicted variant, or `unverifiable` with the reason no prediction existed.
-Run `./bin/pan models --sync` to turn an `unverifiable` record into a real
-drift check.
+preserves the snapshotted model spec verbatim. There is no local catalog of
+predicted display names, so a headless Cursor launch records
+`model_verification` as `unverifiable` unless a caller supplies a `compared`
+check. Worker probes still record the resolved `system/init` model as
+`recorded`. Run `./bin/pan models --sync` (or `--check-live`) to confirm
+configured ids against Cursor's current account list; a missing id is
+`unverified` because the API list can differ from IDE availability.
 
 Cursor's CLI exposes workspace roots but no per-path write policy. The process
 therefore receives the stage workspace through `--workspace` and the harness
@@ -1078,8 +1078,7 @@ Git are both covered.
 
 ## Scheduled jobs
 
-Scheduling is opt-in. The tracked `config.json` ships this block disabled, with
-no jobs:
+Scheduling is opt-in. Add this block to `config_overrides.json` to configure it:
 
 ```json
 {
@@ -1356,20 +1355,20 @@ Known limits, each tracked by a probe in the host-support spec:
 
 ## Select pipeline models
 
-`config.json` is the source of truth for environment-independent persona mappings and recommended defaults. Its `executor`, `provider`, and `tier` arrays declare the complete supported values: `copilot`, `cursor`, `cursor-cli`; `anthropic`, `oai`, `cursor`, `open`, `google`; and `balanced`, `advanced`, `ultra`, respectively. These declarations do not select a model or executor. Older configurations that omit them receive the same arrays by default; supplied arrays must contain every supported value exactly once. Persona values use `provider:tier` references; concrete executor-specific model strings belong in the untracked `config_overrides.json`. Canonical artifacts live under `library/cursor/`; sync renders commands, personas, instructions, and hooks for every enabled host, while `.cursor/` is ignored local output. Set `active_config` to one of the declared configurations, then regenerate the host surfaces:
+`config.json` declares shared named configurations. Its `executor`, `provider`, and `tier` arrays declare the complete supported values: `copilot`, `cursor`, `cursor-cli`; `anthropic`, `oai`, `cursor`, `open`, `google`; and `balanced`, `advanced`, `ultra`, respectively. These declarations do not select a model or executor. Older configurations that omit them receive the same arrays by default; supplied arrays must contain every supported value exactly once. Persona values use `provider:tier` references; defaults and concrete executor-specific model strings belong in the untracked `config_overrides.json`. Canonical artifacts live under `library/cursor/`; sync renders commands, personas, instructions, and hooks for every enabled host, while `.cursor/` is ignored local output. Set `active_config` to one of the declared configurations, then regenerate the host surfaces:
 
 ```sh
 ./bin/pan models --sync
 ./bin/pan validate
 ```
 
-When the local Cursor model catalog is stale or incomplete, `./bin/pan models --sync --force` still projects the configured specs. Grammar still applies. `pan validate` and run start still enforce the catalog.
+`./bin/pan models --sync` also checks the active Cursor mappings against Cursor's current cloud model list. Run `./bin/pan models --check-live` to check without writing projections. Missing credentials, unavailable variants, and models absent from the cloud list are reported as unverified; the list does not establish IDE availability.
 
 Run `./bin/pan models` without `--sync` to preview the active mapping and any drift without changing files.
 
-Per-checkout and machine-local settings belong in `config_overrides.json` next to `config.json` (the legacy name `config.local.json` still reads until you rename it). The file is untracked and merges over `config.json`: objects merge recursively, any other value replaces the checked-in one. Use it for `active_config`, `model_config`, local persona mappings, `operator_involvement.active`, `hosts`, `test_scratch`, `handoff`, `installations`, and `spend`. A local preference behaves like an edit to the effective config, including drift detection against in-flight runs. Empty strings in named configs inherit the `defaults` mapping; empty strings in `defaults` are rejected.
+Per-checkout and machine-local settings belong in `config_overrides.json` next to `config.json` (the legacy name `config.local.json` still reads until you rename it). The file is untracked and merges over `config.json`: objects merge recursively, any other value replaces the checked-in one. Use it for `defaults`, `schedule`, `away_mode`, `installation_mode`, `active_config`, `model_config`, local persona mappings, `operator_involvement.active`, `hosts`, `test_scratch`, `handoff`, `installations`, and `spend`. The starter template supplies `cursor:inherit` persona defaults when no defaults exist. A local preference behaves like an edit to the effective config, including drift detection against in-flight runs. Empty strings in named configs inherit the `defaults` mapping; empty strings in `defaults` are rejected.
 
-Tracked persona mappings use only provider-tier aliases:
+Override defaults can use provider-tier aliases:
 
 ```json
 {
@@ -2809,7 +2808,7 @@ An open alert for `daily-quality` appears immediately after a failed run. A late
 
 ### Change the hour
 
-Edit `config.json` or `config_overrides.json`. An override replaces the whole `schedule.jobs` array, so it must repeat the complete `daily-quality` job and every other job you keep:
+Edit `config_overrides.json`. An override replaces the whole `schedule.jobs` array, so it must repeat the complete `daily-quality` job and every other job you keep:
 
 ```json
 {

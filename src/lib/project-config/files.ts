@@ -122,7 +122,11 @@ export function mergeConfigValues(base: unknown, override: unknown): unknown {
  * preference behaves exactly as if it were edited into `config.json`.
  */
 export function readHarnessConfig(root: string, filePath: string): unknown {
-  const value = readJson(filePath)
+  let value = readJson(filePath)
+  const starterPath = path.join(root, 'library/templates/config-overrides.json')
+  if (isRecord(value) && !isRecord(value.defaults) && fileExists(starterPath)) {
+    value = mergeConfigValues(readJson(starterPath), value)
+  }
   const localName = localConfigName(root)
   const localPath = path.join(root, localName)
 

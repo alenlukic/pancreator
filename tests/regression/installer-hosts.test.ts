@@ -375,15 +375,12 @@ test('write-project treats dest executor mappings as dest-local', () => {
 
   write()
   const destOverrides = readJson(path.join(destDir, 'config_overrides.json'))
-  assert.equal(destOverrides.defaults, undefined)
-  assert.equal(destOverrides.configs, undefined)
-  const destDefaults = readJson(destination).defaults
   assert.equal(
-    typeof destDefaults === 'object' && destDefaults !== null
-      ? (destDefaults as Record<string, string>).reviewer
-      : undefined,
-    'anthropic:advanced',
+    (destOverrides.defaults as Record<string, string>).reviewer,
+    'cursor:inherit',
   )
+  assert.equal(destOverrides.configs, undefined)
+  assert.equal(readJson(destination).defaults, undefined)
 
   writeFileSync(
     path.join(destDir, 'config_overrides.json'),
@@ -401,6 +398,68 @@ test('write-project treats dest executor mappings as dest-local', () => {
       : undefined,
     'openai:gpt-6.1-sol[effort=high]',
   )
+})
+
+test('write-project migrates local settings and gives existing overrides priority', () => {
+  const work = createTestTempDirectory('pancreator-installer-settings-')
+  const source = path.join(work, 'source.json')
+  const destination = path.join(work, 'config.json')
+  const overrides = path.join(work, 'config_overrides.json')
+  writeFileSync(
+    source,
+    JSON.stringify({
+      schema_version: 1,
+      active_config: 'default',
+      configs: { default: {} },
+    }),
+  )
+  writeFileSync(
+    destination,
+    JSON.stringify({
+      active_config: 'default',
+      configs: { default: {} },
+      defaults: { coder: 'cursor:legacy' },
+      away_mode: { enabled: true },
+      schedule: { enabled: false, jobs: [] },
+      test_scratch: { root: '/legacy' },
+      handoff: { mode: 'legacy' },
+      installation_mode: 'embedded',
+    }),
+  )
+  writeFileSync(
+    overrides,
+    JSON.stringify({
+      defaults: { coder: 'cursor:local' },
+      away_mode: { enabled: false },
+    }),
+  )
+  installSupport([
+    'write-project',
+    '--source',
+    source,
+    '--destination',
+    destination,
+    '--workspace-id',
+    'target-one',
+  ])
+  const config = readJson(destination)
+  const local = readJson(overrides)
+  for (const key of [
+    'defaults',
+    'away_mode',
+    'schedule',
+    'test_scratch',
+    'handoff',
+    'installation_mode',
+  ]) {
+    assert.equal(config[key], undefined, key)
+  }
+  assert.equal((local.defaults as Record<string, string>).coder, 'cursor:local')
+  assert.deepEqual(local.away_mode, { enabled: false })
+  assert.deepEqual(local.schedule, { enabled: false, jobs: [] })
+  assert.deepEqual(local.test_scratch, { root: '/legacy' })
+  assert.deepEqual(local.handoff, { mode: 'legacy' })
+  assert.equal(local.installation_mode, 'embedded')
 })
 
 test('detached installer and compiled command/hook projections agree with a spaced WSL path', () => {
