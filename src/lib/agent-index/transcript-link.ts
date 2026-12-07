@@ -6,6 +6,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
+import { cursorTranscriptsRoot } from '../transcripts/source.js'
 import {
   findAgent,
   linkAlias,
@@ -229,6 +230,49 @@ export function linkUnclaimedTranscript(
   return match ? recordAlias(root, entry, match.id) : entry
 }
 
+function cursorChildTranscript(
+  root: string,
+  agentId: string,
+): SubagentTranscript | null {
+  const transcriptsRoot = cursorTranscriptsRoot(root)
+  let match: SubagentTranscript | null = null
+
+  try {
+    for (const parent of readdirSync(transcriptsRoot, {
+      withFileTypes: true,
+    })) {
+      if (!parent.isDirectory() || !CHILD_ID_PATTERN.test(parent.name)) {
+        continue
+      }
+
+      const transcript = subagentTranscript(
+        path.join(transcriptsRoot, parent.name, 'subagents'),
+        agentId,
+      )
+
+      if (transcript) {
+        if (match) return null
+        match = transcript
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return match
+}
+
+function transcriptOnlyEntry(transcript: SubagentTranscript): AgentEntry {
+  return {
+    ...newAgentEntry(
+      transcript.id,
+      new Date(transcript.createdMs ?? transcript.mtimeMs).toISOString(),
+    ),
+    parent_agent_id: path.basename(path.dirname(path.dirname(transcript.file))),
+    transcript_path: transcript.file,
+  }
+}
+
 /**
  * The entry an unindexed id resolves to through the subagent transcript it
  * names: the uniquely paired entry, now aliased to the id, else an unsaved
@@ -270,15 +314,11 @@ export function entryFromSubagentTranscript(
       return recordAlias(root, match, agentId)
     }
 
-    return {
-      ...newAgentEntry(
-        agentId,
-        new Date(transcript.createdMs ?? transcript.mtimeMs).toISOString(),
-      ),
-      parent_agent_id: path.basename(path.dirname(directory)),
-      transcript_path: transcript.file,
-    }
+    return transcriptOnlyEntry(transcript)
   }
 
-  return null
+  // With no launch hook, even the parent's transcript directory may be unknown.
+  const transcript = cursorChildTranscript(root, agentId)
+
+  return transcript ? transcriptOnlyEntry(transcript) : null
 }

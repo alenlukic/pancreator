@@ -482,14 +482,21 @@ function renderPolicyCursorRule(policy) {
       (instruction) =>
         deferredInstructionLoad(policy, instruction) === 'invocation',
     )
-    .map((instruction) => {
-      const predicates = Object.entries(instruction.capabilities ?? {})
-      const text = instructionText(instruction)
-      return predicates.length === 0
-        ? text
-        : `When ${predicates.map(([key, value]) => `${key} capability is ${value ? 'authorized' : 'absent'}`).join(' and ')}: ${text}`
-    })
-    .filter((instruction) => typeof instruction === 'string')
+
+  const sections = new Map()
+
+  for (const instruction of instructions) {
+    const text = instructionText(instruction)
+    if (typeof text !== 'string') continue
+
+    const condition = Object.entries(instruction.capabilities ?? {})
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, value]) => `${key} capability ${value ? 'authorized' : 'absent'}`)
+      .join(' and ')
+    const lines = sections.get(condition) ?? []
+    lines.push(`- ${text}`)
+    sections.set(condition, lines)
+  }
 
   return [
     '---',
@@ -511,7 +518,10 @@ function renderPolicyCursorRule(policy) {
           '',
         ]
       : []),
-    ...instructions.map((instruction) => `- ${instruction}`),
+    ...(sections.get('') ?? []),
+    ...[...sections].flatMap(([condition, lines]) =>
+      condition ? ['', `## When ${condition}`, '', ...lines] : [],
+    ),
     ...(deferredBlock ? ['', deferredBlock] : []),
     ...(policy.guidance_sources ?? []).flatMap((guidance) => [
       '',

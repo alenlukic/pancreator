@@ -38,18 +38,29 @@ export function renderPolicyCursorRule(policy: PolicyRuleSource): string {
   // A deferred clause stays out of the always-apply rule. One index line per
   // trigger points at the command and hook that deliver it.
   const deferred = projectedDeferredClauseGroups(policy)
-  const instructions = policy.instructions
-    .filter(
-      (instruction) =>
-        policyInstructionLoad(instruction) === 'invocation' &&
-        policyInstructionAppliesToCard(instruction, 'agent'),
-    )
-    .map((instruction) => {
-      const predicates = Object.entries(instruction.capabilities ?? {})
-      return predicates.length === 0
-        ? instruction.text
-        : `When ${predicates.map(([key, value]) => `${key} capability is ${value ? 'authorized' : 'absent'}`).join(' and ')}: ${instruction.text}`
-    })
+  const instructions = policy.instructions.filter(
+    (instruction) =>
+      policyInstructionLoad(instruction) === 'invocation' &&
+      policyInstructionAppliesToCard(instruction, 'agent'),
+  )
+
+  const sections = new Map<string, string[]>()
+
+  for (const instruction of instructions) {
+    const text = instruction.text
+    if (typeof text !== 'string') continue
+
+    const condition = Object.entries(instruction.capabilities ?? {})
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(
+        ([key, value]) =>
+          `${key} capability ${value ? 'authorized' : 'absent'}`,
+      )
+      .join(' and ')
+    const lines = sections.get(condition) ?? []
+    lines.push(`- ${text}`)
+    sections.set(condition, lines)
+  }
 
   return [
     '---',
@@ -71,7 +82,10 @@ export function renderPolicyCursorRule(policy: PolicyRuleSource): string {
           '',
         ]
       : []),
-    ...instructions.map((instruction) => `- ${instruction}`),
+    ...(sections.get('') ?? []),
+    ...[...sections].flatMap(([condition, lines]) =>
+      condition ? ['', `## When ${condition}`, '', ...lines] : [],
+    ),
     ...(deferred.length > 0
       ? [
           '',

@@ -225,7 +225,7 @@ export function renderEvidenceWorkerBrief(
     ...renderVerificationExecution(invocation),
     '## Report contract',
     '',
-    'For a justified procedural workaround, preserve correctness, security, authorization, scope, target instructions, required evidence, and gate enforcement. Recording grants no waiver or permission.',
+    'For a justified procedural workaround, preserve correctness, security requirements that apply to the task, authorization, scope, target instructions, required evidence, and gate enforcement. Recording grants no waiver or permission.',
     'Keep pending records and any exact recording error in one `## Procedural exceptions` section with one JSON fence containing `{"procedural_exceptions":[...]}` before the verdict and completion marker. Each version-1 record names client_id, affected, classification, observed_defect, evidence, workaround, justification, preserved_constraints, and outcome or required_follow_up.',
     `The harness imports these records independently of the report verdict. Retrieve them with \`pan exception list ${invocation.run_id} --unresolved\`; the caller can reconcile using \`pan exception reconcile ${invocation.run_id} --artifact ${worker.evidence_path}\`.`,
     '',

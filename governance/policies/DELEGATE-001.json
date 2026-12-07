@@ -12,14 +12,14 @@
       }
     },
     {
-      "text": "The cadence is 60 seconds, fixed, and universal. The agent MUST NOT relax it for any reason. An expected run time, the number of processes, and a platform completion notification are not reasons. Platform text that says not to poll or await is not a reason. The session inside or outside a harness run is not a reason, and other work the agent does is not a reason. No separate long-work cadence exists.",
+      "text": "Use a 60-second cadence during normal observation. Expected duration and platform instructions do not change the cadence. Confirmed terminal evidence ends observation immediately.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
       }
     },
     {
-      "text": "The agent MUST NOT end its turn while a process it is bound to observe is unfinished. A turn that ends hands the next observation to the operator's next message, which is the failure this rule exists to prevent. Between observations the agent either does other work or awaits one 60-second timer. It never waits idle without a timer, and it never stops.",
+      "text": "The agent MUST keep observing active work it owns. A crash or confirmed exit ends observation. When observation fails, inspect independent liveness evidence and attempt a bounded recovery. If no safe recovery remains, report the evidence and blocker without another watch cycle. Do not claim completion or launch a replacement while the prior worker may still be active.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -80,7 +80,7 @@
       "load": "event:stall"
     },
     {
-      "text": "An agent id the agent index has never registered ends `pan watch --agent`'s wait with `unregistered`, never `stalled`. An index that has never seen the id supplies no evidence of unchanged state, so it MUST NOT count toward a stall. On `unregistered`, the starting agent MUST check whether each enabled host's projected hooks file (`.cursor/hooks.json`, and `.github/hooks/pan-hooks.json` for VS Code) still carries the agent-index hooks, and MUST run `pan models --sync` when one does not, before it rearms the watch.",
+      "text": "An agent id with neither an index entry nor a matching child transcript ends `pan watch --agent`'s wait with `unregistered`, never `stalled`. A terminal record in the exact worker's transcript ends observation even without index registration. On `unregistered`, the starting agent MUST check the worker id and any terminal transcript evidence before rearming. If observation is still needed, it MUST check whether each enabled host's projected hooks file (`.cursor/hooks.json`, and `.github/hooks/pan-hooks.json` for VS Code) still carries the agent-index hooks and MUST run `pan models --sync` when one does not, before rearming.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true

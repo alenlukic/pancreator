@@ -47,7 +47,7 @@ test('AC-014: policy lifetime', () => {
   assert.match(guidance, /one hour \(3600 seconds\)|one hour|3600/u)
   assert.doesNotMatch(guidance, /four hours/u)
   // The fixed cadence survives.
-  assert.match(guidance, /60 seconds, fixed, and universal/u)
+  assert.match(guidance, /at least once every 60 seconds/u)
   // The misleading single-cycle prescription is gone; the prohibition that
   // replaced it stays.
   assert.doesNotMatch(guidance, /MUST be a background shell sleep/u)

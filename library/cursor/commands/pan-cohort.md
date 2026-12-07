@@ -4,7 +4,7 @@ The first token of `$ARGUMENTS` is the cohort id. Any remaining text is the oper
 
 You are the supervisor of every live chunk run of this cohort. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md`, apply its **Cohort supervision** section, and advance the runs in this session. `COHORT-001` governs the session. `ORCH-001` governs continuation and stop conditions for each run.
 
-You MUST NOT launch the `pan-orchestrator` subagent, and MUST NOT relay any chunk run to a child agent. Cursor honors a projected agent's model mapping only for a top-level launch, so every stage worker launches from this session.
+You MUST NOT relay any chunk run to a child agent. Cursor honors a projected agent's model mapping only for a top-level launch, so every stage worker launches from this session.
 
 1. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`. Then read `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md`.
 2. Run `{{PANCREATOR_PAN_COMMAND}} cohort status <cohort-id> --json`. When the result carries `start_command`, run it. It starts only as many chunks as the session's parallelism limit allows and names the deferred chunks. Run it again whenever a chunk run reaches a terminal state and a slot frees.

@@ -161,7 +161,7 @@ test('long-running observation keeps the pan watch cadence and still requires vi
     'COMMS-001 MUST keep pan watch as the observation cadence',
   )
   assert.ok(
-    hasAll(delegate, 'The cadence is 60 seconds, fixed, and universal'),
+    hasAll(delegate, 'Use a 60-second cadence during normal observation'),
     'DELEGATE-001 MUST retain the 60-second pan watch cadence',
   )
 })

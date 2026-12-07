@@ -269,11 +269,7 @@ function roleForCommand(command: string): RoleResolution {
     }
   }
 
-  if (
-    command === 'pan-meta-orchestrator' ||
-    command === 'pan-orchestrator' ||
-    EXCLUDED_COMMANDS.has(command)
-  ) {
+  if (command === 'pan-meta-orchestrator' || EXCLUDED_COMMANDS.has(command)) {
     return { role: 'none', mode: null }
   }
 
@@ -399,10 +395,7 @@ function resolveRole(
     return roleForCommand(command)
   }
 
-  if (
-    /\bpan-meta-orchestrator\b/u.test(payload.prompt) ||
-    /\bpan-orchestrator\b/u.test(payload.prompt)
-  ) {
+  if (/\bpan-meta-orchestrator\b/u.test(payload.prompt)) {
     return { role: 'none', mode: null }
   }
 

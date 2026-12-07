@@ -365,7 +365,6 @@ test('excluded commands carry common reminders and unrelated events carry no rem
     '/pan-summarize-context',
     '/pan-validate',
     '/pan-meta-orchestrator',
-    '/pan-orchestrator',
   ]) {
     const response = resolvePromptContext(root, payload(prompt, prompt))
 

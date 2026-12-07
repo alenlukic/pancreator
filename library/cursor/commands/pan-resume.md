@@ -4,7 +4,7 @@ The first token of `$ARGUMENTS` is the run id. Any remaining text is the operato
 
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
-You MUST NOT launch the `pan-orchestrator` subagent, and MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.
+You MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.
 
 1. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`. When the run's latest `supervisor_handoffs` entry has status `sending` or `sent`, read the handoff note at its `note_path` before any other action. The note carries all context the handing-off session wrote for you.
 2. Run `{{PANCREATOR_PAN_COMMAND}} status <run-id> --json` and reconcile run state before further action. Keep its managed worktree name.
