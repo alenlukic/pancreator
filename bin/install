@@ -436,14 +436,18 @@ run_smoke() {
     "$detached_project/.cursor/agents/pan-coder.md"
   smoke_step "detached projection uses the absolute harness path" grep -q \
     "$detached_harness/bin/pan" "$detached_project/.cursor/commands/pan-status.md"
-  smoke_step "detached config records the absolute workspace" node -e '
+  smoke_step "detached config separates the workspace and installation mode" node -e '
     const c = require(process.argv[1])
+    const local = require(process.argv[2])
     process.exit(
-      c.installation_mode === "detached" && c.workspace_root === process.argv[2]
+      !Object.hasOwn(c, "installation_mode") &&
+        local.installation_mode === "detached" &&
+        c.workspace_root === process.argv[3]
         ? 0
         : 1,
     )
-  ' "$detached_harness/config.json" "$detached_project"
+  ' "$detached_harness/config.json" \
+    "$detached_harness/config_overrides.json" "$detached_project"
   smoke_step "detached install leaves the target clean" \
     test -z "$(git -C "$detached_project" status --porcelain)"
   smoke_step "detached operating card states target authority" grep -q \

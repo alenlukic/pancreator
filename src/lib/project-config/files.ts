@@ -116,17 +116,25 @@ export function mergeConfigValues(base: unknown, override: unknown): unknown {
   return merged
 }
 
-/**
- * Read a harness configuration file with `config_overrides.json` merged over
- * it. Every reader of the harness configuration goes through this, so a local
- * preference behaves exactly as if it were edited into `config.json`.
- */
-export function readHarnessConfig(root: string, filePath: string): unknown {
-  let value = readJson(filePath)
-  const starterPath = path.join(root, 'library/templates/config-overrides.json')
-  if (isRecord(value) && !isRecord(value.defaults) && fileExists(starterPath)) {
-    value = mergeConfigValues(readJson(starterPath), value)
+export const STARTER_OVERRIDE_PATH = 'library/templates/config-overrides.json'
+
+/** Supply starter defaults for the split configuration before local overrides. */
+export function withStarterOverrides(root: string, tracked: unknown): unknown {
+  const starterPath = path.join(root, STARTER_OVERRIDE_PATH)
+  if (
+    isRecord(tracked) &&
+    !isRecord(tracked.defaults) &&
+    fileExists(starterPath)
+  ) {
+    return mergeConfigValues(readJson(starterPath), tracked)
   }
+
+  return tracked
+}
+
+/** Read the effective harness configuration with local overrides applied. */
+export function readHarnessConfig(root: string, filePath: string): unknown {
+  const value = withStarterOverrides(root, readJson(filePath))
   const localName = localConfigName(root)
   const localPath = path.join(root, localName)
 

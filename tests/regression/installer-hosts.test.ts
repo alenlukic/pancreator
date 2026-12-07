@@ -418,7 +418,7 @@ test('write-project migrates local settings and gives existing overrides priorit
     JSON.stringify({
       active_config: 'default',
       configs: { default: {} },
-      defaults: { coder: 'cursor:legacy' },
+      defaults: { coder: 'cursor:legacy', reviewer: 'cursor:legacy-review' },
       away_mode: { enabled: true },
       schedule: { enabled: false, jobs: [] },
       test_scratch: { root: '/legacy' },
@@ -455,6 +455,10 @@ test('write-project migrates local settings and gives existing overrides priorit
     assert.equal(config[key], undefined, key)
   }
   assert.equal((local.defaults as Record<string, string>).coder, 'cursor:local')
+  assert.equal(
+    (local.defaults as Record<string, string>).reviewer,
+    'cursor:legacy-review',
+  )
   assert.deepEqual(local.away_mode, { enabled: false })
   assert.deepEqual(local.schedule, { enabled: false, jobs: [] })
   assert.deepEqual(local.test_scratch, { root: '/legacy' })

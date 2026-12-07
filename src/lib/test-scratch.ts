@@ -12,15 +12,12 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** Checkout-relative scratch root used when `config.json` declares none. */
+/** Checkout-relative scratch root used when no scratch root is configured. */
 export const DEFAULT_TEST_SCRATCH_PATH = path.join(
   'runtime',
   'tmp',
   'tests.noindex',
 )
-
-/** Later files win, matching how `config_overrides.json` merges. */
-const CONFIG_FILES = ['config.json', 'config_overrides.json']
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -36,7 +33,7 @@ export function testScratchDeclarationError(value: unknown): string | null {
   }
 
   if (!isRecord(value)) {
-    return 'config.json.test_scratch MUST be an object when present.'
+    return 'test_scratch MUST be an object when present.'
   }
 
   const root = value.root
@@ -49,13 +46,22 @@ export function testScratchDeclarationError(value: unknown): string | null {
     return null
   }
 
-  return 'config.json.test_scratch.root MUST be a non-empty path or null.'
+  return 'test_scratch.root MUST be a non-empty path or null.'
 }
 
 function declaredScratchRoot(checkout: string): string | null {
-  let declared: string | null = null
+  let block: unknown
+  let source = 'config_overrides.json'
+  const configFiles = [
+    existsSync(path.join(checkout, 'config.json'))
+      ? 'config.json'
+      : 'project.json',
+    existsSync(path.join(checkout, 'config_overrides.json'))
+      ? 'config_overrides.json'
+      : 'config.local.json',
+  ]
 
-  for (const name of CONFIG_FILES) {
+  for (const name of configFiles) {
     const file = path.join(checkout, name)
 
     if (!existsSync(file)) {
@@ -68,20 +74,21 @@ function declaredScratchRoot(checkout: string): string | null {
       continue
     }
 
-    const error = testScratchDeclarationError(config.test_scratch)
-
-    if (error) {
-      throw new Error(`${name}: ${error}`)
-    }
-
-    const block = config.test_scratch as Record<string, unknown>
-
-    if ('root' in block) {
-      declared = block.root as string | null
-    }
+    block =
+      isRecord(block) && isRecord(config.test_scratch)
+        ? { ...block, ...config.test_scratch }
+        : config.test_scratch
+    source = name
   }
 
-  return declared
+  const error = testScratchDeclarationError(block)
+  if (error) {
+    throw new Error(`${source}: ${error}`)
+  }
+
+  return isRecord(block)
+    ? ((block.root as string | null | undefined) ?? null)
+    : null
 }
 
 function expandHome(value: string, home: string): string {
@@ -107,9 +114,8 @@ function checkoutIdentity(checkout: string): string {
 /**
  * The scratch root for `checkout`.
  *
- * A declared `test_scratch.root` is shared by the main checkout and every
- * worktree, because a worktree carries the same `config.json`. Each checkout
- * therefore gets its own child named by its path, so worktrees never share
+ * Worktrees can inherit `test_scratch.root` from the local overrides.
+ * Each checkout gets its own child named by its path, so worktrees never share
  * a run directory, a duration record, or a sweep. The child keeps the
  * `.noindex` suffix that keeps fixtures out of Spotlight.
  */

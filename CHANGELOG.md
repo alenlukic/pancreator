@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.24.1] - 2026-12-07
+
+### Fixed
+
+- Use the same starter overrides for worktree handoff and configuration loading ([worktree configuration](src/lib/worktree/store.ts)).
+- Resolve test scratch from local overrides and support the legacy configuration names ([test scratch](src/lib/test-scratch.ts)).
+- Check detached installation mode in the local overrides during installer smoke tests ([installer](bin/install)).
+- Correct duplicate section headings in two historical changelog entries.
+
 ## [10.24.0] - 2026-12-05
 
 ### Changed

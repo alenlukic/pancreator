@@ -31,6 +31,8 @@ import {
   mergeConfigValues,
   LOCAL_CONFIG_PATH,
   LEGACY_LOCAL_CONFIG_PATH,
+  STARTER_OVERRIDE_PATH,
+  withStarterOverrides,
 } from '../project-config/files.js'
 import {
   isSelfDevelopmentInstallation,
@@ -329,6 +331,7 @@ export function handoffSelfDevelopmentLocalConfig(
       path.join(worktreePath, 'project.json'),
       path.join(worktreePath, LOCAL_CONFIG_PATH),
       path.join(worktreePath, LEGACY_LOCAL_CONFIG_PATH),
+      path.join(worktreePath, STARTER_OVERRIDE_PATH),
     ]
     const before = watchedPaths.map(snapshotHandoffFile)
     if (process.platform !== 'win32') {
@@ -349,7 +352,10 @@ export function handoffSelfDevelopmentLocalConfig(
     fields = ['override']
     const override = JSON.parse(bytes.toString('utf8')) as unknown
     invariant(isRecord(override), 'Override MUST contain an object.')
-    const candidate = mergeConfigValues(tracked, override)
+    const candidate = mergeConfigValues(
+      withStarterOverrides(worktreePath, tracked),
+      override,
+    )
     fields = ['configuration']
     parsePipelineConfig(candidate, 'candidate')
 
