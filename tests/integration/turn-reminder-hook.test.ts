@@ -163,7 +163,6 @@ test('excluded sessions retain common reminders and unrelated events stay permis
 
   for (const prompt of [
     '/pan-meta-orchestrator',
-    '/pan-orchestrator',
     '/pan-status',
     './bin/pan horizon start fixture --headless',
   ]) {

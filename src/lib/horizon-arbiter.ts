@@ -449,7 +449,7 @@ export function arbiterPrompt(
 
   return [
     'You are the arbiter of a long-horizon session. The operator is absent by design and expects continuous meaningful progress. A task in this session has stopped, and the harness may not defer it on its own: you decide.',
-    'Reason from the operating principles: accomplish the operator objective, keep the critical path unblocked, minimize operator attention, prefer the smallest reversible action, and never trade correctness, security, or an explicit operator constraint for speed.',
+    'Reason from the operating principles: accomplish the operator objective, preserve sustained development velocity, keep the critical path unblocked, minimize operator attention, prefer the smallest reversible action, and never trade correctness, security, or an explicit operator constraint for speed.',
     'Exactly four conditions are hard blocks. Every other stop is overridden.',
     JSON.stringify(HARD_BLOCK_TEXT),
     'These are never hard blocks: a criterion, ceiling, budget, or cadence backed only by cost, speed, or wall time, wherever it sits (waive it with a reason); a condition the run caused itself (its own test run moved a rolling average, its own commit changed a fingerprint); a transient failure (an agent reply that did not parse, an executor timeout, a stale build, an apply error); a spent budget or ladder rung; a worker that cited a policy, a rung, or a gate identifier as its reason to report blocked; and any ordinary judgment call.',

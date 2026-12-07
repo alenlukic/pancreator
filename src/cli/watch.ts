@@ -284,7 +284,8 @@ async function runWatchCommand(
           ? `agent watch unregistered: the index never registered ` +
             `'${result.agent_id}' after ${result.elapsed_seconds.toFixed(1)}s ` +
             `over ${result.wakes} wakes; this is not evidence of a stall. ` +
-            `${agentIndexHooksHint(finalHooksProjection) ?? 'Confirm the agent id and rearm.'} ` +
+            `Confirm the agent id and check its transcript. If it is still active, ` +
+            `${agentIndexHooksHint(finalHooksProjection) ?? 'rearm the watch.'} ` +
             `record ${result.record_path}`
           : `── Result ──\n  ${result.state === 'completed' ? 'Completed' : result.state} · ${result.elapsed_seconds.toFixed(1)}s` +
             (result.state === 'stalled'

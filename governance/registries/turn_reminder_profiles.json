@@ -68,7 +68,7 @@
           "sections": {
             "self_development": {
               "heading": "## Invariants",
-              "content_sha256": "e136d150931a39626bddc99511010e0229509dfa1ae8a0018a4a55c702e88bc3"
+              "content_sha256": "b216d20ba7ccb6185c56d0efa13720cb450f71e72e504b67da41e27d90fe0bf0"
             },
             "embedded": {
               "heading": "## Change and safety boundaries",
@@ -95,7 +95,7 @@
           "id": "delegate-turn",
           "type": "policy",
           "policy_id": "DELEGATE-001",
-          "instruction_sha256": "d94f5c65d393b10d1ac3f3fbd36992bb21bd8c14d4dcaa5b28fb10a56b7b27c5"
+          "instruction_sha256": "923edeff40aae5a2f79126ea4d7458d8abd51a0e4c76f6d61bcdec24625c1737"
         },
         {
           "id": "delegate-outcome",

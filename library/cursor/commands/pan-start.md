@@ -2,7 +2,7 @@ Start a Pancreator workflow from the operator request in `$ARGUMENTS` and advanc
 
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
-You MUST NOT launch the `pan-orchestrator` subagent, and MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.
+You MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.
 
 1. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
 2. Resolve `$ARGUMENTS` into one queue request without wrapping an existing request.

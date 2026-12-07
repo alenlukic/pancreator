@@ -34,7 +34,7 @@ The operator gives you either an existing session id or a task with a configs pa
 
 ## Session advance loop
 
-The meta-orchestrator performs supervisor mechanics for every child run. It MUST NOT delegate a child run to `pan-orchestrator`.
+The meta-orchestrator performs supervisor mechanics for every child run. It MUST NOT delegate a child run to a child supervisor.
 
 1. Run `{{PANCREATOR_PAN_COMMAND}} status <run-id> --json` for each non-terminal child.
 2. Record this session's sourced effective model for each child that has no supervisor evidence. Use `{{PANCREATOR_PAN_COMMAND}} models evidence --run <run-id> --role supervisor --effective-model <model> --source <source>`.

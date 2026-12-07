@@ -1,5 +1,23 @@
 # Changelog
 
+## [10.25.0] - 2026-12-07
+
+### Changed
+
+- Rank operating principles as objective, velocity, critical path, friction, then smallest intervention ([PRINCIPLES-001](governance/policies/PRINCIPLES-001.json), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+- Limit security invariants to requirements that apply to the task ([PRINCIPLES-001](governance/policies/PRINCIPLES-001.json), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+- Keep TypeScript and supervisor rules on scoped cards and Cursor templates ([pancreator-self-development](library/cursor/rules/pancreator-self-development.mdc), [ORCH-001](governance/policies/ORCH-001.json), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+- Group DELEGATE-001 clauses by capability and end observation on confirmed exit ([DELEGATE-001](governance/policies/DELEGATE-001.json), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+
+### Removed
+
+- Drop card dump requirements from COMMS-001 ([COMMS-001](governance/policies/COMMS-001.json), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+- Drop pan-orchestrator as an invoked supervisor persona from commands and routing ([ORCH-001](governance/policies/ORCH-001.json), [routing](src/lib/governance/prompt-context/routing.ts), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+
+### Fixed
+
+- Treat a finished agent transcript as terminal when the agent index never registers the worker ([transcript-link](src/lib/agent-index/transcript-link.ts), [b30e887b](https://github.com/alenlukic/pancreator/commit/b30e887b)).
+
 ## [10.24.2] - 2026-12-07
 
 ### Changed

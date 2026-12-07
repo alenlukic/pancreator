@@ -6,7 +6,7 @@ Use `/pan-start` for a new request and `/pan-resume <run-id> [prompt]` thereafte
 Both commands adopt the supervisor brief in the operator's current session.
 `/pan-start` receives your preserved request. `/pan-resume` receives the run id
 and your optional prompt. The session advances the run and reports decisions
-without delegating a nested `pan-orchestrator`. Each report should always show:
+without delegating a child supervisor. Each report should always show:
 
 1. the outcome
 2. the consequence

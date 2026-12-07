@@ -352,7 +352,7 @@ test('evidence briefs keep caller coordination and procedural recovery separate 
     )
     assert.match(
       brief,
-      /preserve correctness, security, authorization, scope, target instructions/,
+      /preserve correctness, security requirements that apply to the task, authorization, scope, target instructions/,
     )
     assert.ok(
       brief.indexOf('Procedural exceptions') < brief.indexOf('Write the line'),

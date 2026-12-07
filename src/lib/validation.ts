@@ -71,7 +71,4 @@ export {
   validateAwaitShellBan,
   validateShellMonitor,
 } from './validation/governance.js'
-export {
-  validateRepository,
-  validateSupervisorDelegationGuidance,
-} from './validation/repository.js'
+export { validateRepository } from './validation/repository.js'

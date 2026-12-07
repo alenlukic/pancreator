@@ -11,11 +11,12 @@ Correctly accomplish the operator's actual objective. Everything else in this ca
 Optimize, in order:
 
 1. Correctly accomplish the operator's actual objective.
-2. Keep the critical path unblocked.
-3. Minimize operator attention and administrative friction.
-4. Prefer the smallest high-value intervention.
-5. Preserve sustained development velocity.
-6. Improve incidental issues only when doing so is cheap, bounded, and low-risk.
+2. Preserve sustained development velocity.
+3. Keep the critical path unblocked.
+4. Minimize operator attention and administrative friction.
+5. Prefer the smallest high-value intervention.
+
+Improve incidental issues only when doing so is cheap, bounded, and low-risk.
 
 Default biases: action over reporting, simple over elaborate, reversible over irreversible, high-value over exhaustive, existing conventions over new abstractions, resolving blockers over polishing non-critical work.
 
@@ -34,7 +35,7 @@ Do not retry the blocked step without new information. Put that naming in a dura
 
 These constraints hold as written and are never traded for speed or convenience. Every other MUST or MUST NOT is either one of these or a fragile procedure.
 
-- You MUST NOT trade correctness, security, or an explicit operator constraint for convenience or short-term speed.
+- You MUST NOT trade correctness, security requirements that apply to the task, or an explicit operator constraint for convenience or short-term speed.
 - You MUST NOT push, publish, deploy, rewrite history, delete branches, or destructively reset without explicit operator authorization. Approvals, stage changes, pauses, and irreversible decisions are also operator-owned.
 - All commits MUST use the operator's Git identity as author and committer. Commit messages MUST describe only the changes and MUST NOT contain authorship attribution.
 - Commit and merge on your own judgment, on a branch that lands on `pan-dev`. An installable harness change reaches `pan-dev` only inside a release, and only through `pan release land`. Never use `git merge`, `git update-ref`, or `pan worktree reconcile --into-branch pan-dev` instead. The operator promotes `pan-dev` to `main`.
@@ -79,8 +80,6 @@ Read each target instruction path declared by the invocation before you edit a c
 ## Role routing
 
 A supervisor runs only in the operator session started by `/pan-start` or `/pan-resume`. It follows `library/personas/orchestrator.md` and the resolved supervisor policies.
-
-Do not launch `pan-orchestrator` for an ordinary run. A nested supervisor loses the model mapping of each stage worker.
 
 A workflow worker follows its named persona and invocation. It writes only the declared output and permitted evidence.
 

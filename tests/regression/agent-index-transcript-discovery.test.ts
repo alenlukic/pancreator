@@ -32,6 +32,8 @@ import {
   withLock,
   writeIndex,
 } from '../../src/lib/agent-index/store.js'
+import { CURSOR_TRANSCRIPTS_ENV } from '../../src/lib/transcripts/source.js'
+import { watchAgent } from '../../src/lib/watch/agent.js'
 import { createTestTempDirectory } from '../temp.js'
 
 const PARENT = 'parent-session'
@@ -210,6 +212,35 @@ test('an unindexed transcript resolves to an unsaved entry that reads its stop',
     false,
   )
   assert.equal(getAgentEntry(root, 'uuid-missing'), null)
+})
+
+test('a finished Cursor child completes the watch without any index registration', async (t) => {
+  const { root, parentTranscript, subagents } = setup('agent-no-hooks-')
+
+  const original = process.env[CURSOR_TRANSCRIPTS_ENV]
+  const transcriptsRoot = path.dirname(path.dirname(parentTranscript))
+
+  process.env[CURSOR_TRANSCRIPTS_ENV] = transcriptsRoot
+  t.after(() => {
+    if (original === undefined) delete process.env[CURSOR_TRANSCRIPTS_ENV]
+    else process.env[CURSOR_TRANSCRIPTS_ENV] = original
+  })
+
+  writeTranscript(subagents, 'uuid-librarian', 'Build the primer.', 'success')
+  writeTranscript(
+    path.join(transcriptsRoot, 'uuid-chat'),
+    'uuid-chat',
+    'A regular chat.',
+    'success',
+  )
+
+  const result = await watchAgent(root, 'uuid-librarian', {
+    sleep: () => assert.fail('completion must be observed before sleeping'),
+  })
+
+  assert.equal(result.state, 'completed')
+  assert.equal(readAgentIndex(root).agents.length, 0)
+  assert.equal(getAgentEntry(root, 'uuid-chat'), null)
 })
 
 test('a resumed child joins its entry and its earlier turn end is not its stop', () => {
