@@ -199,11 +199,8 @@ test('AC-18: shell-monitor hook allow and deny cases', async (t) => {
     },
   )
 
-  await t.test('allows RTK-disabled wrapper invocation', () => {
-    assert.equal(
-      permission('RTK_DISABLED=1 ./bin/pan-run -- npm test'),
-      'allow',
-    )
+  await t.test('allows an environment assignment before the wrapper', () => {
+    assert.equal(permission('PAN_SMOKE=1 ./bin/pan-run -- npm test'), 'allow')
   })
 
   await t.test('allows RTK bypass for a read-only command', () => {
@@ -475,8 +472,8 @@ test('TS-03: hook allows cd and env prefixes before embedded pan-run', () => {
   const prefixedCommands = [
     'cd /workspace/target-app && ./.pancreator/bin/pan-run --summary -- npm test',
     'cd "/workspace/target app" && ./.pancreator/bin/pan-run --request .pancreator/runtime/commands/req.json',
-    'RTK_DISABLED=1 ./.pancreator/bin/pan-run --summary -- node --version',
-    'cd /workspace/target-app && RTK_DISABLED=1 ./.pancreator/bin/pan-run --request runtime/commands/req.json',
+    'PAN_SMOKE=1 ./.pancreator/bin/pan-run --summary -- node --version',
+    'cd /workspace/target-app && PAN_SMOKE=1 ./.pancreator/bin/pan-run --request runtime/commands/req.json',
   ]
 
   for (const command of prefixedCommands) {
@@ -492,9 +489,9 @@ test('RTK wrapper rewrite gives explicit recovery without weakening the guard', 
   const result = runHook('rtk bypass ./bin/pan-run -- npm test')
 
   assert.match(result.raw, /RTK_REWROTE_WRAPPER/u)
-  assert.match(result.raw, /RTK_DISABLED=1/u)
+  assert.match(result.raw, /invoke bin\/pan-run directly/u)
   assert.equal(permission('rtk bypass ./bin/pan-run -- npm test'), 'deny')
-  assert.equal(permission('RTK_DISABLED=1 ./bin/pan-run -- npm test'), 'allow')
+  assert.equal(permission('./bin/pan-run -- npm test'), 'allow')
 })
 
 test('RTK hook health records effective command identity without exposing contents', () => {
@@ -504,7 +501,7 @@ test('RTK hook health records effective command identity without exposing conten
   copyFileSync(HOOK, hook)
   for (const command of [
     'rtk ./bin/pan-run -- echo synthetic-sensitive-value',
-    'RTK_DISABLED=1 ./bin/pan-run -- echo synthetic-sensitive-value',
+    'rtk git status -- synthetic-sensitive-value',
   ]) {
     const result = spawnSync('bash', [hook], {
       input: JSON.stringify({ command, conversation_id: 'test-session' }),
@@ -525,7 +522,7 @@ test('RTK hook health records effective command identity without exposing conten
   assert.equal(denied.permission, 'deny')
   assert.equal(denied.wrapper_rewrite_rejected, true)
   assert.equal(allowed.permission, 'allow')
-  assert.equal(allowed.disabled_assignment_seen, true)
+  assert.equal(allowed.rtk_prefix_seen, true)
   assert.equal(allowed.conversation_id, 'test-session')
   assert.match(allowed.effective_command_sha256, /^[a-f0-9]{64}$/u)
 })

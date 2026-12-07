@@ -375,7 +375,7 @@ function collectEmbeddedWrapperIssues(hookPath: string): Issue[] {
       code: 'shell_monitor.embedded_wrapper_host_cd',
     },
     {
-      command: 'RTK_DISABLED=1 ./.pancreator/bin/pan-run --summary -- true',
+      command: 'PAN_SMOKE=1 ./.pancreator/bin/pan-run --summary -- true',
       expect: 'allow',
       code: 'shell_monitor.embedded_wrapper_env',
     },

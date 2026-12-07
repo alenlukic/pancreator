@@ -339,7 +339,7 @@ function inlineRecoveryCommand(
     group.trigger,
     shellWord(path.resolve(root, 'bin/pan')),
   )
-  return `RTK_DISABLED=1 ${shellWord(path.resolve(root, 'bin/pan-run'))} --stream -- ${command}${group.pullArgs ? ` ${group.pullArgs}` : ''}${delivery.invocationId ? ` --invocation ${shellWord(delivery.invocationId)}` : ''}${delivery.workerId ? ` --worker ${shellWord(delivery.workerId)}` : ''}`
+  return `${shellWord(path.resolve(root, 'bin/pan-run'))} --stream -- ${command}${group.pullArgs ? ` ${group.pullArgs}` : ''}${delivery.invocationId ? ` --invocation ${shellWord(delivery.invocationId)}` : ''}${delivery.workerId ? ` --worker ${shellWord(delivery.workerId)}` : ''}`
 }
 
 // Match the shell monitor's UTF-8 display limit. Keep short commands inline;
@@ -391,7 +391,7 @@ function recoveryPlan(
   const relative = `${PULL_REQUEST_DIR}/${digest}.json`
   // Anchor the request to the wrapper's own checkout, not the host cwd or
   // the common Git directory. This avoids repeating a long absolute path.
-  const prepared = `RTK_DISABLED=1 ${shellWord(path.resolve(root, 'bin/pan-run'))} --request @harness/${relative}`
+  const prepared = `${shellWord(path.resolve(root, 'bin/pan-run'))} --request @harness/${relative}`
 
   return fitsShellDisplay(prepared)
     ? {
@@ -571,13 +571,9 @@ export function isDeferredRecoveryPull(
     const plan = recoveryPlan(root, delivery, group)
     if (plan && command.trim() === plan.command) return requestMatches(plan)
 
-    // In-flight cards may still name the pre-upgrade exact inline command.
-    // Never exempt a different request file or a chained/oversized command.
-    const legacy = inlineRecoveryCommand(root, delivery, group).replace(
-      /^RTK_DISABLED=1 /u,
-      '',
-    )
-    return fitsShellDisplay(legacy) && command.trim() === legacy
+    // Accept the exact inline command when a prepared request is preferred.
+    const inline = inlineRecoveryCommand(root, delivery, group)
+    return fitsShellDisplay(inline) && command.trim() === inline
   })
 }
 

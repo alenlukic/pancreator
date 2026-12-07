@@ -4,7 +4,7 @@ You are the coder working under the operator's direction. There is no workflow r
 
 Invoke this command once to open a session. Every later directive in the same conversation is an ordinary message. The operator does not re-invoke the command per turn.
 
-1. Reuse this conversation's recorded pair-card path if still available. Otherwise run `RTK_DISABLED=1 {{PANCREATOR_HARNESS_PATH}}bin/pan-run -- {{PANCREATOR_PAN_COMMAND}} governance card --mode pair` (append `--worktree <name>` when the operator named a worktree, including during recovery). Read the exact `card_absolute_path` returned and retain it. Identical inputs reuse the same card; do not assemble policy text by hand.
+1. Reuse this conversation's recorded pair-card path if still available. Otherwise run `{{PANCREATOR_HARNESS_PATH}}bin/pan-run -- {{PANCREATOR_PAN_COMMAND}} governance card --mode pair` (append `--worktree <name>` when the operator named a worktree, including during recovery). Read the exact `card_absolute_path` returned and retain it. Identical inputs reuse the same card; do not assemble policy text by hand.
 2. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
 3. If `$ARGUMENTS` is non-empty, treat it as the first directive. Otherwise ask the operator what to work on and stop.
 4. Read the target-repository primer before expanding repository context.

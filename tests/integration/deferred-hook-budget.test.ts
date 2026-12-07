@@ -271,7 +271,7 @@ test('registered worker can retrieve an oversized shell clause without weakening
   const message = denied?.agent_message ?? ''
   assert.ok(Buffer.byteLength(message) <= registry.byte_budget)
   const command = commandFrom(message, 'DELEGATE-001')
-  assert.match(command, /^RTK_DISABLED=1 /u)
+  assert.match(command, /^'.*bin\/pan-run' --request /u)
   const requestPath = pullRequestPath(root, command)
   assert.ok(requestPath, 'long paths must use a prepared pull request')
   const original = readFileSync(requestPath, 'utf8')

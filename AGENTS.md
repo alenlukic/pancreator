@@ -65,8 +65,8 @@ An operator directive is final for its covered action.
 Resolve and read your governance card first. Do this before repository exploration and before your first substantive response.
 
 - A workflow worker reads the invocation card its delegation names.
-- A standalone mode runs `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode <mode>` and reads the returned `card_absolute_path`.
-- Every other agent runs `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode unbound` and reads the returned `card_absolute_path`.
+- A standalone mode runs `./bin/pan-run -- ./bin/pan governance card --mode <mode>` and reads the returned `card_absolute_path`.
+- Every other agent runs `./bin/pan-run -- ./bin/pan governance card --mode unbound` and reads the returned `card_absolute_path`.
 
 This file, `docs/target-repo-primer.md`, and `runtime/repository-checks.json` do not satisfy that step. They carry no policy body. An agent that reads only them has not read its governance.
 
@@ -84,9 +84,9 @@ Do not launch `pan-orchestrator` for an ordinary run. A nested supervisor loses 
 
 A workflow worker follows its named persona and invocation. It writes only the declared output and permitted evidence.
 
-A standalone mode follows the card from `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode <mode>`. It holds no workflow run, stage contract, or gate.
+A standalone mode follows the card from `./bin/pan-run -- ./bin/pan governance card --mode <mode>`. It holds no workflow run, stage contract, or gate.
 
-An unbound agent handles an ad-hoc operator request outside every run and named mode. Before its first substantive response, it MUST take its governance from `RTK_DISABLED=1 ./bin/pan-run -- ./bin/pan governance card --mode unbound`.
+An unbound agent handles an ad-hoc operator request outside every run and named mode. Before its first substantive response, it MUST take its governance from `./bin/pan-run -- ./bin/pan governance card --mode unbound`.
 
 Best-of-N uses the projected `pan-meta-orchestrator` agent. That agent directly supervises each child run and delegates only run-scoped workers.
 
@@ -130,7 +130,7 @@ The release steward owns the version decision and synchronized metadata inside a
 
 Run every agent shell command inside `bin/pan-run`. Allowlisted read-only commands (`git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `ls`, `rg`, `cat`, `pwd`, `ps`) may run unwrapped but must not chain or pipe into a non-allowlisted command. Run those commands raw. Do not wrap or watch them. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.
 
-When Cursor runs the optional RTK `preToolUse` command-rewrite hook, only its read-only `rtk <allowlisted-command>` and `rtk bypass <allowlisted-command>` forms retain the unwrapped exception. Invoke `bin/pan-run` directly, not through `rtk` or `rtk bypass`; it is the evidence and exit-status boundary. If RTK unexpectedly rewrites a `pan-run` call, use `RTK_DISABLED=1 bin/pan-run ...` to suppress that rewrite. RTK-filtered output is not a substitute for the complete records retained by `pan-run`.
+Invoke `bin/pan-run` directly; it owns the command log and exit status.
 
 Before a long or multiline shell call, use a file tool to write a JSON request under `runtime/commands/`. Include `label` and exactly one of `argv` (a string array) or `script` (a shell body). Optional `cwd` selects the working directory. Submit only `bin/pan-run --request <file.json>` to the shell tool. Never embed the payload in that shell call. Keep submitted commands within 400 UTF-8 bytes and one line. Requests default to concise output with a full log reference. Use `output: "stream"` for interactive commands, watch streams, or requested raw output. Use `--summary` for short lifecycle calls. A hook cannot shorten a command the chat UI already received.
 

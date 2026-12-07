@@ -559,7 +559,7 @@ function assertPullCommand(
   const index = lines.indexOf(`Retrieve ${policy} (\`${trigger}\`):`)
   assert.ok(index >= 0, text)
   const line = lines[index + 1]
-  assert.match(line, /^`RTK_DISABLED=1 .*bin\/pan-run'/u)
+  assert.match(line, /^`'.*bin\/pan-run'/u)
   assert.ok(Buffer.byteLength(line.slice(1, -1)) <= 400)
   assert.ok(
     line.includes(

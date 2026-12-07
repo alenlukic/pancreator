@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.24.2] - 2026-12-07
+
+### Changed
+
+- Invoke `bin/pan-run` directly in agent instructions, deferred recovery, and templates ([deferred](src/lib/governance/prompt-context/deferred.ts), [AGENTS.md](AGENTS.md), [421db07d](https://github.com/alenlukic/pancreator/commit/421db07d)).
+- Keep `bin/pan-run` as the outermost executable without a Cursor RTK rewrite path ([runtime-protocol](docs/runtime-protocol.md), [421db07d](https://github.com/alenlukic/pancreator/commit/421db07d)).
+
+### Removed
+
+- Drop the `RTK_DISABLED=1` assignment from shell recovery, command templates, and hook health records ([shell-monitor](bin/pan-hook-shell-monitor), [421db07d](https://github.com/alenlukic/pancreator/commit/421db07d)).
+
 ## [10.24.1] - 2026-12-07
 
 ### Fixed

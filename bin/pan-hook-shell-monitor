@@ -345,7 +345,7 @@ def verdict(command):
     if is_allowlisted(tokens):
         return None
     if re.search(r"(?:^|\s)rtk\s+(?:bypass\s+)?(?:[^\s]*/)?pan-run(?:\s|$)", command):
-        return "RTK_REWROTE_WRAPPER: retry the original command with RTK_DISABLED=1 before bin/pan-run; never wrap pan-run in rtk."
+        return "RTK_REWROTE_WRAPPER: invoke bin/pan-run directly; never wrap pan-run in rtk."
     return ""
 
 
@@ -366,7 +366,7 @@ def deny_message(reason, pan_run):
 def audit_rtk(command, reason, payload):
     # This is the effective command seen by the hook, not proof of an
     # automatic rewrite. Never store command contents or environment values.
-    if not re.search(r"(?:^|\s)(?:[^\s]*/)?rtk(?:\s|$)|(?:^|\s)RTK_DISABLED=1(?:\s|$)", command):
+    if not re.search(r"(?:^|\s)(?:[^\s]*/)?rtk(?:\s|$)", command):
         return
     try:
         directory = os.path.join(os.environ["PAN_HOOK_ROOT"], "runtime", "logs", "agents")
@@ -378,7 +378,6 @@ def audit_rtk(command, reason, payload):
             "effective_command_sha256": hashlib.sha256(encoded).hexdigest(),
             "effective_command_bytes": len(encoded),
             "rtk_prefix_seen": bool(re.search(r"(?:^|\s)(?:[^\s]*/)?rtk(?:\s|$)", command)),
-            "disabled_assignment_seen": bool(re.search(r"(?:^|\s)RTK_DISABLED=1(?:\s|$)", command)),
             "permission": "allow" if reason is None else "deny",
             "wrapper_rewrite_rejected": bool(reason and reason.startswith("RTK_REWROTE_WRAPPER:")),
         }
