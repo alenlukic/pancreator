@@ -724,6 +724,10 @@
     {
       "version": "10.25.0",
       "commit": "22280b3c77c5a19e634f286c88d73f61b7648ced"
+    },
+    {
+      "version": "10.25.1",
+      "commit": "b551382465840da0d2692aa850c7b526aefaaccd"
     }
   ]
 }
