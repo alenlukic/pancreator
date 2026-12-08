@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.25.1] - 2026-12-08
+
+### Removed
+
+- Remove automatic host projection refresh on Git checkout and merge ([regression test](tests/integration/githooks-projection-sync.test.ts)).
+
+### Fixed
+
+- Retain overrides from the local source checkout on embedded installs and preserve target overrides on refresh ([installation guide](docs/embedded-installation.md)).
+
 ## [10.25.0] - 2026-12-07
 
 ### Changed

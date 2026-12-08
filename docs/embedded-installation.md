@@ -554,6 +554,12 @@ path spaces:
   `runtime/inbox/queue/request.md`, because `./.pancreator/bin/pan` resolves
   them from the installation root
 
+An embedded install from a local Pancreator checkout seeds the target's
+`config_overrides.json` from the source checkout. Existing target settings take
+precedence on refresh. If an older install still has the complete starter persona
+defaults, refresh replaces those defaults with the source checkout's defaults.
+The installer sets the target's identity, paths, and installation mode.
+
 ## VS Code host
 
 The `hosts` list in `.pancreator/config.json` names the editors Pancreator
@@ -635,7 +641,7 @@ blanket-deleted.
 
 ## Harness versioning
 
-`VERSION` is the operator-facing harness version and MUST use complete Semantic Versioning. `VERSION`, `package.json`, and the root package in `package-lock.json` currently agree on `10.25.0`. `CHANGELOG.md` records curated release history in Common Changelog format.
+`VERSION` is the operator-facing harness version and MUST use complete Semantic Versioning. `VERSION`, `package.json`, and the root package in `package-lock.json` currently agree on `10.25.1`. `CHANGELOG.md` records curated release history in Common Changelog format.
 
 `release/index.json` is the internal mapping from harness version to immutable
 Git commit. Because a commit cannot contain its own hash, release publication is

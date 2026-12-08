@@ -1,8 +1,3 @@
-/**
- * Tests for `.githooks/post-checkout` and `.githooks/post-merge`, which
- * refresh the ignored `.cursor` projection when HEAD moves across a change to
- * its sources.
- */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
@@ -41,13 +36,7 @@ function gitOk(cwd: string, args: string[]): string {
   return result.stderr
 }
 
-/**
- * A repository wired to the shipped hooks, with a stub `bin/pan` that records
- * each call and exits with `panExit`.
- */
-function createRepo(options: { cursor?: boolean; panExit?: number } = {}): {
-  root: string
-} {
+function createRepo(): string {
   const root = createTestTempDirectory('githooks-projection-')
 
   gitOk(root, ['init', '-q', '--initial-branch=main'])
@@ -57,16 +46,17 @@ function createRepo(options: { cursor?: boolean; panExit?: number } = {}): {
 
   mkdirSync(path.join(root, '.githooks'))
   for (const hook of ['post-checkout', 'post-merge']) {
-    const target = path.join(root, '.githooks', hook)
+    const source = path.join(REPO_ROOT, '.githooks', hook)
 
-    copyFileSync(path.join(REPO_ROOT, '.githooks', hook), target)
-    chmodSync(target, 0o755)
+    if (existsSync(source)) {
+      copyFileSync(source, path.join(root, '.githooks', hook))
+    }
   }
 
   mkdirSync(path.join(root, 'bin'))
   writeFileSync(
     path.join(root, 'bin', 'pan'),
-    `#!/usr/bin/env bash\necho "$*" >> "$(pwd)/${SYNC_MARKER}"\nexit ${options.panExit ?? 0}\n`,
+    `#!/usr/bin/env bash\necho "$*" >> "$(pwd)/${SYNC_MARKER}"\n`,
   )
   chmodSync(path.join(root, 'bin', 'pan'), 0o755)
 
@@ -75,95 +65,37 @@ function createRepo(options: { cursor?: boolean; panExit?: number } = {}): {
     path.join(root, 'governance', 'policies', 'COMMS-001.json'),
     '{}\n',
   )
-  writeFileSync(path.join(root, 'README.md'), '# Fixture\n')
-  writeFileSync(path.join(root, '.gitignore'), `.cursor/\n${SYNC_MARKER}\n`)
-
-  if (options.cursor !== false) {
-    mkdirSync(path.join(root, '.cursor', 'rules'), { recursive: true })
-  }
+  writeFileSync(path.join(root, 'config.json'), '{}\n')
+  writeFileSync(
+    path.join(root, '.gitignore'),
+    `.cursor/\nconfig_overrides.json\n${SYNC_MARKER}\n`,
+  )
+  mkdirSync(path.join(root, '.cursor'))
 
   gitOk(root, ['add', '.'])
   gitOk(root, ['commit', '-q', '-m', 'initial'])
 
-  return { root }
+  return root
 }
 
-function commitOnBranch(root: string, branch: string, file: string): void {
-  gitOk(root, ['checkout', '-q', '-b', branch])
-  writeFileSync(path.join(root, file), `${branch}\n`)
-  gitOk(root, ['commit', '-q', '-am', branch])
+test('checkout and merge preserve local overrides without calling projection sync', () => {
+  const root = createRepo()
+  const overrides = path.join(root, 'config_overrides.json')
+  const local = '{"defaults":{"coder":"cursor:inherit"}}\n'
+  const config = path.join(root, 'config.json')
+  const release = '{"active_config":"release"}\n'
+
+  writeFileSync(overrides, local)
+  gitOk(root, ['checkout', '-q', '-b', 'pan-dev'])
+  writeFileSync(config, release)
+  gitOk(root, ['commit', '-q', '-am', 'release config'])
   gitOk(root, ['checkout', '-q', 'main'])
-}
+  assert.equal(existsSync(path.join(root, SYNC_MARKER)), false, 'checkout')
+  assert.equal(readFileSync(overrides, 'utf8'), local)
 
-function syncCalls(root: string): string[] {
-  const marker = path.join(root, SYNC_MARKER)
-
-  return existsSync(marker)
-    ? readFileSync(marker, 'utf8').trim().split('\n')
-    : []
-}
-
-test('a fast-forward merge across a policy change resyncs the projection', () => {
-  const { root } = createRepo()
-
-  commitOnBranch(root, 'release', 'governance/policies/COMMS-001.json')
-  const before = syncCalls(root).length
-
-  gitOk(root, ['merge', '-q', '--ff-only', 'release'])
-
-  assert.deepEqual(syncCalls(root).slice(before), ['models --sync'])
-})
-
-test('a checkout across a policy change resyncs, and one across other files does not', () => {
-  const { root } = createRepo()
-
-  commitOnBranch(root, 'policy', 'governance/policies/COMMS-001.json')
-  commitOnBranch(root, 'docs', 'README.md')
-  const before = syncCalls(root).length
-
-  gitOk(root, ['checkout', '-q', 'docs'])
-  assert.equal(syncCalls(root).length, before)
-
-  gitOk(root, ['checkout', '-q', 'policy'])
-  assert.deepEqual(syncCalls(root).slice(before), ['models --sync'])
-})
-
-test('a checkout without a local .cursor projection never syncs', () => {
-  const { root } = createRepo({ cursor: false })
-
-  commitOnBranch(root, 'policy', 'governance/policies/COMMS-001.json')
-  gitOk(root, ['checkout', '-q', 'policy'])
-
-  assert.deepEqual(syncCalls(root), [])
-})
-
-test('a VS Code projection alone resyncs when a VS Code source changes', () => {
-  const { root } = createRepo({ cursor: false })
-
-  mkdirSync(path.join(root, 'library', 'vscode'), { recursive: true })
-  writeFileSync(path.join(root, 'library', 'vscode', 'hooks.json'), '{}\n')
-  gitOk(root, ['add', '.'])
-  gitOk(root, ['commit', '-q', '-m', 'vscode source'])
-  mkdirSync(path.join(root, '.github', 'hooks'), { recursive: true })
-  writeFileSync(path.join(root, '.github', 'hooks', 'pan-hooks.json'), '{}\n')
-  writeFileSync(
-    path.join(root, '.gitignore'),
-    `.cursor/\n.github/\n${SYNC_MARKER}\n`,
-  )
-  gitOk(root, ['commit', '-q', '-am', 'ignore projection'])
-
-  commitOnBranch(root, 'hooks', 'library/vscode/hooks.json')
-  const before = syncCalls(root).length
-
-  gitOk(root, ['checkout', '-q', 'hooks'])
-  assert.deepEqual(syncCalls(root).slice(before), ['models --sync'])
-})
-
-test('a failed sync reports the manual command and never fails the merge', () => {
-  const { root } = createRepo({ panExit: 1 })
-
-  commitOnBranch(root, 'release', 'governance/policies/COMMS-001.json')
-  const stderr = gitOk(root, ['merge', '-q', '--ff-only', 'release'])
-
-  assert.match(stderr, /run \.\/bin\/pan models --sync/u)
+  gitOk(root, ['merge', '-q', '--ff-only', 'pan-dev'])
+  assert.equal(existsSync(path.join(root, SYNC_MARKER)), false, 'merge')
+  assert.equal(readFileSync(overrides, 'utf8'), local)
+  assert.equal(readFileSync(config, 'utf8'), release)
+  gitOk(root, ['diff', '--exit-code', 'pan-dev', '--', 'config.json'])
 })

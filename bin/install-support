@@ -2435,6 +2435,7 @@ function writeProject() {
   const source = path.resolve(requiredOption('--source'))
   const destination = path.resolve(requiredOption('--destination'))
   const workspaceId = requiredOption('--workspace-id')
+  const detachedWorkspace = option('--detached-workspace')
   const sourceConfig = readJson(source)
   const sourceOverrides = readJson(
     path.join(
@@ -2454,6 +2455,37 @@ function writeProject() {
   const existingOverrides = normalizeConfigOverrides(
     readConfigOverrides(destination),
   )
+  const localOverrides = detachedWorkspace
+    ? {}
+    : normalizeConfigOverrides(readConfigOverrides(source))
+
+  // The target owns its identity, paths, and worktree setup.
+  for (const key of [
+    'installation_mode',
+    'workspace_id',
+    'workspace_root',
+    'state_root',
+    'self_development',
+    'worktrees',
+  ]) {
+    delete localOverrides[key]
+  }
+
+  // Older installers materialized the complete starter default map. An
+  // untouched map would mask the local source defaults on the first refresh.
+  const starterDefaults = sourceOverrides.defaults ?? {}
+  const targetDefaults = existingOverrides.defaults
+  if (
+    localOverrides.defaults &&
+    targetDefaults &&
+    Object.keys(targetDefaults).length === Object.keys(starterDefaults).length &&
+    Object.entries(starterDefaults).every(
+      ([persona, model]) => targetDefaults[persona] === model,
+    )
+  ) {
+    delete existingOverrides.defaults
+  }
+
   let legacyModelOverrides = {}
 
   if (existing) {
@@ -2474,8 +2506,8 @@ function writeProject() {
 
   const outputOverrides = retainModelOverridePersonas(
     mergeConfigObjects(
-      mergeConfigObjects(sourceOverrides, legacyModelOverrides),
-      existingOverrides,
+      mergeConfigObjects(sourceOverrides, localOverrides),
+      mergeConfigObjects(legacyModelOverrides, existingOverrides),
     ),
     new Set(Object.keys(sourceOverrides.defaults ?? {})),
   )
@@ -2489,10 +2521,6 @@ function writeProject() {
   } else {
     config.worktrees = resolvedWorktrees
   }
-
-  // A detached harness has no stable relative path to its target, so the target
-  // is recorded absolutely and the mode is distinguished from `embedded`.
-  const detachedWorkspace = option('--detached-workspace')
 
   config.workspace_id = workspaceId
   config.workspace_root = detachedWorkspace
@@ -2523,8 +2551,14 @@ function writeProject() {
 
   const defaults = sourceOverrides.defaults ?? {}
   // Only a named configuration that will exist in the destination can be
-  // retained. Do not fall back to the source operator's local selection.
+  // retained. An existing target selection takes precedence over the seed.
   const existingActive = existing?.active_config
+  if (
+    existingActive !== undefined &&
+    existingOverrides.active_config === undefined
+  ) {
+    delete outputOverrides.active_config
+  }
   config.active_config =
     typeof existingActive === 'string' &&
     (Object.hasOwn(sourceConfig.configs ?? {}, existingActive) ||
