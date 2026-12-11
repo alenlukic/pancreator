@@ -72,6 +72,12 @@
       "policies": ["REPO-001"]
     },
     {
+      "persona": "join-coder",
+      "workflow": "*",
+      "stage": "*",
+      "policies": ["REPO-001"]
+    },
+    {
       "persona": "metacritic",
       "workflow": "*",
       "stage": "*",
@@ -148,6 +154,13 @@
       "technology": "typescript"
     },
     {
+      "persona": "join-coder",
+      "workflow": "*",
+      "stage": "*",
+      "policies": ["TS-001"],
+      "technology": "typescript"
+    },
+    {
       "persona": "reviewer",
       "workflow": "*",
       "stage": "*",
@@ -177,6 +190,13 @@
     },
     {
       "persona": "coder",
+      "workflow": "*",
+      "stage": "*",
+      "technology": "python",
+      "policies": ["PY-001"]
+    },
+    {
+      "persona": "join-coder",
       "workflow": "*",
       "stage": "*",
       "technology": "python",
@@ -240,6 +260,12 @@
       "policies": ["ENG-001", "SCENARIO-001"]
     },
     {
+      "persona": "join-coder",
+      "workflow": "*",
+      "stage": "*",
+      "policies": ["ENG-001", "SCENARIO-001"]
+    },
+    {
       "persona": "test-author",
       "workflow": "*",
       "stage": "*",
@@ -253,7 +279,21 @@
       "policies": ["CONTRACT-001"]
     },
     {
+      "persona": "join-coder",
+      "workflow": "*",
+      "stage": "*",
+      "installation_scope": "self_development",
+      "policies": ["CONTRACT-001"]
+    },
+    {
       "persona": "coder",
+      "workflow": "*",
+      "stage": "*",
+      "installation_scope": "self_development",
+      "policies": ["TEST-001"]
+    },
+    {
+      "persona": "join-coder",
       "workflow": "*",
       "stage": "*",
       "installation_scope": "self_development",
@@ -597,6 +637,12 @@
     },
     {
       "persona": "coder",
+      "workflow": "standard",
+      "stage": "implement",
+      "policies": ["DEV-001"]
+    },
+    {
+      "persona": "join-coder",
       "workflow": "standard",
       "stage": "implement",
       "policies": ["DEV-001"]
@@ -1034,6 +1080,13 @@
       "policies": ["INDEX-001"]
     },
     {
+      "persona": "join-coder",
+      "workflow": "*",
+      "stage": "*",
+      "installation_scope": "self_development",
+      "policies": ["INDEX-001"]
+    },
+    {
       "persona": "reviewer",
       "workflow": "*",
       "stage": "*",
@@ -1056,6 +1109,13 @@
     },
     {
       "persona": "coder",
+      "workflow": "*",
+      "stage": "*",
+      "policies": ["LANG-001"],
+      "generated_by": "pancreator-target-language-handbooks"
+    },
+    {
+      "persona": "join-coder",
       "workflow": "*",
       "stage": "*",
       "policies": ["LANG-001"],

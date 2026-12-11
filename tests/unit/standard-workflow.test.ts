@@ -38,7 +38,7 @@ test('the standard workflow plans with an operator gate then parallel implement 
 
   const implement = stageBySlug(workflow, 'implement')
 
-  assert.equal(implement.persona, 'coder')
+  assert.equal(implement.persona, 'join-coder')
   assert.equal(implement.gate, 'next_stage')
   assert.equal(implement.workspace_policy, 'source_allowed')
   assert.equal(implement.transitions.success, 'verify')
@@ -100,6 +100,11 @@ test('standard implement resolves scenario and engineering policies and names no
     workflow: 'standard',
     stage: 'implement',
   }).map((policy) => policy.id)
+  const joinCoder = resolvePolicies(root, {
+    persona: 'join-coder',
+    workflow: 'standard',
+    stage: 'implement',
+  }).map((policy) => policy.id)
   const author = resolvePolicies(root, {
     persona: 'test-author',
     workflow: 'standard',
@@ -108,6 +113,9 @@ test('standard implement resolves scenario and engineering policies and names no
 
   assert.ok(coder.includes('DEV-001'))
   assert.ok(coder.includes('SCENARIO-001'))
+  assert.ok(joinCoder.includes('DEV-001'))
+  assert.ok(joinCoder.includes('SCENARIO-001'))
+  assert.ok(joinCoder.includes('ENG-001'))
   assert.ok(author.includes('SCENARIO-001'))
   assert.ok(author.includes('ENG-001'))
 
@@ -129,6 +137,8 @@ test('standard implement launches the implementer and test author in one watch',
 
   invocation.delegation = delegatedInvocation(root).delegation
   assert.ok(invocation.delegation)
+  invocation.delegation.persona = invocation.stage.persona
+  invocation.delegation.cursor_agent_path = '.cursor/agents/pan-join-coder.md'
   invocation.delegation.watch_command =
     './bin/pan watch run-fixture --invocation inv-fixture'
   invocation.evidence_workers = [
@@ -170,7 +180,7 @@ test('standard implement launches the implementer and test author in one watch',
     [
       ['evidence', 'coder', 'pan-coder'],
       ['evidence', 'test-author', 'pan-test-author'],
-      ['stage', 'coder', 'pan-coder'],
+      ['stage', 'join-coder', 'pan-join-coder'],
     ],
   )
 

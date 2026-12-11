@@ -302,11 +302,14 @@ test('named pipeline configs map test-author beside coder', () => {
     /^(?:cursor:inherit|(?:anthropic|oai|open|cursor|google):advanced)$/u
   assert.equal(config.active_config, 'default')
   assert.match(starter.defaults.coder ?? '', modelMapping)
+  assert.match(starter.defaults['join-coder'] ?? '', modelMapping)
   assert.match(starter.defaults['test-author'] ?? '', modelMapping)
   for (const [name, entries] of Object.entries(config.configs)) {
     const coder = entries.coder || starter.defaults.coder
+    const joinCoder = entries['join-coder'] || starter.defaults['join-coder']
     const testAuthor = entries['test-author'] || starter.defaults['test-author']
     assert.match(coder ?? '', modelMapping, `${name}.coder`)
+    assert.match(joinCoder ?? '', modelMapping, `${name}.join-coder`)
     assert.match(testAuthor ?? '', modelMapping, `${name}.test-author`)
   }
 })

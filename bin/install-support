@@ -1449,7 +1449,13 @@ function mergeEmbeddedProjectConfig(source, existing) {
 const LANGUAGE_BUNDLE_MARKER = 'pancreator-target-language-handbooks'
 const LANGUAGE_POLICY_ID = 'LANG-001'
 const LANGUAGE_STYLE_POLICY_ID = 'LANGSTYLE-001'
-const LANGUAGE_CODE_PERSONAS = ['coder', 'qa-tester', 'reviewer', 'spotfixer']
+const LANGUAGE_CODE_PERSONAS = [
+  'coder',
+  'join-coder',
+  'qa-tester',
+  'reviewer',
+  'spotfixer',
+]
 const LANGUAGE_STYLE_ROW = {
   persona: 'librarian',
   workflow: 'standalone',

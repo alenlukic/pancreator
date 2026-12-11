@@ -1,7 +1,7 @@
 {
   "slug": "implement",
   "title": "Parallel implement and check",
-  "persona": "coder",
+  "persona": "join-coder",
   "prompt_path": "library/workflows/standard/prompts/implement.md",
   "workspace_policy": "source_allowed",
   "gate": "next_stage",

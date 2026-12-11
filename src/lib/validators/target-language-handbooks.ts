@@ -10,7 +10,13 @@ import {
 import type { HandlerInput, HandlerResult } from '../requirements/types.js'
 
 const GENERATED_BY = 'pancreator-target-language-handbooks'
-const CODE_PERSONAS = ['coder', 'qa-tester', 'reviewer', 'spotfixer']
+const CODE_PERSONAS = [
+  'coder',
+  'join-coder',
+  'qa-tester',
+  'reviewer',
+  'spotfixer',
+]
 const LANGUAGE_POLICIES: Record<string, string[]> = {
   python: ['PY-001'],
 }

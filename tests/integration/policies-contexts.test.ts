@@ -92,6 +92,12 @@ test('representative contexts exclude policies outside their remit', () => {
       'implement',
       ['DEV-001', 'ENG-001', 'TEST-001', 'TS-001', 'REPO-001'],
     ],
+    [
+      'join-coder',
+      'standard',
+      'implement',
+      ['DEV-001', 'ENG-001', 'TEST-001', 'TS-001', 'REPO-001'],
+    ],
     ['reviewer', 'delivery', 'verify', ['ENG-001', 'CONTRACT-001', 'TS-001']],
     [
       'reviewer',
@@ -543,6 +549,7 @@ test('TEST-001 resolves testing.md for self-development test personas', () => {
 
   const personas = [
     'coder',
+    'join-coder',
     'remediator',
     'remediator-severe',
     'reviewer',

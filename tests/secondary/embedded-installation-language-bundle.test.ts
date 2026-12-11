@@ -10,7 +10,13 @@ import {
 } from './install-helpers.js'
 
 const GENERATED_BY = 'pancreator-target-language-handbooks'
-const CODE_PERSONAS = ['coder', 'qa-tester', 'reviewer', 'spotfixer']
+const CODE_PERSONAS = [
+  'coder',
+  'join-coder',
+  'qa-tester',
+  'reviewer',
+  'spotfixer',
+]
 const TARGET_NOTE = '\nThis target prefers explicit return types.\n'
 
 interface GeneratedPolicy {

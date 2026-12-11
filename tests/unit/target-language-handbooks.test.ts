@@ -91,7 +91,13 @@ function writeLanguageBundle(
   // previous one rather than stacking a second set of generated rows.
   lookup.rows = lookup.rows.filter((row) => row.generated_by !== GENERATED_BY)
 
-  for (const persona of ['coder', 'qa-tester', 'reviewer', 'spotfixer']) {
+  for (const persona of [
+    'coder',
+    'join-coder',
+    'qa-tester',
+    'reviewer',
+    'spotfixer',
+  ]) {
     lookup.rows.push({
       persona,
       workflow: '*',

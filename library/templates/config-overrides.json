@@ -9,6 +9,7 @@
     "meta-orchestrator": "cursor:inherit",
     "planner": "cursor:inherit",
     "coder": "cursor:inherit",
+    "join-coder": "cursor:inherit",
     "test-author": "cursor:inherit",
     "metacritic": "cursor:inherit",
     "reviewer": "cursor:inherit",

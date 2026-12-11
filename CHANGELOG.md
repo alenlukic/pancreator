@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.26.0] - 2026-12-11
+
+### Changed
+
+- Run standard implement as `join-coder` while keeping coder as the implement evidence worker ([implement](library/workflows/standard/stages/implement.json)).
+
+### Added
+
+- Add a dedicated `join-coder` persona so standard implement marshal can use a separate model from the implement evidence worker ([join-coder](library/personas/join-coder.md), [pan-join-coder](library/cursor/agents/join-coder.md)).
+
 ## [10.25.1] - 2026-12-08
 
 ### Removed

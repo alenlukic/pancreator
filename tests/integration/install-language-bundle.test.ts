@@ -15,7 +15,13 @@ import { createTestTempDirectory } from '../temp.js'
 const INSTALL_SUPPORT = path.join(process.cwd(), 'bin', 'install-support')
 const GENERATED_BY = 'pancreator-target-language-handbooks'
 const HANDBOOK = 'governance/handbooks/target/typescript/style-guide.md'
-const CODE_PERSONAS = ['coder', 'qa-tester', 'reviewer', 'spotfixer']
+const CODE_PERSONAS = [
+  'coder',
+  'join-coder',
+  'qa-tester',
+  'reviewer',
+  'spotfixer',
+]
 
 interface LookupTable {
   schema_version: number
