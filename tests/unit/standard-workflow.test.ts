@@ -170,6 +170,23 @@ test('standard implement launches the implementer and test author in one watch',
   )
   assert.match(brief, /source-allowed/u)
   assert.match(brief, /marshal-test:/u)
+  const fixtureTemplate = 'library/templates/host-command-fixture.mjs'
+  assert.ok(brief.includes(fixtureTemplate))
+  assert.ok(
+    !renderEvidenceWorkerBrief(
+      invocation,
+      invocation.evidence_workers[0]!,
+    ).includes(fixtureTemplate),
+  )
+  const joinPrompt = readFileSync(
+    path.join(root, 'library/workflows/standard/prompts/implement.md'),
+    'utf8',
+  )
+  const sentinel = joinPrompt.indexOf('escape sentinel')
+  assert.ok(
+    sentinel >= 0 &&
+      sentinel < joinPrompt.indexOf('pan repository-check impacted'),
+  )
   assert.match(brief, /data\.interface_contract/u)
   assert.match(brief, /passes evidence delivery only/u)
   assert.doesNotMatch(brief, /workspace is read-only/u)

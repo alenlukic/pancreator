@@ -1,5 +1,20 @@
 # Changelog
 
+## [10.27.0] - 2026-12-13
+
+### Changed
+
+- Require a 60-second observation cadence as a MUST ([DELEGATE-001](governance/policies/DELEGATE-001.json)).
+- Have join inspect mocked host-mutation isolation and withhold unsafe checks ([SCENARIO-001](governance/policies/SCENARIO-001.json), [join-coder](library/personas/join-coder.md)).
+
+### Added
+
+- Isolate mocked recovery and rebuild commands behind a closed PATH fixture ([host-command-fixture](library/templates/host-command-fixture.mjs), [test-scenarios](governance/handbooks/eng/test-scenarios.md)).
+
+### Fixed
+
+- Set the handbook validation fixture `installation_mode` to `self_development` ([validation-handbooks](tests/integration/validation-handbooks.test.ts)).
+
 ## [10.26.1] - 2026-12-13
 
 ### Fixed

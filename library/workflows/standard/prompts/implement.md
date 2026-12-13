@@ -20,7 +20,15 @@ The supervisor launched both workers in one turn and watched both reports.
    return `blocked` with the affected interface, evidence, proposed amendment,
    and the operator-owned resume-to-plan action in
    `data.blocked.supplying_command`. Do not run checks on incomplete work.
-2. Before editing source or tests, read `runtime/repository-checks.json` and
+2. Before any check that could run a mocked host mutation, compare the
+   implementation and fallback commands with the test author's doubles.
+   Inspect the closed `PATH`, isolated state, absolute calls, escape sentinel
+   and downstream artifact assertions. If host access remains possible,
+   do not run the profile. Report the unsafe path for independent fixture
+   correction. Do not edit the authored fixture to bypass the guard.
+   On safe execution, record the sentinel and consumer results in
+   `implementation.notes`. A successful stub exit alone proves no output.
+   Before editing source or tests, read `runtime/repository-checks.json` and
    run the configured `impacted` profile through
    `./bin/pan repository-check impacted --run <run-id>`. Use the configured
    `static` profile if impacted is unavailable. Run the tests that landed

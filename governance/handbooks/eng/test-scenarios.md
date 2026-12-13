@@ -44,6 +44,38 @@ These rules bind when a workflow runs a test author beside the implementer.
 - The test author works from the plan, the acceptance criteria, the scenarios, and the interface schema when one exists. It MUST NOT read the implementer's work in progress.
 - For standard plans with a shared interface contract, both workers MUST use the same minimum test-facing interfaces, including any approved interface schema. The test author independently derives assertions from the operator request and acceptance criteria. A contradiction or inadequate interface must be reported, not guessed. Legacy plans without a contract retain reasonable interface assumptions.
 
+## Mocked commands with host effects
+
+When a test exercises a service restart, package install, rebuild or similar
+mutation, include these checks in the planned scenario. Apply them before
+running the test, including when an ordinary repository profile selects it.
+
+- Inventory each mutating command, including recovery and fallback branches.
+  Derive this list from the interface independently of the available doubles.
+  Use a fresh working directory, temporary home and an explicit environment.
+  Set `PATH` to fixture tools only. Prepending a stub directory to inherited
+  search paths can reach a real service manager. Use explicit interpreters.
+- Replace every mutator or stop before dispatch. For a missing-tool scenario,
+  assert that the isolated lookup fails. Intercept absolute paths, shell
+  initialization, package scripts, sockets and direct service calls at their
+  own seams. A closed `PATH` alone cannot isolate them.
+- Put a harmless executable that records unexpected calls on the synthetic
+  parent path. Exercise a missing double and assert the marker stays absent.
+  Never use a developer service as the sentinel.
+- Have each successful double create the minimum fresh state its consumer
+  reads. For a build, emit both the entry document and its referenced assets.
+  Exercise the consumer and show that a zero exit with missing output fails.
+
+The test author names the doubles, sentinel and output assertions in the
+report. The join checks the files against the implementation before running
+any affected profile. If isolation is incomplete, preserve the evidence and
+return the fixture to the author for correction without running the unsafe
+check. Preserve the independent-test editing rules below.
+
+`library/templates/host-command-fixture.mjs` is a POSIX reference for
+command lookup and fresh file checks. Adapt the pattern in target-owned
+tests. Do not import the harness into the target or add a runtime dependency.
+
 ## Marshaling
 
 Marshaling is an exception, not a mandatory phase, for standard runs with a shared interface contract. The source-allowed join runs configured checks first. A passing check requires no test reconciliation. A demonstrated interface mismatch permits only the smallest correction against the ratified contract. Production code that violates the contract must be corrected in production code; a materially inadequate contract requires replanning and approval.

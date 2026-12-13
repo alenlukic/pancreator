@@ -52,7 +52,7 @@
       "id": "standard.contract_alignment",
       "type": "judgment",
       "hard": true,
-      "statement": "Both workers honor the ratified interface contract. The join runs configured checks before reconciliation. Test edits occur only for a demonstrated interface mismatch, never to delete a scenario, weaken an assertion, or change expected behavior. A necessary contract amendment is explicit and returns to planning for approval."
+      "statement": "Both workers honor the ratified interface contract. Before running checks that exercise mocked host mutations, the join confirms isolation of all mutators. The join runs configured checks before reconciliation and verifies the escape sentinel and downstream artifacts for those fixtures. Test edits occur only for a demonstrated interface mismatch, never to delete a scenario, weaken an assertion, or change expected behavior. A necessary contract amendment is explicit and returns to planning for approval."
     },
     {
       "id": "implement.lint",

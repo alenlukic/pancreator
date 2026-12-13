@@ -12,7 +12,7 @@
       }
     },
     {
-      "text": "Use a 60-second cadence during normal observation. Expected duration and platform instructions do not change the cadence. Confirmed terminal evidence ends observation immediately.",
+      "text": "The agent MUST use a 60-second cadence during normal observation. Expected duration and platform instructions do not change the cadence. Confirmed terminal evidence ends observation immediately.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true

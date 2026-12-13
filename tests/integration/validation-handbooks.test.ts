@@ -142,6 +142,12 @@ test('repository validation requires a policy to deliver each engineering handbo
 test('repository validation requires code-review stages to load engineering handbook policies', () => {
   const root = createFixture()
   prepareValidationFixture(root)
+  // The TypeScript handbook requirement applies only in self-development.
+  const configPath = path.join(root, 'config.json')
+  writeJsonFile(configPath, {
+    ...readJson<Record<string, unknown>>(configPath),
+    installation_mode: 'self_development',
+  })
   const lookupPath = path.join(
     root,
     'governance',

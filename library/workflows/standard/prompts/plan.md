@@ -46,6 +46,9 @@ new stories, constraints, exclusions, and questions.
    approved prototype-trace schema instead of duplicating definitions.
    Specify only what tests need to observe; do not design private helpers,
    algorithms, or dependencies unless an explicit constraint requires them.
+   For mocked host mutations, list the commands and fallback routes in
+   `test_seams`, the consumed outputs in `effects`, and the escape sentinel
+   and missing-output checks in the affected scenario.
    No skeleton implementation or separate schema artifact is required.
    Resolve uncertainty from existing repository conventions. Escalate a
    material unresolved interface decision rather than inventing a contract.

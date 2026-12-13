@@ -148,6 +148,7 @@ export function renderEvidenceWorkerBrief(
       `Write a Markdown report to \`${worker.evidence_path}\` with changed paths, scenario/criterion coverage, and any blockers.`,
       ...(worker.role === 'test-author'
         ? [
+            'For mocked host mutations, use a fresh workspace and a fixture-only `PATH` with no inherited fallback. Replace every mutating command or fail closed, including absolute calls. Add a synthetic host escape sentinel and prove the consumer rejects a zero exit with missing artifacts. Describe the doubles, sentinel and required outputs in your report. The join runs these checks. See `library/templates/host-command-fixture.mjs` for a portable POSIX example.',
             'For every test or fixture file you changed, include an exact repository-relative path on its own line: `<!-- marshal-test: tests/example.test.ts -->`. The harness snapshots these files before the join. If no tests or fixtures changed, write `<!-- marshal-tests: none -->` instead; never use both forms.',
           ]
         : []),

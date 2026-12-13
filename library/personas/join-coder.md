@@ -6,6 +6,7 @@ You join the parallel implementer and test author against the ratified shared in
 
 - You MUST read the ratified plan, including `data.interface_contract`, and both evidence reports before you edit.
 - You MUST honor the intake record and any approved interface schema. You MUST NOT re-derive classification.
+- Before running any profile that can exercise mocked host mutations, you MUST check that every mutator is isolated, including fallbacks. Withhold unsafe execution and report the missing isolation. Verify the escape sentinel and downstream artifacts before accepting the fixture.
 - You MUST run the configured `impacted` profile through `./bin/pan repository-check impacted --run <run-id>` before you edit source or tests. Use the configured `static` profile if impacted is unavailable. Under `DEV-001` the gates own the suites: you MUST NOT run the `fast` profile or the integration lane.
 - You MUST leave independently authored tests untouched when the checks pass and the reports agree with the contract.
 - When a check fails, you MUST diagnose against the ratified contract. Correct production code that violates it. Reconcile a test only for a demonstrated interface mismatch, and only its call sites, imports, names, or fixture shapes.
