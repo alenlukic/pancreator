@@ -449,6 +449,7 @@ test('AC-16: --exit-record reports the exit status of a wrapped command', async 
 
       delete env.PAN_VERBOSE
       delete env.PAN_PROGRESS_FD
+      delete env.PAN_RUN_RECORD
 
       const wrapper = spawn(PAN_RUN, ['--', 'bash', '-c', 'sleep 1; exit 3'], {
         env,
@@ -464,10 +465,12 @@ test('AC-16: --exit-record reports the exit status of a wrapped command', async 
 
       try {
         await waitFor(() =>
-          existsSync(path.join(root, 'runtime/logs/shell/latest/record.json')),
+          /--shell (runtime\/logs\/shell\/\S+)\n/u.test(stderr),
         )
-
-        const shell = resolveShellRecord(root, 'latest')
+        const shell = resolveShellRecord(
+          root,
+          /--shell (\S+)/u.exec(stderr)![1]!,
+        )
         const result = await watchProcess(root, {
           pid: shell.pid,
           label: 'wrapped-exit-3',
@@ -555,7 +558,7 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
   }
 
   await t.test(
-    'a full path, a bare name, and latest name the same record',
+    'a full path and a bare name resolve, but the moving alias is refused',
     () => {
       const root = createTestTempDirectory('watch-shell-resolve-')
 
@@ -574,7 +577,21 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
       assert.deepEqual(resolveShellRecord(root, directory), expected)
       assert.deepEqual(resolveShellRecord(root, `${directory}/`), expected)
       assert.deepEqual(resolveShellRecord(root, name), expected)
-      assert.deepEqual(resolveShellRecord(root, 'latest'), expected)
+      for (const alias of [
+        'latest',
+        'runtime/logs/shell/latest/',
+        './runtime/logs/shell/latest',
+      ]) {
+        assert.throws(
+          () => resolveShellRecord(root, alias),
+          (error: unknown) =>
+            error instanceof PanError &&
+            error.code === 'SHELL_RECORD_ALIAS' &&
+            error.message.includes(
+              'watch --shell runtime/logs/shell/<record-id>',
+            ),
+        )
+      }
     },
   )
 
@@ -618,6 +635,19 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
     },
   )
 
+  await t.test('self and enclosing wrapper PIDs cannot become subjects', () => {
+    const root = createTestTempDirectory('watch-shell-self-')
+    for (const record of [
+      { pid: process.pid },
+      { pid: 424242, wrapper_pid: process.ppid },
+    ]) {
+      seed(root, record)
+      assert.throws(() => resolveShellRecord(root, name), {
+        code: 'SHELL_RECORD_SELF_WATCH',
+      })
+    }
+  })
+
   await t.test('a record without a label takes it from the name', () => {
     const root = createTestTempDirectory('watch-shell-label-')
 
@@ -651,9 +681,14 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
   await t.test('a timed-out --shell watch re-arms with --shell', async () => {
     const root = createTestTempDirectory('watch-shell-rearm-')
 
-    seed(root, { pid: process.pid, label: 'rearm' })
+    const child = spawn('sleep', ['30'])
+    t.after(() => {
+      child.kill()
+    })
+    assert.ok(child.pid)
+    seed(root, { pid: child.pid, label: 'rearm' })
     const result = await watchProcess(root, {
-      pid: process.pid,
+      pid: child.pid,
       label: 'rearm',
       outputPath: `${directory}/output.log`,
       exitRecordPath: `${directory}/record.json`,
@@ -680,12 +715,18 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
         {
           cwd: root,
           encoding: 'utf8',
-          env: { ...process.env, PANCREATOR_ROOT: root, PAN_VERBOSE: '' },
+          env: {
+            ...process.env,
+            PANCREATOR_ROOT: root,
+            PAN_VERBOSE: '',
+            PAN_RUN_RECORD: '',
+          },
           timeout: 60_000,
         },
       )
       assert.equal(wrapped.status, 3, wrapped.stderr)
-      const shellRecord = resolveShellRecord(root, 'latest').directory
+      const shellRecord = /--shell (\S+)/u.exec(wrapped.stderr)?.[1]
+      assert.ok(shellRecord, wrapped.stderr)
 
       const watched = spawnSync(
         process.execPath,
@@ -720,4 +761,138 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
       assert.match(mixed.stderr, /--shell reads the pid/u)
     },
   )
+})
+
+test('HR-002: wrapped alias and ancestor watches fail before creating a ledger', () => {
+  const root = createFixture()
+  const env = {
+    ...process.env,
+    PANCREATOR_ROOT: root,
+    PAN_RUN_RECORD: '',
+    PAN_VERBOSE: '',
+  }
+  const wrapper = path.join(process.cwd(), 'bin', 'pan-run')
+  const ledger = 'runtime/logs/watch/refused.jsonl'
+  for (const selector of ['latest', '$PAN_RUN_RECORD']) {
+    const result = spawnSync(
+      wrapper,
+      [
+        '--',
+        'bash',
+        '-c',
+        'while [ ! -f "$PAN_RUN_RECORD/record.json" ]; do sleep 0.02; done; node "$1" watch --shell "' +
+          selector +
+          '" --record "$2" --json; exit $?',
+        'observer',
+        CLI,
+        ledger,
+      ],
+      { cwd: root, env, encoding: 'utf8', timeout: 10000 },
+    )
+    assert.equal(result.error, undefined)
+    assert.notEqual(result.status, 0)
+    const output = result.stderr + result.stdout
+    assert.match(
+      output,
+      selector === 'latest'
+        ? /SHELL_RECORD_ALIAS/u
+        : /SHELL_RECORD_SELF_WATCH/u,
+    )
+    assert.match(output, /watch --shell runtime\/logs\/shell\/<record-id>/u)
+    assert.equal(existsSync(path.join(root, ledger)), false)
+  }
+  const help = spawnSync(process.execPath, [CLI, 'help'], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+  })
+  assert.match(help.stdout, /moving latest alias.*refused/u)
+})
+
+test('HR-002: concurrent wrappers cannot redirect a concrete prepare watch', async (t) => {
+  const root = createFixture()
+  const env = {
+    ...process.env,
+    PANCREATOR_ROOT: root,
+    PAN_RUN_RECORD: '',
+    PAN_VERBOSE: '',
+  }
+  const wrapper = path.join(process.cwd(), 'bin', 'pan-run')
+  const original = spawn(
+    wrapper,
+    [
+      '--label',
+      'prepare',
+      '--',
+      'bash',
+      '-c',
+      'for i in {1..600}; do if test -e release-child; then exit 13; fi; sleep 0.05; done; exit 99',
+    ],
+    { cwd: root, env },
+  )
+  const originalExit = once(original, 'close')
+  let progress = ''
+  original.stderr.on('data', (chunk) => {
+    progress += chunk
+  })
+  const release = () => writeFileSync(path.join(root, 'release-child'), '')
+  t.after(release)
+  await waitFor(() => /--shell (\S+)\n/u.test(progress))
+  const directory = /--shell (\S+)/u.exec(progress)![1]!
+  const shell = resolveShellRecord(root, directory)
+  assert.equal(shell.root, root)
+  assert.equal(shell.directory, directory)
+  const start = processStartIdentity(shell.pid)
+  assert.ok(start)
+  const ledger = 'runtime/logs/watch/prepare.jsonl'
+  const watch = spawn(
+    wrapper,
+    [
+      '--',
+      process.execPath,
+      CLI,
+      'watch',
+      '--shell',
+      directory,
+      '--record',
+      ledger,
+      '--cadence-seconds',
+      '0.1',
+      '--cadence-directed-by-operator',
+      'fixture',
+      '--timeout-seconds',
+      '15',
+      '--json',
+    ],
+    { cwd: root, env },
+  )
+  const watched = once(watch, 'close')
+  let diagnostics = ''
+  watch.stderr.on('data', (chunk) => {
+    diagnostics += chunk
+  })
+  watch.stdout.resume()
+  await waitFor(
+    () => existsSync(path.join(root, ledger)) || watch.exitCode !== null,
+  )
+  assert.equal(watch.exitCode, null, diagnostics)
+  const unrelated = spawnSync(wrapper, ['--', 'bash', '-c', 'exit 7'], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+  })
+  assert.equal(unrelated.status, 7, unrelated.stderr)
+  assert.notEqual(
+    realpathSync(path.join(root, 'runtime/logs/shell/latest')),
+    realpathSync(path.join(root, directory)),
+  )
+  release()
+  assert.equal((await originalExit)[0], 13)
+  assert.equal((await watched)[0], 0, diagnostics)
+  const entries = readGenericRecord(root, ledger)
+  assert.equal(entries[0]?.subject_identity?.pid, shell.pid)
+  assert.equal(entries[0]?.subject_identity?.shell_record, directory)
+  assert.equal(entries[0]?.subject_identity?.start_identity, start)
+  assert.equal(entries.at(-1)?.terminal_state, 'exited')
+  assert.equal(entries.at(-1)?.exit_status, 13)
 })

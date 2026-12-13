@@ -162,7 +162,7 @@
       "load": "tool:delegation"
     },
     {
-      "text": "The starting agent MUST inspect each launch result before arming a watch. A terminal failure before worker creation requires immediate recovery with the launch error retained; it MUST NOT start a worker watch. A detached launch MUST bind the exact returned worker identity and shell record, then observe it before unrelated work. Resolve `latest` once and retain the canonical record through every rearm and restart. On restart, reattach to a live watcher or record the interruption interval before rearming the same worker; a stopped watcher does not authorize a duplicate worker.",
+      "text": "The starting agent MUST inspect each launch result before arming a watch. A terminal failure before worker creation requires immediate recovery with the launch error retained; it MUST NOT start a worker watch. A detached launch MUST bind the exact returned worker identity and shell record, then observe it before unrelated work. Use the concrete `--shell` record printed by the original launch. Never watch `latest`. Retain that record through every rearm and restart. On restart, reattach to a live watcher or record the interruption interval before rearming the same worker; a stopped watcher does not authorize a duplicate worker.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true

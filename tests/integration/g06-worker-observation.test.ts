@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import {
   appendFileSync,
@@ -389,22 +390,28 @@ test('launch identity and supervisor clock survive restart', () => {
   )
 })
 
-test('shell rearm pins latest before the alias moves', async (t) => {
+test('shell rearm retains the concrete subject when latest moves', async (t) => {
   const root = createTestTempDirectory('g06-shell-alias-')
+  const child = spawn('sleep', ['30'])
+  t.after(() => {
+    child.kill()
+  })
+  const pid = child.pid
+  assert.ok(pid)
   for (const name of ['one', 'two']) {
     mkdirSync(path.join(root, 'runtime/logs/shell', name), { recursive: true })
     writeFileSync(
       path.join(root, 'runtime/logs/shell', name, 'record.json'),
-      JSON.stringify({ pid: process.pid, label: name }),
+      JSON.stringify({ pid, label: name }),
     )
   }
   const latest = path.join(root, 'runtime/logs/shell/latest')
   symlinkSync('one', latest)
   let now = 0
   const result = await watchProcess(root, {
-    pid: process.pid,
+    pid,
     label: 'pin',
-    shellRecord: 'latest',
+    shellRecord: 'one',
     identityProbe: () => 'original-P1',
     now: () => now,
     cadenceSeconds: 60,
@@ -415,10 +422,7 @@ test('shell rearm pins latest before the alias moves', async (t) => {
       now += 60000
     },
   })
-  assert.equal(
-    resolveShellRecord(root, 'latest').directory,
-    'runtime/logs/shell/two',
-  )
+  assert.throws(() => resolveShellRecord(root, 'latest'), /alias/u)
   assert.match(result.rearm_command ?? '', /runtime\/logs\/shell\/one/u)
   assert.doesNotMatch(result.rearm_command ?? '', /latest/u)
   const continuation = /--resume-process '([^']+)'/u.exec(
@@ -464,11 +468,11 @@ test('shell rearm pins latest before the alias moves', async (t) => {
   assert.equal(second.state, 'unverified')
   writeFileSync(
     path.join(root, 'runtime/logs/shell/one/record.json'),
-    JSON.stringify({ pid: process.pid, started_at: iso(1) }),
+    JSON.stringify({ pid, started_at: iso(1) }),
   )
   await assert.rejects(
     watchProcess(root, {
-      pid: process.pid,
+      pid,
       label: 'one',
       shellRecord: 'runtime/logs/shell/one',
       resumeProcess: continuation,
@@ -509,7 +513,7 @@ test('G06 launch/action trace: detached transport binds the returned target befo
   mkdirSync(path.join(root, shellDirectory), { recursive: true })
   writeFileSync(
     path.join(root, shellDirectory, 'record.json'),
-    JSON.stringify({ pid: process.pid }),
+    JSON.stringify({ pid: 424242 }),
   )
   const returned = { worker: 'returned-worker', shell: shellDirectory }
   const actions = ['inspect_launch_result']

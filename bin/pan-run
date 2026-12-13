@@ -1204,8 +1204,12 @@ fi
 # `pan watch --shell` reads the pid and paths from record.json, so the short
 # command prints only once that record exists. A start helper that died twice
 # left no record, and the explicit form still gives the agent a command.
-if [[ -n "$PROGRESS_FD" ]] && is_verbose; then
-  if [[ -f "$RECORD_DIR/record.json" ]]; then
+# Every top-level launch with a progress sink exposes its immutable selector.
+# Keep nested wrappers and the watcher itself out of the default progress line.
+if [[ -n "$PROGRESS_FD" ]] && { is_verbose || [[ -z "$PARENT_RECORD" && "$LIVE_WATCH" -eq 0 ]]; }; then
+  if [[ -f "$RECORD_DIR/record.json" ]] && ! is_verbose; then
+    printf './bin/pan watch --shell %s\n' "$RECORD_DIR_REL" | summarize_lines >&"$PROGRESS_FD"
+  elif [[ -f "$RECORD_DIR/record.json" ]]; then
     printf '[pan-run] %s started pid=%s; watch with ./bin/pan watch --shell %s\n' \
       "$SAFE_LABEL" "$CMD_PID" "$RECORD_DIR_REL" | summarize_lines >&"$PROGRESS_FD"
   else
@@ -1213,7 +1217,7 @@ if [[ -n "$PROGRESS_FD" ]] && is_verbose; then
       "$SAFE_LABEL" "$CMD_PID" "$CMD_PID" "$SAFE_LABEL" \
       "$RECORD_DIR_REL/output.log" "$RECORD_DIR_REL/record.json" | summarize_lines >&"$PROGRESS_FD"
   fi
-  if [[ "$HAS_SHELL_STRING" -eq 1 && -n "$PROGRESS_FD" ]]; then
+  if [[ "$HAS_SHELL_STRING" -eq 1 ]] && is_verbose; then
     printf '[pan-run] script bash lines=%s bytes=%s path=%s\n' \
       "$SCRIPT_LINES" "$SCRIPT_BYTES" "$PAN_RUN_SCRIPT_PATH" | summarize_lines >&"$PROGRESS_FD"
   fi

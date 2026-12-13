@@ -1,5 +1,11 @@
 # Changelog
 
+## [10.26.1] - 2026-12-13
+
+### Fixed
+
+- Refuse `pan watch` of the `latest` shell-record alias and of the watcher process or its enclosing wrappers ([DELEGATE-001](governance/policies/DELEGATE-001.json), [watch process](src/lib/watch/process.ts)).
+
 ## [10.26.0] - 2026-12-11
 
 ### Changed

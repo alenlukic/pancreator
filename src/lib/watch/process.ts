@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 
+import { sampleProcessTable } from '../agent-index/shell-records.js'
 import { invariant } from '../errors.js'
 import { gitCommonDir } from '../git/core.js'
 import { appendJsonLine, isRecord, resolveInside } from '../io.js'
@@ -293,7 +294,7 @@ export interface ShellRecordTarget {
    * root `pan watch` runs in, and the watch runs against it.
    */
   root: string
-  /** Root-relative record directory, with `latest` resolved. */
+  /** Root-relative record directory, pinned to the concrete command. */
   directory: string
   pid: number
   label: string
@@ -329,10 +330,37 @@ export function shellRecordRoots(root: string): string[] {
   return roots
 }
 
+const SHELL_RECORD_HINT =
+  'Use the original command’s printed ./bin/pan watch --shell runtime/logs/shell/<record-id>.'
+
+/** The watcher and every enclosing wrapper wait on one another if selected. */
+function assertIndependentSubject(pid: number, wrapperPid: unknown): void {
+  const table = sampleProcessTable()
+  const seen = new Set<number>()
+  let current = process.pid
+
+  while (current > 0) {
+    invariant(
+      current !== pid && current !== wrapperPid,
+      'Cannot watch this observer or an enclosing process. ' +
+        SHELL_RECORD_HINT,
+      { code: 'SHELL_RECORD_SELF_WATCH' },
+    )
+    const parent = table?.get(current)?.ppid
+    invariant(
+      parent !== undefined && !seen.has(current),
+      'Cannot verify watcher ancestry. ' + SHELL_RECORD_HINT,
+      { code: 'SHELL_ANCESTRY_UNAVAILABLE' },
+    )
+    seen.add(current)
+    current = parent
+  }
+}
+
 /**
  * Resolve a `pan watch --shell` argument to the process and paths of one
  * `bin/pan-run` record. The argument is a record directory path, its bare
- * name under `runtime/logs/shell/`, or `latest`. The record is looked up
+ * name under `runtime/logs/shell/`. The record is looked up
  * under this root and then under a linked worktree's main checkout, where
  * that worktree's `bin/pan-run` writes. The pid and label come from the
  * record's `record.json`, which the wrapper writes before it prints the
@@ -355,6 +383,12 @@ export function resolveShellRecord(
 
   resolveInsideRuntimeLogs(root, named, 'A --shell record')
 
+  invariant(
+    named !== path.posix.join(SHELL_RECORD_DIRECTORY, 'latest'),
+    'The latest alias moves on every wrapped command. ' + SHELL_RECORD_HINT,
+    { code: 'SHELL_RECORD_ALIAS' },
+  )
+
   const roots = shellRecordRoots(root)
   const recordRoot =
     roots.find((candidate) => {
@@ -372,8 +406,6 @@ export function resolveShellRecord(
     'A --shell record',
   )
 
-  // `latest` moves with every wrapped command, so the watch pins the record
-  // it names now.
   if (existsSync(absolute)) {
     const canonical = realpathSync(absolute)
     directory = path.relative(recordRoot, canonical).split(path.sep).join('/')
@@ -402,6 +434,8 @@ export function resolveShellRecord(
       'writes no record.json.',
     { code: 'SHELL_RECORD_UNREADABLE' },
   )
+
+  assertIndependentSubject(pid, isRecord(raw) ? raw.wrapper_pid : undefined)
 
   const recordedLabel =
     isRecord(raw) && typeof raw.label === 'string' ? raw.label.trim() : ''

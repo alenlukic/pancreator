@@ -197,14 +197,20 @@ try {
   )
   // Startup is bounded by observed receipt creation, never by an inferred success.
   const startup = Date.now()
-  while (!existsSync(childReceipt) && Date.now() - startup < 15000) {
+  while (
+    (!existsSync(childReceipt) ||
+      !transport.includes('--shell runtime/logs/shell/')) &&
+    Date.now() - startup < 15000
+  ) {
     await new Promise<void>((resolve) => setTimeout(resolve, 50))
   }
   assert.ok(
     existsSync(childReceipt),
     `Controlled worker did not start: ${transport}`,
   )
-  const shell = resolveShellRecord(scratch, 'latest')
+  const record = /--shell (runtime\/logs\/shell\/\S+)/u.exec(transport)?.[1]
+  assert.ok(record, transport)
+  const shell = resolveShellRecord(scratch, record)
   shellDirectory = shell.directory
   const child = JSON.parse(readFileSync(childReceipt, 'utf8')) as {
     pid: number

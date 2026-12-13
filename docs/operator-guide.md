@@ -2661,17 +2661,13 @@ available when explicitly requested; release generates no PR artifact.
 
 ## Monitored shell execution
 
-Every agent shell command runs inside `bin/pan-run`. The wrapper keeps full redacted output under `runtime/logs/shell/<timestamp>-<label>-<hex>/output.log`, updates a heartbeat file, and records the exit in `record.json`. Normal display uses a command header and compact elapsed heartbeats such as `♥ 00:30`. It does not repeat the PID, path, or idle explanation. Result content is indented beneath `── Result ──`. `PAN_VERBOSE=1` restores the diagnostic banner and detailed heartbeat output:
+Every agent shell command runs inside `bin/pan-run`. The wrapper keeps full redacted output under `runtime/logs/shell/<timestamp>-<label>-<hex>/output.log`, updates a heartbeat file, and records the exit in `record.json`. Top-level commands with a progress stream print a concrete `./bin/pan watch --shell runtime/logs/shell/<record-id>` once at launch. Nested commands and watchers suppress this hint by default. Normal display uses a command header and compact elapsed heartbeats such as `♥ 00:30`. It does not repeat the PID, path, or idle explanation. Result content is indented beneath `── Result ──`. `PAN_VERBOSE=1` restores the diagnostic banner and detailed heartbeat output:
 
 ```
 [pan-run] <label> started pid=<pid>; watch with ./bin/pan watch --shell runtime/logs/shell/<timestamp>-<label>-<hex>
 ```
 
-Run that command to observe a wrapped agent command. `--shell` also takes the record's bare directory name, or `latest` for the newest record:
-
-```sh
-./bin/pan watch --shell latest
-```
+Use the concrete record path printed by the original launch, or its bare directory name. Keep it through rearm and restart. The moving `latest` link is for log inspection only. A new wrapper can replace it before the watcher starts. The watcher rejects that selector with `SHELL_RECORD_ALIAS` and its own or an enclosing process with `SHELL_RECORD_SELF_WATCH` before arming. If the launch line is unavailable, match the original command, PID and start time in its `record.json` before watching. Reattach to an existing watch with `pan watch --attach <ledger>`.
 
 `--shell` reads the pid and label from the record's `record.json`, watches its `output.log`, and reads the exit from that `record.json`, so a finished command reports its numeric `exit_status` instead of `unknown`. The record must sit inside `runtime/logs`; any other path is refused with `PATH_ESCAPE`, and a `record.json` that names no pid is refused with `SHELL_RECORD_UNREADABLE`. A timed-out watch prints the same `--shell` re-arm command. When the wrapper's start helper failed and wrote no `record.json`, the start line names the explicit form, `./bin/pan watch --process <pid> --label <label> --output <log> --exit-record <record.json>`, which observes the same process. Each interactive wake also prints the output's growth since the previous wake with an indented tail, or `no new output for <n>s` once the output has been silent for two cadences; when a `heartbeat.json` sits beside the exit record, the wake names its age and elapsed time too.
 
