@@ -4,6 +4,10 @@
  */
 
 import {
+  currentIntegrationEvidence,
+  evidenceLines,
+} from '../integration-evidence.js'
+import {
   passedGateEvidence,
   gateEvidenceLabel,
 } from '../context/gate-evidence.js'
@@ -305,5 +309,8 @@ export function renderStatus(
     lines.push(`Delegation artifact: ${validationStatus.delegation_path}`)
   }
 
+  const boundaries = currentIntegrationEvidence(state.stage_history)
+  if (boundaries.length)
+    lines.push('', 'Integration evidence', ...evidenceLines(boundaries))
   return `${lines.join('\n')}\n`
 }

@@ -3,6 +3,10 @@
  * packet a stage worker receives.
  */
 
+import {
+  currentIntegrationEvidence,
+  evidenceLines,
+} from '../integration-evidence.js'
 import path from 'node:path'
 import { sameWorkspaceRepository } from '../repository-checks/paths.js'
 import { proceduralExceptionContext } from '../procedural-exceptions.js'
@@ -673,7 +677,12 @@ export function prepareInvocation(
         workspace_policy: stage.workspace_policy,
         gate: stage.gate,
       },
-      prompt: loadStagePrompt(root, stage),
+      prompt: [
+        loadStagePrompt(root, stage),
+        ...(stage.slug === 'ship'
+          ? evidenceLines(currentIntegrationEvidence(state.stage_history))
+          : []),
+      ].join('\n'),
       ...(priorFailure ? { prior_failure: priorFailure } : {}),
       ...(stageRepair ? { operator_stage_repair: stageRepair } : {}),
       inputs: buildInvocationInputs({

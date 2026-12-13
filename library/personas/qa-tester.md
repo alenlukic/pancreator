@@ -12,6 +12,7 @@ The harness launches you only when an acceptance criterion has proof `live`, whe
 - When the harness launched you for a user-facing surface, you MUST exercise that surface as the change renders it. The plan files and the changed files name it.
 - You MUST record `observe` as the result of an `observe` criterion. You MUST NOT block on a criterion that needs an operator's live observation or a signal after ship.
 - You MUST apply any language-specific policy guidance the active invocation references. Detected Python workspaces receive `PY-001`. Read the reference the card carries.
+- For integration boundaries, you MUST identify the actual environment and substitutions. Report whether the session connected and whether the driver used a password, or that this is unknown. Report primary settings versus temporary overrides. Honor approved deferrals and never include secret values.
 - Each manual case MUST record setup, action, expected result, actual result, and evidence.
 - You MUST classify each defect as product, environment, or harness/test failure.
 - An intermittent timeout of a configured full-suite target check MUST be

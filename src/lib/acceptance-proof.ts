@@ -6,6 +6,7 @@ import {
   readJson,
   readText,
   resolveInside,
+  sha256,
 } from './io.js'
 
 /**
@@ -213,6 +214,57 @@ function cohortChildSpecPaths(root: string, cohortId: string): string[] {
   )
 }
 
+/** Structured criteria from the latest successful plan, without rewriting the ratified output. */
+function latestPlanData(
+  root: string,
+  state: Record<string, unknown> | undefined,
+): unknown {
+  if (!state) return null
+  const history = Array.isArray(state.stage_history) ? state.stage_history : []
+  const plan = [...history]
+    .reverse()
+    .find(
+      (item) =>
+        isRecord(item) &&
+        item.stage === 'plan' &&
+        item.outcome === 'success' &&
+        typeof item.output_path === 'string',
+    ) as Record<string, unknown> | undefined
+
+  const value = plan ? readRelativeJson(root, plan.output_path as string) : null
+  return isRecord(value) ? value.data : null
+}
+
+/**
+ * A routed delivery may inherit a parent plan covering several chunks.
+ * Keep the proof scope of the current specification, and never use a changed parent.
+ */
+export function integrationPlanData(
+  root: string,
+  state: Record<string, unknown> | undefined,
+): unknown {
+  const own = latestPlanData(root, state)
+  if (own || !isRecord(state?.approved_plan)) return own
+  const parent = state.approved_plan
+  if (typeof parent.output_path !== 'string') return null
+  const content = readRelativeText(root, parent.output_path)
+  if (!content || sha256(content) !== parent.sha256) return null
+  const value: unknown = JSON.parse(content)
+  if (
+    !isRecord(value) ||
+    !isRecord(value.data) ||
+    !Array.isArray(value.data.acceptance_criteria)
+  )
+    return null
+  const scope = runAcceptanceProofs(root, state)
+  return {
+    acceptance_criteria: value.data.acceptance_criteria.filter(
+      (item) =>
+        isRecord(item) && typeof item.id === 'string' && scope.has(item.id),
+    ),
+  }
+}
+
 /**
  * The criterion proofs of a run, from the most authoritative source it has:
  * its own latest successful plan output, then the child specifications a
@@ -230,27 +282,8 @@ export function runAcceptanceProofs(
     return new Map()
   }
 
-  const history = Array.isArray(state.stage_history) ? state.stage_history : []
-  const plan = [...history]
-    .reverse()
-    .find(
-      (item) =>
-        isRecord(item) &&
-        item.stage === 'plan' &&
-        item.outcome === 'success' &&
-        typeof item.output_path === 'string',
-    ) as Record<string, unknown> | undefined
-
-  if (plan) {
-    const value = readRelativeJson(root, plan.output_path as string)
-    const proofs = acceptanceProofsFromPlanData(
-      isRecord(value) ? value.data : null,
-    )
-
-    if (proofs.size > 0) {
-      return proofs
-    }
-  }
+  const proofs = acceptanceProofsFromPlanData(latestPlanData(root, state))
+  if (proofs.size > 0) return proofs
 
   const cohort = isRecord(state.cohort) ? state.cohort : null
 

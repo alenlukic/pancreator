@@ -3,6 +3,12 @@
  * recording the outcome and transition.
  */
 
+import { integrationPlanData } from '../acceptance-proof.js'
+import {
+  assessBoundaries,
+  currentIntegrationEvidence,
+  evidenceLines,
+} from '../integration-evidence.js'
 import { rmSync } from 'node:fs'
 import { reconcileProceduralExceptionsLocked } from '../procedural-exceptions.js'
 import {
@@ -451,6 +457,42 @@ export function submitOutput(
       )
     }
 
+    const data =
+      isRecord(submittedValue) && isRecord(submittedValue.data)
+        ? submittedValue.data
+        : null
+    const verify =
+      stage.slug === 'verify' && isRecord(data?.verify) ? data.verify : null
+    const release =
+      stage.slug === 'ship' && isRecord(data?.release) ? data.release : null
+    const integration = verify
+      ? assessBoundaries(
+          integrationPlanData(root, { ...state }),
+          verify.acceptance_results,
+        ).evidence
+      : release
+        ? currentIntegrationEvidence(state.stage_history)
+        : []
+    const limits = evidenceLines(
+      integration.filter((item) => !item.verified || item.mode !== 'live'),
+    )
+    if ((verify || release) && isRecord(submittedValue)) {
+      const packet = verify ?? release!
+      delete packet.integration_evidence
+      if (integration.length) packet.integration_evidence = integration
+      if (limits.length && submittedValue.result === 'success') {
+        const prefix = limits.join('\n') + '\n'
+        for (const target of [submittedValue, ...(release ? [release] : [])]) {
+          if (
+            typeof target.summary === 'string' &&
+            target.summary.trim() &&
+            !target.summary.startsWith(prefix)
+          )
+            target.summary = prefix + target.summary
+        }
+      }
+    }
+
     const validation = validateStageOutput(
       root,
       stage,
@@ -759,6 +801,9 @@ export function submitOutput(
         : {}),
       workspace_fingerprint: evaluated.workspace.fingerprint,
       workspace_before_fingerprint: invocation.workspace_before.fingerprint,
+      ...(integration.length && outcome === 'success'
+        ? { integration_evidence: integration }
+        : {}),
       output_bytes: Buffer.byteLength(JSON.stringify(submittedValue)),
       validation_errors: allValidationErrors,
       governance_artifact_warnings: governanceArtifactWarnings,

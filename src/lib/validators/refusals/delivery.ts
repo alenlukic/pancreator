@@ -240,6 +240,10 @@ export const PLAN_REFUSALS: readonly StageRefusal[] = [
     ],
   },
   {
+    code: 'plan.integration_boundary',
+    paths: ['data.acceptance_criteria[].verification.boundary'],
+  },
+  {
     code: 'plan.verification_expected',
     paths: ['data.acceptance_criteria[].verification.expected'],
   },

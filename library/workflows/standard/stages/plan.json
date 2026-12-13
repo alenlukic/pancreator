@@ -43,7 +43,7 @@
       "id": "plan.complete_mapping",
       "type": "judgment",
       "hard": true,
-      "statement": "Every user story and feature requirement maps to at least one testable acceptance criterion."
+      "statement": "Every user story and feature requirement maps to at least one testable acceptance criterion. Each promised integration effect has its own verification.boundary with live proof or approved deferral, separate from emulated handoffs."
     },
     {
       "id": "plan.implementation_ready",

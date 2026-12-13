@@ -1,3 +1,4 @@
+import type { IntegrationEvidence } from '../integration-evidence.js'
 import type { PersonaExecutorKind, StageOutcome } from './executors.js'
 import type { CriterionEvaluation, WorkspaceDelta } from './invocation.js'
 import type { BuildCurrencyRecord } from './run-records.js'
@@ -214,6 +215,7 @@ export interface GovernanceArtifactIssue {
 }
 
 export interface StageHistoryItem {
+  integration_evidence?: IntegrationEvidence[]
   stage: string
   attempt: number
   invocation_id: string

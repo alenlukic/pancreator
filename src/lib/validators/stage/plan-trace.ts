@@ -3,6 +3,7 @@
  * recommendations, and open-question dispositions.
  */
 
+import { boundaryError } from '../../integration-evidence.js'
 import path from 'node:path'
 
 import { isRecord, readJson, fileExists } from '../../io.js'
@@ -195,6 +196,15 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
         ),
       )
     }
+
+    const boundaryIssue = boundaryError(verification?.boundary, item.proof)
+    if (boundaryIssue)
+      issues.push(
+        issue(
+          'plan.integration_boundary',
+          `Criterion ${item.id}: ${boundaryIssue}`,
+        ),
+      )
 
     if (!proofTypes.has(typeof item.proof === 'string' ? item.proof : '')) {
       issues.push(

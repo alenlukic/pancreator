@@ -280,10 +280,14 @@ export function submitCommand({ root, args }: CliContext): void {
   // cannot roll back the recorded stage result.
   const advance = maybeAdvanceCohort(root, result.state)
 
+  const integration = result.state.stage_history.find(
+    (item) => item.invocation_id === result.record.invocation_id,
+  )?.integration_evidence
   print({
     status: result.state.status,
     outcome: result.record.outcome,
     stage: result.record.stage.slug,
+    ...(integration ? { integration_evidence: integration } : {}),
     operator_brief_html:
       result.record.artifacts.find((artifact) =>
         artifact.path.endsWith('.html'),

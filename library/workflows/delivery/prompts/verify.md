@@ -152,6 +152,17 @@ On a return visit after a remediation, a case carried from the earlier
 verification instead of executed again also states `carried_from` with the
 prior `invocation_id` and its `workspace_fingerprint`. That bound applies to
 case coverage only; it changes no profile allowance.
+
+For each planned `verification.boundary`, include `observed.mode` (live or
+emulated) and a nonempty `evidence` array of citations for a pass. For
+`requires: "password"`, only a connected session with `observed.connected`
+and `observed.used_password` both true proves use. For
+`requires: "primary_configuration"`, record `observed.configuration` as
+`primary` or `override`. A stub cannot prove a live effect. Record absent
+or deferred proof as `evidence_unavailable` with a gap reason and owner,
+or `observe` for a post-ship criterion. Preserve actual defects as failures.
+The harness derives `integration_evidence` from these results.
+
 Each acceptance result states the criterion `id`, a `result`, and evidence.
 The result of an `observe` criterion is `observe`. The validator refuses
 `observe` for a criterion whose declared proof is another type, and any other

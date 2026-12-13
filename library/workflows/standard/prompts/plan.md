@@ -25,6 +25,12 @@ new stories, constraints, exclusions, and questions.
 5. Map every user story to at least one testable acceptance criterion.
    Give every criterion exactly one proof type: `test`, `review`, `live`,
    or `observe`.
+   For integration work, separate the emulated handoff, live API and UI
+   responses, and any promised credential behavior. Give each criterion its
+   own `verification.boundary` as the planner contract describes. Specify
+   prerequisites and an approved isolated procedure. For an approved
+   deferral name the decision and the limit on what can be claimed.
+   Never include credentials or treat a plan as permission to use a service.
 6. List every test scenario in `data.test_scenarios`. Each scenario
    carries `id`, `criterion`, `category`, and `scenario`. Use exactly one
    of `happy_path`, `critical_unhappy_path`, `probable_edge_case`, or

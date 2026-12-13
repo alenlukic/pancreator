@@ -5,6 +5,11 @@ landing from the already verified incoming data.
 
 ## Procedure
 
+Lead the release summary and any operator brief with the supplied integration
+limits. Name exactly which behaviors ran live, which used substitutes or
+overrides and which remain unverified. The harness carries the verifier's
+`integration_evidence` into the release. Never upgrade its claims.
+
 1. Read the card and supplied release inputs. Carry forward the
    `data.verify.evidence_packet` reference, or the implement
    `data.acceptance_results` when the workflow has no verify stage, and the

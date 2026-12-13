@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.28.0] - 2026-12-13
+
+### Changed
+
+- Give each integration behavior its own verification boundary and keep emulated, deferred, and unverified limits on ship summaries and status ([PLAN-002](governance/policies/PLAN-002.json), [VERIFY-001](governance/policies/VERIFY-001.json), [integration-evidence](src/lib/integration-evidence.ts)).
+
+### Added
+
+- Refuse a live password or primary-configuration pass unless the observation proves those facts, and carry `integration_evidence` through verify, ship, submit, and status (HR-009).
+
 ## [10.27.0] - 2026-12-13
 
 ### Changed

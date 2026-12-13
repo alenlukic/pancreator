@@ -30,6 +30,10 @@
     "request": "required",
     "required_stage_outputs": [
       {
+        "stage": "plan",
+        "selection": "latest_success"
+      },
+      {
         "stage": "implement",
         "selection": "latest"
       }

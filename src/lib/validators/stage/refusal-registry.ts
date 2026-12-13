@@ -196,6 +196,10 @@ const VERIFY_ITEM_RULES: readonly VerifyItemRules[] = [
 
 /** Verify refusals that block on a declared field the handler names inline. */
 const VERIFY_FIELD_REFUSALS: readonly StageRefusal[] = [
+  {
+    code: 'verify.integration_boundary',
+    paths: ['data.verify.acceptance_results[].observed'],
+  },
   { code: 'verify.verdict', paths: ['data.verify.verdict'] },
   { code: 'verify.blocking_reason', paths: ['data.verify.blocking_reason'] },
   {

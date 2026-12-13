@@ -22,6 +22,7 @@
             "data.acceptance_criteria[].maps_to",
             "data.acceptance_criteria[].verification",
             "data.acceptance_criteria[].verification.method",
+            "data.acceptance_criteria[].verification.boundary",
             "data.acceptance_criteria[].verification.expected",
             "data.acceptance_criteria[].proof",
             "data.engineering_plan.files[]",
@@ -104,6 +105,11 @@
         {
           "path": "data.acceptance_criteria[].verification.method",
           "type": "string"
+        },
+        {
+          "path": "data.acceptance_criteria[].verification.boundary",
+          "type": "object",
+          "format": "For integration behaviors give behavior, mode (live, emulated or deferred), prerequisites and isolated procedure. Emulated and deferred need limit. Deferred needs approval. Optional requires is password or primary_configuration."
         },
         {
           "path": "data.acceptance_criteria[].verification.expected",
@@ -691,6 +697,7 @@
             "data.verify.qa_cases[].carried_from.invocation_id",
             "data.verify.qa_cases[].carried_from.workspace_fingerprint",
             "data.verify.acceptance_results[].id",
+            "data.verify.acceptance_results[].observed",
             "data.verify.acceptance_results[].result",
             "data.verify.gate_evidence_citations[]",
             "data.verify.gate_evidence_citations[].profile",
@@ -785,6 +792,11 @@
           "path": "data.verify.acceptance_results[].id",
           "type": "string",
           "format": "acceptance criterion id the ratified plan defines"
+        },
+        {
+          "path": "data.verify.acceptance_results[].observed",
+          "type": "object",
+          "format": "For a planned integration pass supply mode (live or emulated) and cite evidence on the result. Password proof requires connected and used_password true. Primary configuration requires configuration primary. Use evidence_unavailable for missing proof."
         },
         {
           "path": "data.verify.acceptance_results[].result",

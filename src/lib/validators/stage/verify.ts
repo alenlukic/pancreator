@@ -1,5 +1,6 @@
 /** The verify stage-output validator and its gate-evidence helpers. */
 
+import { assessBoundaries } from '../../integration-evidence.js'
 import path from 'node:path'
 import { verificationExecutionAssessment } from '../verification-execution.js'
 import {
@@ -9,6 +10,7 @@ import {
 
 import { isRecord, readJson } from '../../io.js'
 import {
+  integrationPlanData,
   runAcceptanceProofs,
   type AcceptanceProof,
 } from '../../acceptance-proof.js'
@@ -390,6 +392,13 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
       ),
     )
   }
+
+  const assessment = assessBoundaries(
+    integrationPlanData(input.root, input.runState),
+    acceptanceResults,
+  )
+  for (const message of assessment.errors)
+    issues.push(issue('verify.integration_boundary', message))
 
   const reportedIds = new Set<string>()
   // An `observe` result defers the criterion to a signal after ship, so it is
