@@ -204,19 +204,72 @@ function normalizeStageOutput(
  * string it declares must carry text. An empty supplying command passes a type
  * check and still leaves the run without the command that unblocks it.
  */
+const LEGACY_BLOCKED_IMPLEMENTATION_REQUIRED_DATA: Record<
+  string,
+  JsonTypeName
+> = {
+  blocked: 'object',
+  'blocked.missing_precondition': 'string',
+  'blocked.supplying_command': 'string',
+  'blocked.evidence': 'array',
+}
+
+const LEGACY_BLOCKED_VERIFY_REQUIRED_DATA: Record<string, JsonTypeName> = {
+  verify: 'object',
+}
+
+/**
+ * Single outcome-aware required-data contract shared by stage-output
+ * validation and watch readiness. A `blocked` result owes its declared
+ * `blocked_required_data` (falling back to the canonical blocked shape on
+ * legacy invocations that predate `blocked_required_data` persistence), never
+ * the success/implementation delivery payload that `claims.ts` forbids.
+ */
+export function resolveRequiredDataForResult(
+  result: unknown,
+  requiredData: Record<string, JsonTypeName> | undefined,
+  blockedRequiredData?: Record<string, JsonTypeName>,
+): {
+  required: Record<string, JsonTypeName>
+  blockedContract: boolean
+} {
+  if (result === 'blocked') {
+    if (blockedRequiredData && Object.keys(blockedRequiredData).length > 0) {
+      return { required: blockedRequiredData, blockedContract: true }
+    }
+
+    if (requiredData && Object.hasOwn(requiredData, 'implementation')) {
+      return {
+        required: LEGACY_BLOCKED_IMPLEMENTATION_REQUIRED_DATA,
+        blockedContract: true,
+      }
+    }
+
+    if (requiredData && Object.hasOwn(requiredData, 'verify')) {
+      return {
+        required: LEGACY_BLOCKED_VERIFY_REQUIRED_DATA,
+        blockedContract: true,
+      }
+    }
+  }
+
+  return { required: requiredData ?? {}, blockedContract: false }
+}
+
 function requiredDataErrors(
   stage: StageDefinition,
   output: StageOutput,
 ): string[] {
-  const blocked = output.result === 'blocked' && stage.blocked_required_data
-  const required = blocked
-    ? stage.blocked_required_data
-    : (stage.required_data ?? {})
+  const { required, blockedContract } = resolveRequiredDataForResult(
+    output.result,
+    stage.required_data,
+    stage.blocked_required_data,
+  )
 
-  return Object.entries(required ?? {}).flatMap(([dataPath, expectedType]) => {
+  return Object.entries(required).flatMap(([dataPath, expectedType]) => {
     const dataValue = valueAt(output.data, dataPath)
 
-    if (blocked && expectedType === 'string') {
+    if (blockedContract && expectedType === 'string') {
       return typeof dataValue === 'string' && dataValue.trim().length > 0
         ? []
         : [

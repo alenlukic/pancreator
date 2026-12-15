@@ -42,6 +42,30 @@ function isSource(value: unknown): value is VerificationExecutionSource {
   )
 }
 
+const LAUNCHER_SOURCES = new Set([
+  'direct_path',
+  'trusted_config',
+  'workspace_venv',
+  'pinned_version',
+  'path_direct',
+  'unresolved',
+])
+
+function isLauncher(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.requested === 'string' &&
+    (value.resolved === null || typeof value.resolved === 'string') &&
+    (value.realpath === undefined ||
+      value.realpath === null ||
+      typeof value.realpath === 'string') &&
+    LAUNCHER_SOURCES.has(String(value.source)) &&
+    (value.shim_bypassed === undefined ||
+      typeof value.shim_bypassed === 'string') &&
+    (value.reason === undefined || typeof value.reason === 'string')
+  )
+}
+
 function isEvidence(value: unknown): value is VerificationExecutionEvidence {
   return (
     isRecord(value) &&
@@ -66,7 +90,12 @@ function isEvidence(value: unknown): value is VerificationExecutionEvidence {
     (value.exit_code === null || Number.isInteger(value.exit_code)) &&
     (value.signal === null || typeof value.signal === 'string') &&
     (value.error === undefined || typeof value.error === 'string') &&
-    ['collected', 'failed', 'gap'].includes(String(value.status)) &&
+    ['collected', 'failed', 'launcher_failed', 'gap'].includes(
+      String(value.status),
+    ) &&
+    (value.failure_kind === undefined ||
+      ['application', 'launcher'].includes(String(value.failure_kind))) &&
+    (value.launcher === undefined || isLauncher(value.launcher)) &&
     isSource(value.source) &&
     ['argv', 'write_roots', 'evidence_paths'].every(
       (key) =>
@@ -455,6 +484,15 @@ function collectVerificationExecutionIssues(
     ) {
       environmental.set(entry.operation.id, reason)
       unavailable.push(`${entry.operation.id}: ${reason}`)
+      continue
+    }
+    if (record && record.status === 'launcher_failed') {
+      gaps.push(
+        `Executor launcher failure for ${entry.operation.id}: ${record.error ?? 'Direct interpreter launch failed.'}`,
+      )
+      if (!sourceCurrent) {
+        gaps.push(`Execution authority source changed: ${entry.source.path}`)
+      }
       continue
     }
     if (

@@ -216,6 +216,25 @@ export function recordDelegatedWorker(
       (item) => item.invocation_id === invocationId && item.role === role,
     )
 
+    // HR-003 live-handle protection: never record a duplicate writer for an
+    // evidence role while a healthy prior handle for that role is still running.
+    if (role !== STAGE_WORKER_ROLE && recordedForRole.length > 0) {
+      const activeHandle = recordedForRole.find((item) => {
+        if (item.handle === handle) return false
+        const canonical = resolveCanonicalId(index, item.handle) ?? item.handle
+        const agent = findAgent(index, canonical)
+        return agent !== null && agent.status === 'running' && !agent.stop
+      })
+
+      invariant(
+        !activeHandle,
+        `Role '${role}' on invocation ${invocationId} already has a healthy ` +
+          `in-flight worker (${activeHandle?.handle ?? 'active'}). Wait for it ` +
+          'or confirm exit before launching a replacement.',
+        { code: 'WORKER_ROLE_IN_FLIGHT' },
+      )
+    }
+
     let attempt = recordedForRole.length + 1
     let declaredPaths = [invocation.output.path]
     let harnessPaths: string[] = []

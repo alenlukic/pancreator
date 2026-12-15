@@ -7,7 +7,6 @@ import {
   currentIntegrationEvidence,
   evidenceLines,
 } from '../integration-evidence.js'
-import path from 'node:path'
 import { sameWorkspaceRepository } from '../repository-checks/paths.js'
 import { proceduralExceptionContext } from '../procedural-exceptions.js'
 import { initialPolicyReminder } from '../policy-delivery.js'
@@ -59,12 +58,10 @@ import { resolvePolicies } from '../policies.js'
 import { resolveRequirements } from '../requirements/resolve.js'
 import { resolvePersonaMapping } from '../pipeline-config.js'
 import {
-  cursorAgentName,
   cursorAgentTarget,
   policyDeliveryPlan,
   workerCardHost,
 } from '../projection.js'
-import { evidenceWorkerAttempts } from '../render.js'
 import {
   operationMutexPath,
   loadState,
@@ -96,11 +93,11 @@ import {
   repositoryCheckBaselineGaps,
 } from './baselines.js'
 import { pauseForLimit } from './limits.js'
+import { executeHarnessPreflightStage } from './preflight.js'
 import { runStageEntryGate } from './entry-gate.js'
 import {
   recordDefaultModelEvidence,
   runUsesModelEvidenceContract,
-  startDetachedWorkerModelProbe,
 } from './model-evidence.js'
 import {
   harnessBaseline,
@@ -111,8 +108,12 @@ import {
   refreshReturningVerifyProfiles,
   resolveStageForAttempt,
   scheduleEvidenceWorkers,
-  writeLabeledDelegationArtifact,
 } from './prepare-helpers.js'
+import { finishDelegation } from './prepare-delegation.js'
+import {
+  routeMaterialChange,
+  resolveReusablePriorEvidenceWorkers,
+} from './dispatch-reuse.js'
 import {
   buildInvocationDelegation,
   installationModeOf,
@@ -257,11 +258,39 @@ export function prepareInvocation(
     )
 
     const workflow = loadRunWorkflow(root, state)
-    const stage = resolveStageForAttempt(
+    let stage = resolveStageForAttempt(
       root,
       state,
       stageBySlug(workflow, state.current_stage),
     )
+
+    if (routeMaterialChange(root, state, stage)) {
+      stage = resolveStageForAttempt(
+        root,
+        state,
+        stageBySlug(workflow, state.current_stage),
+      )
+    }
+
+    if (stage.executor === 'harness' && stage.slug === 'preflight') {
+      const preflight = executeHarnessPreflightStage(
+        root,
+        state,
+        workflow,
+        stage,
+        { onProgress: options.onProgress },
+      )
+
+      if (!preflight.ready) {
+        return { state, invocation: null, advisories }
+      }
+
+      stage = resolveStageForAttempt(
+        root,
+        state,
+        stageBySlug(workflow, state.current_stage),
+      )
+    }
 
     const mapping = resolvePersonaMapping(pipelineConfig, stage.persona)
     const model = mapping.model_spec
@@ -410,10 +439,53 @@ export function prepareInvocation(
 
     const artifactsRequested = operatorArtifactsRequested(state, stage.slug)
     const workspace = workspaceSnapshotForRun(root, state)
-    // A worker whose `run_when` condition fails stays off this visit, and the
-    // card says why (`VERIFY-001`: QA runs only for a live criterion).
-    const { workers: scheduledWorkers, skips: evidenceWorkerSkips } =
-      scheduleEvidenceWorkers(root, state, stage)
+    const invocationInputs = buildInvocationInputs({
+      root,
+      state,
+      stage,
+      attempt,
+      invocationId,
+      workspaceFingerprint: workspace.fingerprint,
+      workspace,
+    })
+    // Keep passing artifacts on retries and wait for outstanding writers.
+    const initialSchedule = scheduleEvidenceWorkers(root, state, stage)
+    const reuseResult =
+      initialSchedule.workers && initialSchedule.workers.length > 0
+        ? resolveReusablePriorEvidenceWorkers(
+            root,
+            state,
+            stage,
+            initialSchedule.workers,
+            invocationInputs.references,
+          )
+        : undefined
+    if (reuseResult?.decision.in_flight_roles.length) {
+      const handles = reuseResult.decision.in_flight_roles.map(
+        (role) => role.agent_id,
+      )
+      return {
+        state,
+        invocation: null,
+        advisories: [
+          ...advisories,
+          'Wait for active producers before preparing the join: ' +
+            handles.join(', '),
+        ],
+      }
+    }
+    const scheduledWorkers = reuseResult
+      ? reuseResult.workers
+      : initialSchedule.workers
+    const evidenceWorkerSkips = [
+      ...(initialSchedule.skips ?? []),
+      ...(reuseResult?.skips ?? []),
+    ]
+    const references = invocationInputs.references
+    for (const ref of reuseResult?.reusedReferences ?? []) {
+      if (!references.some((existing) => existing.path === ref.path))
+        references.push(ref)
+    }
     // A return visit that serves a small repair runs the stage worker alone;
     // the stage declares the limits and the harness decides from the record.
     const scopedDecision =
@@ -685,15 +757,7 @@ export function prepareInvocation(
       ].join('\n'),
       ...(priorFailure ? { prior_failure: priorFailure } : {}),
       ...(stageRepair ? { operator_stage_repair: stageRepair } : {}),
-      inputs: buildInvocationInputs({
-        root,
-        state,
-        stage,
-        attempt,
-        invocationId,
-        workspaceFingerprint: workspace.fingerprint,
-        workspace,
-      }),
+      inputs: invocationInputs,
       ...(evidenceWorkers ? { evidence_workers: evidenceWorkers } : {}),
       ...(evidenceWorkerSkips.length > 0 && stage.persona !== 'orchestrator'
         ? { evidence_worker_skips: evidenceWorkerSkips }
@@ -739,6 +803,9 @@ export function prepareInvocation(
                 `--invocation ${jsonPath} --output ${outputPath}`,
             }),
         required_data: requiredData,
+        ...(stage.blocked_required_data
+          ? { blocked_required_data: { ...stage.blocked_required_data } }
+          : {}),
         ...(fieldContract ? { field_contract: fieldContract } : {}),
         ...(artifactsRequested && briefVocabulary
           ? {
@@ -927,82 +994,5 @@ export function prepareInvocation(
     registerPreparedInvocation(root, deferred.registration)
   }
 
-  // The delegation artifact and the probe belong to the delivery the
-  // supervisor is about to perform, and both need the mutex this block no
-  // longer holds: the probe records its marker through its own transaction.
-  // A Cursor stage already names its projected agent on the invocation, so a
-  // bare prepare can produce the complete delivery packet. `--agent` remains
-  // the explicit label override, and for an evidence-role agent it answers
-  // that role's allocation as well.
-  if (
-    result.invocation &&
-    (options.prepareDelegation === true || options.agent !== undefined)
-  ) {
-    const invocation = result.invocation
-    const evidenceWorker =
-      options.agent === undefined
-        ? undefined
-        : (invocation.evidence_workers ?? []).find(
-            (worker) => worker.agent === options.agent,
-          )
-    // One agent name can serve an evidence role and the stage worker at
-    // once, because both names come from the same persona projection.
-    // Answering only the evidence question then dropped the stage's own
-    // delegation artifact, so each question is answered on its own.
-    const stageAgentPath = invocation.delegation?.cursor_agent_path
-    const delegatesStage =
-      options.agent === undefined ||
-      (stageAgentPath !== undefined &&
-        path.basename(stageAgentPath, path.extname(stageAgentPath)) ===
-          options.agent)
-
-    let prepared: PrepareInvocationResult = result
-
-    if (evidenceWorker) {
-      const evidenceAttempt = evidenceWorkerAttempts(evidenceWorker).at(-1)
-
-      invariant(evidenceAttempt, 'Prepared evidence worker has no attempt.', {
-        code: 'EVIDENCE_ATTEMPT_MISSING',
-      })
-
-      prepared = {
-        ...prepared,
-        prepared_evidence: {
-          role: evidenceWorker.role,
-          agent: evidenceWorker.agent,
-          prompt_path: evidenceAttempt.brief_path,
-          evidence_path: evidenceAttempt.evidence_path,
-          attempt: evidenceAttempt.attempt,
-        },
-      }
-    }
-
-    if (!evidenceWorker || delegatesStage) {
-      // Only a referenced-mode delegation writes an artifact, and every such
-      // delegation names its projected agent, so the label is never derived
-      // from a persona: a persona slug is not an agent a supervisor can launch.
-      const written = writeLabeledDelegationArtifact(
-        root,
-        invocation,
-        options.agent ?? cursorAgentName(stageAgentPath),
-      )
-      const probe =
-        written.artifact_path === null
-          ? null
-          : startDetachedWorkerModelProbe(root, runId, invocation.invocation_id)
-
-      prepared = {
-        ...prepared,
-        prepared_delegation: {
-          ...written,
-          model_evidence: probe?.evidence ?? null,
-          probe_pid: probe?.probe_pid ?? null,
-        },
-      }
-    }
-
-    return prepared
-  }
-
-  return result
+  return finishDelegation(root, runId, result, options)
 }

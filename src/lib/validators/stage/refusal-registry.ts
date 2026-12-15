@@ -306,6 +306,18 @@ const VERIFY_UNOWNED_REFUSALS: readonly StageRefusal[] = [
       "The refusal compares the citations against the card's current gate-evidence references, which is a relation rather than a field.",
   },
   {
+    code: 'verify.stale_gate_citation',
+    paths: [],
+    unowned_reason:
+      'The refusal compares each cited gate fingerprint against the invocation current workspace fingerprint, which is a relation rather than a field.',
+  },
+  {
+    code: 'verify.undelivered_review_policy',
+    paths: [],
+    unowned_reason:
+      'The refusal checks worker-scoped deferred policy delivery receipts (such as PY-001 for read-only review workers) against the invocation and verdict.',
+  },
+  {
     code: 'verify.acceptance_missing',
     paths: [],
     unowned_reason:

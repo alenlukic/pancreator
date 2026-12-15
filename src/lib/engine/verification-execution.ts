@@ -53,6 +53,10 @@ export {
   verificationExecutionGaps,
 } from '../validators/verification-execution.js'
 import { loadRunWorkflow, workspaceDirectory } from './core.js'
+import {
+  isLauncherExecutionFailure,
+  resolveVerificationExecutionLauncher,
+} from './verification-execution-launcher.js'
 import { runVerificationExecutionProcess } from './verification-execution-process.js'
 
 export type {
@@ -327,12 +331,20 @@ export function resolveVerificationExecutionOperations(
   return contract
 }
 
+export interface CollectVerificationExecutionOptions {
+  /** Verified direct interpreter bindings, keyed by requested executable. */
+  trustedBindings?: Record<string, string>
+  /** Environment override (defaults to `process.env`). */
+  env?: NodeJS.ProcessEnv
+}
+
 /** Persist raw, sanitized observations; no record contains a product verdict. */
 export function collectVerificationExecutionEvidence(
   root: string,
   state: RunState,
   invocation: Invocation,
   requests: unknown = [],
+  options: CollectVerificationExecutionOptions = {},
 ): {
   manifest: VerificationExecutionManifest
   collected: number
@@ -349,6 +361,7 @@ export function collectVerificationExecutionEvidence(
         state,
         invocation,
         requests,
+        options,
       ),
     { waitForHolderMs: MAX_TIMEOUT_MS * (contract.operations.length + 1) },
   )
@@ -359,6 +372,7 @@ function collectVerificationExecutionEvidenceUnlocked(
   state: RunState,
   invocation: Invocation,
   requests: unknown,
+  options: CollectVerificationExecutionOptions,
 ): {
   manifest: VerificationExecutionManifest
   collected: number
@@ -371,6 +385,10 @@ function collectVerificationExecutionEvidenceUnlocked(
   const workspace = workspaceDirectory(root, state)
   const sourceFingerprint = fingerprint(workspace)
   const previous = loadManifest(root, contract)
+  const processEnv = options.env ?? process.env
+  // A preflight result is evidence of readiness, not a trusted override.
+  // Resolve each operation again in its own cwd on the actual runner.
+  const trustedBindings = options.trustedBindings
   const manifest: VerificationExecutionManifest = {
     schema_version: 1,
     run_id: invocation.run_id,
@@ -483,6 +501,7 @@ function collectVerificationExecutionEvidenceUnlocked(
       })
       if (
         old &&
+        old.status !== 'launcher_failed' &&
         currentRecord(old, invocation, entry, sourceFingerprint, secrets)
       ) {
         manifest.records.push(old)
@@ -508,11 +527,54 @@ function collectVerificationExecutionEvidenceUnlocked(
       }
       if (sandbox.mode === 'none')
         throw new Error(`Write enforcement unavailable: ${sandbox.reason}`)
+      const launcherResolution = resolveVerificationExecutionLauncher({
+        argv0: operation.argv[0],
+        cwd,
+        workspace,
+        env: processEnv,
+        trustedBindings,
+      })
+      record.launcher = launcherResolution.launcher
+      if (!launcherResolution.ok || !launcherResolution.launcher.resolved) {
+        record.status = 'launcher_failed'
+        record.failure_kind = 'launcher'
+        record.error = redact(
+          launcherResolution.launcher.reason ??
+            'Direct target interpreter resolution failed.',
+          secrets,
+        )
+        if (
+          old &&
+          old.status === 'launcher_failed' &&
+          old.error === record.error &&
+          JSON.stringify(old.launcher) === JSON.stringify(record.launcher) &&
+          old.enforcement.mode === record.enforcement.mode &&
+          old.enforcement.processes === record.enforcement.processes &&
+          matchingRecordInputs(
+            old,
+            invocation,
+            entry,
+            sourceFingerprint,
+            secrets,
+          )
+        ) {
+          manifest.records.push(old)
+          continue
+        }
+        record.ended_at = new Date().toISOString()
+        record.duration_ms = Date.now() - started
+        if (old) manifest.history.push(old)
+        manifest.records.push(record)
+        continue
+      }
       // Archive old destinations so an exit-zero process cannot reuse a stale file.
       for (const destination of destinations) {
         if (existsSync(destination)) archiveVerificationReport(destination)
       }
-      const launch = sandbox.wrap(operation.argv[0], operation.argv.slice(1))
+      const launch = sandbox.wrap(
+        launcherResolution.launcher.resolved,
+        operation.argv.slice(1),
+      )
       try {
         const result = runVerificationExecutionProcess(
           {
@@ -523,7 +585,7 @@ function collectVerificationExecutionEvidenceUnlocked(
           },
           cwd,
           {
-            PATH: process.env.PATH,
+            PATH: processEnv.PATH,
             HOME: scratch,
             TMPDIR: writeRoots[0] ?? scratch,
           },
@@ -534,34 +596,66 @@ function collectVerificationExecutionEvidenceUnlocked(
         record.timed_out = result.timed_out
         record.stdout = redact(result.stdout ?? '', secrets)
         record.stderr = redact(result.stderr ?? '', secrets)
-        record.status =
-          result.status === 0 && !result.error ? 'collected' : 'failed'
-        if (result.error) record.error = redact(result.error, secrets)
-        for (const [index, destination] of destinations.entries()) {
-          confinedPath(
-            workspace,
-            operation.evidence_paths[index],
-            contract.write_root,
+        if (result.status === 0 && !result.error) {
+          record.status = 'collected'
+        } else if (isLauncherExecutionFailure(result)) {
+          record.status = 'launcher_failed'
+          record.failure_kind = 'launcher'
+          record.error = redact(
+            result.error ??
+              (result.stderr.trim() ||
+                'Executor launcher failed under single-process isolation.'),
+            secrets,
           )
-          if (!existsSync(destination))
-            throw new Error(
-              `Missing expected evidence: ${operation.evidence_paths[index]}`,
-            )
+        } else {
+          record.status = 'failed'
+          record.failure_kind = 'application'
+          if (result.error) record.error = redact(result.error, secrets)
+        }
+        if (record.status === 'launcher_failed') {
           if (
-            !statSync(destination).isFile() ||
-            statSync(destination).size > MAX_OUTPUT_BYTES
-          ) {
-            throw new Error(
-              `Evidence is not a bounded file: ${operation.evidence_paths[index]}`,
+            old &&
+            old.status === 'launcher_failed' &&
+            old.error === record.error &&
+            old.exit_code === record.exit_code &&
+            matchingRecordInputs(
+              old,
+              invocation,
+              entry,
+              sourceFingerprint,
+              secrets,
             )
+          ) {
+            manifest.records.push(old)
+            continue
           }
-          const content = redact(readFileSync(destination, 'utf8'), secrets)
-          writeTextAtomic(destination, content)
-          record.observations.push({
-            path: operation.evidence_paths[index],
-            content,
-            sha256: sha256(content),
-          })
+        } else {
+          for (const [index, destination] of destinations.entries()) {
+            confinedPath(
+              workspace,
+              operation.evidence_paths[index],
+              contract.write_root,
+            )
+            if (!existsSync(destination))
+              throw new Error(
+                `Missing expected evidence: ${operation.evidence_paths[index]}`,
+              )
+            if (
+              !statSync(destination).isFile() ||
+              statSync(destination).size > MAX_OUTPUT_BYTES
+            ) {
+              throw new Error(
+                `Evidence is not a bounded file: ${operation.evidence_paths[index]}`,
+              )
+            }
+            const content = redact(readFileSync(destination, 'utf8'), secrets)
+            writeTextAtomic(destination, content)
+            record.observations.push({
+              path: operation.evidence_paths[index],
+              content,
+              sha256: sha256(content),
+            })
+          }
         }
         if (fingerprint(workspace) !== sourceFingerprint) {
           throw new Error(
@@ -576,7 +670,9 @@ function collectVerificationExecutionEvidenceUnlocked(
         error instanceof Error ? error.message : String(error),
         secrets,
       )
-      if (record.status !== 'failed') record.status = 'gap'
+      if (record.status !== 'failed' && record.status !== 'launcher_failed') {
+        record.status = 'gap'
+      }
       if (
         old &&
         old.status === 'gap' &&
@@ -595,7 +691,7 @@ function collectVerificationExecutionEvidenceUnlocked(
     manifest.records.push(record)
   }
   for (const record of manifest.records) {
-    if (record.status === 'gap')
+    if (record.status === 'gap' || record.status === 'launcher_failed')
       manifest.gaps.push({
         id: record.operation_id,
         reason: record.error ?? 'Observation unavailable.',

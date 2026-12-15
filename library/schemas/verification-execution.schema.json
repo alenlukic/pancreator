@@ -112,7 +112,32 @@
         "exit_code": { "type": ["integer", "null"] },
         "signal": { "type": ["string", "null"] },
         "timed_out": { "type": "boolean" },
-        "status": { "enum": ["collected", "failed", "gap"] },
+        "status": {
+          "enum": ["collected", "failed", "launcher_failed", "gap"]
+        },
+        "failure_kind": { "enum": ["application", "launcher"] },
+        "launcher": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requested", "resolved", "source"],
+          "properties": {
+            "requested": { "type": "string" },
+            "resolved": { "type": ["string", "null"] },
+            "realpath": { "type": ["string", "null"] },
+            "source": {
+              "enum": [
+                "direct_path",
+                "trusted_config",
+                "workspace_venv",
+                "pinned_version",
+                "path_direct",
+                "unresolved"
+              ]
+            },
+            "shim_bypassed": { "type": "string" },
+            "reason": { "type": "string" }
+          }
+        },
         "error": { "type": "string" },
         "stdout": { "type": "string" },
         "stderr": { "type": "string" },

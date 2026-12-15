@@ -310,6 +310,10 @@ export function applyOperatorInvolvement(
   const applied: ResolvedOperatorInvolvement['applied_gates'] = {}
 
   for (const stage of workflow.stages) {
+    if (stage.executor === 'harness') {
+      continue
+    }
+
     const workflowGate = stage.gate
     let runGate = workflowGate
     let source = 'workflow'

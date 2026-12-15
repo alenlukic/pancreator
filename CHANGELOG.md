@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.29.0] - 2026-12-15
+
+### Changed
+
+- Insert a post-plan `preflight` stage on the standard workflow so implementation starts from a reconciled plan ([preflight](library/workflows/standard/stages/preflight.json), HR-001).
+- Resolve verification launchers from the run snapshot rather than the live mapping ([verification-execution-launcher](src/lib/engine/verification-execution-launcher.ts), HR-002).
+- Reuse matching prior evidence artifacts at dispatch, protect live role handles, and route wire-format mismatches to one bounded join repair ([dispatch-reuse](src/lib/engine/dispatch-reuse.ts), HR-003).
+
+### Added
+
+- Close recoverable verify evidence gaps, relay missing worker policy clauses, and refuse stale gate receipts ([evidence-gap-resolution](src/lib/evidence-gap-resolution.ts), HR-004).
+- Accept blocked implement output through `blocked_required_data` and preserve partial-work custody without `data.implementation` ([stage-output](src/lib/validation/stage-output.ts), [blocked-snapshot](src/lib/watch/blocked-snapshot.ts), HR-005).
+
+### Fixed
+
+- Stop duplicate launches of healthy in-flight producers ([delegated-workers](src/lib/engine/delegated-workers.ts), HR-003).
+
 ## [10.28.0] - 2026-12-13
 
 ### Changed

@@ -141,6 +141,9 @@ export function renderInvocationMarkdown(
 ): string {
   const { stage } = invocation
   const requiredData = Object.entries(invocation.output.required_data)
+  const blockedRequiredData = Object.entries(
+    invocation.output.blocked_required_data ?? {},
+  )
   const referenceLines = (
     retrieval: 'required' | 'conditional' | 'index_only',
   ) =>
@@ -457,14 +460,25 @@ export function renderInvocationMarkdown(
         '',
       ]
     : []
-  const requiredDataLines = requiredData.length
-    ? [
-        'Required `data` fields:',
-        ...requiredData.map(
-          ([key, typeName]) => `- \`data.${key}\`: ${typeName}`,
-        ),
-      ]
-    : ['No stage-specific `data` fields are required.']
+  const requiredDataLines = [
+    ...(requiredData.length
+      ? [
+          'Required `data` fields:',
+          ...requiredData.map(
+            ([key, typeName]) => `- \`data.${key}\`: ${typeName}`,
+          ),
+        ]
+      : ['No stage-specific `data` fields are required.']),
+    ...(blockedRequiredData.length
+      ? [
+          '',
+          'Required `data` fields when `result` is `blocked` (omit `data.implementation` and report any partial edits in top-level `workspace_changes.paths`):',
+          ...blockedRequiredData.map(
+            ([key, typeName]) => `- \`data.${key}\`: ${typeName}`,
+          ),
+        ]
+      : []),
+  ]
   const fieldContractLines = invocation.output.field_contract
     ? [
         '',

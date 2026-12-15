@@ -71,7 +71,7 @@
     }
   ],
   "transitions": {
-    "success": "implement",
+    "success": "preflight",
     "failure": "plan",
     "blocked": "paused"
   },

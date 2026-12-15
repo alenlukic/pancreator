@@ -34,6 +34,22 @@ export interface VerificationExecutionContract {
   gaps: { id: string; reason: string }[]
 }
 
+/** Provenance for the verified direct executable launched under isolation. */
+export interface VerificationExecutionLauncher {
+  requested: string
+  resolved: string | null
+  realpath?: string | null
+  source:
+    | 'direct_path'
+    | 'trusted_config'
+    | 'workspace_venv'
+    | 'pinned_version'
+    | 'path_direct'
+    | 'unresolved'
+  shim_bypassed?: string
+  reason?: string
+}
+
 /** Raw observations, never a QA or browser verdict. */
 export interface VerificationExecutionEvidence {
   schema_version: 1
@@ -55,7 +71,9 @@ export interface VerificationExecutionEvidence {
   exit_code: number | null
   signal: string | null
   timed_out: boolean
-  status: 'collected' | 'failed' | 'gap'
+  status: 'collected' | 'failed' | 'launcher_failed' | 'gap'
+  failure_kind?: 'application' | 'launcher'
+  launcher?: VerificationExecutionLauncher
   error?: string
   stdout: string
   stderr: string

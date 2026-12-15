@@ -132,10 +132,15 @@ export interface StageEvidenceWorkerDefinition {
   run_when?: EvidenceWorkerRunCondition
 }
 
-export type EvidenceWorkerRunCondition = 'live_criteria'
+export type EvidenceWorkerRunCondition =
+  | 'live_criteria'
+  | 'reused_artifact'
+  | 'in_flight_handle'
 
 /** A declared evidence worker the harness did not launch on this visit. */
 export interface EvidenceWorkerSkip {
+  /** Original report retained when no replacement producer is scheduled. */
+  evidence_path?: string
   persona: string
   role: string
   run_when: EvidenceWorkerRunCondition

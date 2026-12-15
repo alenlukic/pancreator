@@ -200,7 +200,10 @@ export type {
 } from './types/run-records.js'
 export type { RunState } from './types/run-state.js'
 export type {
+  PreflightProbeLane,
+  PreflightProbeRecord,
   RepositoryValidationResult,
+  RunPreflightState,
   SupervisorAssessment,
   SupervisorCardPolicyDiff,
   SupervisorCardState,

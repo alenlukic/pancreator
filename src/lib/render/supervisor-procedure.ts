@@ -1,5 +1,6 @@
 /** The supervisor procedure body and its Markdown document. */
 
+import { supervisorEvidenceActions } from '../evidence-gap-resolution.js'
 import { cursorAgentName } from '../projection.js'
 import { renderPolicyBlocks } from '../policy-guidance.js'
 import type { Invocation } from '../types.js'
@@ -242,12 +243,15 @@ export function renderSupervisorProcedureBody(
     '',
     `1. Confirm \`${delegation.invocation_validation_path}\` reports \`pass\`. ` +
       'A failed or missing validation artifact MUST NOT be delegated.',
+    ...supervisorEvidenceActions(harnessRoot, invocation),
     ...(workerActions.length > 0
       ? [
           '1a. This stage owes ' +
-            `${workerActions.length} launches in this order. Launch every ` +
-            'parallel evidence worker below from this top-level chat in a ' +
-            'single message so they run concurrently — never nested and ' +
+            `${workerActions.length} launches in this order. Launch only the ` +
+            'parallel evidence workers listed below (already-reused passing ' +
+            'reports and healthy in-flight handles are omitted; never launch ' +
+            'a duplicate writer for an active role) from this top-level chat ' +
+            'in a single message so they run concurrently — never nested and ' +
             'never ad-hoc, because only the named definition carries the ' +
             "mapped model. Paste the complete contents of each worker's " +
             'brief as its prompt. The stage worker is the last action, not ' +

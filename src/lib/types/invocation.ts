@@ -505,6 +505,12 @@ export interface Invocation {
     schema: string
     required_data: Record<string, JsonTypeName>
     /**
+     * Outcome-conditioned required-data shape owed when `result === 'blocked'`,
+     * persisted from the stage definition so watch readiness and output
+     * validation enforce the exact same contract.
+     */
+    blocked_required_data?: Record<string, JsonTypeName>
+    /**
      * Exact `pan output scaffold` command for this invocation. It names the
      * invocation JSON snapshot — the only artifact the command accepts — so a
      * worker never has to guess between the snapshot and the Markdown

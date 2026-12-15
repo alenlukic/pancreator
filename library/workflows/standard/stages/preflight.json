@@ -1,0 +1,31 @@
+{
+  "slug": "preflight",
+  "title": "Environment preflight",
+  "persona": "orchestrator",
+  "executor": "harness",
+  "prompt_path": "library/workflows/standard/prompts/preflight.md",
+  "workspace_policy": "runtime_only",
+  "gate": "next_stage",
+  "context": {
+    "request": "required",
+    "required_stage_outputs": [
+      {
+        "stage": "plan",
+        "selection": "latest_success"
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "preflight.environment_ready",
+      "type": "state",
+      "hard": true,
+      "statement": "Implementation, testing, and QA readiness probes pass on the bound workspace before implementation dispatch."
+    }
+  ],
+  "transitions": {
+    "success": "implement",
+    "failure": "paused",
+    "blocked": "paused"
+  }
+}

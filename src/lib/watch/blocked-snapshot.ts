@@ -9,6 +9,13 @@ import {
   withOperationMutex,
   writeTextAtomic,
 } from '../io.js'
+import path from 'node:path'
+import {
+  gitWorkspaceSnapshot,
+  workspaceChangedPathsFromSnapshots,
+} from '../git.js'
+import type { Invocation } from '../types.js'
+import { readJson } from '../io.js'
 import { resolveRunLayout } from '../run-layout.js'
 import { loadState, operationMutexPath, persist } from '../state.js'
 
@@ -50,12 +57,72 @@ const SNAPSHOT_EVENT_MUTEX_WAIT_MS = 250
  * `RUN_OPERATION_IN_PROGRESS`, because no way of failing to write one audit
  * line is worth the watch the run depends on. A later observation retries.
  */
+/**
+ * Partial-work custody paths exposed by a `blocked` output without claiming
+ * implementation success. Reads `workspace_changes.paths` first and falls back
+ * to caller-supplied workspace diff paths when no explicit attribution is
+ * present, never requiring `data.implementation`.
+ */
+export function blockedPartialWorkCustody(
+  parsed: unknown,
+  workspaceDiffPaths: readonly string[] = [],
+): {
+  paths: string[]
+  attribution: 'worker' | 'external' | 'mixed' | 'unknown' | 'workspace_diff'
+  source: 'workspace_changes' | 'workspace_diff' | 'none'
+} {
+  if (isRecord(parsed) && isRecord(parsed.workspace_changes)) {
+    const rawPaths = Array.isArray(parsed.workspace_changes.paths)
+      ? parsed.workspace_changes.paths.filter(
+          (entry): entry is string =>
+            typeof entry === 'string' && entry.trim().length > 0,
+        )
+      : []
+    const unique = [...new Set(rawPaths)]
+    const rawAttr = parsed.workspace_changes.attribution
+    const attribution =
+      rawAttr === 'worker' ||
+      rawAttr === 'external' ||
+      rawAttr === 'mixed' ||
+      rawAttr === 'unknown'
+        ? rawAttr
+        : 'unknown'
+
+    if (unique.length > 0) {
+      return {
+        paths: unique,
+        attribution,
+        source: 'workspace_changes',
+      }
+    }
+  }
+
+  const fallback = [
+    ...new Set(
+      workspaceDiffPaths.filter(
+        (entry) => typeof entry === 'string' && entry.trim().length > 0,
+      ),
+    ),
+  ]
+
+  if (fallback.length > 0) {
+    return {
+      paths: fallback,
+      attribution: 'workspace_diff',
+      source: 'workspace_diff',
+    }
+  }
+
+  return { paths: [], attribution: 'unknown', source: 'none' }
+}
+
 function recordBlockedSnapshotEvent(
   root: string,
   runId: string,
   invocationId: string,
   snapshotPath: string,
   ordinal: number,
+  partialWorkPaths: string[] = [],
 ): boolean {
   try {
     withOperationMutex(
@@ -65,6 +132,9 @@ function recordBlockedSnapshotEvent(
           invocation_id: invocationId,
           snapshot_path: snapshotPath,
           ordinal,
+          ...(partialWorkPaths.length > 0
+            ? { partial_work_paths: partialWorkPaths }
+            : {}),
         })
       },
       { waitForHolderMs: SNAPSHOT_EVENT_MUTEX_WAIT_MS },
@@ -152,6 +222,11 @@ export function snapshotBlockedOutput(
     return null
   }
 
+  const partialWork = blockedPartialWorkCustody(parsed)
+  const paths = () =>
+    partialWork.paths.length
+      ? partialWork.paths
+      : observedPartialPaths(root, runId, invocationId)
   const digest = sha256(text)
   let ordinal = 1
 
@@ -166,7 +241,14 @@ export function snapshotBlockedOutput(
 
     if (!fileExists(candidateAbsolute)) {
       writeTextAtomic(candidateAbsolute, text)
-      recordBlockedSnapshotEvent(root, runId, invocationId, candidate, ordinal)
+      recordBlockedSnapshotEvent(
+        root,
+        runId,
+        invocationId,
+        candidate,
+        ordinal,
+        paths(),
+      )
 
       return candidate
     }
@@ -190,6 +272,7 @@ export function snapshotBlockedOutput(
           invocationId,
           candidate,
           ordinal,
+          paths(),
         )
       }
 
@@ -197,5 +280,35 @@ export function snapshotBlockedOutput(
     }
 
     ordinal += 1
+  }
+}
+
+// Inventory the delta only on the first event write. A snapshot must still
+// survive when an older invocation or its worktree is no longer available.
+function observedPartialPaths(
+  root: string,
+  runId: string,
+  invocationId: string,
+): string[] {
+  try {
+    const state = loadState(root, runId)
+    const invocation = readJson(
+      resolveRunLayout(root, runId).invocation(invocationId, '.json').absolute,
+    ) as Invocation
+    if (
+      invocation.run_id !== runId ||
+      invocation.invocation_id !== invocationId ||
+      invocation.workspace_before.kind !== 'git'
+    )
+      return []
+    const workspace = path.resolve(root, state.workspace_root || '.')
+    if (path.resolve(root, invocation.workspace_root) !== workspace) return []
+    const before = invocation.workspace_before
+    const after = gitWorkspaceSnapshot(workspace, { commitBase: before.head })
+    return after.kind === 'git'
+      ? workspaceChangedPathsFromSnapshots(before, after)
+      : []
+  } catch {
+    return []
   }
 }

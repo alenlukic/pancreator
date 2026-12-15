@@ -299,7 +299,23 @@ function decideRunWithActor(
       // the run received it (HR-001, run 63322_Aug-18-1287_box-poller-p). On
       // a terminal or paused route there is no next card, so the note stays
       // audit evidence in the decision event below.
-      const routedStage = state.current_stage
+      let routedStage = state.current_stage
+
+      if (routedStage !== null) {
+        const routedDefinition = workflow.stages.find(
+          (candidate) => candidate.slug === routedStage,
+        )
+        if (
+          routedDefinition?.executor === 'harness' &&
+          routedDefinition.transitions.success &&
+          workflow.stages.some(
+            (candidate) =>
+              candidate.slug === routedDefinition.transitions.success,
+          )
+        ) {
+          routedStage = routedDefinition.transitions.success
+        }
+      }
 
       if (
         actor === 'operator' &&

@@ -17,13 +17,13 @@ import { loadWorkflow, stageBySlug } from '../../src/lib/workflow.js'
 import { sharedFixture } from '../fixture-template.js'
 import { baseInvocation, delegatedInvocation } from './render-helpers.js'
 
-test('the standard workflow plans with an operator gate then parallel implement and verify', () => {
+test('the standard workflow plans with an operator gate then preflight, parallel implement, and verify', () => {
   const workflow = loadWorkflow(sharedFixture(), 'standard')
 
   assert.equal(workflow.start_stage, 'plan')
   assert.deepEqual(
     workflow.stages.map((stage) => stage.slug),
-    ['plan', 'implement', 'verify', 'remediate', 'ship'],
+    ['plan', 'preflight', 'implement', 'verify', 'remediate', 'ship'],
   )
 
   const plan = stageBySlug(workflow, 'plan')
@@ -31,10 +31,16 @@ test('the standard workflow plans with an operator gate then parallel implement 
   assert.equal(plan.persona, 'planner')
   assert.equal(plan.gate, 'operator')
   assert.equal(plan.workspace_policy, 'runtime_only')
-  assert.equal(plan.transitions.success, 'implement')
+  assert.equal(plan.transitions.success, 'preflight')
   assert.ok(plan.required_data?.test_scenarios)
   assert.equal(plan.required_data?.['interface_contract.interfaces'], 'array')
   assert.equal(plan.required_data?.cohort_plan, undefined)
+
+  const preflight = stageBySlug(workflow, 'preflight')
+
+  assert.equal(preflight.executor, 'harness')
+  assert.equal(preflight.gate, 'next_stage')
+  assert.equal(preflight.transitions.success, 'implement')
 
   const implement = stageBySlug(workflow, 'implement')
 
@@ -82,7 +88,7 @@ test('standard design composition prepends design and appends design evidence', 
   assert.equal(composed.start_stage, 'design')
   assert.deepEqual(
     composed.stages.map((stage) => stage.slug),
-    ['design', 'plan', 'implement', 'verify', 'remediate', 'ship'],
+    ['design', 'plan', 'preflight', 'implement', 'verify', 'remediate', 'ship'],
   )
 
   const verify = stageBySlug(composed, 'verify')

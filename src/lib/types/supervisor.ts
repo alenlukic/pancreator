@@ -27,6 +27,38 @@ export interface WorkspaceSetupRecord {
   inferred_from?: 'repository_check_baselines' | 'worktree_readiness'
 }
 
+export type PreflightProbeLane = 'implementation' | 'testing' | 'qa'
+
+export interface PreflightProbeRecord {
+  lane: PreflightProbeLane
+  status: 'ready' | 'blocked'
+  input_key: string
+  checked_at: string
+  reused: boolean
+  run_count: number
+  reuse_count: number
+  summary: string
+  recovery_attempted?: string[]
+  blocker?: {
+    reason: string
+    operator_action: string
+  }
+  details?: Record<string, unknown>
+}
+
+export interface RunPreflightState {
+  schema_version: 1
+  status: 'ready' | 'blocked'
+  checked_at: string
+  probes: Record<PreflightProbeLane, PreflightProbeRecord>
+  /** Bound fallback check profile when optional impacted/static lanes are unconfigured. */
+  reconciliation_fallback_profile?: string | null
+  /** Verified direct launcher bindings resolved during QA preflight. */
+  qa_launchers?: Record<string, string>
+  /** Unconfigured optional profiles (advisory only; never blocking). */
+  optional_unconfigured_profiles?: string[]
+}
+
 /** The policy blocks one supervisor-card re-render changed. */
 export interface SupervisorCardPolicyDiff {
   /** Card digest this delta is measured from. */

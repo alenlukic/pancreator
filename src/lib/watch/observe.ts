@@ -21,6 +21,8 @@ import { isUntouchedScaffold } from '../requirements/scaffold.js'
 import { resolveRunLayout } from '../run-layout.js'
 import type { Invocation } from '../types.js'
 
+import { resolveRequiredDataForResult } from '../validation/stage-output.js'
+import type { JsonTypeName } from '../types.js'
 import {
   type AgentStopReason,
   DEFAULT_WATCH_CADENCE_SECONDS,
@@ -133,16 +135,18 @@ export function invocationEvidencePaths(
 /**
  * Declared required fields the observed output document does not carry.
  *
- * `required_data` keys are dotted paths under `data`. `result` is checked
- * alongside them because a submission without it is rejected, so a document
- * missing it is not one the supervisor could submit. The scaffold emits
- * `result`, so an untouched scaffold reaches this check with nothing
- * missing; `output_is_scaffold` is what separates a scaffold from a
- * finished output.
+ * Uses the exact same outcome-aware contract (`resolveRequiredDataForResult`)
+ * as stage-output validation: a `blocked` output owes its declared
+ * `blocked_required_data` (plus empty `data.acceptance_results` and no
+ * `data.implementation` when the stage is an implementation/remediation stage)
+ * rather than the success-only `required_data` payload that `claims.ts`
+ * forbids. `result` is checked alongside them because a submission without it
+ * is rejected.
  */
 export function missingRequiredOutputFields(
   parsed: unknown,
   requiredData: Record<string, string> | undefined,
+  blockedRequiredData?: Record<string, string>,
 ): string[] {
   if (!isRecord(parsed)) {
     return []
@@ -154,15 +158,72 @@ export function missingRequiredOutputFields(
     missing.push('result')
   }
 
-  for (const dotted of Object.keys(requiredData ?? {})) {
+  const { required, blockedContract } = resolveRequiredDataForResult(
+    parsed.result,
+    requiredData as Record<string, JsonTypeName> | undefined,
+    blockedRequiredData as Record<string, JsonTypeName> | undefined,
+  )
+
+  for (const [dotted, expectedType] of Object.entries(required)) {
     let current: unknown = parsed.data
 
     for (const key of dotted.split('.')) {
       current = isRecord(current) ? current[key] : undefined
     }
 
+    if (blockedContract) {
+      if (expectedType === 'string') {
+        if (typeof current !== 'string' || current.trim().length === 0) {
+          missing.push(`data.${dotted}`)
+        }
+        continue
+      }
+
+      if (expectedType === 'array') {
+        const validArray =
+          Array.isArray(current) &&
+          (dotted !== 'blocked.evidence' ||
+            (current.length > 0 &&
+              current.every(
+                (entry) => typeof entry === 'string' && entry.trim().length > 0,
+              )))
+
+        if (!validArray) {
+          missing.push(`data.${dotted}`)
+        }
+        continue
+      }
+
+      if (expectedType === 'object') {
+        if (!isRecord(current)) {
+          missing.push(`data.${dotted}`)
+        }
+        continue
+      }
+    }
+
     if (current === undefined || current === null) {
       missing.push(`data.${dotted}`)
+    }
+  }
+
+  if (
+    blockedContract &&
+    requiredData &&
+    Object.hasOwn(requiredData, 'implementation')
+  ) {
+    const data = isRecord(parsed.data) ? parsed.data : {}
+
+    if (data.implementation !== undefined) {
+      missing.push('data.implementation (forbidden when blocked)')
+    }
+
+    if (
+      Object.hasOwn(requiredData, 'acceptance_results') &&
+      (!Array.isArray(data.acceptance_results) ||
+        data.acceptance_results.length !== 0)
+    ) {
+      missing.push('data.acceptance_results')
     }
   }
 
@@ -442,6 +503,7 @@ export function observeInvocation(
           : missingRequiredOutputFields(
               parsed,
               invocation.output?.required_data,
+              invocation.output?.blocked_required_data,
             )
     } catch {
       outputParses = false

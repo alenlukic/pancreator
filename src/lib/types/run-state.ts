@@ -27,6 +27,7 @@ import type {
   WorktreeClaimTransfer,
 } from './run-records.js'
 import type {
+  RunPreflightState,
   SupervisorCardState,
   SupervisorHandoffRecord,
   WorkspaceSetupRecord,
@@ -259,6 +260,11 @@ export interface RunState {
    * prepare.
    */
   workspace_setup?: WorkspaceSetupRecord
+  /**
+   * Keyed environment readiness probes run by the harness-owned `preflight`
+   * stage after plan ratification and before `implement` dispatch.
+   */
+  preflight?: RunPreflightState
   /**
    * Supervisor-handoff records for this run, one per attempt. An attempt
    * appends a `sending` record, and each later transition to `sent`,

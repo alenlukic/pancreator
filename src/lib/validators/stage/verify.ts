@@ -26,6 +26,10 @@ import {
   type VerifyItemRules,
   type VerifyRuleContext,
 } from './refusal-registry.js'
+import {
+  detectMissingWorkerPolicyRelays,
+  evaluateEvidenceGapAction,
+} from '../../evidence-gap-resolution.js'
 import { issue } from './evidence.js'
 import { planAcceptanceCriterionIds } from './plan-lookups.js'
 
@@ -345,11 +349,33 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
     }
   }
 
-  // VERIFY-001: the output must cite every current gate-evidence reference.
+  // VERIFY-001: the output must cite every current gate-evidence reference,
+  // and MUST NOT cite a stale fingerprint as current gate proof (HR-004).
   const citations = Array.isArray(verify.gate_evidence_citations)
     ? verify.gate_evidence_citations
     : []
   const citedKeys = new Set<string>()
+  const currentReferences = currentGateEvidenceReferences(
+    input.root,
+    input.invocation,
+  )
+  const invocationRecord = isRecord(input.invocation) ? input.invocation : null
+  const workspaceBefore =
+    invocationRecord && isRecord(invocationRecord.workspace_before)
+      ? invocationRecord.workspace_before
+      : null
+  const expectedFingerprint =
+    typeof workspaceBefore?.fingerprint === 'string' &&
+    workspaceBefore.fingerprint.trim().length > 0
+      ? workspaceBefore.fingerprint.trim()
+      : typeof invocationRecord?.workspace_fingerprint === 'string' &&
+          invocationRecord.workspace_fingerprint.trim().length > 0
+        ? invocationRecord.workspace_fingerprint.trim()
+        : null
+  const allowedCurrentFingerprints = new Set<string>([
+    ...(expectedFingerprint ? [expectedFingerprint] : []),
+    ...currentReferences.map((reference) => reference.fingerprint),
+  ])
 
   for (const { item: citation } of checkVerifyItems(
     citations,
@@ -357,16 +383,29 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
     ruleContext,
     issues,
   )) {
+    const citationFingerprint = citation.fingerprint as string
     citedKeys.add(
-      `${citation.profile as string}\u0000${citation.fingerprint as string}` +
+      `${citation.profile as string}\u0000${citationFingerprint}` +
         `\u0000${citation.evidence_path as string}`,
     )
+
+    if (
+      allowedCurrentFingerprints.size > 0 &&
+      !allowedCurrentFingerprints.has(citationFingerprint)
+    ) {
+      issues.push(
+        issue(
+          'verify.stale_gate_citation',
+          `gate_evidence_citations entry for \`${citation.profile as string}\` ` +
+            `cites stale fingerprint \`${citationFingerprint}\` instead of ` +
+            `current workspace fingerprint \`${expectedFingerprint ?? [...allowedCurrentFingerprints][0]}\`. ` +
+            'Run a targeted current-fingerprint check or mark unsupported criteria evidence_unavailable.',
+        ),
+      )
+    }
   }
 
-  for (const reference of currentGateEvidenceReferences(
-    input.root,
-    input.invocation,
-  )) {
+  for (const reference of currentReferences) {
     const key = `${reference.profile}\u0000${reference.fingerprint}\u0000${reference.path}`
 
     if (!citedKeys.has(key)) {
@@ -375,6 +414,53 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
           'verify.gate_citation_missing',
           `gate_evidence_citations MUST cite the \`${reference.profile}\` gate ` +
             `evidence at fingerprint \`${reference.fingerprint}\` (${reference.path})`,
+        ),
+      )
+    }
+  }
+
+  // HR-004: read-only review workers cannot fetch deferred clauses (such as
+  // PY-001 on Python edits). Consolidation MUST NOT claim a passing direct
+  // review verdict while a required worker-scoped policy delivery is missing.
+  if (
+    invocationRecord &&
+    typeof invocationRecord.invocation_id === 'string' &&
+    typeof invocationRecord.run_id === 'string' &&
+    verdict === 'pass'
+  ) {
+    const workspaceEntries = Array.isArray(workspaceBefore?.entries)
+      ? workspaceBefore.entries
+          .filter((entry): entry is string => typeof entry === 'string')
+          .map((entry) => entry.replace(/^..\s+/, '').trim())
+      : []
+    const outputChanges = isRecord(value.workspace_changes)
+      ? value.workspace_changes
+      : null
+    const outputChangedPaths = Array.isArray(outputChanges?.paths)
+      ? outputChanges.paths.filter(
+          (entry: unknown): entry is string => typeof entry === 'string',
+        )
+      : []
+    const changedPaths = [
+      ...new Set([...workspaceEntries, ...outputChangedPaths]),
+    ]
+    const relayGaps = detectMissingWorkerPolicyRelays(
+      input.root,
+      invocationRecord as unknown as import('../../types/invocation.js').Invocation,
+      changedPaths,
+    )
+
+    const recovery = evaluateEvidenceGapAction({
+      policy_relay_gaps: relayGaps,
+      stale_criteria: [],
+      passing_criteria: [],
+    })
+    for (const gap of recovery.relay_gaps) {
+      issues.push(
+        issue(
+          'verify.undelivered_review_policy',
+          `${gap.reason} Relay with \`${gap.relay_command}\` before asserting ` +
+            'a passing direct-review verdict, or narrow unsupported claims to evidence_unavailable.',
         ),
       )
     }

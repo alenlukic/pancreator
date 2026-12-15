@@ -72,6 +72,33 @@ export function validateMarshalOutput(input: HandlerInput): HandlerResult {
     return { status: 'failed', issues }
   }
 
+  if (marshaling.review_discrepancy !== undefined) {
+    const discrepancy = marshaling.review_discrepancy
+    const preserved =
+      isRecord(discrepancy) && Array.isArray(discrepancy.preserved_outputs)
+        ? discrepancy.preserved_outputs.filter(
+            (entry): entry is string =>
+              typeof entry === 'string' && entry.trim().length > 0,
+          )
+        : []
+    if (
+      !isRecord(discrepancy) ||
+      typeof discrepancy.path !== 'string' ||
+      !discrepancy.path.trim() ||
+      typeof discrepancy.summary !== 'string' ||
+      !discrepancy.summary.trim() ||
+      discrepancy.route !== 'independent_review' ||
+      preserved.length < 2
+    ) {
+      issues.push(
+        issue(
+          'marshal.edits_shape',
+          'data.marshaling.review_discrepancy MUST specify path, summary, route: "independent_review", and preserved_outputs naming both authored outputs.',
+        ),
+      )
+    }
+  }
+
   for (const [index, entry] of marshaling.edits.entries()) {
     if (
       !isRecord(entry) ||

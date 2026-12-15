@@ -31,9 +31,13 @@ The supervisor launched both workers in one turn and watched both reports.
    Before editing source or tests, read `runtime/repository-checks.json` and
    run the configured `impacted` profile through
    `./bin/pan repository-check impacted --run <run-id>`. Use the configured
-   `static` profile if impacted is unavailable. Run the tests that landed
-   using the declared test entry points if the profile does not cover them.
-   Do not run `fast` or the integration lane; the gates own those suites.
+   `static` profile if `impacted` is unavailable. When `impacted` and
+   `static` are both unconfigured, run the preflight-bound fallback profile
+   (such as `fast`) once before editing to capture an authentic pre-join
+   receipt. Run the tests that landed using the declared test entry points
+   if the profile does not cover them. When `impacted` or `static` is
+   configured, do not run `fast` or the integration lane; the gates own
+   those suites.
 3. If the checks pass and the reports agree with the contract, leave the
    independently authored tests untouched. There is no marshaling phase.
    If a check fails, diagnose against the ratified contract and the original
@@ -41,17 +45,23 @@ The supervisor launched both workers in one turn and watched both reports.
    - Production code violates the contract: correct production code.
    - A test invokes the contract incorrectly: reconcile its call sites,
      imports, names, or fixture shapes only. Record the actual failed check
-     profile (`impacted` or `static`) in `data.marshaling.check_profile`, the
+     profile (`impacted`, `static`, or the preflight-bound fallback profile
+     when neither is configured) in `data.marshaling.check_profile`, the
      concrete mismatch and affected interface id in `data.marshaling.mismatch`,
      and each edited test path, `kind`, and `note` in `data.marshaling.edits`.
      Kinds are `call_site`, `import`, `name`, or `fixture_shape`. The automatic
-     guard accepts unchanged bodies and fixtures and static named-import
-     corrections that preserve the implementation module path and local bindings, used only
-     for direct subject calls assigned to a local value (e.g.
-     `import { actualName as plannedName } from './module.js'`). For other
-     changes, preserve the authored tests and correct the implementation,
-     or return to planning for an independently reviewed contract amendment.
-     Do not treat an unchanged assertion line as proof of equivalent behavior.
+     guard accepts unchanged test bodies and assertions with static named-import
+     corrections (JS/TS or Python) that preserve the implementation module path
+     and local bindings used only for direct subject calls assigned to a local
+     value, and narrow Python fixture/adapter edits inside `@pytest.fixture`
+     functions or dedicated fixture-only modules with unchanged decorators,
+     signatures, and control flow. For other changes that cannot be proven
+     automatically, preserve both authored outputs untouched and either correct
+     the implementation or record `data.marshaling.review_discrepancy` (`path`,
+     `summary`, `preserved_outputs`, `route: "independent_review"`) with
+     `edits: []` to route the discrepancy to independent review without
+     restarting planning. Do not treat an unchanged assertion line as proof of
+     equivalent behavior.
    - The agreed contract is materially inadequate: return `blocked`, cite
      the affected interface and evidence, propose the smallest amendment,
      and request a new ratified plan before resuming parallel delivery.

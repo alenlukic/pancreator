@@ -143,10 +143,13 @@ function walkSuccess(
     step < MAX_SMOKE_STEPS && !TERMINAL.has(state.status);
     step += 1
   ) {
-    const stage = stageSlug(state)
+    const beforeStage = stageSlug(state)
+    const expectedStage =
+      beforeStage === 'preflight' ? 'implement' : beforeStage
     const submitted = submitCurrentStage(root, runId, 'success', [], (output) =>
-      fillStage(root, workflow, stage, output),
+      fillStage(root, workflow, expectedStage, output),
     )
+    const stage = submitted.invocation.stage.slug
 
     assert.equal(
       submitted.record.outcome,
@@ -229,6 +232,9 @@ test('every installed workflow walks its success path', () => {
 
         assert.equal(walked.status, 'succeeded')
         assert.deepEqual(walked.visited, expected)
+        if (slug === 'standard') {
+          assert.equal(getRunState(root, runId).preflight?.status, 'ready')
+        }
       } catch (error) {
         failures.push(`${variant.label}: ${failureText(error)}`)
       }

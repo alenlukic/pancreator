@@ -9,7 +9,7 @@
     "max_stage_attempts": 3,
     "max_consecutive_failures": 3
   },
-  "stages": ["plan", "implement", "verify", "remediate", "ship"],
+  "stages": ["plan", "preflight", "implement", "verify", "remediate", "ship"],
   "design_composition": {
     "stages": ["design"],
     "start_stage": "design",

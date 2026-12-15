@@ -2,6 +2,7 @@
  * The delegation contract and the card artifacts of a prepared invocation.
  */
 
+import { captureMarshalBaseline } from '../standard-marshal.js'
 import { writeInvocationSnapshot } from '../artifact-storage.js'
 import { scaffoldOperatorBrief } from '../briefs/scaffold.js'
 import { initializeDelegationCustody } from '../executors/delegation-live.js'
@@ -235,6 +236,18 @@ export function writeInvocationArtifacts(
     jsonPath,
   } = input
 
+  // A join-only retry has no evidence watch to capture this baseline.
+  if (
+    !invocation.evidence_workers?.length &&
+    invocation.evidence_worker_skips?.some(
+      (skip) =>
+        skip.role === 'test-author' && skip.run_when === 'reused_artifact',
+    ) &&
+    !invocation.evidence_worker_skips.some(
+      (skip) => skip.run_when === 'in_flight_handle',
+    )
+  )
+    captureMarshalBaseline(root, invocation)
   prepareVerificationExecution(root, state, invocation)
 
   if (artifactsRequested) {

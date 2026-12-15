@@ -170,6 +170,8 @@ export interface RunAdvisory {
     | 'build_currency'
     /** A returning verify stage whose interior profile refresh failed. */
     | 'verify_profile_refresh'
+    /** A harness-owned post-plan environment preflight observation. */
+    | 'preflight'
     /**
      * A non-blocking suite-cost observation: the fast wall over its ceiling
      * at release, or a source-stage worker that ran gate profiles itself or
