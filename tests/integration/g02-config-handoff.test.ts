@@ -425,7 +425,7 @@ test('G02 normal worktree callers hand off only self-development configuration',
     const configPath = path.join(root, 'config.json')
     const config = JSON.parse(fs.readFileSync(configPath, 'utf8'))
     config.installation_mode = mode
-    config.workspace_root = mode === 'detached' ? root : '.'
+    config.workspace_root = mode === 'detached' ? createFixture() : '.'
     fs.writeFileSync(configPath, JSON.stringify(config))
     execFileSync('git', ['add', 'config.json'], { cwd: root })
     execFileSync('git', ['commit', '-qm', 'fixture installation identity'], {

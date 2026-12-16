@@ -14,6 +14,8 @@ import {
   loadProjectConfig,
   panCommand,
   readProjectConfig,
+  readInstallationIdentity,
+  isSelfDevelopmentInstallation,
   resolveHandoffConfig,
 } from '../../src/lib/project-config.js'
 import { loadPipelineConfig } from '../../src/lib/pipeline-config.js'
@@ -275,4 +277,29 @@ test('PANCREATOR_ROOT rejects a directory that is not a harness', () => {
     }
     rmSync(elsewhere, { recursive: true, force: true })
   }
+})
+
+test('installation readers agree on missing source mode and reject unresolved target identity', () => {
+  const source = minimalConfigRoot({ workspace_root: '.' })
+  assert.equal(loadProjectConfig(source).installation_mode, 'self_development')
+  assert.equal(
+    readInstallationIdentity(source)?.installation_mode,
+    'self_development',
+  )
+  assert.equal(isSelfDevelopmentInstallation(source), true)
+  const external = minimalConfigRoot({ workspace_root: source })
+  assert.equal(readInstallationIdentity(external)?.installation_mode, null)
+  assert.throws(
+    () => loadProjectConfig(external),
+    /installation identity is unresolved/u,
+  )
+  const conflict = minimalConfigRoot({
+    installation_mode: 'self_development',
+    workspace_root: source,
+  })
+  assert.equal(readInstallationIdentity(conflict)?.installation_mode, null)
+  assert.throws(
+    () => loadProjectConfig(conflict),
+    /installation identity is unresolved/u,
+  )
 })

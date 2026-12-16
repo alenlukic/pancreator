@@ -110,6 +110,7 @@ export const EMBEDDED_HARNESS_PREFIX = '.pancreator'
 export const CURSOR_PROJECTION_TOKENS = {
   harnessPath: '{{PANCREATOR_HARNESS_PATH}}',
   panCommand: '{{PANCREATOR_PAN_COMMAND}}',
+  panRunCommand: '{{PANCREATOR_PAN_RUN_COMMAND}}',
   npmPrefix: '{{PANCREATOR_NPM_PREFIX}}',
   cliPath: '{{PANCREATOR_CLI_PATH}}',
 } as const
@@ -168,6 +169,16 @@ export function projectCursorContent(
   const projected = source
     .replaceAll(CURSOR_PROJECTION_TOKENS.harnessPath, harnessPath)
     .replaceAll(CURSOR_PROJECTION_TOKENS.panCommand, panCommand)
+    .replaceAll(
+      CURSOR_PROJECTION_TOKENS.panRunCommand,
+      shellQuoteCommandPath(
+        targetInstallation
+          ? harnessPrefix === EMBEDDED_HARNESS_PREFIX
+            ? `./${harnessPrefix}/bin/pan-run`
+            : `${harnessPrefix}/bin/pan-run`
+          : './bin/pan-run',
+      ),
+    )
     .replaceAll(CURSOR_PROJECTION_TOKENS.npmPrefix, npmPrefix)
     .replaceAll(CURSOR_PROJECTION_TOKENS.cliPath, '')
   const unresolved = projected.match(UNRESOLVED_PROJECTION_TOKEN) ?? []

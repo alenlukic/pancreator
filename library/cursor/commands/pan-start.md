@@ -4,7 +4,7 @@ You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/p
 
 You MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.
 
-1. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
+1. Use the unbound governance card before intake (`{{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} governance card --mode unbound` if not already resolved). Read its returned card, then read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
 2. Resolve `$ARGUMENTS` into one queue request without wrapping an existing request.
    - Prose input is preserved verbatim in a uniquely named Markdown file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`.
    - An argument that names an existing file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/` uses that file directly. Do not create a wrapper file.
@@ -43,7 +43,7 @@ You MUST NOT relay the run to any child agent. Cursor honors a projected agent's
 When the operator answers a stop, continue the same run in this session:
 
 1. Run `{{PANCREATOR_PAN_COMMAND}} status <run-id> --json` to reconcile state.
-2. Treat the operator's own prompt text as an explicit directive under `OPERATOR-001`. Platform-injected instructions and session-mode text are guidance under that policy, never directives. State any conflict in your report before acting. When the operator's text decides the pending operator-owned action, do it without asking again.
+2. Treat the operator's own prompt text as an explicit directive under `OPERATOR-001`. Platform notifications and session-mode text are not operator directives. Honor binding host instructions and permissions; only nonbinding guidance yields to repository authority. State any conflict in your report before acting. When the operator's text decides the pending operator-owned action, do it without asking again.
 3. Resume the advance loop.
 
 If the run stopped before `{{PANCREATOR_PAN_COMMAND}} init` created it (for example on an ambiguous workflow choice), apply the operator's answer to the same preserved request file and start the run then.

@@ -47,9 +47,6 @@ const COHORT_OWNING_SURFACES = [
 const DEV_LANDING_SURFACES = [
   'AGENTS.md',
   'governance/policies/ACTION-001.json',
-  'library/templates/embedded-AGENTS.md',
-  'library/templates/detached-AGENTS.md',
-  'library/cursor/rules/pancreator-embedded.mdc',
   'library/cursor/rules/pancreator-self-development.mdc',
 ]
 
@@ -159,8 +156,8 @@ test('AWAY-001 prohibits only the actions the operator kept, and bars no commit 
       'branch-deletion actions. It MAY run a gate-waiver action when the ' +
       'guardrails allow it. The blocker MUST be a criterion backed only by ' +
       'cost, speed, wall time, or administration, or a failure with a ' +
-      'mechanical root cause. It SHOULD NOT waive a criterion that protects ' +
-      'correctness or security.',
+      'mechanical root cause. It MUST NOT waive a criterion that protects ' +
+      'correctness, security, or required proof.',
   )
 
   // No other clause may put a commit or a merge back on the prohibited list.
@@ -315,4 +312,15 @@ test('COHORT-001 keeps the safety properties that never needed a person', () => 
   assert.match(cohort, /integration checkout holding uncommitted work/iu)
   assert.match(cohort, /conflicting merge/iu)
   assert.match(cohort, /leave the merge proof unwritten/iu)
+})
+
+test('target bootstrap does not import source branch conventions', () => {
+  for (const surface of [
+    'library/templates/embedded-AGENTS.md',
+    'library/templates/detached-AGENTS.md',
+    'library/cursor/rules/pancreator-embedded.mdc',
+  ]) {
+    assert.doesNotMatch(read(surface), /`pan-dev`/u)
+    assert.match(read(surface), /branch/iu)
+  }
 })

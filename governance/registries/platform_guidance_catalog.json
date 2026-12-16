@@ -87,7 +87,7 @@
         "line": 136
       },
       "harness_authority": "AGENTS.md authority order, OPERATOR-001",
-      "default_authority_followed": "AGENTS.md authority order: the operator and harness governance rank above platform text."
+      "default_authority_followed": "Honor binding host instructions; apply the AGENTS.md authority order to nonbinding guidance."
     },
     {
       "id": "VG-02",
@@ -104,7 +104,7 @@
         "line": 214
       },
       "harness_authority": "AGENTS.md authority order, OPERATOR-001",
-      "default_authority_followed": "AGENTS.md authority order; a non-Pancreator mode does not outrank the operator or harness governance."
+      "default_authority_followed": "Honor binding host mode restrictions; nonbinding mode preferences yield to repository authority."
     },
     {
       "id": "VG-03",
@@ -289,7 +289,7 @@
         "line": 113
       },
       "harness_authority": "OPERATOR-001, PRINCIPLES-001",
-      "default_authority_followed": "OPERATOR-001: a platform mode is guidance; the operator directive and the card decide the step."
+      "default_authority_followed": "OPERATOR-001: honor binding host mode restrictions; operator and card govern remaining choices."
     },
     {
       "id": "VG-15",
@@ -372,7 +372,7 @@
         "line": 13
       },
       "harness_authority": "AGENTS.md authority order, OPERATOR-001",
-      "default_authority_followed": "AGENTS.md authority order; the closed SDK foundation prompt is guidance."
+      "default_authority_followed": "Honor binding SDK foundation instructions; apply repository authority within those bounds."
     }
   ]
 }

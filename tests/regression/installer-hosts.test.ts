@@ -6,6 +6,7 @@ import test from 'node:test'
 
 import {
   projectCursorContent,
+  shellQuoteCommandPath,
   renderPolicyCursorRule,
 } from '../../src/lib/cursor-content.js'
 import {
@@ -61,7 +62,7 @@ test('the installer projects a host-bound target only for enabled hosts and remo
     target: VSCODE_TARGET,
     installation_modes: ['embedded'],
     generated_fields: [],
-    transforms: [],
+    transforms: ['installation-paths'],
   })
   writeFileSync(manifestPath, JSON.stringify(manifest))
   mkdirSync(target, { recursive: true })
@@ -182,7 +183,11 @@ test('installer and compiled VS Code renderers stay byte-identical', () => {
     read(target, '.github/instructions/pancreator.instructions.md'),
     translateHostToolNames(
       renderVscodeInstructions(
-        read(source, 'library/cursor/rules/pancreator-embedded.mdc'),
+        projectCursorContent(
+          read(source, 'library/cursor/rules/pancreator-embedded.mdc'),
+          '.github/instructions/pancreator.instructions.md',
+          'embedded',
+        ),
       ),
       translations,
     ),
@@ -494,6 +499,10 @@ test('detached installer and compiled command/hook projections agree with a spac
     harness,
   ])
   for (const [sourcePath, targetPath] of [
+    [
+      'library/cursor/rules/pancreator-embedded.mdc',
+      '.cursor/rules/pancreator.mdc',
+    ],
     ['library/cursor/hooks.json', '.cursor/hooks.json'],
     ['library/vscode/hooks.json', '.github/hooks/pan-hooks.json'],
     ['library/cursor/commands/pan-status.md', '.cursor/commands/pan-status.md'],
@@ -509,4 +518,28 @@ test('detached installer and compiled command/hook projections agree with a spac
       targetPath,
     )
   }
+  const expectedRule = projectCursorContent(
+    readFileSync(
+      path.join(source, 'library/cursor/rules/pancreator-embedded.mdc'),
+      'utf8',
+    ),
+    '.github/instructions/pancreator.instructions.md',
+    'detached',
+    harness,
+  )
+  assert.equal(
+    readFileSync(
+      path.join(target, '.github/instructions/pancreator.instructions.md'),
+      'utf8',
+    ),
+    translateHostToolNames(
+      renderVscodeInstructions(expectedRule),
+      hostToolTranslations(loadHostToolRegistry(source), 'vscode'),
+    ),
+  )
+  assert.match(expectedRule, /governance card --mode unbound/u)
+  assert.ok(
+    expectedRule.includes(shellQuoteCommandPath(`${harness}/bin/pan-run`)),
+  )
+  assert.doesNotMatch(expectedRule, /\.pancreator\/bin\/pan/u)
 })

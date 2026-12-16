@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { invariant } from '../errors.js'
+import { awayModeTrigger, openOperatorQuestion } from '../away-mode.js'
 import {
   fileExists,
   readJson,
@@ -40,6 +41,10 @@ import { clearSameReasonTracker } from './limits.js'
 import { applyTransition } from './transition.js'
 import { entryGateSatisfied } from './entry-gate.js'
 
+type CriterionAwayBasis = NonNullable<
+  StageDefinition['criteria'][number]['away_waivable']
+>
+
 export interface WaiveGateOptions {
   stageSlug?: string | null
   targetStage?: string | null
@@ -58,6 +63,7 @@ export interface WaiveGateOptions {
    * `AWAY-001`, and that waiver MUST NOT be recorded as the operator's.
    */
   actor?: RunActionActor
+  awayBasis?: CriterionAwayBasis
 }
 
 /**
@@ -272,6 +278,26 @@ export function waiveGate(
       { code: 'WAIVER_NOTE_REQUIRED' },
     )
 
+    if (options.actor === 'away') {
+      invariant(
+        state.away_mode?.enabled &&
+          state.away_mode.guardrails.allowed_actions.includes('waive-gate') &&
+          awayModeTrigger(state, root) &&
+          !openOperatorQuestion(root, state),
+        'Away waiver requires an enabled run, allowed action and a non-reserved blocker.',
+        { code: 'AWAY_WAIVER_FORBIDDEN' },
+      )
+      invariant(
+        options.criterionIds?.length &&
+          options.awayBasis &&
+          !options.adoptPlanFromRunId &&
+          !options.createSpotfixCase &&
+          !options.deferredAcceptanceCriteria?.length,
+        'Away waiver requires explicit criterion IDs and an authorized basis, without additional directives.',
+        { code: 'AWAY_WAIVER_SCOPE_REQUIRED' },
+      )
+    }
+
     const workflow = loadRunWorkflow(root, state)
     const stageSlug =
       options.stageSlug ??
@@ -323,6 +349,32 @@ export function waiveGate(
       ? failedHardCriteria(stage, record, assessment)
       : []
     const requested = normalizeIdentifiers(options.criterionIds ?? [])
+    if (options.actor === 'away') {
+      invariant(
+        requested.length > 0 &&
+          stage.slug === state.current_stage &&
+          requested.every(
+            (id) =>
+              inferredBlockers.includes(id) &&
+              stage.criteria.some(
+                (criterion) =>
+                  criterion.id === id &&
+                  criterion.away_waivable === options.awayBasis,
+              ),
+          ),
+        'Away waiver may name only current, failed, explicitly eligible criteria.',
+        { code: 'AWAY_WAIVER_SCOPE_FORBIDDEN' },
+      )
+      invariant(
+        inferredBlockers.every((id) => requested.includes(id)) &&
+          !history?.validation_errors.length &&
+          stage.gate === 'next_stage' &&
+          !stage.entry_gate &&
+          !options.targetStage,
+        'Away waiver cannot bypass other failures, malformed evidence, entry gates, or a separate stage decision.',
+        { code: 'AWAY_WAIVER_SCOPE_FORBIDDEN' },
+      )
+    }
     const waivedCriteria =
       requested.length > 0
         ? requested
@@ -461,6 +513,7 @@ export function waiveGate(
         : undefined
     const actor = options.actor ?? 'operator'
     const authorship = actor === 'away' ? 'Away-mode' : 'Operator'
+    const directiveNote = actor === 'away' ? options.note : options.note.trim()
 
     const body = [
       `# ${authorship} waiver directive`,
@@ -497,7 +550,7 @@ export function waiveGate(
         : []),
       `## ${authorship} terms`,
       '',
-      options.note.trim(),
+      directiveNote,
       '',
       ...(history?.validation_errors.length
         ? [
@@ -540,7 +593,7 @@ export function waiveGate(
       directive_target: target,
       validation_errors: history?.validation_errors ?? [],
       ...(actor === 'away' ? { actor } : {}),
-      note: options.note.trim(),
+      note: directiveNote,
       artifact_path: artifactPath,
       deferred_acceptance_criteria: deferred,
       ...(spotfixCasePath ? { spotfix_case_path: spotfixCasePath } : {}),

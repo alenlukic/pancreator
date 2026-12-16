@@ -6,6 +6,7 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
+import { sameWorkspaceRepository } from '../../repository-checks/paths.js'
 import { STANDALONE_MODES } from '../../governance-card/modes.js'
 import { findAgentHarnessRoot } from '../../agent-index/store.js'
 import {
@@ -428,30 +429,14 @@ function rootGovernsWorkspace(
   root: string,
   workspaceRoots: readonly string[],
 ): boolean {
-  const resolvedRoot = path.resolve(root)
-  let identityWorkspace: string | null = null
-  try {
-    const identity = readInstallationIdentity(root)
-    identityWorkspace =
-      identity?.workspace_root !== null &&
-      identity?.workspace_root !== undefined
-        ? path.resolve(identity.workspace_root)
-        : null
-  } catch {
-    identityWorkspace = null
-  }
-
-  for (const workspaceRoot of workspaceRoots) {
-    const resolvedWorkspace = path.resolve(workspaceRoot)
-    if (resolvedRoot === path.join(resolvedWorkspace, '.pancreator')) {
-      return true
-    }
-    if (identityWorkspace === resolvedWorkspace) {
-      return true
-    }
-  }
-
-  return false
+  const identity = readInstallationIdentity(root)
+  if (!identity?.installation_mode) return false
+  const workspace = path.resolve(root, identity.workspace_root ?? '.')
+  return workspaceRoots.some(
+    (entry) =>
+      path.resolve(entry) === workspace ||
+      sameWorkspaceRepository(workspace, entry),
+  )
 }
 
 /**
@@ -482,35 +467,37 @@ export function resolveTargetHarnessRoot(
   }
 
   const resolvedRoot = path.resolve(root)
-  for (const workspaceRoot of workspaceRoots) {
-    const embedded = path.resolve(workspaceRoot, '.pancreator')
+  // A registered binding takes precedence over the conventional embedded path.
+  // The conventional path is only eligible when its own identity agrees.
+  const registered = new Set<string>()
+  for (const installation of registeredInstallations(root)) {
+    const candidate = path.resolve(installation.path)
     if (
-      fileExists(path.join(embedded, 'config.json')) &&
-      embedded !== resolvedRoot
+      candidate !== resolvedRoot &&
+      rootGovernsWorkspace(candidate, workspaceRoots)
     ) {
-      return embedded
+      registered.add(candidate)
     }
   }
-
-  try {
-    for (const installation of registeredInstallations(root)) {
-      const identity = readInstallationIdentity(installation.path)
-      const installationWorkspace = identity?.workspace_root
-      if (!installationWorkspace) continue
-      const resolvedInstallation = path.resolve(installation.path)
-      if (resolvedInstallation === resolvedRoot) continue
-      const resolvedWorkspace = path.resolve(installationWorkspace)
-      if (
-        workspaceRoots.some(
-          (workspaceRoot) => path.resolve(workspaceRoot) === resolvedWorkspace,
-        )
-      ) {
-        return resolvedInstallation
-      }
-    }
-  } catch {
-    return null
-  }
+  if (registered.size > 1)
+    throw new Error(
+      'Ambiguous registered Pancreator installations for this workspace.',
+    )
+  if (registered.size === 1) return [...registered][0]!
+  const embedded = new Set(
+    workspaceRoots
+      .map((workspace) => path.resolve(workspace, '.pancreator'))
+      .filter(
+        (candidate) =>
+          candidate !== resolvedRoot &&
+          rootGovernsWorkspace(candidate, workspaceRoots),
+      ),
+  )
+  if (embedded.size > 1)
+    throw new Error(
+      'Ambiguous embedded Pancreator installations for this workspace.',
+    )
+  if (embedded.size === 1) return [...embedded][0]!
 
   return null
 }
@@ -541,8 +528,11 @@ export function resolvePromptContext(
         onReminderScope,
       )
     }
-  } catch {
-    // Fall through to normal local-root resolution on invalid JSON.
+  } catch (error) {
+    return {
+      continue: true,
+      additional_context: `Pancreator reminder delivery unavailable: ${error instanceof Error ? error.message : String(error)}; no recurring delivery is verified. Resolve the installation before acting.`,
+    }
   }
 
   const budget = hookByteBudget(root)
@@ -641,8 +631,11 @@ export function resolvePreToolDecision(
       delivery,
       payload.tool_input,
     )
-  } catch {
-    return { permission: 'allow' }
+  } catch (error) {
+    return {
+      permission: 'deny',
+      agent_message: `Pancreator context could not be resolved: ${error instanceof Error ? error.message : String(error)}`,
+    }
   }
 }
 

@@ -41,7 +41,7 @@
       "target": ".cursor/rules/pancreator.mdc",
       "installation_modes": ["embedded"],
       "generated_fields": [],
-      "transforms": []
+      "transforms": ["installation-paths"]
     },
     {
       "id": "cursor-principles-policy-rule",
@@ -151,7 +151,7 @@
       "target": ".github/instructions/pancreator.instructions.md",
       "installation_modes": ["embedded"],
       "generated_fields": [],
-      "transforms": ["vscode-instructions"]
+      "transforms": ["installation-paths", "vscode-instructions"]
     },
     {
       "id": "vscode-principles-policy-instructions",

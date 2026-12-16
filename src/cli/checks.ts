@@ -71,7 +71,7 @@ import {
   option,
   print,
   requiredArgument,
-  sharedWorktreeWorkspace,
+  existingWorktreeWorkspace,
 } from './args.js'
 
 /** `pan technologies`. */
@@ -84,7 +84,7 @@ export function technologiesCommand({ root, args }: CliContext): void {
     })
   }
 
-  const worktreeWorkspace = sharedWorktreeWorkspace(root, args)
+  const worktreeWorkspace = existingWorktreeWorkspace(root, args)
   const detectOptions = worktreeWorkspace
     ? { workspace: worktreeWorkspace.path }
     : {}
@@ -106,7 +106,7 @@ export function conformCommand({ root, args }: CliContext): void {
   const sinceRef = option(args, '--since')
   const all = hasFlag(args, '--all')
 
-  const worktreeWorkspace = sharedWorktreeWorkspace(root, args)
+  const worktreeWorkspace = existingWorktreeWorkspace(root, args)
   const workspaceRoot = path.resolve(
     root,
     worktreeWorkspace?.path ?? configuredWorkspaceRoot(root),
@@ -204,7 +204,7 @@ export function styleCommand({ root, args }: CliContext): void {
   const sinceRef = option(args, '--since')
   const all = hasFlag(args, '--all')
 
-  const worktreeWorkspace = sharedWorktreeWorkspace(root, args)
+  const worktreeWorkspace = existingWorktreeWorkspace(root, args)
   const workspaceRoot = path.resolve(
     root,
     worktreeWorkspace?.path ?? configuredWorkspaceRoot(root),
@@ -348,7 +348,7 @@ export async function repositoryCheckCommand({
   // checkout) cannot express through `--worktree`.
   const evidenceRunId = option(args, '--run')
   const evidenceRun = evidenceRunId ? getRunState(root, evidenceRunId) : null
-  const worktreeWorkspace = sharedWorktreeWorkspace(root, args)
+  const worktreeWorkspace = existingWorktreeWorkspace(root, args)
   const checkWorkspace = worktreeWorkspace
     ? worktreeWorkspace.path
     : workspaceOption
@@ -356,6 +356,18 @@ export async function repositoryCheckCommand({
       : evidenceRun
         ? path.resolve(root, evidenceRun.workspace_root)
         : null
+
+  if (
+    evidenceRun &&
+    checkWorkspace &&
+    path.resolve(root, checkWorkspace) !==
+      path.resolve(root, evidenceRun.workspace_root)
+  ) {
+    throw new PanError(
+      'Selected check workspace conflicts with the run workspace.',
+      { code: 'WORKSPACE_MISMATCH' },
+    )
+  }
 
   // The harness starts this command for itself when it prefetches the
   // release profile, and that execution is not an agent spending its
@@ -691,7 +703,7 @@ export async function testsCommand({ root, args }: CliContext): Promise<void> {
   }
 
   if (sub === 'impacted') {
-    const worktree = sharedWorktreeWorkspace(root, args)
+    const worktree = existingWorktreeWorkspace(root, args)
     const impact = await runTestsImpacted(root, args.slice(1), {
       ...(worktree ? { workspace: path.resolve(root, worktree.path) } : {}),
     })

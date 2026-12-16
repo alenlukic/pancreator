@@ -61,6 +61,27 @@ function resolveConfigPath(root: string): string | null {
   return name ? path.join(root, name) : null
 }
 
+/** Resolve legacy source configurations without silently classifying a target. */
+function resolvedInstallationMode(
+  root: string,
+  value: Record<string, unknown>,
+): ProjectConfig['installation_mode'] | null {
+  const mode = value.installation_mode
+  const workspace = value.workspace_root ?? '.'
+  if (typeof workspace !== 'string' || !workspace) return null
+  const colocated = path.resolve(root, workspace) === path.resolve(root)
+  if (mode === undefined) {
+    return colocated && path.basename(root) !== EMBEDDED_HARNESS_PREFIX
+      ? 'self_development'
+      : null
+  }
+  if (mode === 'self_development') return colocated ? mode : null
+  if (mode === 'embedded') return mode
+  if (mode === 'detached')
+    return path.isAbsolute(workspace) && !colocated ? mode : null
+  return null
+}
+
 /**
  * Read `config.json` (or its legacy name) with `config_overrides.json` merged
  * over it, validate every top-level field and block, and return it typed.
@@ -160,7 +181,13 @@ export function readProjectConfig(root: string): ProjectConfig | null {
     { code: 'INVALID_PROJECT_CONFIG' },
   )
 
-  return value as unknown as ProjectConfig
+  const mode = resolvedInstallationMode(root, value)
+  invariant(
+    mode,
+    `${PROJECT_CONFIG_PATH} installation identity is unresolved or conflicts with workspace_root. Declare the correct installation_mode and workspace_root.`,
+    { code: 'INVALID_PROJECT_CONFIG' },
+  )
+  return { ...value, installation_mode: mode } as unknown as ProjectConfig
 }
 
 /**
@@ -189,9 +216,8 @@ export function loadProjectConfig(root: string): ProjectConfig {
  *
  * Returns null when no config file exists. Throws when the file exists but
  * is not valid JSON, or its `config_overrides.json` is not an object, exactly
- * as `readHarnessConfig` does. Type-checks only the two returned fields: an
- * out-of-range `installation_mode` reads as null rather than throwing, and a
- * non-string or empty `workspace_root` reads as null the same way.
+ * as `readHarnessConfig` does. Resolves identity using the same mode rules as
+ * the full reader; unresolved or conflicting modes are null rather than thrown.
  */
 export function readInstallationIdentity(root: string): {
   installation_mode: 'self_development' | 'embedded' | 'detached' | null
@@ -209,17 +235,14 @@ export function readInstallationIdentity(root: string): {
     return null
   }
 
-  const mode =
-    value.installation_mode === 'self_development' ||
-    value.installation_mode === 'embedded' ||
-    value.installation_mode === 'detached'
-      ? value.installation_mode
-      : null
+  const mode = resolvedInstallationMode(root, value) ?? null
 
   const workspaceRoot =
     typeof value.workspace_root === 'string' && value.workspace_root.length > 0
       ? value.workspace_root
-      : null
+      : mode === 'self_development'
+        ? '.'
+        : null
 
   return { installation_mode: mode, workspace_root: workspaceRoot }
 }

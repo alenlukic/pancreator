@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { createWorktree } from '../../src/lib/worktrees.js'
 import { createStyleFixture as createFixture } from './style-fixture.js'
 
 function git(root: string, args: string[]): string {
@@ -96,6 +97,14 @@ test('CLI forwards a selected worktree to the scanned workspace', () => {
   git(root, ['add', 'src/module.ts'])
   git(root, ['commit', '-qm', 'add clean source'])
 
+  const missing = runStyle(root, [
+    'scan',
+    '--worktree',
+    'style-probe',
+    '--json',
+  ])
+  assert.notEqual(missing.status, 0)
+  createWorktree(root, 'style-probe')
   const result = runStyle(root, ['scan', '--worktree', 'style-probe', '--json'])
 
   assert.equal(result.status, 0, result.stderr)

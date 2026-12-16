@@ -34,6 +34,7 @@ import {
   resolveTargetHarnessRoot,
 } from '../../src/lib/governance/prompt-context/routing.js'
 import { lastEvidenceLine } from '../../src/lib/io.js'
+import { syncCursorProjection } from '../../src/lib/projection.js'
 import { validateRepository } from '../../src/lib/validation/repository.js'
 import { validateTargetInstructionCoverage } from '../../src/lib/validators/stage-validators.js'
 import { stageBySlug } from '../../src/lib/workflow.js'
@@ -482,6 +483,17 @@ test('TS-07: target root routes hooks without recursion', () => {
   )
 
   const embRoots = { workspace_roots: [embeddedWorkspace] }
+  // The registered detached install must win over an embedded decoy.
+  const decoy = path.join(detachedWorkspace, '.pancreator')
+  mkdirSync(decoy)
+  writeFileSync(
+    path.join(decoy, 'config.json'),
+    JSON.stringify({
+      schema_version: 1,
+      installation_mode: 'embedded',
+      workspace_root: '..',
+    }),
+  )
   const detRoots = { workspace_roots: [detachedWorkspace] }
   const outRoots = { workspace_roots: [outerRoot] }
 
@@ -766,6 +778,7 @@ const GITIGNORED_TARGET_VARIANT: CheckpointVariant = {
       configPath,
       JSON.stringify({
         ...config,
+        installation_mode: 'embedded',
         workspace_root: path.relative(root, targetDir),
       }) + '\n',
     )
@@ -794,6 +807,7 @@ const GITIGNORED_TARGET_VARIANT: CheckpointVariant = {
       path.join(targetDir, 'src/invoice.ts'),
       'export const rate = 2\n',
     )
+    syncCursorProjection(root, { write: true, only: ['cursor-agents'] })
   },
   run: {
     title: 'Snapshot gitignored target instructions',

@@ -8,7 +8,6 @@ import {
 } from './engine/decide.js'
 import { resumeRunAsAway } from './engine/pause-resume.js'
 import { setRunStageAsAway } from './engine/set-stage.js'
-import { waiveGate } from './engine/waive-gate.js'
 import { errorMessage } from './errors.js'
 import { runCursorAgentJson } from './executors/cursor-agent.js'
 import {
@@ -444,7 +443,9 @@ export function arbiterPrompt(
   const availableActions = input.run
     ? input.run.status === 'succeeded' || input.run.status === 'failed'
       ? ['restart-task']
-      : ARBITER_ACTIONS.filter((action) => action !== 'restart-task')
+      : ARBITER_ACTIONS.filter(
+          (action) => action !== 'restart-task' && action !== 'waive-gate',
+        )
     : ['restart-task']
 
   return [
@@ -452,9 +453,9 @@ export function arbiterPrompt(
     'Reason from the operating principles: accomplish the operator objective, preserve sustained development velocity, keep the critical path unblocked, minimize operator attention, prefer the smallest reversible action, and never trade correctness, security, or an explicit operator constraint for speed.',
     'Exactly four conditions are hard blocks. Every other stop is overridden.',
     JSON.stringify(HARD_BLOCK_TEXT),
-    'These are never hard blocks: a criterion, ceiling, budget, or cadence backed only by cost, speed, or wall time, wherever it sits (waive it with a reason); a condition the run caused itself (its own test run moved a rolling average, its own commit changed a fingerprint); a transient failure (an agent reply that did not parse, an executor timeout, a stale build, an apply error); a spent budget or ladder rung; a worker that cited a policy, a rung, or a gate identifier as its reason to report blocked; and any ordinary judgment call.',
+    'These are never hard blocks: a criterion, ceiling, budget, or cadence backed only by cost, speed, or wall time, wherever it sits (choose an authorized recovery action and record the reason); a condition the run caused itself (its own test run moved a rolling average, its own commit changed a fingerprint); a transient failure (an agent reply that did not parse, an executor timeout, a stale build, an apply error); a spent budget or ladder rung; a worker that cited a policy, a rung, or a gate identifier as its reason to report blocked; and any ordinary judgment call.',
     'Your default is override. Return hard_block only when one of the four conditions is genuinely met on the evidence, and name it.',
-    `Available actions: ${availableActions.join(', ')}. resume re-attempts the current stage (name a stage to re-attempt another). set-stage routes the run to a stage with a directive note the next worker must act on. decide takes approve, reject, or revise on a pending gate. waive-gate waives the failing criterion; the note is the recorded waiver directive and must name the gate or the destination stage. restart-task opens a fresh run of the task from its stored request.`,
+    `Available actions: ${availableActions.join(', ')}. resume re-attempts the current stage (name a stage to re-attempt another). set-stage routes the run to a stage with a directive note the next worker must act on. decide takes approve, reject, or revise on a pending gate. waive-gate is unavailable in headless arbitration until explicit criterion scope is supported. restart-task opens a fresh run of the task from its stored request.`,
     'Write the note as the directive the next worker or the record needs: what to do, why the stop was not a block, and what you accept.',
     'Return exactly one JSON object and no prose:',
     JSON.stringify({
@@ -539,6 +540,11 @@ export function applyArbiterAction(
   action: ArbiterAction,
   reasoning: string,
 ): void {
+  if (action.type === 'waive-gate') {
+    throw new Error(
+      'Headless away waiver requires explicit authorized criterion scope; use a permitted recovery action instead.',
+    )
+  }
   liftOperatorOnlyPauseForHorizon(root, run.run_id, reasoning)
 
   const note = `[horizon arbiter] ${action.note}`
@@ -560,9 +566,6 @@ export function applyArbiterAction(
       return
     case 'decide':
       decideRunAsAway(root, run.run_id, action.decision as string, note)
-      return
-    case 'waive-gate':
-      waiveGate(root, run.run_id, { note, actor: 'away' })
       return
     case 'restart-task':
       return

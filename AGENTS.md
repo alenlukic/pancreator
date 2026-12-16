@@ -51,7 +51,7 @@ These constraints hold as written and are never traded for speed or convenience.
 
 This file is the universal bootstrap for supervisors, workflow workers, standalone-mode agents, and unbound agents.
 
-Authority uses this order:
+Binding host constraints and permissions apply before repository authority. Within those bounds, authority uses this order:
 
 1. An explicit operator directive.
 2. The invariants above and every other MUST or MUST NOT in force.
@@ -61,7 +61,7 @@ Authority uses this order:
 6. The run snapshots.
 7. The remaining preferences of the policies and skills resolved for the active context.
 
-An operator directive is final for its covered action.
+An operator directive is final for its covered action within binding host constraints and permissions.
 
 Resolve and read your governance card first. Do this before repository exploration and before your first substantive response.
 

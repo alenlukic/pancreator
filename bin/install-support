@@ -70,6 +70,7 @@ const EMBEDDED_HARNESS_PREFIX = '.pancreator'
 const CURSOR_PROJECTION_TOKENS = {
   harnessPath: '{{PANCREATOR_HARNESS_PATH}}',
   panCommand: '{{PANCREATOR_PAN_COMMAND}}',
+  panRunCommand: '{{PANCREATOR_PAN_RUN_COMMAND}}',
   npmPrefix: '{{PANCREATOR_NPM_PREFIX}}',
   cliPath: '{{PANCREATOR_CLI_PATH}}',
 }
@@ -117,6 +118,14 @@ function projectCursorContent(
   const projected = source
     .replaceAll(CURSOR_PROJECTION_TOKENS.harnessPath, harnessPath)
     .replaceAll(CURSOR_PROJECTION_TOKENS.panCommand, panCommand)
+    .replaceAll(
+      CURSOR_PROJECTION_TOKENS.panRunCommand,
+      shellQuoteCommandPath(
+        harnessPrefix === EMBEDDED_HARNESS_PREFIX
+          ? `./${harnessPrefix}/bin/pan-run`
+          : `${harnessPrefix}/bin/pan-run`,
+      ),
+    )
     .replaceAll(
       CURSOR_PROJECTION_TOKENS.npmPrefix,
       ` --prefix ${shellQuoteCommandPath(harnessPrefix)}`,
@@ -491,7 +500,10 @@ function renderPolicyCursorRule(policy) {
 
     const condition = Object.entries(instruction.capabilities ?? {})
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, value]) => `${key} capability ${value ? 'authorized' : 'absent'}`)
+      .map(
+        ([key, value]) =>
+          `${key} capability ${value ? 'authorized' : 'absent'}`,
+      )
       .join(' and ')
     const lines = sections.get(condition) ?? []
     lines.push(`- ${text}`)
@@ -2484,7 +2496,8 @@ function writeProject() {
   if (
     localOverrides.defaults &&
     targetDefaults &&
-    Object.keys(targetDefaults).length === Object.keys(starterDefaults).length &&
+    Object.keys(targetDefaults).length ===
+      Object.keys(starterDefaults).length &&
     Object.entries(starterDefaults).every(
       ([persona, model]) => targetDefaults[persona] === model,
     )

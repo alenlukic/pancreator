@@ -37,6 +37,8 @@ export interface Criterion {
   id: string
   type: CriterionType
   hard?: boolean
+  /** Explicitly authorized non-correctness exception category in the pinned workflow. */
+  away_waivable?: 'administrative' | 'cost' | 'timing' | 'mechanical'
   statement: string
   command?: string
   timeout_ms?: number

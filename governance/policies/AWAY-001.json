@@ -22,13 +22,13 @@
       "text": "The harness MUST refuse a decision when away mode is disabled, an unanswered operator question stands, the run has no permitted blocker, the action is outside the snapshotted `allowed_actions`, or a required argument is missing. A refusal MUST leave the run state and the ledger unchanged. Coverage: `tests/unit/away-mode.test.ts::pan away decide refuses every action on an operator-only pause`.",
       "audience": ["harness"]
     },
-    "Away mode MUST NOT run push, publication, deployment, or branch-deletion actions. It MAY run a gate-waiver action when the guardrails allow it. The blocker MUST be a criterion backed only by cost, speed, wall time, or administration, or a failure with a mechanical root cause. It SHOULD NOT waive a criterion that protects correctness or security.",
-    "A gate waiver is appropriate for a blocker with a mechanical or administrative root cause. It is also appropriate for a criterion whose only backing is cost, speed, or wall time. It is appropriate for a blocker whose blast radius is limited enough to remediate separately. The supervisor MUST carry the reason in the decision note, and the harness MUST record that reason on the waiver.",
+    "Away mode MUST NOT run push, publication, deployment, or branch-deletion actions. It MAY run a gate-waiver action when the guardrails allow it. The blocker MUST be a criterion backed only by cost, speed, wall time, or administration, or a failure with a mechanical root cause. It MUST NOT waive a criterion that protects correctness, security, or required proof.",
+    "A gate waiver is appropriate for a blocker with a mechanical or administrative root cause. It is also appropriate for a criterion whose only backing is cost, speed, or wall time. Limited impact alone is not a waiver basis. The supervisor MUST name the current failed criterion IDs and the authorized basis with `--criteria` and `--basis`. A criterion MUST explicitly permit that basis in the pinned workflow. The waiver MUST NOT bypass other failed criteria or a separate gate. The supervisor MUST carry the reason in the decision note, and the harness MUST preserve its full text.",
     "The cohort plan route MAY create branches and worktrees under an away-mode approval, as the cohort policy provides.",
     "Each supervisor decision MUST append one immutable `SupervisorDecisionRecord` to `runtime/logs/away-mode/supervisor-decisions.jsonl`. The record MUST carry supervisor authorship and the apply result.",
     "A failed apply MUST remain a blocker for the supervisor to resolve.",
     "Applied away actions MUST record away authorship and MUST NOT record operator authorship.",
-    "The ledger MUST contain bounded summaries and repository-relative evidence references."
+    "The ledger MUST contain bounded blocker summaries, complete directive notes, and repository-relative evidence references."
   ],
   "requirements": [
     {

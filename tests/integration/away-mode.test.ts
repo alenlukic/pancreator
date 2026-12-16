@@ -685,25 +685,22 @@ test('pan away decide resumes a paused run and sets a stage', () => {
   )
 })
 
-test('pan away decide waives a gate with away authorship and the note as its directive', () => {
+test('pan away decide refuses an implicit whole-stage waiver without recording a decision', () => {
   const { root, runId } = checkpoint(
     'planning@plan-awaiting-operator',
     AWAY_ALL,
   )
-  // A waiver past a gate is refused unless its directive names the gate or
-  // the destination, so the supervisor's note carries the reason and route.
-  const note =
-    'Waive the operator gate of plan: the plan is ratified, so route the run to succeeded.'
-  const result = decided(decide(root, runId, 'waive-gate', '--note', note))
-  const events = readFileSync(
-    resolveRunLayout(root, runId).events.absolute,
-    'utf8',
+  const before = durableBytes(root, runId)
+  const result = decide(
+    root,
+    runId,
+    'waive-gate',
+    '--note',
+    'Limited impact alone.',
   )
-
-  assert.equal(result.decision.result, 'applied')
-  assert.equal(result.decision.reason, note)
-  assert.match(events, /away_gate_waived/u)
-  assert.doesNotMatch(events, /operator_gate_waived/u)
+  assert.notEqual(result.status, 0)
+  assert.equal(errorCode(result), 'AWAY_WAIVER_SCOPE_REQUIRED')
+  assert.deepEqual(durableBytes(root, runId), before)
 })
 
 test('a refused apply appends one failed record and exits non-zero', () => {

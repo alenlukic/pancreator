@@ -177,7 +177,7 @@ function policyForProjection(root: string, source: string): Policy {
 }
 
 function installationMode(root: string): CursorInstallationMode {
-  return loadProjectConfig(root).installation_mode ?? 'self_development'
+  return loadProjectConfig(root).installation_mode as CursorInstallationMode
 }
 
 /**

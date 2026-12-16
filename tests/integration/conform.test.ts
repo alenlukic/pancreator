@@ -188,8 +188,11 @@ test('conform resolves tracked surfaces from selected worktree', () => {
       path.join(worktree, 'library/personas/coder.md'),
     )
     assert.ok((coder?.issues.length ?? 0) > 0)
-    assert.equal(runtime?.root, 'runtime')
-    assert.ok(runtime?.absolute_path.startsWith(path.join(root, 'runtime')))
+    assert.equal(runtime, undefined)
+    assert.notEqual(
+      selected.checkpoint_path,
+      scanConformArtifacts(root, { workspace_root: root }).checkpoint_path,
+    )
 
     const main = scanConformArtifacts(root, {
       workspace_root: root,

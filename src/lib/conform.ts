@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
+import { configuredWorkspaceRoot } from './project-config.js'
 
 import { PanError } from './errors.js'
 import {
@@ -239,8 +240,24 @@ function parseCheckpointKey(
   return null
 }
 
-function loadCheckpoint(harnessRoot: string): ConformCheckpointFile | null {
-  const absolute = path.join(harnessRoot, CONFORM_CACHE_RELATIVE_PATH)
+function checkpointRelativePath(
+  harnessRoot: string,
+  workspaceRoot: string,
+): string {
+  const base = path.resolve(harnessRoot, configuredWorkspaceRoot(harnessRoot))
+  return workspaceRoot === base
+    ? CONFORM_CACHE_RELATIVE_PATH
+    : `runtime/cache/conform-worktrees/${sha256(workspaceRoot)}.json`
+}
+
+function loadCheckpoint(
+  harnessRoot: string,
+  workspaceRoot: string,
+): ConformCheckpointFile | null {
+  const absolute = path.join(
+    harnessRoot,
+    checkpointRelativePath(harnessRoot, workspaceRoot),
+  )
 
   if (!fileExists(absolute)) {
     return null
@@ -618,8 +635,21 @@ export function scanConformArtifacts(
 ): ConformScanResult {
   const checkedAt = new Date().toISOString()
   const workspaceRoot = path.resolve(options.workspace_root)
-  const checkpoint = loadCheckpoint(harnessRoot)
+  const checkpoint = loadCheckpoint(harnessRoot, workspaceRoot)
   const selfDevelopment = isSelfDevelopmentInstallation(harnessRoot)
+  if (
+    !selfDevelopment &&
+    workspaceRoot !==
+      path.resolve(harnessRoot, configuredWorkspaceRoot(harnessRoot))
+  ) {
+    throw new PanError(
+      'Target conform covers installation-owned prose only; a different target worktree cannot select that scope.',
+      { code: 'WORKSPACE_MISMATCH' },
+    )
+  }
+  const workspaceOnly =
+    options.workspace_only ||
+    (selfDevelopment && workspaceRoot !== path.resolve(harnessRoot))
 
   const head = gitHead(workspaceRoot)
 
@@ -658,9 +688,7 @@ export function scanConformArtifacts(
         )
 
   const runtimeCandidates = new Set(
-    options.workspace_only
-      ? []
-      : listEligibleRuntimePaths(harnessRoot, selfDevelopment),
+    workspaceOnly ? [] : listEligibleRuntimePaths(harnessRoot, selfDevelopment),
   )
 
   const candidates: Array<{ root: ConformRoot; relative_path: string }> = [
@@ -713,7 +741,7 @@ export function scanConformArtifacts(
 
       if (
         parsed.root === 'runtime' &&
-        (options.workspace_only ||
+        (workspaceOnly ||
           !isEligibleRuntimePath(parsed.relative_path, selfDevelopment))
       ) {
         continue
@@ -756,7 +784,7 @@ export function scanConformArtifacts(
     workspace_root: workspaceRoot,
     head,
     base,
-    checkpoint_path: CONFORM_CACHE_RELATIVE_PATH,
+    checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
     checkpoint_head: checkpoint?.head ?? null,
     files,
     summary,
@@ -808,7 +836,10 @@ export function checkpointConformArtifacts(
   )
 
   const summary = scanSummary(scan.files)
-  const checkpointPath = path.join(harnessRoot, CONFORM_CACHE_RELATIVE_PATH)
+  const checkpointPath = path.join(
+    harnessRoot,
+    checkpointRelativePath(harnessRoot, workspaceRoot),
+  )
 
   if (editableIssueFiles.length > 0) {
     return {
@@ -817,7 +848,7 @@ export function checkpointConformArtifacts(
       checked_at: checkedAt,
       workspace_root: workspaceRoot,
       head,
-      checkpoint_path: CONFORM_CACHE_RELATIVE_PATH,
+      checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
       wrote_checkpoint: false,
       files: scan.files,
       summary: {
@@ -831,7 +862,7 @@ export function checkpointConformArtifacts(
 
   if (options.workspace_only) {
     for (const [key, entry] of Object.entries(
-      loadCheckpoint(harnessRoot)?.files ?? {},
+      loadCheckpoint(harnessRoot, workspaceRoot)?.files ?? {},
     )) {
       if (parseCheckpointKey(key)?.root === 'runtime') {
         files[key] = entry
@@ -864,7 +895,7 @@ export function checkpointConformArtifacts(
     checked_at: checkedAt,
     workspace_root: workspaceRoot,
     head,
-    checkpoint_path: CONFORM_CACHE_RELATIVE_PATH,
+    checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
     wrote_checkpoint: true,
     files: scan.files,
     summary: {

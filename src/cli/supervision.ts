@@ -26,6 +26,7 @@ import {
 import type { CliContext } from './context.js'
 import {
   deliveryRouteOptions,
+  commaSeparatedOption,
   noteOption,
   option,
   print,
@@ -144,6 +145,8 @@ export function awayCommand({ root, args, json }: CliContext): void {
       action,
       note,
       stage,
+      criterionIds: commaSeparatedOption(args, '--criteria') ?? undefined,
+      basis: option(args, '--basis'),
     })
 
     const autostart = maybeStartDelivery(

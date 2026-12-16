@@ -13,7 +13,9 @@ import {
   setRunStage,
   waiveGate,
 } from '../../src/lib/engine.js'
-import { stageBySlug } from '../../src/lib/workflow.js'
+import { loadWorkflow, stageBySlug } from '../../src/lib/workflow.js'
+import { decideAwayAsSupervisor } from '../../src/lib/away-orchestration.js'
+import { readAwayDecisionLedger } from '../../src/lib/away-mode.js'
 import {
   createFixture,
   makeOutput,
@@ -23,6 +25,7 @@ import {
 import { createRun, submitAsSupervisor } from '../run-helpers.js'
 import {
   BRIEFS,
+  AWAY_ALL,
   checkpoint,
   legacyEntryCheckpoint,
   checksVariant,
@@ -539,65 +542,32 @@ test('a waiver that would skip an unnamed gate requires an explicit destination'
   assert.equal(byFlag.state.current_stage, 'ship')
 })
 
-test('an away-authored waiver records away authorship and never the operator', () => {
+test('a direct engine call cannot waive a gate without enabled away authority', () => {
   const root = createFixture()
   const state = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
-    title: 'Away-authored waiver fixture',
+    title: 'Away refusal',
   })
-  const runId = state.run_id
-
-  setRunStage(root, runId, 'verify', 'Operator routes straight to verify.')
-
-  const waived = waiveGate(root, runId, {
-    stageSlug: 'verify',
-    actor: 'away',
-    note: 'The browser evidence is environment-blocked by a missing Chrome for Testing bundle; route the run to ship.',
-  })
-
-  assert.equal(waived.state.current_stage, 'ship')
-  assert.equal(waived.waiver.actor, 'away')
-
-  // AWAY-001 forbids presenting an away action as the operator's own, so the
-  // artifact and the event have to say who acted.
-  const artifact = readFileSync(
-    path.join(root, waived.waiver.artifact_path),
-    'utf8',
+  setRunStage(
+    root,
+    state.run_id,
+    'verify',
+    'Operator routes straight to verify.',
   )
-
-  assert.match(artifact, /Away-mode waiver directive/u)
-  assert.ok(
-    !/Operator waiver directive/u.test(artifact),
-    'the away waiver claims operator authorship',
+  const before = getRunState(root, state.run_id)
+  assert.throws(
+    () =>
+      waiveGate(root, state.run_id, {
+        stageSlug: 'verify',
+        actor: 'away',
+        note: 'Limited impact.',
+        criterionIds: ['verify.acceptance_met'],
+        awayBasis: 'administrative',
+      }),
+    /Away waiver requires an enabled run/u,
   )
-
-  const events = readFileSync(
-    path.join(
-      root,
-      'runtime',
-      'logs',
-      'workflows',
-      runId,
-      'agent',
-      'events.jsonl',
-    ),
-    'utf8',
-  )
-    .split('\n')
-    .filter((line) => line.trim().length > 0)
-    .map((line) => JSON.parse(line) as { type: string; actor?: string })
-
-  assert.ok(
-    events.some(
-      (event) => event.type === 'away_gate_waived' && event.actor === 'away',
-    ),
-    'no away_gate_waived event was recorded',
-  )
-  assert.ok(
-    !events.some((event) => event.type === 'operator_gate_waived'),
-    'the away waiver recorded an operator waiver event',
-  )
+  assert.deepEqual(getRunState(root, state.run_id), before)
 })
 
 test('an operator waiver keeps operator authorship and records no away actor', () => {
@@ -621,4 +591,73 @@ test('an operator waiver keeps operator authorship and records no away actor', (
     readFileSync(path.join(root, waived.waiver.artifact_path), 'utf8'),
     /Operator waiver directive/u,
   )
+})
+
+test('away waiver names every failed eligible criterion and preserves the complete note', () => {
+  const root = createFixture()
+  AWAY_ALL.fixture!(root)
+  const stagePath = path.join(
+    root,
+    'library/workflows/planning/stages/plan.json',
+  )
+  const stage = JSON.parse(readFileSync(stagePath, 'utf8'))
+  stage.gate = 'next_stage'
+  stage.criteria.push(
+    ...['fixture.admin1', 'fixture.admin2'].map((id) => ({
+      id,
+      type: 'judgment',
+      hard: true,
+      statement: 'Fixture administrative metadata only.',
+      away_waivable: 'administrative',
+    })),
+  )
+  writeJson(stagePath, stage)
+  const state = createRun(root, {
+    workflowSlug: 'planning',
+    requestPath: 'request.md',
+    title: 'Narrow exception fixture',
+  })
+  const runId = state.run_id
+  const submitted = submitStageOutput(
+    root,
+    runId,
+    stageBySlug(loadWorkflow(root, 'planning'), 'plan'),
+    'blocked',
+    ['fixture.admin1', 'fixture.admin2'],
+  )
+  assert.equal(submitted.state.status, 'paused')
+  const before = getRunState(root, runId)
+  for (const request of [
+    { criterionIds: ['fixture.admin1'], basis: 'administrative' },
+    { criterionIds: ['*'], basis: 'administrative' },
+    { criterionIds: ['fixture.admin1', 'fixture.admin2'], basis: 'mechanical' },
+  ]) {
+    assert.throws(
+      () =>
+        decideAwayAsSupervisor(root, before, {
+          action: 'waive-gate',
+          note: 'Administrative only.',
+          ...request,
+        }),
+      /Away waiver/u,
+    )
+    assert.deepEqual(getRunState(root, runId), before)
+  }
+  const note =
+    'Administrative exception. '.repeat(180) + 'END OF UNCHANGED DIRECTIVE'
+  const result = decideAwayAsSupervisor(root, before, {
+    action: 'waive-gate',
+    note,
+    criterionIds: ['fixture.admin1', 'fixture.admin2'],
+    basis: 'administrative',
+  })
+  assert.equal(result.state.status, 'succeeded')
+  assert.equal(result.record.reason, note)
+  const waiver = result.state.operator_gate_waivers?.at(-1)
+  assert.equal(waiver?.actor, 'away')
+  assert.deepEqual(waiver?.criterion_ids, ['fixture.admin1', 'fixture.admin2'])
+  assert.ok(
+    readFileSync(path.join(root, waiver!.artifact_path), 'utf8').includes(note),
+  )
+  assert.equal(readAwayDecisionLedger(root).at(-1)?.reason, note)
 })

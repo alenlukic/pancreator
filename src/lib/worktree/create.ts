@@ -29,7 +29,10 @@ import {
   toRepoRelative,
   ensureDir,
 } from '../io.js'
-import { worktreesConfig } from '../project-config.js'
+import {
+  isSelfDevelopmentInstallation,
+  worktreesConfig,
+} from '../project-config.js'
 import { runSetupCommands } from '../setup-commands.js'
 import { now } from '../state.js'
 import {
@@ -231,7 +234,8 @@ function addWorktree(
     label: `worktree '${name}'`,
     code: 'WORKTREE_SETUP_FAILED',
   })
-  syncSelfDevelopmentWorktreeProjection(worktreePath)
+  if (isSelfDevelopmentInstallation(root))
+    syncSelfDevelopmentWorktreeProjection(worktreePath)
 
   return { ...record, carried_paths: carriedPaths }
 }
@@ -365,7 +369,8 @@ export function resolveWorktreeWorkspace(root: string, name: string): string {
   // name. The refresh therefore follows every resolution rather than only a
   // branch switch: it is a render and a compare that writes nothing when the
   // projection already matches.
-  syncSelfDevelopmentWorktreeProjection(worktreePath)
+  if (isSelfDevelopmentInstallation(root))
+    syncSelfDevelopmentWorktreeProjection(worktreePath)
 
   return record.path
 }
@@ -516,6 +521,21 @@ export function resolveReleaseWorktree(
   return { root: host, record }
 }
 
+/** Existing, branch-matched worktree for a maintenance or verification action. */
+export function resolveExistingWorktree(
+  root: string,
+  name: string,
+): WorktreeRecord {
+  const { root: host, record } = resolveReleaseWorktree(root, name)
+  const absolute = absoluteWorktreePath(host, record)
+  invariant(
+    gitCurrentBranch(absolute) === record.branch,
+    `Worktree '${name}' does not hold its recorded branch '${record.branch}'.`,
+    { code: 'WORKTREE_BRANCH_MISMATCH' },
+  )
+  return { ...record, path: path.relative(root, absolute) || '.' }
+}
+
 /**
  * Workspace specifier for a utility command: an indexed worktree name resolves
  * to its recorded path, and anything else passes through as a directory path.
@@ -528,9 +548,17 @@ export function resolveWorkspacePathOrWorktree(
     return value
   }
 
-  const record = readWorktreeIndex(root).worktrees.find(
+  const host = worktreeIndexHost(root, value)
+  const record = readWorktreeIndex(host).worktrees.find(
     (entry) => entry.name === value,
   )
-
-  return record ? record.path : value
+  if (!record) return value
+  const selected = resolveExistingWorktree(root, value).path
+  invariant(
+    !fileExists(path.resolve(root, value)) ||
+      path.resolve(root, value) === path.resolve(root, selected),
+    `Ambiguous workspace '${value}': directory and managed worktree disagree. Use an explicit path or --worktree.`,
+    { code: 'AMBIGUOUS_WORKSPACE' },
+  )
+  return selected
 }

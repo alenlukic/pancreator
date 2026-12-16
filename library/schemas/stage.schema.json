@@ -242,6 +242,10 @@
             "type": "boolean",
             "description": "If true, failure or not_applicable blocks the stage. Defaults to false."
           },
+          "away_waivable": {
+            "enum": ["administrative", "cost", "timing", "mechanical"],
+            "description": "Explicit opt-in for a hard criterion that does not protect correctness, security, required proof or operator authority. Omitted means not eligible."
+          },
           "statement": {
             "type": "string",
             "minLength": 1,

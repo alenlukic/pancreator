@@ -276,7 +276,7 @@ test('a worktree creation already provisioned is not provisioned twice', () => {
   )
 })
 
-test('repository-check --worktree creates the worktree and runs inside it', () => {
+test('repository-check --worktree refuses missing names and runs in an existing worktree', () => {
   const root = createFixture()
 
   writeJson(path.join(root, 'runtime/repository-checks.json'), {
@@ -288,6 +288,15 @@ test('repository-check --worktree creates the worktree and runs inside it', () =
       },
     },
   })
+
+  const missing = spawnSync(
+    process.execPath,
+    [CLI, 'repository-check', 'fast', '--worktree', 'checks', '--json'],
+    { cwd: root, encoding: 'utf8' },
+  )
+  assert.notEqual(missing.status, 0)
+  assert.equal(existsSync(path.join(root, 'worktrees/operator/checks')), false)
+  createWorktreeRecord(root, 'checks')
 
   const result = runCli<{
     status: string

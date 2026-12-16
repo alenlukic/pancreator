@@ -23,14 +23,19 @@ import {
 } from '../lib/requirements/run.js'
 import { readInvocationFromPath } from '../lib/requirements/scaffold.js'
 import { resolveRunLayout } from '../lib/run-layout.js'
-import { readWorktreeIndex } from '../lib/worktrees.js'
 import {
   CODE_STYLE_POLICY_IDS,
   codeStylePolicyId,
 } from '../lib/validators/code-style.js'
 
 import type { CliContext } from './context.js'
-import { hasFlag, option, print, requiredArgument } from './args.js'
+import {
+  existingWorktreeWorkspace,
+  hasFlag,
+  option,
+  print,
+  requiredArgument,
+} from './args.js'
 
 const INVOCATION_KINDS = new Set<InvocationKind>([
   'workflow',
@@ -280,7 +285,7 @@ export function requirementsCommand({ root, args }: CliContext): void {
     // Handlers join the target to the root, and `path.join` appends an
     // absolute second argument instead of honoring it. A path relative to
     // the root reads the same file, including one outside the root.
-    const targetPath = path.isAbsolute(targetArgument)
+    let targetPath = path.isAbsolute(targetArgument)
       ? path.relative(root, targetArgument)
       : targetArgument
     let validatorInvocation: Record<string, unknown> | undefined = invocation
@@ -312,18 +317,16 @@ export function requirementsCommand({ root, args }: CliContext): void {
       )
     }
 
-    const worktreeWorkspace = worktreeOption
-      ? readWorktreeIndex(root).worktrees.find(
-          (entry) => entry.name === worktreeOption,
-        )
-      : undefined
-
-    if (worktreeOption && !worktreeWorkspace) {
-      // A read-only check must not create a worktree from a typo.
+    const worktreeWorkspace = existingWorktreeWorkspace(root, args)
+    if (
+      worktreeWorkspace &&
+      typeof boundRunState?.workspace_root === 'string' &&
+      path.resolve(root, worktreeWorkspace.path) !==
+        path.resolve(root, boundRunState.workspace_root)
+    ) {
       throw new PanError(
-        `No worktree named '${worktreeOption}' is recorded. Run ` +
-          `'pan worktree list' to see the recorded worktrees.`,
-        { code: 'WORKTREE_NOT_FOUND' },
+        '--run and --worktree identify different workspaces.',
+        { code: 'INVALID_ARGUMENT' },
       )
     }
 
@@ -335,6 +338,25 @@ export function requirementsCommand({ root, args }: CliContext): void {
           ? boundRunState.workspace_root
           : configuredWorkspaceRoot(root)),
     )
+    if (
+      worktreeWorkspace &&
+      (registryId === 'CODE-STYLE-VALIDATE-001' ||
+        registryId === 'SIMPLIFIED-ENGLISH-VALIDATE-001')
+    ) {
+      const absoluteTarget = path.resolve(workspaceRoot, targetArgument)
+      const relativeTarget = path.relative(workspaceRoot, absoluteTarget)
+      if (
+        !relativeTarget ||
+        relativeTarget === '..' ||
+        relativeTarget.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relativeTarget)
+      ) {
+        throw new PanError('Selected file is outside the selected worktree.', {
+          code: 'WORKSPACE_MISMATCH',
+        })
+      }
+      targetPath = path.relative(root, absoluteTarget)
+    }
     const validatorRunState: Record<string, unknown> = {
       ...(boundRunState ?? {}),
       workspace_root: workspaceRoot,

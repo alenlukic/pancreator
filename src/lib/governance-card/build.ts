@@ -26,6 +26,7 @@ import { resolveRequirements } from '../requirements/resolve.js'
 import { readTargetExtensionManifest } from '../target-authoring/manifest.js'
 import {
   resolveOrCreateWorktree,
+  resolveExistingWorktree,
   resolveReleaseWorktree,
   workspaceRepositoryRoot,
 } from '../worktrees.js'
@@ -137,6 +138,15 @@ export function buildGovernanceCard(
     { code: 'SUPERVISOR_CARD_REQUIRES_RUN' },
   )
 
+  invariant(
+    !(
+      options.mode === 'conform' &&
+      options.worktreeName &&
+      isTargetInstallation(root)
+    ),
+    'Target conform covers installation-owned prose only; omit --worktree.',
+    { code: 'INVALID_GOVERNANCE_CARD_OPTION' },
+  )
   // Check the options before any side effect, so a rejected call leaves no
   // worktree behind.
   invariant(
@@ -206,11 +216,13 @@ export function buildGovernanceCard(
       : null
   const worktree = options.worktreeName
     ? (releaseWorktree?.record ??
-      resolveOrCreateWorktree(
-        root,
-        options.worktreeName,
-        `Worktree '${options.worktreeName}'`,
-      ))
+      (['style', 'conform'].includes(options.mode)
+        ? resolveExistingWorktree(root, options.worktreeName)
+        : resolveOrCreateWorktree(
+            root,
+            options.worktreeName,
+            `Worktree '${options.worktreeName}'`,
+          )))
     : null
   const worktreeHost = releaseWorktree?.root ?? root
 

@@ -34,6 +34,8 @@ export interface DecideAwayRequest {
   action: string
   note: string | null
   stage?: string | null
+  criterionIds?: string[]
+  basis?: string | null
 }
 
 /**
@@ -106,7 +108,22 @@ export function decideAwayAsSupervisor(
     })
   }
 
-  const boundedNote = bounded(note)
+  const bases = ['administrative', 'cost', 'timing', 'mechanical'] as const
+  const basis = bases.find((value) => value === request.basis)
+  if (action === 'waive-gate') {
+    invariant(
+      request.criterionIds?.length && basis && !request.stage,
+      'Away waiver requires --criteria and --basis (administrative, cost, timing, mechanical); no --stage.',
+      { code: 'AWAY_WAIVER_SCOPE_REQUIRED' },
+    )
+  } else {
+    invariant(
+      !request.criterionIds?.length && !request.basis,
+      '--criteria and --basis apply only to waive-gate.',
+      { code: 'INVALID_ARGUMENT' },
+    )
+  }
+  const boundedNote = note
 
   // Resolve evidence references: run state and last stage output.
   const layout = resolveRunLayout(root, state.run_id)
@@ -158,6 +175,8 @@ export function decideAwayAsSupervisor(
         next = waiveGate(root, state.run_id, {
           note: boundedNote,
           actor: 'away',
+          criterionIds: request.criterionIds,
+          awayBasis: basis,
         }).state
         break
       default:
@@ -178,6 +197,9 @@ export function decideAwayAsSupervisor(
       blocker,
       action: action as AwayModeAction,
       ...(request.stage ? { stage: request.stage } : {}),
+      ...(request.criterionIds
+        ? { criterion_ids: request.criterionIds, basis }
+        : {}),
       reason: boundedNote,
       guardrails: { allowed_actions: [...allowedActions] as AwayModeAction[] },
       result: 'failed',
@@ -200,6 +222,9 @@ export function decideAwayAsSupervisor(
     blocker,
     action: action as AwayModeAction,
     ...(request.stage ? { stage: request.stage } : {}),
+    ...(request.criterionIds
+      ? { criterion_ids: request.criterionIds, basis }
+      : {}),
     reason: boundedNote,
     guardrails: { allowed_actions: [...allowedActions] as AwayModeAction[] },
     result: 'applied',

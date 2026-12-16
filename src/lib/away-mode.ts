@@ -35,6 +35,8 @@ export interface SupervisorDecisionRecord {
   blocker: AwayBlocker
   action: AwayModeAction
   stage?: string
+  criterion_ids?: string[]
+  basis?: string
   reason: string
   guardrails: {
     allowed_actions: AwayModeAction[]
@@ -267,6 +269,8 @@ export const AWAY_SUBCOMMAND_OPTIONS: Record<string, string[]> = {
     '--note',
     '--note-file',
     '--stage',
+    '--criteria',
+    '--basis',
     '--worktree',
     '--json',
   ],

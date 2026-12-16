@@ -1,5 +1,24 @@
 # Changelog
 
+## [10.30.0] - 2026-12-16
+
+### Changed
+
+- Resolve installation source mode in one place for config, identity, and projection ([resolve](src/lib/project-config/resolve.ts), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+- Scan tracked prose in the selected worktree for self-development conform ([conform](src/lib/conform.ts), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+- Select existing worktrees for checks, technologies, impacted tests, maintenance cards, and requirements ([worktrees](src/lib/worktrees.ts), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+- Give binding host constraints precedence over repository choices ([OPERATOR-001](governance/policies/OPERATOR-001.json), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+- Name every failed eligible criterion in an away waiver, and reject wildcard or unclassified proof ([AWAY-001](governance/policies/AWAY-001.json), [waive-gate](src/lib/engine/waive-gate.ts), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+- Distinguish initial unbound bootstrap from named standalone mode, worker, and run supervisor ([pan-start](library/cursor/commands/pan-start.md), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+
+### Added
+
+- Add installation-aware path tokens to always-applied bootstrap for Cursor and VS Code ([cursor-content](src/lib/cursor-content.ts), [install-support](bin/install-support), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+
+### Removed
+
+- Remove imported source branch and release convention from target templates ([ACTION-001](governance/policies/ACTION-001.json), [b86fe2a8](https://github.com/alenlukic/pancreator/commit/b86fe2a8)).
+
 ## [10.29.0] - 2026-12-15
 
 ### Changed

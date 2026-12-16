@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { createWorktree } from '../../src/lib/worktrees.js'
 import { createStyleFixture as createFixture } from './style-fixture.js'
 import { PanError } from '../../src/lib/errors.js'
 import {
@@ -295,4 +296,25 @@ test('checkpoint accepts lone --since and both verbs reject combined overrides',
         error.message === '--since and --all cannot be used together.',
     )
   }
+})
+
+test('alternating worktrees never share style checkpoint state', () => {
+  const root = createFixture()
+  write(root, 'src/module.ts', CLEAN_SOURCE)
+  git(root, ['add', 'src/module.ts'])
+  git(root, ['commit', '-qm', 'fixture sources'])
+  const a = path.resolve(root, createWorktree(root, 'phase-b-a').path)
+  const b = path.resolve(root, createWorktree(root, 'phase-b-b').path)
+  const saved = checkpointStyleArtifacts(root, { workspace_root: a })
+  assert.equal(saved.wrote_checkpoint, true)
+  assert.equal(
+    scanStyleArtifacts(root, { workspace_root: a }).checkpoint_head,
+    saved.head,
+  )
+  const other = scanStyleArtifacts(root, { workspace_root: b })
+  assert.equal(other.checkpoint_head, null)
+  assert.notEqual(other.checkpoint_path, saved.checkpoint_path)
+  write(b, 'src/module.ts', DIRTY_SOURCE)
+  assert.equal(scanStyleArtifacts(root, { workspace_root: b }).status, 'failed')
+  assert.equal(scanStyleArtifacts(root, { workspace_root: a }).status, 'passed')
 })

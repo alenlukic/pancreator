@@ -38,6 +38,7 @@ export {
   resolveWorktreeWorkspace,
   resolveOrCreateWorktree,
   resolveReleaseWorktree,
+  resolveExistingWorktree,
   resolveWorkspacePathOrWorktree,
   worktreeIndexHost,
 } from './worktree/create.js'

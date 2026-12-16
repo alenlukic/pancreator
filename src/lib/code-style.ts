@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { configuredWorkspaceRoot } from './project-config.js'
 
 import { invariant, PanError } from './errors.js'
 import {
@@ -157,8 +158,24 @@ function detectedLanguages(
   }).languages.map((language) => language.id)
 }
 
-function loadCheckpoint(harnessRoot: string): StyleCheckpointFile | null {
-  const absolute = path.join(harnessRoot, STYLE_CACHE_RELATIVE_PATH)
+function checkpointRelativePath(
+  harnessRoot: string,
+  workspaceRoot: string,
+): string {
+  const base = path.resolve(harnessRoot, configuredWorkspaceRoot(harnessRoot))
+  return workspaceRoot === base
+    ? STYLE_CACHE_RELATIVE_PATH
+    : `runtime/cache/style-worktrees/${sha256(workspaceRoot)}.json`
+}
+
+function loadCheckpoint(
+  harnessRoot: string,
+  workspaceRoot: string,
+): StyleCheckpointFile | null {
+  const absolute = path.join(
+    harnessRoot,
+    checkpointRelativePath(harnessRoot, workspaceRoot),
+  )
 
   if (!fileExists(absolute)) {
     return null
@@ -347,7 +364,7 @@ export function scanStyleArtifacts(
 
   assertSelection(options)
 
-  const checkpoint = loadCheckpoint(harnessRoot)
+  const checkpoint = loadCheckpoint(harnessRoot, workspaceRoot)
   const harnessPrefix = nestedHarnessPrefix(harnessRoot, workspaceRoot)
   const languages = detectedLanguages(harnessRoot, workspaceRoot)
   const languageSet = new Set(languages)
@@ -411,7 +428,7 @@ export function scanStyleArtifacts(
     head,
     base,
     languages,
-    checkpoint_path: STYLE_CACHE_RELATIVE_PATH,
+    checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
     checkpoint_head: checkpoint?.head ?? null,
     files,
     summary,
@@ -461,7 +478,7 @@ export function checkpointStyleArtifacts(
       workspace_root: workspaceRoot,
       head,
       languages: scan.languages,
-      checkpoint_path: STYLE_CACHE_RELATIVE_PATH,
+      checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
       wrote_checkpoint: false,
       files: scan.files,
       summary: { ...summary, checkpoint_entries: 0 },
@@ -482,12 +499,15 @@ export function checkpointStyleArtifacts(
     }
   }
 
-  writeJsonAtomic(path.join(harnessRoot, STYLE_CACHE_RELATIVE_PATH), {
-    schema_version: 1,
-    head,
-    checked_at: checkedAt,
-    files,
-  } satisfies StyleCheckpointFile)
+  writeJsonAtomic(
+    path.join(harnessRoot, checkpointRelativePath(harnessRoot, workspaceRoot)),
+    {
+      schema_version: 1,
+      head,
+      checked_at: checkedAt,
+      files,
+    } satisfies StyleCheckpointFile,
+  )
 
   return {
     schema_version: 1,
@@ -496,7 +516,7 @@ export function checkpointStyleArtifacts(
     workspace_root: workspaceRoot,
     head,
     languages: scan.languages,
-    checkpoint_path: STYLE_CACHE_RELATIVE_PATH,
+    checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
     wrote_checkpoint: true,
     files: scan.files,
     summary: { ...summary, checkpoint_entries: Object.keys(files).length },

@@ -94,6 +94,17 @@ function parseCriterion(value: unknown, source: string): Criterion {
     )
   }
 
+  if (value.away_waivable !== undefined) {
+    invariant(
+      value.hard === true &&
+        ['administrative', 'cost', 'timing', 'mechanical'].includes(
+          String(value.away_waivable),
+        ),
+      `${source}.away_waivable MUST name an authorized exception category on a hard criterion.`,
+      { code: 'INVALID_WORKFLOW' },
+    )
+  }
+
   if (value.type === 'shell') {
     invariant(
       typeof value.command === 'string' && value.command.length > 0,

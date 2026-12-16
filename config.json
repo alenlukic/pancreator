@@ -4,6 +4,7 @@
   "provider": ["anthropic", "oai", "cursor", "open", "google"],
   "tier": ["balanced", "advanced", "ultra"],
   "workspace_id": "pancreator-self-dev",
+  "installation_mode": "self_development",
   "workspace_root": ".",
   "state_root": "runtime",
   "tracking": {

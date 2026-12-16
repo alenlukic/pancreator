@@ -20,6 +20,7 @@ import {
   readWorktreeIndex,
   worktreeIndexHost,
   resolveOrCreateWorktree,
+  resolveExistingWorktree,
   resolveWorktreeWorkspace,
   type WorktreeRecord,
 } from '../lib/worktrees.js'
@@ -282,6 +283,19 @@ export function assertWorktreeOptionSupported(
       `option: ${WORKTREE_CAPABLE_SURFACES.join(', ')}.`,
     { code: 'WORKTREE_OPTION_UNSUPPORTED' },
   )
+}
+
+/** Select an existing worktree without creation or branch switches. */
+export function existingWorktreeWorkspace(
+  root: string,
+  args: string[],
+): WorktreeRecord | null {
+  const names = options(args, '--worktree')
+  if (names.length > 1)
+    throw new PanError('Specify exactly one --worktree.', {
+      code: 'INVALID_ARGUMENT',
+    })
+  return names[0] ? resolveExistingWorktree(root, names[0]) : null
 }
 
 /** Workspace the shared `--worktree <name>` option selects, created on demand. */
