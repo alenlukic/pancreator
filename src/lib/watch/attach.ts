@@ -16,7 +16,11 @@ import {
   type WatchStallCause,
 } from './types.js'
 import { processRunning, processStartIdentity } from './process-evidence.js'
-import { shellRecordRoots } from './process.js'
+import {
+  processWatchExitCode,
+  shellRecordRoots,
+  type CommandObservation,
+} from './process.js'
 import { defaultSleep } from './session.js'
 import type { AgentLiveness } from './liveness.js'
 import { agentLiveness } from './liveness.js'
@@ -49,6 +53,8 @@ export interface AttachLatestWake {
   wake: number
   recorded_at: string
   terminal_state?: string
+  exit_status?: number | 'unknown'
+  command_observation?: CommandObservation
   completion_hold?: string
   stall_cause?: WatchStallCause
   liveness?: AgentLiveness
@@ -188,6 +194,16 @@ function inspectLedger(
             : new Date(0).toISOString(),
         ...(typeof entry.terminal_state === 'string'
           ? { terminal_state: entry.terminal_state }
+          : {}),
+        ...(typeof entry.exit_status === 'number' ||
+        entry.exit_status === 'unknown'
+          ? { exit_status: entry.exit_status }
+          : {}),
+        ...(isRecord(entry.command_observation)
+          ? {
+              command_observation:
+                entry.command_observation as unknown as CommandObservation,
+            }
           : {}),
         ...(typeof entry.completion_hold === 'string'
           ? { completion_hold: entry.completion_hold }
@@ -491,11 +507,15 @@ export async function watchAttach(
           ? WATCH_ATTACH_EXIT_WAKE
           : Math.max(
               0,
-              ...sessions.map(
-                (session) =>
-                  FOLLOWED_VERDICT_EXIT_CODES[
-                    session.session_terminal_state ?? ''
-                  ] ?? 1,
+              ...sessions.map((session) =>
+                session.session_terminal_state === 'exited'
+                  ? processWatchExitCode(
+                      'exited',
+                      session.latest_wake?.exit_status,
+                    )
+                  : (FOLLOWED_VERDICT_EXIT_CODES[
+                      session.session_terminal_state ?? ''
+                    ] ?? 1),
               ),
             )
 

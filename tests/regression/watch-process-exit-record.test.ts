@@ -105,7 +105,12 @@ test('AC-008: dead-at-arm path returns exited with numeric status when exit reco
   assert.equal(result.exit_status, 42)
 })
 
-test('a recorded exit code ends the watch even when the pid now names a live process', async () => {
+test('a recorded exit code ends the watch even when the pid now names a live process', async (t) => {
+  const child = spawn('sleep', ['30'])
+  t.after(() => {
+    child.kill()
+  })
+  assert.ok(child.pid)
   const root = createTestTempDirectory('watch-process-reused-pid-')
   const recordDir = path.join(root, 'runtime', 'logs', 'shell', 'reused-001')
 
@@ -116,8 +121,8 @@ test('a recorded exit code ends the watch even when the pid now names a live pro
       schema_version: 1,
       label: 'reused',
       command: ['test'],
-      pid: process.pid,
-      wrapper_pid: process.pid,
+      pid: child.pid,
+      wrapper_pid: child.pid,
       ended_at: new Date().toISOString(),
       exit_code: 7,
       signal: null,
@@ -125,7 +130,7 @@ test('a recorded exit code ends the watch even when the pid now names a live pro
   )
 
   const result = await watchProcess(root, {
-    pid: process.pid,
+    pid: child.pid!,
     label: 'reused-pid',
     exitRecordPath: 'runtime/logs/shell/reused-001/record.json',
     sleep: () =>
@@ -137,15 +142,20 @@ test('a recorded exit code ends the watch even when the pid now names a live pro
   assert.equal(result.wakes, 1)
 })
 
-test('an exit code recorded during the watch ends it while the pid stays alive', async () => {
+test('an exit code recorded during the watch ends it while the pid stays alive', async (t) => {
+  const child = spawn('sleep', ['30'])
+  t.after(() => {
+    child.kill()
+  })
+  assert.ok(child.pid)
   const root = createTestTempDirectory('watch-process-late-record-')
   const recordDir = path.join(root, 'runtime', 'logs', 'shell', 'late-001')
   const record = {
     schema_version: 1,
     label: 'late',
     command: ['test'],
-    pid: process.pid,
-    wrapper_pid: process.pid,
+    pid: child.pid,
+    wrapper_pid: child.pid,
     ended_at: null as string | null,
     exit_code: null as number | null,
     signal: null,
@@ -156,7 +166,7 @@ test('an exit code recorded during the watch ends it while the pid stays alive',
   writeFileSync(recordFile, JSON.stringify(record))
 
   const result = await watchProcess(root, {
-    pid: process.pid,
+    pid: child.pid!,
     label: 'late-record',
     exitRecordPath: 'runtime/logs/shell/late-001/record.json',
     cadenceSeconds: 60,
@@ -178,13 +188,18 @@ test('an exit code recorded during the watch ends it while the pid stays alive',
   assert.equal(result.wakes, 1)
 })
 
-test('a replacement exit record cannot finish the pinned shell launch', async () => {
+test('a replacement exit record cannot finish the pinned shell launch', async (t) => {
+  const child = spawn('sleep', ['30'])
+  t.after(() => {
+    child.kill()
+  })
+  assert.ok(child.pid)
   const root = createTestTempDirectory('watch-process-replaced-record-')
   const directory = path.join(root, 'runtime/logs/shell/pinned')
   mkdirSync(directory, { recursive: true })
   const record = {
-    pid: process.pid,
-    wrapper_pid: process.pid,
+    pid: child.pid,
+    wrapper_pid: child.pid,
     started_at: new Date(Date.now() - 1000).toISOString(),
     exit_code: null,
   }
@@ -192,7 +207,7 @@ test('a replacement exit record cannot finish the pinned shell launch', async ()
   writeFileSync(file, JSON.stringify(record))
   await assert.rejects(
     watchProcess(root, {
-      pid: process.pid,
+      pid: child.pid!,
       label: 'pinned-shell',
       exitRecordPath: 'runtime/logs/shell/pinned/record.json',
       cadenceSeconds: 60,

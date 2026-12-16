@@ -13,6 +13,7 @@ import {
 import path from 'node:path'
 import test from 'node:test'
 
+import { commandStartIdentity } from '../../src/lib/watch/process.js'
 import { PanError } from '../../src/lib/errors.js'
 import { createFixture } from '../fixture-template.js'
 import { createTestTempDirectory } from '../temp.js'
@@ -149,9 +150,13 @@ test('AC-023: generic watch', async (t) => {
       // A live pid whose start identity changed after the arming is a
       // reused pid: the watched process exited, whatever now holds the pid.
       const root = createTestTempDirectory('watch-process-')
+      const child = spawn('sleep', ['30'])
+      t.after(() => {
+        child.kill()
+      })
       let probes = 0
       const result = await watchProcess(root, {
-        pid: process.pid,
+        pid: child.pid!,
         label: 'reused-pid',
         cadenceSeconds: 0.05,
         timeoutSeconds: 30,
@@ -521,8 +526,12 @@ test('AC-16: --exit-record reports the exit status of a wrapped command', async 
     'the re-arm command carries --output and --exit-record',
     async () => {
       const root = createTestTempDirectory('watch-exit-record-rearm-')
+      const child = spawn('sleep', ['30'])
+      t.after(() => {
+        child.kill()
+      })
       const result = await watchProcess(root, {
-        pid: process.pid,
+        pid: child.pid!,
         label: 'rearm',
         outputPath: 'runtime/logs/shell/x/output.log',
         exitRecordPath: 'runtime/logs/shell/x/record.json',
@@ -534,7 +543,7 @@ test('AC-16: --exit-record reports the exit status of a wrapped command', async 
       assert.equal(result.exit_status, null)
       assert.equal(
         result.rearm_command,
-        `./bin/pan watch --process ${process.pid} --label 'rearm' ` +
+        `./bin/pan watch --process ${child.pid} --label 'rearm' ` +
           `--output 'runtime/logs/shell/x/output.log' ` +
           `--exit-record 'runtime/logs/shell/x/record.json' --timeout-seconds 0.2 ` +
           `--resume-process '${result.record_path}'`,
@@ -686,7 +695,11 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
       child.kill()
     })
     assert.ok(child.pid)
-    seed(root, { pid: child.pid, label: 'rearm' })
+    seed(root, {
+      pid: child.pid,
+      label: 'rearm',
+      command_process_identity: commandStartIdentity(child.pid),
+    })
     const result = await watchProcess(root, {
       pid: child.pid,
       label: 'rearm',
@@ -744,7 +757,7 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
         { cwd: root, encoding: 'utf8', timeout: 60_000 },
       )
 
-      assert.equal(watched.status, 0, watched.stderr)
+      assert.equal(watched.status, 3, watched.stderr)
 
       const result = JSON.parse(watched.stdout) as Record<string, unknown>
 
@@ -842,7 +855,7 @@ test('HR-002: concurrent wrappers cannot redirect a concrete prepare watch', asy
   const shell = resolveShellRecord(root, directory)
   assert.equal(shell.root, root)
   assert.equal(shell.directory, directory)
-  const start = processStartIdentity(shell.pid)
+  const start = commandStartIdentity(shell.pid)
   assert.ok(start)
   const ledger = 'runtime/logs/watch/prepare.jsonl'
   const watch = spawn(
@@ -888,7 +901,7 @@ test('HR-002: concurrent wrappers cannot redirect a concrete prepare watch', asy
   )
   release()
   assert.equal((await originalExit)[0], 13)
-  assert.equal((await watched)[0], 0, diagnostics)
+  assert.equal((await watched)[0], 13, diagnostics)
   const entries = readGenericRecord(root, ledger)
   assert.equal(entries[0]?.subject_identity?.pid, shell.pid)
   assert.equal(entries[0]?.subject_identity?.shell_record, directory)

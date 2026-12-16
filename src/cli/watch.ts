@@ -27,6 +27,7 @@ import {
 import { foregroundReturnRecordPath } from '../lib/watch/paths.js'
 import {
   resolveShellRecord,
+  processWatchExitCode,
   watchProcess,
   type GenericWatchRecordEntry,
 } from '../lib/watch/process.js'
@@ -209,7 +210,10 @@ async function runWatchCommand(
                   entry.session_terminal_state &&
                   entry.session_terminal_state !== 'completed',
               )
-              .map((entry) => `  Watch: ${entry.session_terminal_state}`),
+              .map(
+                (entry) =>
+                  `  Watch: ${entry.session_terminal_state}${typeof entry.latest_wake?.exit_status === 'number' ? `; exit status ${entry.latest_wake.exit_status}` : ''}`,
+              ),
             ...(result.state !== 'attach_completed'
               ? [`  Resume: ${result.reattach_command}`]
               : []),
@@ -440,14 +444,7 @@ async function runWatchCommand(
               : exitStatusNote),
       json,
     )
-    process.exitCode =
-      result.state === 'exited'
-        ? 0
-        : result.state === 'timed_out'
-          ? 3
-          : result.state === 'unverified'
-            ? 4
-            : 130
+    process.exitCode = processWatchExitCode(result.state, result.exit_status)
     return
   }
 

@@ -342,9 +342,7 @@ test('submission refuses evidence that contradicts the run snapshot', () => {
 })
 
 test('a bracketed spec records rather than blocks', () => {
-  const { root, run, invocation } = preparedRunCheckpoint(
-    RECORDED_SPEC_VARIANT,
-  )
+  const { root, run, invocation } = preparedRunCheckpoint(RECORDED_SPEC_VARIANT)
 
   assert.ok(
     invocation.stage.model.includes('['),

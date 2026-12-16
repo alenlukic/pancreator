@@ -53,7 +53,15 @@ export function appendGoalEvents(
   try {
     const record: GoalRecord = fileExists(file)
       ? readGoal(stateRoot, id)
-      : { format: 'pancreator-goal', formatVersion: 1, id, events: [] }
+      : {
+          format: 'pancreator-goal',
+          formatVersion:
+            events[0]?.change.type === 'create' && events[0].change.directPilot
+              ? 2
+              : 1,
+          id,
+          events: [],
+        }
     let changed = false
     for (const event of events) {
       const existing = record.events.find((e) => e.id === event.id)

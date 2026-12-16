@@ -3,12 +3,12 @@
 This is the dormant v11 goal/acceptance kernel. No existing v10 run, stage,
 retry policy, approval, or release path is migrated. No goal CLI, autonomous
 execution, dispatch, host qualification, or new independent-review trigger is
-admitted by this increment. Phase D/F must supply authorized callers. A goal
+admitted by this increment. Phase D supplies a restricted trusted direct adapter (see [direct-goal pilot](direct-goal-pilot.md)); live host admission and Phase F remain separate. A goal
 record is not a grant of permission to write, run commands, or publish.
 
 ## Contract
 
-- `src/lib/goals/types.ts`: explicit `pancreator-goal` format version 1.
+- `src/lib/goals/types.ts`: explicit `pancreator-goal` format version 1 (format 2 for the bounded direct pilot).
   A stable ID locates `goals/<id>.json` beneath the canonical installation
   state root. The original request is immutable. Each event has an actor,
   timestamp, stable action ID, and expected journal revision. Objective

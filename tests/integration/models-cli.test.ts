@@ -37,10 +37,7 @@ function writeEmptyCatalog(root: string): void {
     'cursor_model_catalog.json',
   )
   mkdirSync(path.dirname(catalogPath), { recursive: true })
-  writeFileSync(
-    catalogPath,
-    `${JSON.stringify({ models: [] }, null, 2)}\n`,
-  )
+  writeFileSync(catalogPath, `${JSON.stringify({ models: [] }, null, 2)}\n`)
 }
 
 // `pan models` and `pan doctor` are the two commands an operator reaches for

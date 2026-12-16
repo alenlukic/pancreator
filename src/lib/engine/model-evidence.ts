@@ -7,7 +7,10 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 import { invariant } from '../errors.js'
-import { probeCursorModelSpec, probeEnvironment } from '../executors/cursor-probe.js'
+import {
+  probeCursorModelSpec,
+  probeEnvironment,
+} from '../executors/cursor-probe.js'
 import { resolveInside, withOperationMutex, writeJsonAtomic } from '../io.js'
 import { resolveRunLayout } from '../run-layout.js'
 import { operationMutexPath, loadState, now } from '../state.js'

@@ -1,6 +1,7 @@
 import { invariant } from '../errors.js'
 import { sha256 } from '../io.js'
 import type {
+  DirectPilotSpec,
   GoalActor,
   GoalCriterion,
   GoalEvidence,
@@ -10,6 +11,7 @@ import type {
   GoalRecord,
   GoalRepair,
   GoalSnapshot,
+  GoalTask,
 } from './types.js'
 
 function requireFact(condition: unknown, message: string): asserts condition {
@@ -89,6 +91,8 @@ export interface GoalView {
   /** Criteria changed at each objective revision, for authorized amendments. */
   amendments: Map<number, string[]>
   amendmentEvents: Map<number, GoalEvent>
+  directPilot?: DirectPilotSpec
+  tasks: Map<string, GoalTask>
   acceptance: GoalEvent | null
 }
 
@@ -440,11 +444,61 @@ function addRepair(view: GoalView, event: GoalEvent, repair: GoalRepair): void {
   view.repairs.set(repair.id, { fact: repair, event })
 }
 
+function updateTask(view: GoalView, event: GoalEvent, task: GoalTask): void {
+  requireFact(
+    !!task &&
+      event.actor.role === 'lead' &&
+      task.owner === event.actor.id &&
+      text(task.id) &&
+      text(task.description) &&
+      text(task.reason) &&
+      task.objectiveRevision === view.objectiveRevision &&
+      strings(task.criterionIds) &&
+      task.criterionIds.length > 0 &&
+      task.criterionIds.every((id) => view.criteria.some((c) => c.id === id)) &&
+      strings(task.dependsOn) &&
+      task.dependsOn.every((id) => view.tasks.has(id)) &&
+      ['pending', 'active', 'done', 'blocked', 'retired'].includes(task.state),
+    'Invalid direct task or owner',
+  )
+  const prior = view.tasks.get(task.id)
+  requireFact(
+    !prior || prior.owner === task.owner,
+    'Task owner cannot be replaced',
+  )
+  requireFact(prior || task.state === 'pending', 'New tasks must start pending')
+  const visit = (id: string, seen: Set<string>): void => {
+    requireFact(!seen.has(id), 'Task dependency cycle')
+    for (const dependency of (id === task.id ? task : view.tasks.get(id)!)
+      .dependsOn)
+      visit(dependency, new Set([...seen, id]))
+  }
+  visit(task.id, new Set())
+  if (task.state === 'active' || task.state === 'done')
+    requireFact(
+      task.dependsOn.every((id) => {
+        const dependency = view.tasks.get(id)!
+        return (
+          dependency.state === 'done' &&
+          dependency.objectiveRevision === view.objectiveRevision
+        )
+      }),
+      'Task dependencies are not current and done',
+    )
+  if (task.state === 'done')
+    requireFact(
+      prior?.state === 'active' &&
+        prior.objectiveRevision === view.objectiveRevision,
+      'Task must be current and active before completion',
+    )
+  view.tasks.set(task.id, task)
+}
+
 /** Replay is the sole reader; no cached verdict or mutable projection is authoritative. */
 export function replayGoal(record: GoalRecord): GoalView {
   requireFact(
     record?.format === 'pancreator-goal' &&
-      record.formatVersion === 1 &&
+      [1, 2].includes(record.formatVersion) &&
       text(record.id) &&
       Array.isArray(record.events) &&
       record.events.length > 0,
@@ -461,6 +515,30 @@ export function replayGoal(record: GoalRecord): GoalView {
       snapshotValid(snapshot),
     'Invalid goal creation',
   )
+  const pilot = first.change.directPilot
+  requireFact(
+    record.formatVersion === 1
+      ? pilot === undefined
+      : !!pilot &&
+          text(pilot.leadId) &&
+          Array.isArray(pilot.guides) &&
+          pilot.guides.length === criteria.length &&
+          pilot.guides.every(
+            (guide) =>
+              !!guide &&
+              text(guide.path) &&
+              text(guide.criterionId) &&
+              digest(guide.beforeDigest) &&
+              digest(guide.afterDigest) &&
+              guide.beforeDigest !== guide.afterDigest &&
+              criteria.some((criterion) => criterion.id === guide.criterionId),
+          ) &&
+          new Set(pilot.guides.map((guide) => guide.path)).size ===
+            pilot.guides.length &&
+          new Set(pilot.guides.map((guide) => guide.criterionId)).size ===
+            pilot.guides.length,
+    'Invalid direct pilot format or bound guide specification',
+  )
   const view: GoalView = {
     revision: 0,
     objectiveRevision: 1,
@@ -475,6 +553,8 @@ export function replayGoal(record: GoalRecord): GoalView {
     repairs: new Map(),
     amendments: new Map(),
     amendmentEvents: new Map(),
+    ...(pilot ? { directPilot: pilot } : {}),
+    tasks: new Map(),
     acceptance: null,
   }
   const eventIds = new Set<string>()
@@ -497,6 +577,10 @@ export function replayGoal(record: GoalRecord): GoalView {
         requireFact(view.revision === 0, 'Duplicate goal creation')
         break
       case 'revise':
+        requireFact(
+          !view.directPilot,
+          'Direct pilot scope changes require new operator admission',
+        )
         revise(view, event, change.constraints, change.criteria, change.reason)
         break
       case 'snapshot':
@@ -510,6 +594,10 @@ export function replayGoal(record: GoalRecord): GoalView {
         view.snapshot = change.snapshot
         break
       case 'route':
+        requireFact(
+          !view.directPilot || change.route === 'direct',
+          'Direct pilot cannot switch to prescribed route',
+        )
         lead(event)
         requireFact(
           ['direct', 'prescribed'].includes(change.route) &&
@@ -526,6 +614,13 @@ export function replayGoal(record: GoalRecord): GoalView {
       case 'obligate':
         lead(event)
         addObligations(view, change.obligations)
+        break
+      case 'task':
+        requireFact(
+          view.directPilot && view.directPilot.leadId === event.actor.id,
+          'Task requires bound direct pilot lead',
+        )
+        updateTask(view, event, change.task)
         break
       case 'evidence':
         addEvidence(view, event, change.evidence)
@@ -603,10 +698,22 @@ export function evaluateGoal(view: GoalView): {
       .filter((f) => !findings.includes(f.fact.id))
       .map((f) => f.fact.id)
       .sort()
+    const pilotGuide = view.directPilot?.guides.find(
+      (guide) => guide.criterionId === criterion.id,
+    )
+    const missingGuideProof =
+      !!pilotGuide &&
+      !relevant.some(
+        ({ fact }) =>
+          fact.kind === 'observation' &&
+          fact.requirement === `guide:${pilotGuide.path}` &&
+          isPass(fact),
+      )
     const unresolved = relevant.some(({ fact }) => !isPass(fact))
     const status = findings.length
       ? 'defect'
-      : missingObligations.length ||
+      : missingGuideProof ||
+          missingObligations.length ||
           staleFindings.length ||
           unresolved ||
           !relevant.some(
@@ -625,7 +732,17 @@ export function evaluateGoal(view: GoalView): {
       evidence: relevant.map((e) => e.fact.id),
     }
   })
-  return { accepted: criteria.every((c) => c.status === 'met'), criteria }
+  return {
+    accepted:
+      criteria.every((c) => c.status === 'met') &&
+      [...view.tasks.values()].every(
+        (task) =>
+          task.state === 'retired' ||
+          (task.state === 'done' &&
+            task.objectiveRevision === view.objectiveRevision),
+      ),
+    criteria,
+  }
 }
 
 /** Counts do not imply an operator stop; evidence gaps do not imply defects. */

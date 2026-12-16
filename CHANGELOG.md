@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.32.0] - 2026-12-16
+
+### Changed
+
+- Record command launch identity, wrapper signal, output drain, and writer custody on `pan-run` and `pan watch` ([pan-run](bin/pan-run), [watch](src/lib/watch/process.ts), [3a9dc3ad](https://github.com/alenlukic/pancreator/commit/3a9dc3ad)).
+- Keep one Changed group and one Added group in the 10.18.0 and 10.14.0 notes ([CHANGELOG.md](CHANGELOG.md), [3a9dc3ad](https://github.com/alenlukic/pancreator/commit/3a9dc3ad)).
+
+### Added
+
+- Add a trusted DirectGoal adapter for bounded Markdown guide corrections, with format 2 journals ([direct-goal-pilot](docs/direct-goal-pilot.md), [direct](src/lib/goals/direct.ts), [3a9dc3ad](https://github.com/alenlukic/pancreator/commit/3a9dc3ad)).
+
 ## [10.31.0] - 2026-12-16
 
 ### Changed
@@ -284,20 +295,15 @@
 - Tighten the marshal join and the plan-trace contract ([standard-marshal](src/lib/standard-marshal.ts), [0b84bad2](https://github.com/alenlukic/pancreator/commit/0b84bad2)).
 - Print a bounded recent log from `pan-run` and keep the full record ([pan-run](bin/pan-run), [bd4a4e52](https://github.com/alenlukic/pancreator/commit/bd4a4e52)).
 
+- Refuse a classified route whose workflow is not installed ([intake](src/lib/intake/record.ts), [ROUTE-001](governance/policies/ROUTE-001.json)).
+- Document `one-shot`, `standard`, and `prototype-trace` on `pan init`, `/pan-start`, the orchestrator, the primer, and the installed AGENTS templates ([grammar](src/lib/pan-command-grammar.ts), [pan-start](library/cursor/commands/pan-start.md), [primer](docs/target-repo-primer.md)).
+
 ### Added
 
 - Run declared prototype-trace tests through a `trace` profile and bind successful artifacts to content digests ([trace-check](src/lib/validation/trace-check.ts), [0b84bad2](https://github.com/alenlukic/pancreator/commit/0b84bad2)).
 - Record deferred delivery evidence for each worker and pin evidence-worker briefs to applicable policies ([deferred-delivery](src/lib/engine/deferred-delivery-evidence.ts), [0b84bad2](https://github.com/alenlukic/pancreator/commit/0b84bad2)).
 - Check attributable tool events against pinned policy groups at submit ([policy-tool-evidence](src/lib/policy-tool-evidence.ts), [0b84bad2](https://github.com/alenlukic/pancreator/commit/0b84bad2)).
 - Document the prototype-trace profile and deferred receipts for each worker ([workflow-authoring](docs/workflow-authoring.md), [0b84bad2](https://github.com/alenlukic/pancreator/commit/0b84bad2)).
-
-
-### Changed
-
-- Refuse a classified route whose workflow is not installed ([intake](src/lib/intake/record.ts), [ROUTE-001](governance/policies/ROUTE-001.json)).
-- Document `one-shot`, `standard`, and `prototype-trace` on `pan init`, `/pan-start`, the orchestrator, the primer, and the installed AGENTS templates ([grammar](src/lib/pan-command-grammar.ts), [pan-start](library/cursor/commands/pan-start.md), [primer](docs/target-repo-primer.md)).
-
-### Added
 
 - Map `test-author` beside `coder` in the named pipeline configs ([config](config.json)).
 - Print `pan intake continue --run` after an approved prototype-trace, and refuse a later start when that contract moved ([continue](src/lib/intake/trace-continuation.ts)).
@@ -347,17 +353,12 @@
 - Keep always-applied Cursor rules to an eager core plus a deferred policy index ([policy-delivery](src/lib/policy-delivery.ts), [f3dc9bb9](https://github.com/alenlukic/pancreator/commit/f3dc9bb9)).
 - Project deferred DELEGATE-001 index lines by shell and delegation capability ([install-support](bin/install-support), [01b280c5](https://github.com/alenlukic/pancreator/commit/01b280c5)).
 
+- Tighten the standard marshal join and the plan-trace contract ([standard-marshal](src/lib/standard-marshal.ts), [08de1633](https://github.com/alenlukic/pancreator/commit/08de1633)).
+
 ### Added
 
 - Add per-clause `load` on DELEGATE-001 for `tool:delegation`, `event:stall`, and `tool:shell` ([DELEGATE-001](governance/policies/DELEGATE-001.json), [f3dc9bb9](https://github.com/alenlukic/pancreator/commit/f3dc9bb9)).
 - Add capability-matched deferred receipts in hook routing and submit checks ([policy-deferred](src/lib/policy-deferred.ts), [01b280c5](https://github.com/alenlukic/pancreator/commit/01b280c5)).
-
-
-### Changed
-
-- Tighten the standard marshal join and the plan-trace contract ([standard-marshal](src/lib/standard-marshal.ts), [08de1633](https://github.com/alenlukic/pancreator/commit/08de1633)).
-
-### Added
 
 - Add the `standard` workflow with a plan gate, a parallel implementer and test author, and a marshaling join ([standard](library/workflows/standard/workflow.json), [38d8f091](https://github.com/alenlukic/pancreator/commit/38d8f091)).
 - Add the `test-author` persona ([test-author](library/personas/test-author.md), [38d8f091](https://github.com/alenlukic/pancreator/commit/38d8f091)).

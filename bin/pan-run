@@ -753,6 +753,8 @@ function recordStart(commandArgv) {
     host_session_id: env.PAN_RUN_HOST_SESSION_ID || null,
     parent_record: env.PAN_RUN_PARENT_RECORD || null,
     wrapper_process_identity: env.PAN_RUN_WRAPPER_IDENTITY || null,
+    command_process_identity: env.PAN_RUN_COMMAND_IDENTITY || null,
+    writer_custody: "unknown",
   });
   writeJson(path.join(dir, "heartbeat.json"), {
     elapsed_seconds: 0,
@@ -787,10 +789,16 @@ function recordEnd(commandArgv) {
     host_session_id: env.PAN_RUN_HOST_SESSION_ID || null,
     parent_record: env.PAN_RUN_PARENT_RECORD || null,
     wrapper_process_identity: env.PAN_RUN_WRAPPER_IDENTITY || null,
+    command_process_identity: env.PAN_RUN_COMMAND_IDENTITY || null,
+    writer_custody: "unknown",
   };
   record.ended_at = new Date().toISOString();
   record.exit_code = Number(env.PAN_RUN_EXIT_CODE);
   record.signal = env.PAN_RUN_SIGNAL || null;
+  record.signal_source = record.signal ? "wrapper_observed" : null;
+  record.command_exit_code = Number(env.PAN_RUN_COMMAND_EXIT_CODE);
+  // Bash's wait status >128 cannot distinguish explicit exit 143 from SIGTERM.
+  record.signal_status_hint = env.PAN_RUN_SIGNAL_HINT || null;
   record.quiet = env.PAN_RUN_QUIET === "1";
   record.summary = env.PAN_RUN_SUMMARY === "1";
   record.output_drained = env.PAN_RUN_OUTPUT_DRAINED !== "0";
@@ -920,6 +928,15 @@ else if (mode === "summarize") {
 else if (mode === "filter") filter(rest[0]);
 else if (mode === "record-start") recordStart(rest.slice(1));
 else if (mode === "record-end") recordEnd(rest.slice(1));
+else if (mode === "record-drain") {
+  const file = path.join(env.PAN_RUN_RECORD_DIR, "record.json");
+  const record = readJson(file);
+  if (record && record.ended_at && record.wrapper_pid === Number(env.PAN_RUN_WRAPPER_PID)) {
+    record.output_drained = true;
+    record.output_drained_at = new Date().toISOString();
+    writeJson(file, record);
+  }
+}
 else if (mode === "beat") beat();
 else if (mode === "compact") process.stdout.write(`${JSON.stringify(compactShellLogs(rest[0] || env.PAN_RUN_SHELL_LOG_DIR, Date.now()))}\n`);
 else { process.stderr.write(`pan-run helper: unknown mode ${mode}\n`); process.exit(2); }
@@ -1090,6 +1107,22 @@ exec 5>"$FIFO_OUT" 6>"$FIFO_ERR"
   exec "${COMMAND_ARGV[@]}"
 ) <&8 >&5 2>&6 5>&- 6>&- 8<&- &
 CMD_PID=$!
+command_identity() {
+  local proc_stat rest boot
+  if [[ -r /proc/sys/kernel/random/boot_id ]]; then
+    IFS= read -r proc_stat <"/proc/$1/stat" || return 1
+    IFS= read -r boot </proc/sys/kernel/random/boot_id || return 1
+    rest="${proc_stat##*) }"
+    # After the final ') ', field 3 is first; field 22 is twentieth.
+    set -- $rest
+    [[ "${2:-}" == "$WRAPPER_PID" && "${20:-}" =~ ^[0-9]+$ ]] || return 1
+    printf 'linux:%s:%s' "$boot" "${20}"
+  else
+    [[ "$(ps -o ppid= -p "$1" 2>/dev/null | tr -d '[:space:]')" == "$WRAPPER_PID" ]] || return 1
+    ps -o lstart= -p "$1" 2>/dev/null | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
+  fi
+}
+CMD_IDENTITY="$(command_identity "$CMD_PID" 2>/dev/null || true)"
 exec 5>&- 6>&- 8<&-
 
 # SIGINT reaches the command as SIGTERM: a background job in a non-interactive
@@ -1171,7 +1204,7 @@ fi
 run_record_start() {
   PAN_RUN_HOST="$HOST_NAME" PAN_RUN_HOST_SESSION_ID="$HOST_SESSION_ID" \
   PAN_RUN_CURSOR_CONVERSATION_ID="$CURSOR_CONV_ID" PAN_RUN_PARENT_RECORD="$PARENT_RECORD" \
-    PAN_RUN_WRAPPER_IDENTITY="$WRAPPER_IDENTITY" \
+    PAN_RUN_WRAPPER_IDENTITY="$WRAPPER_IDENTITY" PAN_RUN_COMMAND_IDENTITY="$CMD_IDENTITY" \
   PAN_RUN_RECORD_DIR="$RECORD_DIR" PAN_RUN_RECORD_REL="$RECORD_DIR_REL" \
     PAN_RUN_LABEL="$LABEL" PAN_RUN_CWD="${CWD:-$PWD}" PAN_RUN_PID="$CMD_PID" \
     PAN_RUN_WRAPPER_PID="$WRAPPER_PID" PAN_RUN_CADENCE="$HB_SECONDS" \
@@ -1270,12 +1303,19 @@ trap 'DRAIN_EXPIRED=1' USR1
   done
 ) </dev/null >/dev/null 2>&1 7>&- &
 DRAIN_TIMER_PID=$!
+OUT_STATUS=1
+ERR_STATUS=1
 if [[ "$DRAIN_EXPIRED" -eq 0 ]]; then
-  wait "$OUT_FILTER_PID" "$ERR_FILTER_PID" 2>/dev/null
+  wait "$OUT_FILTER_PID" 2>/dev/null
+  OUT_STATUS=$?
+  if [[ "$DRAIN_EXPIRED" -eq 0 ]]; then
+    wait "$ERR_FILTER_PID" 2>/dev/null
+    ERR_STATUS=$?
+  fi
 fi
-# The filter check guards a timer that fired just after both filters exited.
-if [[ "$DRAIN_EXPIRED" -eq 1 ]] &&
-  { kill -0 "$OUT_FILTER_PID" 2>/dev/null || kill -0 "$ERR_FILTER_PID" 2>/dev/null; }; then
+# Only successful filters prove that their streams drained. A timer wake or
+# failed filter keeps the output fact open until both waits actually succeed.
+if [[ "$DRAIN_EXPIRED" -eq 1 || "$OUT_STATUS" -ne 0 || "$ERR_STATUS" -ne 0 ]]; then
   OUTPUT_DRAINED=0
 fi
 trap '' USR1
@@ -1287,17 +1327,19 @@ wait "$DRAIN_TIMER_PID" 2>/dev/null
 trap - USR1
 
 SIGNAL_NAME=""
+SIGNAL_HINT=""
 if [[ -n "$WRAPPER_SIGNAL" ]]; then
   SIGNAL_NAME="$WRAPPER_SIGNAL"
   EXIT_CODE=$((128 + WRAPPER_SIGNAL_NUMBER))
 else
   EXIT_CODE="$CMD_EXIT"
   if (( CMD_EXIT > 128 )); then
-    SIGNAL_NAME="$(kill -l $((CMD_EXIT - 128)) 2>/dev/null || true)"
+    SIGNAL_HINT="$(kill -l $((CMD_EXIT - 128)) 2>/dev/null || true)"
   fi
 fi
 
 PAN_RUN_RECORD_DIR="$RECORD_DIR" PAN_RUN_EXIT_CODE="$EXIT_CODE" PAN_RUN_SIGNAL="$SIGNAL_NAME" \
+  PAN_RUN_COMMAND_EXIT_CODE="$CMD_EXIT" PAN_RUN_SIGNAL_HINT="$SIGNAL_HINT" PAN_RUN_COMMAND_IDENTITY="$CMD_IDENTITY" \
   PAN_RUN_RECORD_REL="$RECORD_DIR_REL" PAN_RUN_LABEL="$LABEL" PAN_RUN_CWD="${CWD:-$PWD}" \
   PAN_RUN_PID="$CMD_PID" PAN_RUN_WRAPPER_PID="$WRAPPER_PID" PAN_RUN_CADENCE="$HB_SECONDS" \
   PAN_RUN_STARTED_AT="$START_AT" PAN_RUN_ENV_FILES="$ENV_FILES" PAN_RUN_QUIET="$QUIET" PAN_RUN_SUMMARY="$SUMMARY" \
@@ -1307,13 +1349,23 @@ PAN_RUN_RECORD_DIR="$RECORD_DIR" PAN_RUN_EXIT_CODE="$EXIT_CODE" PAN_RUN_SIGNAL="
   PAN_RUN_HOST="$HOST_NAME" PAN_RUN_HOST_SESSION_ID="$HOST_SESSION_ID" \
   PAN_RUN_WRAPPER_IDENTITY="$WRAPPER_IDENTITY" PAN_RUN_OUTPUT_DRAINED="$OUTPUT_DRAINED" \
   node "$HELPER" record-end -- "${COMMAND_ARGV[@]}"
+END_STATUS=$?
+if [[ "$END_STATUS" -ne 0 ]]; then
+  printf '[pan-run] final record write failed (%s); command status %s is not durable completion proof: %s/record.json\n' "$END_STATUS" "$EXIT_CODE" "$RECORD_DIR_REL" >&2
+fi
 
 if [[ "$OUTPUT_DRAINED" -eq 0 ]]; then
   if [[ -n "$PROGRESS_FD" ]]; then
     printf '[pan-run] %s exited %s; its output is still open, likely held by a background process\n' \
       "$SAFE_LABEL" "$EXIT_CODE" | summarize_lines >&"$PROGRESS_FD"
   fi
-  wait "$OUT_FILTER_PID" "$ERR_FILTER_PID" 2>/dev/null
+  wait "$OUT_FILTER_PID" 2>/dev/null
+  OUT_STATUS=$?
+  wait "$ERR_FILTER_PID" 2>/dev/null
+  ERR_STATUS=$?
+  if [[ "$OUT_STATUS" -eq 0 && "$ERR_STATUS" -eq 0 ]]; then
+    PAN_RUN_RECORD_DIR="$RECORD_DIR" PAN_RUN_WRAPPER_PID="$WRAPPER_PID" node "$HELPER" record-drain || true
+  fi
 fi
 
 if [[ "$SUMMARY" -eq 1 ]]; then

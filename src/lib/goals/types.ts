@@ -95,6 +95,29 @@ export interface GoalRepair {
   amendmentRevision?: number
 }
 
+/** A durable task is coordination, never criterion proof. */
+export interface GoalTask {
+  id: string
+  description: string
+  owner: string
+  criterionIds: string[]
+  dependsOn: string[]
+  state: 'pending' | 'active' | 'done' | 'blocked' | 'retired'
+  reason: string
+  objectiveRevision: number
+}
+
+/** Phase D deliberately admits only explicitly bound reversible guide edits. */
+export interface DirectPilotSpec {
+  leadId: string
+  guides: {
+    path: string
+    criterionId: string
+    beforeDigest: string
+    afterDigest: string
+  }[]
+}
+
 export type GoalChange =
   | {
       type: 'create'
@@ -102,6 +125,7 @@ export type GoalChange =
       constraints: string[]
       criteria: GoalCriterion[]
       snapshot: GoalSnapshot
+      directPilot?: DirectPilotSpec
     }
   | {
       type: 'revise'
@@ -118,6 +142,7 @@ export type GoalChange =
       obligations: GoalObligation[]
     }
   | { type: 'obligate'; obligations: GoalObligation[] }
+  | { type: 'task'; task: GoalTask }
   | { type: 'evidence'; evidence: GoalEvidence }
   | { type: 'finding'; finding: GoalFinding }
   | { type: 'repair'; repair: GoalRepair }
@@ -133,7 +158,7 @@ export interface GoalEvent {
 
 export interface GoalRecord {
   format: 'pancreator-goal'
-  formatVersion: 1
+  formatVersion: 1 | 2
   id: string
   events: GoalEvent[]
 }
