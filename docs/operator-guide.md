@@ -70,9 +70,10 @@ Run one foreground scan for diagnosis, or stop the detached process:
 ```
 
 The hypervisor checks agent liveness only. It never acts on an agent whose
-health is unknown, and it requires two unchanged scans before a stalled
-verdict. It quarantines an agent on a non-terminal run the first time that
-agent is stalled or dead, and pauses the run once with the liveness evidence.
+health is unknown. A quiet transcript without process evidence leaves health
+unknown regardless of scan frequency. When process evidence confirms an
+agent has died on an active run, it quarantines the agent and pauses the
+run once with the liveness evidence.
 It spawns no agent and prepares no invocation.
 
 ## Configure away mode

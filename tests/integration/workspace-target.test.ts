@@ -55,7 +55,8 @@ test('repository checks run in an explicitly targeted workspace', () => {
   const configPath = path.join(root, 'config.json')
   writeJson(configPath, {
     ...JSON.parse(readFileSync(configPath, 'utf8')),
-    workspace_root: path.relative(root, workspace),
+    installation_mode: 'detached',
+    workspace_root: workspace,
   })
 
   writeJson(path.join(root, 'runtime/repository-checks.json'), {
@@ -84,7 +85,8 @@ test('a profile command resolves the targeted workspace as its own root', () => 
   const configPath = path.join(root, 'config.json')
   writeJson(configPath, {
     ...JSON.parse(readFileSync(configPath, 'utf8')),
-    workspace_root: path.relative(root, workspace),
+    installation_mode: 'detached',
+    workspace_root: workspace,
   })
   writeFileSync(
     path.join(workspace, 'package.json'),
@@ -127,7 +129,8 @@ test('a profile command in a target workspace keeps the installation root', () =
   const configPath = path.join(root, 'config.json')
   writeJson(configPath, {
     ...JSON.parse(readFileSync(configPath, 'utf8')),
-    workspace_root: path.relative(root, workspace),
+    installation_mode: 'detached',
+    workspace_root: workspace,
   })
   writeJson(path.join(root, 'runtime/repository-checks.json'), {
     schema_version: 1,

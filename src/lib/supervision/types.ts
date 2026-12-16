@@ -1,3 +1,7 @@
+import type {
+  DelegationBinding,
+  DispatchAttestation,
+} from '../delegation/types.js'
 import type { GoalReceipt, GoalSnapshot } from '../goals/types.js'
 
 /** Full immutable identity. No shortened handles, role-only or PID-only matching. */
@@ -14,11 +18,13 @@ export interface AttemptBinding {
   adapterId: string
   instructionDigest: string
   writePaths: string[]
+  delegation?: DelegationBinding
 }
 
 export interface LaunchIdentity {
   handle: string
   launchIdentity: string
+  dispatch?: DispatchAttestation
 }
 
 export interface DirectObservation {
@@ -36,6 +42,8 @@ export interface DirectObservation {
   shell?: LaunchIdentity
   descendants: LaunchIdentity[]
   audit: 'pending' | 'final' | 'unknown'
+  /** Optional cumulative provider usage, scoped to this exact attempt. */
+  usage?: { inputTokens: number; outputTokens: number; receipt: GoalReceipt }
   reportedOutcome: 'pass' | 'fail' | 'blocked' | 'unknown'
   receipt: GoalReceipt
 }
@@ -67,8 +75,10 @@ export interface Attempt {
     at: number
     action: string
   }[]
-  reconciliation?: {
-    observationId: string
+  reconciliation?: (
+    | { observationId: string; cancelled?: never }
+    | { cancelled: true; observationId?: never }
+  ) & {
     parentId: string
     at: number
     snapshot: GoalSnapshot
@@ -79,7 +89,7 @@ export interface Attempt {
 
 export interface SupervisionRecord {
   format: 'pancreator-supervision'
-  version: 1
+  version: 1 | 2
   workspace: string
   revision: number
   attempts: Attempt[]
@@ -106,6 +116,13 @@ export interface SupervisionBoundary {
     action: 'reserve' | 'dispatch' | 'observe' | 'reconcile',
     binding: AttemptBinding,
   ): boolean
+  /** Phase G packets require a separate qualified admission boundary. */
+  authorizeDelegation?(
+    action: 'reserve' | 'dispatch',
+    binding: AttemptBinding,
+  ): boolean
+  /** Qualified ancestor recovery; never authorizes dispatch or a new effect. */
+  recoverParent?(actorId: string, binding: AttemptBinding): boolean
   /** Actual input snapshot, including dirty inputs and check configuration. */
   snapshot(): GoalSnapshot
   /** Must be nonblocking and enforce cancellation/deadlines at the adapter boundary.

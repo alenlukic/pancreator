@@ -20,11 +20,21 @@ import {
 import path from 'node:path'
 import test from 'node:test'
 
+import { sha256 } from '../../src/lib/io.js'
 import { runDailyQuality } from '../../src/lib/daily-quality.js'
 import { resetCursorAgentCapabilities } from '../../src/lib/executors/cursor-agent.js'
 import { refreshScheduleAlerts, scheduleTick } from '../../src/lib/schedule.js'
 import { createFixture, read, writeJson } from '../helpers.js'
 import { createTestTempDirectory } from '../temp.js'
+
+function assertWorktreeCheckpoints(root: string) {
+  const cache = path.join(root, 'runtime', 'cache')
+  const key = sha256(path.join(root, WORKTREE))
+  for (const kind of ['conform', 'style']) {
+    assert.ok(existsSync(path.join(cache, kind + '-worktrees', key + '.json')))
+    assert.equal(existsSync(path.join(cache, kind + '.json')), false)
+  }
+}
 
 const REPO_ROOT = process.cwd()
 const CLI = path.join(REPO_ROOT, 'dist', 'src', 'cli.js')
@@ -325,8 +335,7 @@ test('daily quality repairs both files and fast-forwards pan-dev by one marked c
         ['fast', 'passed'],
       ],
     )
-    assert.ok(existsSync(path.join(root, 'runtime', 'cache', 'conform.json')))
-    assert.ok(existsSync(path.join(root, 'runtime', 'cache', 'style.json')))
+    assertWorktreeCheckpoints(root)
     assert.ok(
       landingEvents(root).some(
         (event) =>
@@ -353,8 +362,7 @@ test('daily quality on a clean pan-dev makes no commit and records clean', () =>
     assert.equal(result.status, 'clean', String(result.reason))
     assert.equal(result.commit, undefined)
     assert.equal(git(root, ['rev-parse', 'pan-dev']), panDevTip)
-    assert.ok(existsSync(path.join(root, 'runtime', 'cache', 'conform.json')))
-    assert.ok(existsSync(path.join(root, 'runtime', 'cache', 'style.json')))
+    assertWorktreeCheckpoints(root)
   } finally {
     restore()
   }

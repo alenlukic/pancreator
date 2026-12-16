@@ -101,7 +101,7 @@ test('embedded installer creates a runnable-layout harness under .pancreator', (
   assert.equal(config.schema_version, 1)
   assert.equal(config.workspace_root, '..')
   assert.equal(config.state_root, 'runtime')
-  assert.equal(config.installation_mode, 'embedded')
+  assert.equal(config.installation_mode, undefined)
   assert.ok(config.workspace_id.length > 0)
 
   for (const namedConfig of Object.values(config.configs)) {
@@ -118,10 +118,12 @@ test('embedded installer creates a runnable-layout harness under .pancreator', (
     false,
     'fresh target config.json MUST NOT inherit self-development worktrees.setup or readiness_paths',
   )
-  const overrides = readJson<{ model_config: Record<string, unknown> }>(
-    path.join(project, '.pancreator', 'config_overrides.json'),
-  )
+  const overrides = readJson<{
+    installation_mode: string
+    model_config: Record<string, unknown>
+  }>(path.join(project, '.pancreator', 'config_overrides.json'))
 
+  assert.equal(overrides.installation_mode, 'embedded')
   assert.equal(typeof overrides.model_config, 'object')
   const loadedConfig = loadPipelineConfig(path.join(project, '.pancreator'))
   const projectedHarnessTechnicianModel = parsePersonaMapping(
@@ -704,9 +706,15 @@ test('embedded installer warns on existing Cursor state, preserves custom files,
       'custom instructions\n',
     )
 
+    const overridesPath = path.join(
+      project,
+      '.pancreator',
+      'config_overrides.json',
+    )
+    const overrides = readJson<Record<string, unknown>>(overridesPath)
     writeFileSync(
-      path.join(project, '.pancreator', 'config_overrides.json'),
-      `${JSON.stringify({ hosts: ['cursor', 'vscode'] }, null, 2)}\n`,
+      overridesPath,
+      JSON.stringify({ ...overrides, hosts: ['cursor', 'vscode'] }),
     )
 
     const refresh = runInstaller(project, ['--yes'])

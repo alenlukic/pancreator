@@ -1106,6 +1106,21 @@ function normalizeConfigOverrides(value) {
     typeof value === 'object' && value !== null && !Array.isArray(value)
       ? { ...value }
       : {}
+  // Resolve legacy nested mappings within each layer. Otherwise a source
+  // personas entry masks the target's flat mapping after the deep merge.
+  if (overrides.configs && typeof overrides.configs === 'object') {
+    overrides.configs = Object.fromEntries(
+      Object.entries(overrides.configs).map(([name, config]) => [
+        name,
+        {
+          ...(typeof config?.summary === 'string'
+            ? { summary: config.summary }
+            : {}),
+          ...personaMapFromNamedConfig(config),
+        },
+      ]),
+    )
+  }
   const modelConfig = modelConfigFromLegacy(overrides)
 
   for (const family of MODEL_ALIAS_FAMILIES) {
@@ -1119,7 +1134,7 @@ function normalizeConfigOverrides(value) {
   return overrides
 }
 
-function modelOverridesFromExisting(source, existing) {
+function modelOverridesFromExisting(source, existing, local, target) {
   const overrides = {}
   const sourceDefaults =
     typeof source.defaults === 'object' && source.defaults !== null
@@ -1146,7 +1161,20 @@ function modelOverridesFromExisting(source, existing) {
     const sourcePersonas = personaMapFromNamedConfig(sourceConfig)
     const changedPersonas = Object.fromEntries(
       Object.entries(personaMapFromNamedConfig(existingConfig)).filter(
-        ([persona, model]) => sourcePersonas[persona] !== model,
+        ([persona, model]) => {
+          if (Object.hasOwn(sourcePersonas, persona)) {
+            return sourcePersonas[persona] !== model
+          }
+          // A starter value is redundant only if the merged configuration
+          // would still select that value without the legacy named mapping.
+          const inherited =
+            local.configs?.[name]?.[persona] ??
+            target.defaults?.[persona] ??
+            changedDefaults[persona] ??
+            local.defaults?.[persona] ??
+            sourceDefaults[persona]
+          return model !== sourceDefaults[persona] || model !== inherited
+        },
       ),
     )
 
@@ -2511,6 +2539,8 @@ function writeProject() {
     legacyModelOverrides = modelOverridesFromExisting(
       mergeConfigObjects(sourceConfig, sourceOverrides),
       existing,
+      localOverrides,
+      existingOverrides,
     )
     for (const key of ['schedule', 'away_mode', 'test_scratch', 'handoff']) {
       if (existing[key] !== undefined) {

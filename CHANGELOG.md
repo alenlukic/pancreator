@@ -1,5 +1,24 @@
 # Changelog
 
+## [10.35.0] - 2026-12-16
+
+### Changed
+
+- Preserve each worker report and record corrections separately for the author ([supervisor policy](governance/policies/ORCH-001.json)).
+- Route checks that a worker cannot run to an authorized owner ([reviewer](library/personas/reviewer.md)).
+
+### Added
+
+- Add an optional [delegation pilot](docs/v11-delegation-pilot.md) for supervised workers, nested review, and temporary roles. The pilot stays off by default.
+- Check each [worker assignment](src/lib/delegation/controller.ts) against the current goal, adapter permissions, and ancestor grants.
+- Record [token use](src/lib/delegation/accounting.ts) once per worker attempt when the final receipt matches the attempt.
+
+### Fixed
+
+- Keep [agent health](docs/operator-guide.md) unknown when a quiet transcript lacks process evidence. Scan frequency no longer triggers quarantine.
+- Recover the [exit status](src/lib/watch/process.ts) when a command exits during a process check.
+- Preserve explicit target models when the [installer](bin/install-support) merges legacy and current settings.
+
 ## [10.34.0] - 2026-12-16
 
 ### Changed

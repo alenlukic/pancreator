@@ -415,7 +415,8 @@ test('runTestsImpacted refuses in target installations', async () => {
           {
             schema_version: 1,
             installation_mode: mode,
-            workspace_root: mode === 'detached' ? root : '.',
+            workspace_root:
+              mode === 'detached' ? path.join(root, 'target') : '..',
           },
           null,
           2,

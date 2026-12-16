@@ -404,8 +404,10 @@ test('TS-11: classifyControllerChanges records non-blocking host custody fallbac
     assert.deepEqual(custody.own, [])
     assert.deepEqual(custody.unverified, [])
     assert.ok(
-      custody.missing.includes(
-        'Controller custody protection is unavailable on this host.',
+      custody.missing.some((message) =>
+        message.startsWith(
+          'Write enforcement unavailable: sandbox-exec is unavailable on this host.',
+        ),
       ),
       `expected host custody fallback message in missing; got: ${JSON.stringify(custody)}`,
     )

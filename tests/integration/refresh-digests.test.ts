@@ -80,7 +80,10 @@ function editPinnedSources(root: string): void {
 
   policy.instructions[index] = withText(
     entry,
-    `${instructionText(entry)} The watch prints the cadence it enforces.`,
+    instructionText(entry).replace(
+      'an agent MUST observe',
+      'agents MUST observe',
+    ),
   )
   writePolicy(root, policy)
 
@@ -88,7 +91,7 @@ function editPinnedSources(root: string): void {
   const original = readFileSync(card, 'utf8')
   const edited = original.replace(
     '## Invariants\n',
-    '## Invariants\n\nEvery invariant below holds in every mode.\n',
+    '## Invariants\n\nAll modes.\n',
   )
 
   assert.notEqual(edited, original, 'the fixture card holds ## Invariants')

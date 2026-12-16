@@ -108,7 +108,10 @@ test('pan-conform is explicitly registered with its conform card', () => {
 
   assert.match(command, /conform scan --worktree <name> --json/u)
   assert.match(command, /conform checkpoint --worktree <name> --json/u)
-  assert.match(command, /selected workspace owns tracked instruction surfaces/u)
+  assert.match(
+    command,
+    /selected worktree scan covers its tracked instruction surfaces only/u,
+  )
 
   const registryPath = path.join(root, COMMAND_GOVERNANCE_REGISTRY_PATH)
   const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as {
@@ -526,7 +529,9 @@ test('an unknown mode, a stale pending entry, and a missing supervisor card are 
   )
   assert.ok(
     errors.some((item) =>
-      /pan-start\.md delivers no governance card/u.test(item),
+      /pan-start\.md MUST run `pan governance card --mode supervisor --run <run-id>`/u.test(
+        item,
+      ),
     ),
     errors.join('\n'),
   )

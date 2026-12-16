@@ -1,14 +1,15 @@
 /** Phase E transport and custody. Deliberately not an agent-facing dispatch route. */
 import { randomUUID } from 'node:crypto'
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { invariant } from '../errors.js'
-import { sha256 } from '../io.js'
-import { goalReceipt } from '../goals/inputs.js'
+import { isRecord, sha256 } from '../io.js'
+import { receiptCurrent } from '../goals/inputs.js'
 import { replayGoal } from '../goals/model.js'
 import { readGoal } from '../goals/store.js'
-import { activeAttempt, readSupervision, updateSupervision } from './store.js'
+import { readSupervision, updateSupervision } from './store.js'
+import { requireDelegationSlot } from '../delegation/authority.js'
 import type {
   Attempt,
   AttemptBinding,
@@ -27,13 +28,75 @@ function text(value: unknown): value is string {
 function identity(value: LaunchIdentity): boolean {
   return !!value && text(value.handle) && text(value.launchIdentity)
 }
-function receiptCurrent(receipt: GoalReceipt): boolean {
+/** Check the digest and structure against a single read of the receipt. */
+export function matchesReceipt(
+  receipt: GoalReceipt,
+  expected: object,
+): boolean {
   try {
-    return goalReceipt(receipt.path).digest === receipt.digest
+    const bytes = readFileSync(receipt.path)
+    if (sha256(bytes) !== receipt.digest) return false
+    const payload: unknown = JSON.parse(bytes.toString('utf8'))
+    return isRecord(payload) && sha256(payload) === sha256(expected)
   } catch {
     return false
   }
 }
+
+export function attestedLaunch(
+  binding: AttemptBinding,
+  launch: LaunchIdentity,
+): boolean {
+  if (!identity(launch)) return false
+  const packet = binding.delegation
+  if (!packet) return true
+  const proof = launch.dispatch
+  if (
+    !proof ||
+    proof.model !== packet.model ||
+    proof.instructionDigest !== binding.instructionDigest ||
+    proof.grantDigest !== sha256(packet.grant)
+  )
+    return false
+  return matchesReceipt(proof.receipt, {
+    binding,
+    handle: launch.handle,
+    launchIdentity: launch.launchIdentity,
+    model: proof.model,
+    instructionDigest: proof.instructionDigest,
+    grantDigest: proof.grantDigest,
+  })
+}
+/** A current file alone does not bind the counters to this attempt. */
+export function usageMatchesAttempt(
+  attemptId: string,
+  usage: NonNullable<DirectObservation['usage']>,
+): boolean {
+  const { inputTokens, outputTokens } = usage
+  return (
+    [inputTokens, outputTokens].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) && matchesReceipt(usage.receipt, { attemptId, inputTokens, outputTokens })
+  )
+}
+
+export function qualifiedLimits(
+  boundary: SupervisionBoundary,
+  binding: AttemptBinding,
+) {
+  const q = boundary.qualification()
+  invariant(
+    q.adapterId === binding.adapterId &&
+      q.independentObservation === true &&
+      q.boundedCalls === true &&
+      q.exclusiveWrites === true &&
+      q.rootRecovery === true &&
+      validLimits(q.limits),
+    'Adapter is not qualified for supervised work',
+  )
+  return q.limits
+}
+
 function validLimits(limits: ObservationLimits): boolean {
   return (
     !!limits &&
@@ -85,7 +148,12 @@ export function supervisionState(attempt: Attempt): SupervisionState {
   if (attempt.dispatchStartedAt === undefined) return 'not_dispatched'
   const observation = attempt.observations.at(-1)
   const fact = observation?.fact
-  if (!fact || observation.blocker || !receiptCurrent(fact.receipt))
+  if (
+    !fact ||
+    observation.blocker ||
+    !receiptCurrent(fact.receipt) ||
+    !attestedLaunch(attempt.binding, fact.launch)
+  )
     return 'uncertain'
   if (fact.execution === 'running') return 'running'
   if (
@@ -117,27 +185,25 @@ export class SupervisionController {
   ) {
     invariant(
       binding.workspace === this.workspace &&
-        binding.parentId === this.parentId &&
+        (binding.parentId === this.parentId ||
+          ((action === 'observe' || action === 'reconcile') &&
+            this.boundary.recoverParent?.(this.parentId, binding) === true)) &&
         this.boundary.authorize(action, binding) === true,
       `Supervision ${action} denied for ${binding.attemptId}`,
     )
-    const q = this.boundary.qualification()
-    invariant(
-      q.adapterId === binding.adapterId &&
-        q.independentObservation === true &&
-        q.boundedCalls === true &&
-        q.exclusiveWrites === true &&
-        q.rootRecovery === true &&
-        validLimits(q.limits),
-      'Adapter is not qualified for supervised work',
-    )
-    return q.limits
+    if (binding.delegation && (action === 'reserve' || action === 'dispatch'))
+      invariant(
+        this.boundary.authorizeDelegation?.(action, binding) === true,
+        'Delegation admission boundary required',
+      )
+    return qualifiedLimits(this.boundary, binding)
   }
   private current(record: SupervisionRecord, attemptId: string) {
-    const attempt = activeAttempt(record)
+    const attempt = record.attempts.find(
+      (item) => item.binding.attemptId === attemptId && !item.reconciliation,
+    )
     invariant(
-      attempt?.binding.attemptId === attemptId &&
-        attempt.binding.parentId === this.parentId,
+      attempt?.binding.attemptId === attemptId,
       'No matching active supervised attempt; reconcile current owner',
     )
     return attempt
@@ -152,17 +218,15 @@ export class SupervisionController {
       this.stateRoot,
       this.workspace,
     ).attempts.find((item) => item.binding.attemptId === attemptId)
-    invariant(
-      attempt && attempt.binding.parentId === this.parentId,
-      'Unknown supervised attempt',
-    )
+    invariant(attempt, 'Unknown supervised attempt')
     this.authorize('observe', attempt.binding)
     return attempt
   }
   private verifyInput(binding: AttemptBinding) {
     const view = replayGoal(readGoal(this.stateRoot, binding.goalId))
     invariant(
-      view.revision === binding.goalRevision &&
+      (!binding.delegation || !view.acceptance) &&
+        view.revision === binding.goalRevision &&
         view.objectiveRevision === binding.objectiveRevision &&
         view.snapshot.workspaceRoot === this.workspace &&
         sha256(view.snapshot) === binding.snapshotDigest &&
@@ -209,10 +273,9 @@ export class SupervisionController {
         )
         return existing
       }
-      invariant(
-        !activeAttempt(record),
-        'Workspace still reserved by an earlier attempt',
-      )
+      this.authorize('reserve', binding)
+      requireDelegationSlot(record, binding)
+      if (binding.delegation) record.version = 2
       this.verifyInput(binding)
       const attempt: Attempt = {
         binding,
@@ -247,12 +310,19 @@ export class SupervisionController {
       launch = await bounded(attempt.limits.launchMs, (signal) =>
         this.boundary.launch(attempt.binding, signal),
       )
-      invariant(identity(launch), 'Invalid launch identity')
+      invariant(
+        attestedLaunch(attempt.binding, launch),
+        'Invalid or unattested launch identity',
+      )
     } catch (error) {
       failure = String(error)
       launch = undefined
     }
     return this.mutate(attemptId, (current) => {
+      invariant(
+        current.binding.parentId === this.parentId,
+        'Dispatch parent changed',
+      )
       invariant(
         !launch || !current.launch || sha256(current.launch) === sha256(launch),
         'Contradictory launch registration; retain reservation',
@@ -272,7 +342,7 @@ export class SupervisionController {
         sha256(fact.binding) === sha256(attempt.binding) &&
         fact.challenge === challenge &&
         ['direct-host', 'independent-executor'].includes(fact.source) &&
-        identity(fact.launch) &&
+        attestedLaunch(attempt.binding, fact.launch) &&
         (!attempt.launch || sha256(attempt.launch) === sha256(fact.launch)) &&
         ['running', 'exited', 'excluded', 'unknown'].includes(fact.execution) &&
         ['pending', 'drained', 'unknown'].includes(fact.output) &&
@@ -285,6 +355,18 @@ export class SupervisionController {
         receiptCurrent(fact.receipt),
       'Missing, stale, or mismatched independent observation',
     )
+    if (fact.usage) {
+      const previous = [...attempt.observations]
+        .reverse()
+        .find((o) => o.fact?.usage)?.fact?.usage
+      invariant(
+        usageMatchesAttempt(attempt.binding.attemptId, fact.usage) &&
+          (!previous ||
+            (fact.usage.inputTokens >= previous.inputTokens &&
+              fact.usage.outputTokens >= previous.outputTokens)),
+        'Invalid or regressed cumulative attempt usage',
+      )
+    }
     invariant(
       fact.execution !== 'exited' ||
         (Number.isSafeInteger(fact.exitCode) &&
@@ -294,7 +376,10 @@ export class SupervisionController {
       'Exit lacks status or signal evidence',
     )
     invariant(
-      fact.execution !== 'running' || fact.writers !== 'excluded',
+      fact.execution !== 'running' ||
+        fact.writers !== 'excluded' ||
+        (!!attempt.binding.delegation &&
+          attempt.binding.writePaths.length === 0),
       'Running execution contradicts writer exclusion',
     )
   }
@@ -364,6 +449,7 @@ export class SupervisionController {
       owner: this.parentId,
     }
     return this.mutate(attemptId, (current) => {
+      this.authorize('observe', current.binding)
       invariant(
         current.observations.at(-1)?.id === attempt.observations.at(-1)?.id &&
           (!current.launch ||
@@ -425,7 +511,10 @@ export class SupervisionController {
         'Unknown observation acknowledgment',
       )
       if (
-        !attempt.acknowledgments.some((a) => a.observationId === observationId)
+        !attempt.acknowledgments.some(
+          (a) =>
+            a.observationId === observationId && a.parentId === this.parentId,
+        )
       )
         attempt.acknowledgments.push({
           observationId,
@@ -441,12 +530,14 @@ export class SupervisionController {
       invariant(
         text(action) &&
           attempt.acknowledgments.some(
-            (a) => a.observationId === observationId,
+            (a) =>
+              a.observationId === observationId && a.parentId === this.parentId,
           ),
         'Follow-up requires acknowledged observation',
       )
       const previous = attempt.followUps.find(
-        (a) => a.observationId === observationId,
+        (a) =>
+          a.observationId === observationId && a.parentId === this.parentId,
       )
       invariant(
         !previous || previous.action === action,
@@ -467,12 +558,23 @@ export class SupervisionController {
   reconcile(attemptId: string, observationId: string): Attempt {
     return this.mutate(attemptId, (attempt) => {
       this.authorize('reconcile', attempt.binding)
+      invariant(
+        !readSupervision(this.stateRoot, this.workspace).attempts.some(
+          (child) =>
+            child.binding.delegation?.parentAttemptId === attemptId &&
+            !child.reconciliation,
+        ),
+        'Unresolved descendants retain parent custody',
+      )
       const last = attempt.observations.at(-1)
       invariant(
         last?.id === observationId &&
           last.fact &&
           supervisionState(attempt) === 'ready_to_reconcile' &&
-          attempt.followUps.some((f) => f.observationId === observationId),
+          attempt.followUps.some(
+            (f) =>
+              f.observationId === observationId && f.parentId === this.parentId,
+          ),
         'Current terminal custody evidence and parent follow-up required',
       )
       const proof = this.boundary.reconcile(attempt.binding, last.fact)

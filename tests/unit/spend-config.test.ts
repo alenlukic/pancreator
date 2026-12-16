@@ -94,9 +94,13 @@ test('config load rejects an empty, non-string, or insecure spend.vercel_host an
     return readProjectConfig(root)
   }
 
-  assert.deepEqual(load(undefined), { schema_version: 1 })
+  assert.deepEqual(load(undefined), {
+    schema_version: 1,
+    installation_mode: 'self_development',
+  })
   assert.deepEqual(load({ vercel_host: 'pan-spend.vercel.app' }), {
     schema_version: 1,
+    installation_mode: 'self_development',
     spend: { vercel_host: 'pan-spend.vercel.app' },
   })
 

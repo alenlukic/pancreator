@@ -184,7 +184,7 @@ test('reconcile validates its target and source arguments before any merge', () 
 })
 
 test('workspace specifiers pass paths through and resolve recorded names', () => {
-  const root = scratchRoot()
+  const root = createFixture()
 
   assert.equal(
     resolveWorkspacePathOrWorktree(root, 'nested/project'),
@@ -192,23 +192,12 @@ test('workspace specifiers pass paths through and resolve recorded names', () =>
   )
   assert.equal(resolveWorkspacePathOrWorktree(root, 'unknown'), 'unknown')
 
-  writeWorktreeIndex(root, {
-    schema_version: 1,
-    worktrees: [
-      {
-        name: 'alpha',
-        path: 'runtime/worktrees/operator/alpha',
-        branch: 'worktree/alpha',
-        created_from: '0123456789abcdef',
-        description: 'Alpha',
-        created_at: '2026-08-12T00:00:00.000Z',
-      },
-    ],
-  })
-
-  assert.equal(
-    resolveWorkspacePathOrWorktree(root, 'alpha'),
-    'runtime/worktrees/operator/alpha',
+  const record = createWorktree(root, 'alpha')
+  assert.equal(resolveWorkspacePathOrWorktree(root, 'alpha'), record.path)
+  mkdirSync(path.join(root, 'alpha'))
+  assert.throws(
+    () => resolveWorkspacePathOrWorktree(root, 'alpha'),
+    /Ambiguous workspace/u,
   )
 })
 

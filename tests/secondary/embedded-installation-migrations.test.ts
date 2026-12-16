@@ -22,6 +22,7 @@ import {
 
 test('embedded installer migrates a legacy project.json to config.json', () => {
   const project = cloneInstalledProject()
+  const source = createReleaseFixture()
   const customCoderModel = 'operator-legacy-coder-model[fast=false]'
 
   const pancreatorDir = path.join(project, '.pancreator')
@@ -34,13 +35,24 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
       configs: Record<string, Record<string, unknown>>
     }>(configPath)
 
+    // A legacy install predates local model overrides.
+    writeFileSync(
+      path.join(pancreatorDir, 'config_overrides.json'),
+      JSON.stringify({ installation_mode: 'embedded' }),
+    )
     config.active_config = 'auto'
     const auto = config.configs.auto as Record<string, unknown>
     auto.coder = customCoderModel
     writeFileSync(legacyPath, `${JSON.stringify(config, null, 2)}\n`)
     rmSync(configPath)
 
-    const result = runInstaller(project, ['--yes'])
+    writeFileSync(
+      path.join(source, 'config_overrides.json'),
+      JSON.stringify({
+        configs: { auto: { personas: { coder: 'source-coder' } } },
+      }),
+    )
+    const result = runInstaller(project, ['--pancreator-root', source, '--yes'])
 
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /Migrated harness configuration/)
@@ -55,7 +67,7 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
     }>(configPath)
 
     assert.equal(migrated.active_config, 'auto')
-    assert.equal(migrated.installation_mode, 'embedded')
+    assert.equal(migrated.installation_mode, undefined)
     assert.notEqual(
       namedConfigPersona(
         migrated.configs.auto as Record<string, unknown>,
@@ -65,9 +77,11 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
     )
 
     const destOverrides = readJson<{
+      installation_mode: string
       configs?: Record<string, Record<string, unknown>>
     }>(path.join(pancreatorDir, 'config_overrides.json'))
 
+    assert.equal(destOverrides.installation_mode, 'embedded')
     assert.equal(
       namedConfigPersona(destOverrides.configs?.auto, 'coder'),
       customCoderModel,
@@ -82,6 +96,7 @@ test('embedded installer migrates a legacy project.json to config.json', () => {
 
     assert.ok(coderAgent.includes(`model: ${customCoderModel}`))
   } finally {
+    rmSync(source, { recursive: true, force: true })
     rmSync(project, { recursive: true, force: true })
   }
 })
@@ -120,10 +135,22 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
     const sourceConfig = readJson<{
       configs: Record<string, Record<string, unknown>>
     }>(sourceConfigPath)
-    sourceConfig.configs[activeConfigName][restoredPersona] =
-      'anthropic:advanced'
+    sourceConfig.configs[activeConfigName][restoredPersona] = 'cursor:advanced'
     writeFileSync(sourceConfigPath, JSON.stringify(sourceConfig))
-    rmSync(path.join(pancreatorDir, 'config_overrides.json'), { force: true })
+    const starter = readJson<{ defaults: Record<string, string> }>(
+      path.join(source, 'library/templates/config-overrides.json'),
+    )
+    // Isolate the shipped aliases from the developer's private model choices.
+    writeFileSync(
+      path.join(source, 'config_overrides.json'),
+      JSON.stringify({
+        model_config: { cursor: { advanced: 'cursor:fixture-advanced' } },
+      }),
+    )
+    writeFileSync(
+      path.join(pancreatorDir, 'config_overrides.json'),
+      JSON.stringify({ installation_mode: 'embedded' }),
+    )
 
     writeFileSync(
       legacyProjectJsonPath,
@@ -163,7 +190,6 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
     // to preserve.
     const config = readJson<{
       active_config: string
-      defaults: Record<string, string>
       configs: Record<string, Record<string, unknown>>
     }>(configJsonPath)
     const activeConfig = config.configs[activeConfigName] as Record<
@@ -171,7 +197,7 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
       unknown
     >
 
-    const inheritedMapping = config.defaults[inheritedPersona]
+    const inheritedMapping = starter.defaults[inheritedPersona]
 
     assert.ok(inheritedMapping)
 
@@ -279,7 +305,14 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
       ),
       undefined,
     )
-    assert.equal(destOverrides.defaults, undefined)
+    assert.equal(destOverrides.defaults?.[inheritedPersona], inheritedMapping)
+    assert.equal(
+      namedConfigPersona(
+        destOverrides.configs?.[activeConfigName],
+        inheritedPersona,
+      ),
+      undefined,
+    )
     assert.ok(
       readFileSync(
         path.join(project, '.cursor', 'agents', 'pan-reviewer.md'),
@@ -289,7 +322,6 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
 
     const resolved = loadPipelineConfig(pancreatorDir).config.personas
     const shippedConfig = readJson<{
-      defaults: Record<string, string>
       configs: Record<string, Record<string, unknown>>
     }>(path.join(source, 'config.json'))
     const shippedPlanner = namedConfigPersona(
@@ -300,8 +332,8 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
     assert.equal(namedConfigPersona(active, restoredPersona), shippedPlanner)
     assert.equal(
       resolved[restoredPersona],
-      loadPipelineConfig(source, activeConfigName).file.model_config.anthropic
-        ?.advanced,
+      loadPipelineConfig(pancreatorDir, activeConfigName).file.model_config
+        .cursor?.advanced,
     )
 
     const inheritedModel = parsePersonaMapping(

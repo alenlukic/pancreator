@@ -84,6 +84,7 @@ test('watchAttach follows main checkout shell ledgers from a linked worktree and
       JSON.stringify({
         schema_version: 1,
         event: 'wake',
+        watch_session_id: 'linked-session',
         wake: 1,
         terminal_state: 'exited',
       }),

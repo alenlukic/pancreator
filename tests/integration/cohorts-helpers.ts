@@ -79,8 +79,7 @@ export function writeSpecs(root: string): void {
 
 /**
  * Turn the self-development fixture into a target installation. A detached
- * harness must record its target absolutely, and the fixture root stands in
- * for that target.
+ * harness must record its target absolutely, separately from the harness.
  */
 export function setInstallationMode(
   root: string,
@@ -95,7 +94,8 @@ export function setInstallationMode(
   config.installation_mode = mode
 
   if (mode === 'detached') {
-    config.workspace_root = root
+    config.workspace_root = path.join(root, 'target')
+    mkdirSync(path.join(root, 'target'), { recursive: true })
   }
 
   writeJson(configPath, config)

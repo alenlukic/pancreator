@@ -326,19 +326,10 @@ function classifyObservation(
 
   const unchangedScans = (previous?.consecutive_unchanged_scans ?? 0) + 1
 
-  if (unchangedScans >= 2) {
-    return {
-      health: 'stalled',
-      evidence: [
-        'Two consecutive scans found no transcript change or terminal evidence.',
-      ],
-      unchangedScans,
-    }
-  }
-
+  // Cadence is diagnostic only. Silence cannot establish a process fault.
   return {
-    health: 'running',
-    evidence: ['One quiet scan is not enough evidence of a stall.'],
+    health: 'unknown',
+    evidence: ['The transcript is quiet and process liveness is unconfirmed.'],
     unchangedScans,
   }
 }

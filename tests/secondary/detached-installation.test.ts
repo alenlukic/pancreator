@@ -66,10 +66,16 @@ test('detached installer places the harness outside the target tree and refreshe
     const config = readJson<{
       workspace_root: string
       state_root: string
-      installation_mode: string
+      installation_mode?: string
     }>(path.join(harness, 'config.json'))
 
-    assert.equal(config.installation_mode, 'detached')
+    assert.equal(config.installation_mode, undefined)
+    assert.equal(
+      readJson<{ installation_mode: string }>(
+        path.join(harness, 'config_overrides.json'),
+      ).installation_mode,
+      'detached',
+    )
     assert.equal(path.isAbsolute(config.workspace_root), true)
     assert.equal(config.state_root, 'runtime')
 
@@ -128,10 +134,16 @@ test('detached installer places the harness outside the target tree and refreshe
 
     const refreshedConfig = readJson<{
       workspace_root: string
-      installation_mode: string
+      installation_mode?: string
     }>(path.join(harness, 'config.json'))
 
-    assert.equal(refreshedConfig.installation_mode, 'detached')
+    assert.equal(refreshedConfig.installation_mode, undefined)
+    assert.equal(
+      readJson<{ installation_mode: string }>(
+        path.join(harness, 'config_overrides.json'),
+      ).installation_mode,
+      'detached',
+    )
     assert.equal(refreshedConfig.workspace_root, config.workspace_root)
     assert.equal(git(project, ['status', '--porcelain']), '')
     // HEAD moved between the install and the refresh; a pre-existing pan-dev

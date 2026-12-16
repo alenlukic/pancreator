@@ -257,7 +257,7 @@ test('an update keeps the operator host selection', () => {
   assert.deepEqual(readJson(destination).hosts, ['cursor', 'vscode'])
 })
 
-test('write-project treats dest active_config as dest-local', () => {
+test('write-project seeds embedded active_config and respects target selections', () => {
   const work = createTestTempDirectory('pancreator-installer-active-config-')
   const sourceDir = path.join(work, 'source')
   const destDir = path.join(work, 'dest')
@@ -297,9 +297,11 @@ test('write-project treats dest active_config as dest-local', () => {
   assert.equal(readJson(destination).active_config, 'default')
   assert.equal(
     readJson(path.join(destDir, 'config_overrides.json')).active_config,
-    undefined,
+    'auto',
   )
 
+  // A legacy target selected its configuration in the main file.
+  writeFileSync(path.join(destDir, 'config_overrides.json'), '{}')
   writeFileSync(
     destination,
     JSON.stringify({ ...readJson(destination), active_config: 'balanced' }),
@@ -343,7 +345,7 @@ test('write-project treats dest active_config as dest-local', () => {
   assert.equal(readJson(destination).active_config, 'default')
 })
 
-test('write-project treats dest executor mappings as dest-local', () => {
+test('write-project seeds embedded executor mappings and preserves target overrides', () => {
   const work = createTestTempDirectory('pancreator-installer-executor-local-')
   const sourceDir = path.join(work, 'source')
   const destDir = path.join(work, 'dest')
@@ -382,15 +384,17 @@ test('write-project treats dest executor mappings as dest-local', () => {
   const destOverrides = readJson(path.join(destDir, 'config_overrides.json'))
   assert.equal(
     (destOverrides.defaults as Record<string, string>).reviewer,
-    'cursor:inherit',
+    'openai:gpt-6.1-sol[effort=high]',
   )
-  assert.equal(destOverrides.configs, undefined)
+  assert.deepEqual(destOverrides.configs, {
+    default: { coder: 'deepseek-v41-flash-1017' },
+  })
   assert.equal(readJson(destination).defaults, undefined)
 
   writeFileSync(
     path.join(destDir, 'config_overrides.json'),
     JSON.stringify({
-      defaults: { reviewer: 'openai:gpt-6.1-sol[effort=high]' },
+      defaults: { reviewer: 'target-reviewer' },
     }),
   )
   write()
@@ -401,7 +405,7 @@ test('write-project treats dest executor mappings as dest-local', () => {
     typeof retainedDefaults === 'object' && retainedDefaults !== null
       ? (retainedDefaults as Record<string, string>).reviewer
       : undefined,
-    'openai:gpt-6.1-sol[effort=high]',
+    'target-reviewer',
   )
 })
 
@@ -422,7 +426,7 @@ test('write-project migrates local settings and gives existing overrides priorit
     destination,
     JSON.stringify({
       active_config: 'default',
-      configs: { default: {} },
+      configs: { default: { reviewer: 'cursor:inherit' } },
       defaults: { coder: 'cursor:legacy', reviewer: 'cursor:legacy-review' },
       away_mode: { enabled: true },
       schedule: { enabled: false, jobs: [] },
@@ -464,6 +468,7 @@ test('write-project migrates local settings and gives existing overrides priorit
     (local.defaults as Record<string, string>).reviewer,
     'cursor:legacy-review',
   )
+  assert.deepEqual(local.configs, { default: { reviewer: 'cursor:inherit' } })
   assert.deepEqual(local.away_mode, { enabled: false })
   assert.deepEqual(local.schedule, { enabled: false, jobs: [] })
   assert.deepEqual(local.test_scratch, { root: '/legacy' })

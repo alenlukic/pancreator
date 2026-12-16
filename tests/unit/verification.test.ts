@@ -152,7 +152,7 @@ test('resolveVerification snapshots the named level from config.json', () => {
 
   writeFileSync(
     path.join(root, 'config.json'),
-    JSON.stringify({ verification: { active: 'minimal' } }),
+    JSON.stringify({ schema_version: 1, verification: { active: 'minimal' } }),
   )
 
   const active = resolveVerification(root)
@@ -200,7 +200,7 @@ test('the self-development installation gates ship on impacted-release, never fu
 
   writeFileSync(
     path.join(target, 'config.json'),
-    JSON.stringify({ installation_mode: 'embedded' }),
+    JSON.stringify({ schema_version: 1, installation_mode: 'embedded' }),
   )
 
   assert.equal(
@@ -276,7 +276,10 @@ test('effectiveRepositoryCheckProfile applies the level remap only to repository
 test('a level change reports the ratified criteria whose evidence producer it disables', () => {
   const root = createTestTempDirectory('pan-verification-consequence-')
 
-  writeFileSync(path.join(root, 'config.json'), JSON.stringify({}))
+  writeFileSync(
+    path.join(root, 'config.json'),
+    JSON.stringify({ schema_version: 1 }),
+  )
 
   const light = resolveVerification(root, 'light')
   const minimal = resolveVerification(root, 'minimal')

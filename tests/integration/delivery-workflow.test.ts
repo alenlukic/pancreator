@@ -239,7 +239,10 @@ test('delivery verify resolves parallel evidence workers and gates submission on
     'utf8',
   )
 
-  assert.match(procedure, /Launch every parallel evidence worker/u)
+  assert.match(
+    procedure,
+    /Launch only the parallel evidence workers listed below/u,
+  )
 
   const stage = stageBySlug(workflow, 'verify')
   const output = makeOutput(root, invocation, stage)
@@ -321,7 +324,7 @@ test('plan and verify cards render the complete shared field contract', () => {
 // not exist yet. The order is the instruction, so it is numbered, and the
 // prepare response carries the same list the card does.
 test('a prepared verify stage reports its evidence workers before the verifier', () => {
-  const { invocation } = checkpoint('delivery@verify-prepared')
+  const { root, invocation } = checkpoint('delivery@verify-prepared')
 
   assert.ok(invocation)
 
@@ -344,7 +347,10 @@ test('a prepared verify stage reports its evidence workers before the verifier',
   )
 
   // The rendered procedure numbers the same three actions in the same order.
-  const procedure = renderSupervisorProcedureMarkdown(invocation)
+  const procedure = renderSupervisorProcedureMarkdown({
+    ...invocation,
+    harness_root: root,
+  })
   const positions = actions.map((item) =>
     procedure.indexOf(`${item.order}. \`${item.agent}\``),
   )
@@ -363,7 +369,7 @@ test('a prepared verify stage reports its evidence workers before the verifier',
 // harness that dropped `--invocation` would still pass it. The resolution is
 // the contract, and only a real prepared invocation proves it.
 test('a prepared invocation resolves the output validate command with all three arguments', () => {
-  const { invocation } = checkpoint('delivery@verify-prepared')
+  const { root, invocation } = checkpoint('delivery@verify-prepared')
 
   assert.ok(invocation)
 
@@ -381,7 +387,10 @@ test('a prepared invocation resolves the output validate command with all three 
   // The supervisor reads it from the procedure, so the resolution must survive
   // the render it actually acts on.
   assert.ok(
-    renderSupervisorProcedureMarkdown(invocation).includes(command),
+    renderSupervisorProcedureMarkdown({
+      ...invocation,
+      harness_root: root,
+    }).includes(command),
     command,
   )
 })

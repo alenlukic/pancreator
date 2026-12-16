@@ -281,6 +281,22 @@ test('touching the delegation artifact is not progress the watch counts', async 
   )
 })
 
+function blockedOutput(file: string) {
+  return {
+    ...(read(file) as Record<string, unknown>),
+    result: 'blocked',
+    acceptance_results: [],
+    data: {
+      acceptance_results: [],
+      blocked: {
+        missing_precondition: 'The required gate has no evidence.',
+        supplying_command: './bin/pan prepare',
+        evidence: ['Gate evidence is absent before the stage.'],
+      },
+    },
+  }
+}
+
 // HR4-010: the 3b coder's contract-conflict diagnosis was the best worker
 // output of its phase and the artifact an operator decision rested on. The
 // supervisor resolved the block without submitting, the relaunched worker
@@ -290,16 +306,18 @@ test('a blocked output is preserved beside its invocation and named in the event
 
   fillPreparedOutput(root, state)
 
-  const blocked = read(path.join(root, outputPath)) as Record<string, unknown>
+  const blocked = blockedOutput(path.join(root, outputPath))
 
   writeFileSync(
     path.join(root, outputPath),
-    `${JSON.stringify({ ...blocked, result: 'blocked', summary: 'The plan names a gate no permitted action can pass.' }, null, 2)}\n`,
+    `${JSON.stringify({ ...blocked, summary: 'The plan names a gate no permitted action can pass.' }, null, 2)}\n`,
   )
 
   await watchInvocation(root, state.run_id, {
     cadenceSeconds: CADENCE_SECONDS,
     agentState: 'completed',
+    agentStateEvidence: writeAgentStateEvidence(root, state, invocationId),
+    timeoutSeconds: 5,
   })
 
   const first = blockedOutputSnapshotPath(root, state.run_id, invocationId, 1)
@@ -324,6 +342,8 @@ test('a blocked output is preserved beside its invocation and named in the event
     invocationId,
     cadenceSeconds: CADENCE_SECONDS,
     agentState: 'completed',
+    agentStateEvidence: writeAgentStateEvidence(root, state, invocationId),
+    timeoutSeconds: 5,
   })
 
   assert.equal(
@@ -340,13 +360,15 @@ test('a blocked output is preserved beside its invocation and named in the event
   // the first snapshot exactly as it was.
   writeFileSync(
     path.join(root, outputPath),
-    `${JSON.stringify({ ...blocked, result: 'blocked', summary: 'A second precondition is missing.' }, null, 2)}\n`,
+    `${JSON.stringify({ ...blocked, summary: 'A second precondition is missing.' }, null, 2)}\n`,
   )
 
   await watchInvocation(root, state.run_id, {
     invocationId,
     cadenceSeconds: CADENCE_SECONDS,
     agentState: 'completed',
+    agentStateEvidence: writeAgentStateEvidence(root, state, invocationId),
+    timeoutSeconds: 5,
   })
 
   const second = read(
@@ -375,11 +397,11 @@ test('a contended event write leaves the watch running and lands on a later wake
 
   fillPreparedOutput(root, state)
 
-  const blocked = read(path.join(root, outputPath)) as Record<string, unknown>
+  const blocked = blockedOutput(path.join(root, outputPath))
 
   writeFileSync(
     path.join(root, outputPath),
-    `${JSON.stringify({ ...blocked, result: 'blocked', summary: 'The gate cannot pass before the stage it guards.' }, null, 2)}\n`,
+    `${JSON.stringify({ ...blocked, summary: 'The gate cannot pass before the stage it guards.' }, null, 2)}\n`,
   )
 
   const mutex = operationMutexPath(root, state.run_id)
@@ -393,6 +415,8 @@ test('a contended event write leaves the watch running and lands on a later wake
     invocationId,
     cadenceSeconds: CADENCE_SECONDS,
     agentState: 'completed',
+    agentStateEvidence: writeAgentStateEvidence(root, state, invocationId),
+    timeoutSeconds: 5,
   })
 
   assert.equal(
@@ -425,6 +449,8 @@ test('a contended event write leaves the watch running and lands on a later wake
     invocationId,
     cadenceSeconds: CADENCE_SECONDS,
     agentState: 'completed',
+    agentStateEvidence: writeAgentStateEvidence(root, state, invocationId),
+    timeoutSeconds: 5,
   })
 
   const events = blockedSnapshotEvents(root, state.run_id)

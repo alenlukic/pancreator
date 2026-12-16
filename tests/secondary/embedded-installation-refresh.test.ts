@@ -241,7 +241,7 @@ test('embedded installer refresh reconciles persona mappings and agent ownership
       configs: Record<string, Record<string, unknown>>
     }>(overridesPath)
     const refreshed = readJson<{
-      defaults: Record<string, string>
+      defaults?: Record<string, string>
       configs: Record<string, Record<string, unknown>>
     }>(configJsonPath)
 
@@ -254,7 +254,7 @@ test('embedded installer refresh reconciles persona mappings and agent ownership
       ).includes(`model: ${customCoderModel}`),
     )
 
-    assert.equal(refreshed.defaults[retiredPersona], undefined)
+    assert.equal(refreshed.defaults?.[retiredPersona], undefined)
     assert.equal(refreshedOverrides.defaults?.[retiredPersona], undefined)
     assert.equal(
       refreshedOverrides.configs.balanced[retiredPersona],

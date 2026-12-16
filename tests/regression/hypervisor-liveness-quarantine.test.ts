@@ -43,7 +43,7 @@ test('dead agent emits one quarantine event immediately', () => {
   assert.equal(result.quarantine_events[0]?.agent_id, 'agent-1')
 })
 
-test('stalled agent emits quarantine event after two unchanged scans', () => {
+test('quiet transcript alone never triggers quarantine', () => {
   const root = createFixture()
   const stalledObs = {
     ...unknownObservation,
@@ -64,10 +64,9 @@ test('stalled agent emits quarantine event after two unchanged scans', () => {
     observations: [stalledObs],
   })
 
-  assert.equal(result.agents[0]?.health, 'stalled')
-  assert.equal(result.agents[0]?.recovery.quarantined, true)
-  assert.equal(result.quarantine_events.length, 1)
-  assert.equal(result.quarantine_events[0]?.health, 'stalled')
+  assert.equal(result.agents[0]?.health, 'unknown')
+  assert.equal(result.agents[0]?.recovery.quarantined, false)
+  assert.deepEqual(result.quarantine_events, [])
 })
 
 test('already-quarantined agent emits no second quarantine event', () => {

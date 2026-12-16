@@ -59,6 +59,7 @@ test('AC-014: policy lifetime', () => {
 test('AC-015: platform await guidance', () => {
   const invocation = {
     invocation_id: 'implement-1-fixture',
+    stage: { slug: 'implement' },
     run_id: 'run-fixture',
     inputs: { references: [] },
     output: {
@@ -106,6 +107,7 @@ test('AC-017: projected lifetime', () => {
   // The canonical supervisor procedure.
   const invocation = {
     invocation_id: 'implement-1-fixture',
+    stage: { slug: 'implement' },
     run_id: 'run-fixture',
     inputs: { references: [] },
     output: {

@@ -51,10 +51,10 @@ test('hypervisor tick leaves ordinary away decisions to the supervisor', () => {
   assert.deepEqual(readAwayDecisionLedger(created.root), [])
 })
 
-test('hypervisor requires two unchanged scans before stalled', () => {
+test('quiet transcripts give the same unknown health at different scan rates', () => {
   const root = createFixture()
 
-  tickHypervisor(root, {
+  const first = tickHypervisor(root, {
     now: '2026-08-21T10:15:00.000Z',
     observations: [stalledObservation],
   })
@@ -67,11 +67,18 @@ test('hypervisor requires two unchanged scans before stalled', () => {
     observations: [stalledObservation],
   })
 
-  assert.equal(result.agents[0]?.health, 'stalled')
+  const sparse = reconcileAgentRecords(
+    first.agents,
+    [stalledObservation],
+    '2026-08-21T10:45:00.000Z',
+  )
+  assert.equal(sparse[0]?.consecutive_unchanged_scans, 1)
+  assert.equal(sparse[0]?.health, 'unknown')
+  assert.equal(result.agents[0]?.health, sparse[0]?.health)
   assert.equal(result.agents[0]?.consecutive_unchanged_scans, 2)
   assert.equal(
     registryHealthForRun(root, 'run-1', 'invoke-1')?.health,
-    'stalled',
+    'unknown',
   )
 })
 
