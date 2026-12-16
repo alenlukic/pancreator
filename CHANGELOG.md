@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.31.0] - 2026-12-16
+
+### Changed
+
+- Keep changelog groups in Changed, Added, Removed, Fixed order ([CHANGELOG.md](CHANGELOG.md), [versioning](src/lib/versioning.ts)).
+- Record duplicate overlap for implementer, join-coder, and test-author personas ([dispositions](governance/registries/context_bloat_dispositions.json)).
+
+### Added
+
+- Add a dormant goal-record kernel that stores obligations, check evidence, and repair proof ([goal-record](docs/goal-record.md), [goals](src/lib/goals/model.ts)).
+
 ## [10.30.0] - 2026-12-16
 
 ### Changed

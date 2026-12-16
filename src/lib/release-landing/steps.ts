@@ -37,6 +37,7 @@ import {
   RELEASE_LANDING_METADATA_PATHS,
   type ReleaseBump,
   isSemanticVersion,
+  normalizeHistoricalChangelogGroups,
 } from '../versioning.js'
 
 const LANDING_LOG_PATH = path.join('runtime', 'release', 'landing.jsonl')
@@ -589,9 +590,8 @@ export function regenerateMetadata(
   const today = new Date().toISOString().slice(0, 10) // YYYY-MM-DD in local time
   const newHeading = `## [${newVersion}] - ${today}`
 
-  const tipChangelogWithoutUnreleased = tipChangelogContent.replace(
-    /^## \[Unreleased\][\s\S]*?(?=^## \[|$)/mu,
-    '',
+  const tipChangelogWithoutUnreleased = normalizeHistoricalChangelogGroups(
+    tipChangelogContent.replace(/^## \[Unreleased\][\s\S]*?(?=^## \[|$)/mu, ''),
   )
 
   const firstHeadingMatch = RELEASE_HEADING_PATTERN.exec(

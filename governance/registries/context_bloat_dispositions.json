@@ -69,6 +69,34 @@
       ]
     },
     {
+      "id": "implementer-join-shared-boundaries",
+      "category": "duplicate",
+      "sources": [
+        "library/personas/coder.md",
+        "library/personas/join-coder.md"
+      ],
+      "disposition": "retain",
+      "rationale": "The implementation worker and the later join worker receive separate role instructions. Both own scoped source changes and need the impacted-check iteration rule, the prohibition on silently expanding an inadequate plan, and the requirement to retain blocked or harness-conflict evidence. Neither may rely on receiving the other role's persona.",
+      "evidence": [
+        "tests/unit/standard-workflow.test.ts: the standard workflow assigns separate coder and join-coder roles and resolves DEV-001 for both",
+        "tests/integration/standard-preflight.test.ts: blocked snapshot derives partial work from the bound workspace when no inventory is supplied"
+      ]
+    },
+    {
+      "id": "test-author-join-test-integrity",
+      "category": "duplicate",
+      "sources": [
+        "library/personas/join-coder.md",
+        "library/personas/test-author.md"
+      ],
+      "disposition": "retain",
+      "rationale": "The independent test author and subsequent join may both edit tests, at different stages. Each must receive the same prohibition on deleting scenarios, loosening assertions, or changing expected outcomes; the join cannot weaken the author's independently derived assertions during marshaling.",
+      "evidence": [
+        "tests/unit/standard-workflow.test.ts: standard implement resolves scenario and engineering policies for the distinct roles",
+        "tests/unit/marshal-validate.test.ts: marshaling that loosens an assertion fails validation and marshaling preserves control flow, assertion operands, fixture content, and test registration"
+      ]
+    },
+    {
       "id": "supervisor-entry-invariants",
       "category": "duplicate",
       "sources": [

@@ -1,0 +1,673 @@
+import { invariant } from '../errors.js'
+import { sha256 } from '../io.js'
+import type {
+  GoalActor,
+  GoalCriterion,
+  GoalEvidence,
+  GoalEvent,
+  GoalFinding,
+  GoalObligation,
+  GoalRecord,
+  GoalRepair,
+  GoalSnapshot,
+} from './types.js'
+
+function requireFact(condition: unknown, message: string): asserts condition {
+  invariant(condition, message, { code: 'INVALID_GOAL_FACT' })
+}
+
+function text(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function digest(value: unknown): boolean {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value)
+}
+
+function strings(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every(text) &&
+    new Set(value).size === value.length
+  )
+}
+
+function actorValid(actor: GoalActor): boolean {
+  return (
+    !!actor &&
+    text(actor.id) &&
+    ['operator', 'lead', 'worker', 'harness', 'reviewer'].includes(actor.role)
+  )
+}
+
+function snapshotValid(snapshot: GoalSnapshot): boolean {
+  return (
+    !!snapshot &&
+    text(snapshot.workspaceId) &&
+    text(snapshot.workspaceRoot) &&
+    text(snapshot.revision) &&
+    digest(snapshot.fingerprint) &&
+    !!snapshot.inputs &&
+    typeof snapshot.inputs === 'object' &&
+    !Array.isArray(snapshot.inputs) &&
+    Object.keys(snapshot.inputs).length > 0 &&
+    Object.entries(snapshot.inputs).every(
+      ([key, value]) => text(key) && digest(value),
+    )
+  )
+}
+
+function criteriaValid(criteria: GoalCriterion[]): boolean {
+  return (
+    Array.isArray(criteria) &&
+    criteria.length > 0 &&
+    criteria.every(
+      (c) =>
+        !!c &&
+        text(c.id) &&
+        text(c.description) &&
+        text(c.source) &&
+        typeof c.inferred === 'boolean' &&
+        (!c.inferred || text(c.rationale)),
+    ) &&
+    new Set(criteria.map((c) => c.id)).size === criteria.length
+  )
+}
+
+export interface GoalView {
+  revision: number
+  objectiveRevision: number
+  request: string
+  constraints: string[]
+  criteria: GoalCriterion[]
+  snapshot: GoalSnapshot
+  route: 'direct' | 'prescribed'
+  obligations: Map<string, GoalObligation>
+  evidence: Map<string, { fact: GoalEvidence; event: GoalEvent }>
+  findings: Map<string, { fact: GoalFinding; event: GoalEvent }>
+  repairs: Map<string, { fact: GoalRepair; event: GoalEvent }>
+  /** Criteria changed at each objective revision, for authorized amendments. */
+  amendments: Map<number, string[]>
+  amendmentEvents: Map<number, GoalEvent>
+  acceptance: GoalEvent | null
+}
+
+/** Constraints are global. Changing one conservatively invalidates all proof. */
+export function criterionDigest(view: GoalView, id: string): string {
+  const criterion = view.criteria.find((c) => c.id === id)
+  requireFact(criterion, `Unknown criterion ${id}`)
+  // An A -> B -> A revision must not resurrect the original proof.
+  const revisions = [...view.amendments]
+    .filter(([, ids]) => ids.includes(id))
+    .map(([revision]) => revision)
+  return sha256({ criterion, constraints: view.constraints, revisions })
+}
+
+function sameWorkspace(a: GoalSnapshot, b: GoalSnapshot): boolean {
+  return a.workspaceId === b.workspaceId && a.workspaceRoot === b.workspaceRoot
+}
+
+function isCurrent(
+  view: GoalView,
+  fact: Pick<GoalEvidence, 'criterionId' | 'snapshot' | 'criterionDigest'>,
+): boolean {
+  return (
+    view.criteria.some((c) => c.id === fact.criterionId) &&
+    sha256(fact.snapshot) === sha256(view.snapshot) &&
+    fact.criterionDigest === criterionDigest(view, fact.criterionId)
+  )
+}
+
+function isPass(fact: GoalEvidence): boolean {
+  return (
+    fact.result === 'pass' &&
+    fact.coverageComplete &&
+    (fact.kind !== 'check' ||
+      (fact.exitCode === 0 && fact.structuredErrors?.length === 0))
+  )
+}
+
+function receiptValid(receipt: { path: string; digest: string }): boolean {
+  return !!receipt && text(receipt.path) && digest(receipt.digest)
+}
+
+function lead(event: GoalEvent): void {
+  requireFact(
+    event.actor.role === 'lead' ||
+      event.actor.role === 'operator' ||
+      event.actor.role === 'harness',
+    'Goal decision requires responsible lead, operator, or harness',
+  )
+}
+
+function addObligations(view: GoalView, obligations: GoalObligation[]): void {
+  requireFact(Array.isArray(obligations), 'Obligations must be an array')
+  for (const obligation of obligations) {
+    requireFact(
+      !!obligation &&
+        text(obligation.id) &&
+        text(obligation.source) &&
+        text(obligation.requirement) &&
+        ['check', 'review', 'approval', 'step'].includes(obligation.kind) &&
+        strings(obligation.after) &&
+        view.criteria.some((c) => c.id === obligation.criterionId),
+      'Invalid obligation',
+    )
+    const old = view.obligations.get(obligation.id)
+    requireFact(
+      !old || sha256(old) === sha256(obligation),
+      `Cannot weaken or replace obligation ${obligation.id}`,
+    )
+    view.obligations.set(obligation.id, obligation)
+  }
+  const visit = (id: string, ancestors: Set<string>): void => {
+    requireFact(!ancestors.has(id), `Obligation cycle at ${id}`)
+    const obligation = view.obligations.get(id)
+    requireFact(obligation, `Unknown predecessor ${id}`)
+    for (const predecessor of obligation.after)
+      visit(predecessor, new Set([...ancestors, id]))
+  }
+  for (const id of view.obligations.keys()) visit(id, new Set())
+}
+
+/** Only an attributed correction can retire conflicting evidence. A correction
+ * is not itself proof unless it independently satisfies all pass requirements. */
+function activeEvidence(
+  view: GoalView,
+): { fact: GoalEvidence; event: GoalEvent }[] {
+  const current = [...view.evidence.values()].filter(({ fact }) =>
+    isCurrent(view, fact),
+  )
+  const corrected = new Set(current.flatMap(({ fact }) => fact.corrects ?? []))
+  return current.filter(({ fact }) => !corrected.has(fact.id))
+}
+
+function supports(
+  view: GoalView,
+  obligation: GoalObligation,
+  before = Infinity,
+): boolean {
+  const relevant = activeEvidence(view).filter(
+    ({ fact, event }) =>
+      fact.obligationId === obligation.id && event.expectedRevision < before,
+  )
+  if (relevant.some(({ fact }) => !isPass(fact))) return false
+  return relevant.some(
+    ({ fact, event }) =>
+      isPass(fact) &&
+      obligation.after.every((id) =>
+        supports(view, view.obligations.get(id)!, event.expectedRevision),
+      ),
+  )
+}
+
+function addEvidence(
+  view: GoalView,
+  event: GoalEvent,
+  fact: GoalEvidence,
+): void {
+  requireFact(
+    !!fact &&
+      text(fact.id) &&
+      !view.evidence.has(fact.id) &&
+      view.criteria.some((c) => c.id === fact.criterionId) &&
+      text(fact.assignmentId) &&
+      text(fact.attemptId) &&
+      actorValid(fact.producer) &&
+      snapshotValid(fact.snapshot) &&
+      sameWorkspace(view.snapshot, fact.snapshot) &&
+      digest(fact.criterionDigest) &&
+      receiptValid(fact.receipt) &&
+      ['check', 'review', 'approval', 'step', 'observation'].includes(
+        fact.kind,
+      ) &&
+      ['pass', 'fail', 'gap', 'warning', 'skip', 'silence'].includes(
+        fact.result,
+      ) &&
+      text(fact.requirement) &&
+      typeof fact.coverageComplete === 'boolean' &&
+      text(fact.explanation),
+    'Invalid or duplicate evidence',
+  )
+  // Store late/stale reports, but they can never close current proof.
+  lead(event)
+  if (fact.kind === 'check')
+    requireFact(
+      (Number.isInteger(fact.exitCode) ||
+        (fact.exitCode === undefined &&
+          ['gap', 'silence', 'skip', 'fail'].includes(fact.result))) &&
+        Array.isArray(fact.structuredErrors) &&
+        fact.structuredErrors.every(text),
+      'Check evidence must include exit status and structured diagnostics',
+    )
+  if (fact.kind === 'review')
+    requireFact(
+      fact.producer.role === 'reviewer' &&
+        strings(fact.authors) &&
+        fact.authors.length > 0 &&
+        !fact.authors.includes(fact.producer.id),
+      'Review must be independent of all authors',
+    )
+  if (fact.kind === 'approval')
+    requireFact(
+      fact.producer.role === 'operator' &&
+        event.actor.role === 'operator' &&
+        event.actor.id === fact.producer.id,
+      'Approval requires the operator',
+    )
+  if (fact.obligationId !== undefined) {
+    const obligation = view.obligations.get(fact.obligationId)
+    requireFact(
+      obligation &&
+        obligation.criterionId === fact.criterionId &&
+        obligation.kind === fact.kind &&
+        obligation.requirement === fact.requirement,
+      'Evidence does not match obligation',
+    )
+    if (isPass(fact) && isCurrent(view, fact))
+      requireFact(
+        obligation.after.every((id) =>
+          supports(view, view.obligations.get(id)!),
+        ),
+        'Prescribed predecessor proof is missing',
+      )
+  } else
+    requireFact(
+      fact.kind === 'observation',
+      'Mandatory proof must identify an obligation',
+    )
+  if (fact.corrects !== undefined) {
+    requireFact(
+      strings(fact.corrects) &&
+        fact.corrects.length > 0 &&
+        isCurrent(view, fact),
+      'Corrections require current attributed evidence',
+    )
+    for (const id of fact.corrects) {
+      const prior = view.evidence.get(id)?.fact
+      requireFact(
+        prior &&
+          prior.criterionId === fact.criterionId &&
+          prior.obligationId === fact.obligationId &&
+          prior.requirement === fact.requirement &&
+          prior.receipt.digest !== fact.receipt.digest &&
+          (prior.producer.id !== fact.producer.id ||
+            (['gap', 'skip', 'silence'].includes(prior.result) &&
+              isPass(fact))),
+        'Correction requires independent corroboration of the same claim',
+      )
+    }
+  }
+  if (fact.verifiesFindings !== undefined)
+    requireFact(
+      strings(fact.verifiesFindings) &&
+        fact.verifiesFindings.every(
+          (id) => view.findings.get(id)?.fact.criterionId === fact.criterionId,
+        ),
+      'Repair proof must identify known findings for this criterion',
+    )
+  view.evidence.set(fact.id, { fact, event })
+}
+
+function revise(
+  view: GoalView,
+  event: GoalEvent,
+  constraints: string[],
+  criteria: GoalCriterion[],
+  reason: string,
+): void {
+  lead(event)
+  requireFact(
+    text(reason) && strings(constraints) && criteriaValid(criteria),
+    'Invalid objective revision',
+  )
+  const changedConstraints = sha256(constraints) !== sha256(view.constraints)
+  const affected = new Set<string>()
+  for (const old of view.criteria) {
+    const replacement = criteria.find((c) => c.id === old.id)
+    if (
+      changedConstraints ||
+      !replacement ||
+      sha256(old) !== sha256(replacement)
+    )
+      affected.add(old.id)
+    requireFact(
+      replacement ||
+        (![...view.obligations.values()].some(
+          (o) => o.criterionId === old.id,
+        ) &&
+          ![...view.findings.values()].some(
+            (f) => f.fact.criterionId === old.id,
+          )),
+      `Cannot remove criterion with triggered obligations or findings: ${old.id}`,
+    )
+  }
+  const additions = criteria.filter(
+    (c) => !view.criteria.some((old) => old.id === c.id),
+  )
+  if (event.actor.role !== 'operator')
+    requireFact(
+      !changedConstraints &&
+        affected.size === 0 &&
+        additions.every((c) => c.inferred),
+      'Material objective changes require operator authority',
+    )
+  additions.forEach((c) => affected.add(c.id))
+  requireFact(affected.size > 0, 'Objective revision changes nothing')
+  view.objectiveRevision++
+  view.amendments.set(view.objectiveRevision, [...affected])
+  view.amendmentEvents.set(view.objectiveRevision, event)
+  view.criteria = criteria
+  view.constraints = constraints
+}
+
+function addFinding(view: GoalView, event: GoalEvent, fact: GoalFinding): void {
+  lead(event)
+  requireFact(
+    !!fact &&
+      text(fact.id) &&
+      !view.findings.has(fact.id) &&
+      view.criteria.some((c) => c.id === fact.criterionId) &&
+      ['minor', 'major', 'blocker'].includes(fact.severity) &&
+      ['product', 'plan'].includes(fact.kind) &&
+      text(fact.assignmentId) &&
+      text(fact.attemptId) &&
+      actorValid(fact.producer) &&
+      snapshotValid(fact.snapshot) &&
+      sameWorkspace(view.snapshot, fact.snapshot) &&
+      digest(fact.criterionDigest) &&
+      text(fact.statement) &&
+      receiptValid(fact.receipt) &&
+      text(fact.causeKey),
+    'Invalid or duplicate finding',
+  )
+  view.findings.set(fact.id, { fact, event })
+}
+
+function addRepair(view: GoalView, event: GoalEvent, repair: GoalRepair): void {
+  lead(event)
+  const finding = view.findings.get(repair?.findingId)
+  requireFact(
+    !!repair &&
+      text(repair.id) &&
+      !view.repairs.has(repair.id) &&
+      finding &&
+      text(repair.cause) &&
+      text(repair.action) &&
+      ['same_process', 'changed_process'].includes(repair.strategy) &&
+      strings(repair.proofIds) &&
+      repair.proofIds.length > 0,
+    'Every repair requires finding, cause, action and proof',
+  )
+  const previous = [...view.repairs.values()].filter(
+    (r) =>
+      view.findings.get(r.fact.findingId)?.fact.causeKey ===
+        finding.fact.causeKey &&
+      r.event.expectedRevision < finding.event.expectedRevision,
+  )
+  if (previous.length > 0)
+    requireFact(
+      repair.strategy === 'changed_process' && text(repair.causalChange),
+      'Recurring cause requires changed causal inputs or process',
+    )
+  if (finding.fact.kind === 'plan')
+    requireFact(
+      repair.amendmentRevision !== undefined &&
+        view.amendments
+          .get(repair.amendmentRevision)
+          ?.includes(finding.fact.criterionId) &&
+        repair.amendmentRevision <= view.objectiveRevision &&
+        view.amendmentEvents.get(repair.amendmentRevision)?.actor.role ===
+          'operator' &&
+        view.amendmentEvents.get(repair.amendmentRevision)!.expectedRevision >
+          finding.event.expectedRevision,
+      'Plan repair requires an authorized amendment of the affected criterion',
+    )
+  for (const id of repair.proofIds) {
+    const evidence = view.evidence.get(id)
+    requireFact(
+      evidence &&
+        evidence.event.expectedRevision > finding.event.expectedRevision &&
+        evidence.fact.criterionId === finding.fact.criterionId &&
+        evidence.fact.verifiesFindings?.includes(finding.fact.id) &&
+        ['check', 'review', 'observation'].includes(evidence.fact.kind) &&
+        isCurrent(view, evidence.fact) &&
+        isPass(evidence.fact) &&
+        activeEvidence(view).some((e) => e.fact.id === id),
+      'Repair requires fresh current passing proof for its finding',
+    )
+  }
+  view.repairs.set(repair.id, { fact: repair, event })
+}
+
+/** Replay is the sole reader; no cached verdict or mutable projection is authoritative. */
+export function replayGoal(record: GoalRecord): GoalView {
+  requireFact(
+    record?.format === 'pancreator-goal' &&
+      record.formatVersion === 1 &&
+      text(record.id) &&
+      Array.isArray(record.events) &&
+      record.events.length > 0,
+    'Unknown or invalid goal record format',
+  )
+  const first = record.events[0]
+  requireFact(first?.change?.type === 'create', 'Missing goal creation')
+  const { request, constraints, criteria, snapshot } = first.change
+  requireFact(
+    first.actor?.role === 'operator' &&
+      text(request) &&
+      strings(constraints) &&
+      criteriaValid(criteria) &&
+      snapshotValid(snapshot),
+    'Invalid goal creation',
+  )
+  const view: GoalView = {
+    revision: 0,
+    objectiveRevision: 1,
+    request,
+    constraints,
+    criteria,
+    snapshot,
+    route: 'direct',
+    obligations: new Map(),
+    evidence: new Map(),
+    findings: new Map(),
+    repairs: new Map(),
+    amendments: new Map(),
+    amendmentEvents: new Map(),
+    acceptance: null,
+  }
+  const eventIds = new Set<string>()
+  for (const event of record.events) {
+    requireFact(
+      !!event &&
+        text(event.id) &&
+        !eventIds.has(event.id) &&
+        event.expectedRevision === view.revision &&
+        actorValid(event.actor) &&
+        text(event.at) &&
+        Number.isFinite(Date.parse(event.at)) &&
+        !!event.change,
+      'Invalid event identity or revision',
+    )
+    eventIds.add(event.id)
+    const change = event.change
+    switch (change.type) {
+      case 'create':
+        requireFact(view.revision === 0, 'Duplicate goal creation')
+        break
+      case 'revise':
+        revise(view, event, change.constraints, change.criteria, change.reason)
+        break
+      case 'snapshot':
+        lead(event)
+        requireFact(
+          snapshotValid(change.snapshot) &&
+            sameWorkspace(view.snapshot, change.snapshot) &&
+            text(change.reason),
+          'Snapshot must retain workspace identity',
+        )
+        view.snapshot = change.snapshot
+        break
+      case 'route':
+        lead(event)
+        requireFact(
+          ['direct', 'prescribed'].includes(change.route) &&
+            text(change.name) &&
+            text(change.reason) &&
+            Array.isArray(change.obligations) &&
+            (change.route !== 'prescribed' ||
+              change.obligations.some((o) => o.kind === 'step')),
+          'Invalid route or missing prescribed steps',
+        )
+        addObligations(view, change.obligations)
+        view.route = change.route
+        break
+      case 'obligate':
+        lead(event)
+        addObligations(view, change.obligations)
+        break
+      case 'evidence':
+        addEvidence(view, event, change.evidence)
+        break
+      case 'finding':
+        addFinding(view, event, change.finding)
+        break
+      case 'repair':
+        addRepair(view, event, change.repair)
+        break
+      case 'accept':
+        requireFact(
+          event.actor.role === 'lead' || event.actor.role === 'operator',
+          'Acceptance requires the responsible lead or operator',
+        )
+        requireFact(
+          text(change.reason) &&
+            sha256(change.snapshot) === sha256(view.snapshot) &&
+            evaluateGoal(view).accepted,
+          'Acceptance requires complete current criterion proof',
+        )
+        view.acceptance = event
+        break
+      default:
+        requireFact(false, 'Unknown goal event type')
+    }
+    view.revision++
+  }
+  return view
+}
+
+export interface CriterionDecision {
+  criterionId: string
+  status: 'met' | 'open' | 'defect'
+  missingObligations: string[]
+  findings: string[]
+  staleFindings: string[]
+  evidence: string[]
+}
+
+/** Route-independent acceptance. No success inferred from task or process exit. */
+export function evaluateGoal(view: GoalView): {
+  accepted: boolean
+  criteria: CriterionDecision[]
+} {
+  const active = activeEvidence(view)
+  const criteria = view.criteria.map((criterion): CriterionDecision => {
+    const relevant = active.filter(
+      ({ fact }) => fact.criterionId === criterion.id,
+    )
+    const missingObligations = [...view.obligations.values()]
+      .filter((o) => o.criterionId === criterion.id && !supports(view, o))
+      .map((o) => o.id)
+      .sort()
+    const unresolvedFindings = [...view.findings.values()].filter(
+      ({ fact }) =>
+        fact.criterionId === criterion.id &&
+        ![...view.repairs.values()].some(
+          (r) =>
+            r.fact.findingId === fact.id &&
+            r.fact.proofIds.every((id) =>
+              relevant.some((e) => e.fact.id === id && isPass(e.fact)),
+            ),
+        ),
+    )
+    const findings = unresolvedFindings
+      .filter(
+        ({ fact }) =>
+          isCurrent(view, fact) &&
+          ![...view.repairs.values()].some((r) => r.fact.findingId === fact.id),
+      )
+      .map((f) => f.fact.id)
+      .sort()
+    const staleFindings = unresolvedFindings
+      .filter((f) => !findings.includes(f.fact.id))
+      .map((f) => f.fact.id)
+      .sort()
+    const unresolved = relevant.some(({ fact }) => !isPass(fact))
+    const status = findings.length
+      ? 'defect'
+      : missingObligations.length ||
+          staleFindings.length ||
+          unresolved ||
+          !relevant.some(
+            ({ fact }) =>
+              isPass(fact) &&
+              ['check', 'review', 'observation'].includes(fact.kind),
+          )
+        ? 'open'
+        : 'met'
+    return {
+      criterionId: criterion.id,
+      status,
+      missingObligations,
+      findings,
+      staleFindings,
+      evidence: relevant.map((e) => e.fact.id),
+    }
+  })
+  return { accepted: criteria.every((c) => c.status === 'met'), criteria }
+}
+
+/** Counts do not imply an operator stop; evidence gaps do not imply defects. */
+export function recoveryFor(
+  view: GoalView,
+  criterionId: string,
+  hardStop?: string,
+): {
+  action: 'stop' | 'repair' | 'rediagnose' | 'refresh' | 'continue'
+  reason: string
+} {
+  if (hardStop?.trim()) return { action: 'stop', reason: hardStop }
+  const decision = evaluateGoal(view).criteria.find(
+    (c) => c.criterionId === criterionId,
+  )
+  requireFact(decision, `Unknown criterion ${criterionId}`)
+  if (decision.findings.length) {
+    const findings = decision.findings.map((id) => view.findings.get(id)!.fact)
+    const recurrence = findings.some((f) =>
+      [...view.repairs.values()].some(
+        (r) =>
+          view.findings.get(r.fact.findingId)?.fact.causeKey === f.causeKey &&
+          r.event.expectedRevision <
+            view.findings.get(f.id)!.event.expectedRevision,
+      ),
+    )
+    if (findings.some((f) => f.kind === 'plan'))
+      return {
+        action: 'stop',
+        reason:
+          'Plan defect requires authorized amendment of the affected objective before repair',
+      }
+    return {
+      action: recurrence ? 'rediagnose' : 'repair',
+      reason: findings.map((f) => f.statement).join('; '),
+    }
+  }
+  if (decision.status !== 'met')
+    return {
+      action: 'refresh',
+      reason:
+        'Current verified proof or a specific diagnosed defect is missing',
+    }
+  return { action: 'continue', reason: 'Current criterion proof is complete' }
+}

@@ -3,12 +3,13 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
+import { regenerateMetadata } from '../../src/lib/release-landing/steps.js'
 import {
   isSemanticVersion,
   nextSemanticVersion,
   validateReleaseMetadata,
 } from '../../src/lib/versioning.js'
-import { createFixture } from '../fixture-template.js'
+import { createFixture, fixtureGit } from '../fixture-template.js'
 
 test('Semantic Versioning bump calculation returns exact next stable versions', () => {
   assert.equal(isSemanticVersion('2.0.0'), true)
@@ -93,4 +94,44 @@ test('release metadata validation requires synchronized version files', () => {
     emptyReleaseErrors,
     /CHANGELOG\.md release '1\.0\.0' MUST contain at least one entry/u,
   )
+})
+
+test('release metadata regeneration consolidates malformed historical groups without losing notes', () => {
+  const root = createFixture()
+  const version = readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
+  const next = nextSemanticVersion(version, 'patch')!
+  const tip = fixtureGit(['rev-parse', 'HEAD'], {
+    cwd: root,
+    encoding: 'utf8',
+  }).trim()
+  const changelogPath = path.join(root, 'CHANGELOG.md')
+  const clean = `## [${version}] - 2026-09-26\n\n### Fixed\n\n- Existing release stays intact.\n\n`
+  const malformed = `## [0.0.1] - 2020-01-01\n\nHistorical introduction.\n\n### Added\n\n- First addition.\n  - Nested detail.\n\n### Changed\n\n- Change.\n\n### Added\n\n- Second addition.\n\n`
+  const expected = `## [0.0.1] - 2020-01-01\n\nHistorical introduction.\n\n### Changed\n\n- Change.\n\n### Added\n\n- First addition.\n  - Nested detail.\n\n- Second addition.\n\n`
+  const historical = `# Changelog\n\n${clean}${malformed}`
+  writeFileSync(changelogPath, historical)
+  assert.match(
+    validateReleaseMetadata(root).errors.join('\n'),
+    /0\.0\.1.*groups MUST follow/u,
+  )
+
+  const candidateNotes = '### Fixed\n\n- Current release.'
+  regenerateMetadata(root, root, tip, next, candidateNotes, historical)
+  const result = readFileSync(changelogPath, 'utf8')
+  assert.ok(result.endsWith(clean + expected), result)
+  assert.ok(result.includes(candidateNotes))
+  assert.deepEqual(validateReleaseMetadata(root).errors, [])
+
+  // A malformed new entry and unknown historical groups remain invalid.
+  regenerateMetadata(
+    root,
+    root,
+    tip,
+    next,
+    '### Added\n\n- A.\n\n### Added\n\n- B.',
+    historical.replace('### Changed', '### Unsupported'),
+  )
+  const errors = validateReleaseMetadata(root).errors.join('\n')
+  assert.ok(errors.includes(`release '${next}' groups MUST follow`))
+  assert.match(errors, /0\.0\.1.*unsupported group 'Unsupported'/u)
 })

@@ -174,6 +174,53 @@ export function compareVersions(left: string, right: string): number {
   return comparePrerelease(leftVersion.prerelease, rightVersion.prerelease)
 }
 
+/** Consolidate known historical changelog groups without discarding any notes. */
+export function normalizeHistoricalChangelogGroups(content: string): string {
+  const releases = [...content.matchAll(RELEASE_HEADING_PATTERN)]
+  let normalized = content.slice(0, releases[0]?.index ?? content.length)
+
+  for (const [index, release] of releases.entries()) {
+    const section = content.slice(release.index, releases[index + 1]?.index)
+    const groups = [...section.matchAll(/^### (.+)$/gmu)]
+    const ranks = groups.map((group) =>
+      RELEASE_GROUPS.indexOf(group[1] as (typeof RELEASE_GROUPS)[number]),
+    )
+
+    // Unknown groups remain visible to the strict validator. Valid sections
+    // are byte-preserved, including the prose before the first group.
+    if (
+      ranks.some((rank) => rank < 0) ||
+      !ranks.some((rank, i) => i > 0 && rank <= ranks[i - 1]!)
+    ) {
+      normalized += section
+      continue
+    }
+
+    const bodies = new Map<number, string[]>()
+    for (const [i, group] of groups.entries()) {
+      const rank = ranks[i]!
+      const body = section
+        .slice(group.index + group[0].length, groups[i + 1]?.index)
+        .replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/gu, '')
+      const fragments = bodies.get(rank) ?? []
+      if (body) fragments.push(body)
+      bodies.set(rank, fragments)
+    }
+
+    normalized +=
+      section.slice(0, groups[0]!.index) +
+      [...bodies.entries()]
+        .sort(([left], [right]) => left - right)
+        .map(([rank, fragments]) =>
+          [`### ${RELEASE_GROUPS[rank]}`, ...fragments].join('\n\n'),
+        )
+        .join('\n\n') +
+      (section.match(/\n+$/u)?.[0] ?? '')
+  }
+
+  return normalized
+}
+
 function validateChangelog(content: string, currentVersion: string): string[] {
   const errors: string[] = []
 
