@@ -768,6 +768,10 @@
     {
       "version": "10.33.1",
       "commit": "58a5f91ece462eca483bffa7d61587b92af6344e"
+    },
+    {
+      "version": "10.34.0",
+      "commit": "18f781bdbe2a02d171ba4009e61ccd86a1105048"
     }
   ]
 }
