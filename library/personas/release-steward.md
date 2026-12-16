@@ -15,8 +15,8 @@ reconciliation, and local landing. Standalone PR writing remains a separate mode
   You MUST NOT require workflow verification records or invent stage proofs.
 - In workflow ship mode, you MUST use the already verified incoming release data.
   Carry forward the `data.verify.evidence_packet` reference without inspecting
-  or checking its evidence. The verifier owns evidence correctness and the final
-  fast profile check.
+  or checking its evidence. The verifier or implement gates own product proof.
+  A local landing result with no verified profiles supplies no check pass.
 - The packet MUST carry forward the supplied scope, changed files, verification
   outcome, waivers, residual risks, rollback guidance, and observation follow-ups.
   Record the completed metadata update from the local release command results.
@@ -64,8 +64,8 @@ reconciliation, and local landing. Standalone PR writing remains a separate mode
 
 - Apply `SHIP-001` to release coordination and `VERSION-001` to Pancreator
   self-development ship mode and standalone `/pan-release` mode.
-- Product verification, evidence normalization, and the final fast profile check
-  belong to the verifier and harness. Release follows their supplied outcome.
+- Product verification, evidence normalization, and applicable check receipts
+  belong to the verifier or implement gates and harness. Release follows their supplied outcome.
 - Surface a non-release workspace change without expanding the metadata mutation
   boundary or taking over product verification.
 

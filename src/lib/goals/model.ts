@@ -10,6 +10,8 @@ import type {
   GoalObligation,
   GoalRecord,
   GoalRepair,
+  GoalReviewScope,
+  RoutedPilotSpec,
   GoalSnapshot,
   GoalTask,
 } from './types.js'
@@ -92,6 +94,9 @@ export interface GoalView {
   amendments: Map<number, string[]>
   amendmentEvents: Map<number, GoalEvent>
   directPilot?: DirectPilotSpec
+  routedPilot?: RoutedPilotSpec
+  reviewScope?: GoalReviewScope
+  authors: Set<string>
   tasks: Map<string, GoalTask>
   acceptance: GoalEvent | null
 }
@@ -179,26 +184,63 @@ function addObligations(view: GoalView, obligations: GoalObligation[]): void {
 function activeEvidence(
   view: GoalView,
 ): { fact: GoalEvidence; event: GoalEvent }[] {
-  const current = [...view.evidence.values()].filter(({ fact }) =>
-    isCurrent(view, fact),
+  const current = [...view.evidence.values()].filter(
+    ({ fact }) =>
+      isCurrent(view, fact) &&
+      (fact.kind !== 'review' || !view.routedPilot || sameAuthors(view, fact)),
   )
   const corrected = new Set(current.flatMap(({ fact }) => fact.corrects ?? []))
   return current.filter(({ fact }) => !corrected.has(fact.id))
 }
 
-function supports(
+function sameAuthors(view: GoalView, fact: GoalEvidence): boolean {
+  return (
+    !!view.reviewScope &&
+    !view.authors.has(fact.producer.id) &&
+    sha256([...(fact.authors ?? [])].sort()) ===
+      sha256([...view.authors].sort())
+  )
+}
+
+export function supports(
   view: GoalView,
   obligation: GoalObligation,
   before = Infinity,
 ): boolean {
-  const relevant = activeEvidence(view).filter(
+  const historical = view.routedPilot?.workflow?.historical.includes(
+    obligation.id,
+  )
+  const source = historical
+    ? [...view.evidence.values()].filter(
+        ({ fact }) =>
+          fact.criterionDigest === criterionDigest(view, fact.criterionId) &&
+          sameWorkspace(view.snapshot, fact.snapshot),
+      )
+    : activeEvidence(view)
+  const corrected = new Set(source.flatMap(({ fact }) => fact.corrects ?? []))
+  const relevant = source.filter(
     ({ fact, event }) =>
-      fact.obligationId === obligation.id && event.expectedRevision < before,
+      !corrected.has(fact.id) &&
+      fact.obligationId === obligation.id &&
+      event.expectedRevision < before,
   )
   if (relevant.some(({ fact }) => !isPass(fact))) return false
   return relevant.some(
     ({ fact, event }) =>
       isPass(fact) &&
+      (!fact.approvalOf ||
+        (() => {
+          const approved = view.evidence.get(fact.approvalOf)
+          return (
+            !!approved &&
+            isPass(approved.fact) &&
+            approved.event.expectedRevision < event.expectedRevision &&
+            sha256(approved.fact.snapshot) === sha256(fact.snapshot) &&
+            ![...view.evidence.values()].some(({ fact: later }) =>
+              later.corrects?.includes(approved.fact.id),
+            )
+          )
+        })()) &&
       obligation.after.every((id) =>
         supports(view, view.obligations.get(id)!, event.expectedRevision),
       ),
@@ -235,6 +277,17 @@ function addEvidence(
   )
   // Store late/stale reports, but they can never close current proof.
   lead(event)
+  if (fact.supportingReceipts !== undefined)
+    requireFact(
+      Array.isArray(fact.supportingReceipts) &&
+        fact.supportingReceipts.every(receiptValid),
+      'Invalid supporting receipts',
+    )
+  if (view.routedPilot && (fact.kind === 'step' || fact.kind === 'approval'))
+    requireFact(
+      isCurrent(view, fact),
+      'Prescribed step and approval must be current when recorded',
+    )
   if (fact.kind === 'check')
     requireFact(
       (Number.isInteger(fact.exitCode) ||
@@ -252,6 +305,13 @@ function addEvidence(
         !fact.authors.includes(fact.producer.id),
       'Review must be independent of all authors',
     )
+  if (fact.kind === 'review' && view.routedPilot)
+    requireFact(
+      isCurrent(view, fact) &&
+        sameAuthors(view, fact) &&
+        sha256(view.reviewScope!.snapshot) === sha256(view.snapshot),
+      'Review requires the actual current author scope',
+    )
   if (fact.kind === 'approval')
     requireFact(
       fact.producer.role === 'operator' &&
@@ -268,6 +328,25 @@ function addEvidence(
         obligation.requirement === fact.requirement,
       'Evidence does not match obligation',
     )
+    if (
+      view.routedPilot &&
+      fact.kind === 'approval' &&
+      view.routedPilot.workflow?.obligations.some((o) => o.id === obligation.id)
+    ) {
+      const approved =
+        fact.approvalOf && view.evidence.get(fact.approvalOf)?.fact
+      requireFact(
+        approved &&
+          approved.kind === 'step' &&
+          isPass(approved) &&
+          isCurrent(view, approved) &&
+          obligation.after.includes(approved.obligationId ?? '') &&
+          fact.supportingReceipts?.some(
+            (receipt) => sha256(receipt) === sha256(approved.receipt),
+          ),
+        'Approval must bind the exact current stage proof',
+      )
+    }
     if (isPass(fact) && isCurrent(view, fact))
       requireFact(
         obligation.after.every((id) =>
@@ -498,7 +577,7 @@ function updateTask(view: GoalView, event: GoalEvent, task: GoalTask): void {
 export function replayGoal(record: GoalRecord): GoalView {
   requireFact(
     record?.format === 'pancreator-goal' &&
-      [1, 2].includes(record.formatVersion) &&
+      [1, 2, 3].includes(record.formatVersion) &&
       text(record.id) &&
       Array.isArray(record.events) &&
       record.events.length > 0,
@@ -516,8 +595,9 @@ export function replayGoal(record: GoalRecord): GoalView {
     'Invalid goal creation',
   )
   const pilot = first.change.directPilot
+  const routed = first.change.routedPilot
   requireFact(
-    record.formatVersion === 1
+    record.formatVersion !== 2
       ? pilot === undefined
       : !!pilot &&
           text(pilot.leadId) &&
@@ -539,6 +619,28 @@ export function replayGoal(record: GoalRecord): GoalView {
             pilot.guides.length,
     'Invalid direct pilot format or bound guide specification',
   )
+  requireFact(
+    record.formatVersion !== 3
+      ? routed === undefined
+      : !!routed &&
+          text(routed.leadId) &&
+          text(routed.comparisonBase) &&
+          routed.comparisonBase === snapshot.revision &&
+          (!routed.workflow ||
+            (text(routed.workflow.name) &&
+              digest(routed.workflow.digest) &&
+              Array.isArray(routed.workflow.obligations) &&
+              routed.workflow.obligations.some((o) => o.kind === 'step') &&
+              sha256(routed.workflow.definition) === routed.workflow.digest &&
+              routed.workflow.definition.slug === routed.workflow.name &&
+              strings(routed.workflow.historical) &&
+              routed.workflow.historical.every((id) =>
+                routed.workflow!.obligations.some(
+                  (o) => o.id === id && ['step', 'approval'].includes(o.kind),
+                ),
+              ))),
+    'Invalid routed pilot format or workflow binding',
+  )
   const view: GoalView = {
     revision: 0,
     objectiveRevision: 1,
@@ -546,7 +648,7 @@ export function replayGoal(record: GoalRecord): GoalView {
     constraints,
     criteria,
     snapshot,
-    route: 'direct',
+    route: routed?.workflow ? 'prescribed' : 'direct',
     obligations: new Map(),
     evidence: new Map(),
     findings: new Map(),
@@ -554,9 +656,12 @@ export function replayGoal(record: GoalRecord): GoalView {
     amendments: new Map(),
     amendmentEvents: new Map(),
     ...(pilot ? { directPilot: pilot } : {}),
+    ...(routed ? { routedPilot: routed } : {}),
+    authors: new Set(),
     tasks: new Map(),
     acceptance: null,
   }
+  if (routed?.workflow) addObligations(view, routed.workflow.obligations)
   const eventIds = new Set<string>()
   for (const event of record.events) {
     requireFact(
@@ -570,6 +675,11 @@ export function replayGoal(record: GoalRecord): GoalView {
         !!event.change,
       'Invalid event identity or revision',
     )
+    if (view.routedPilot && event.actor.role === 'lead')
+      requireFact(
+        event.actor.id === view.routedPilot.leadId,
+        'Unbound routed goal lead',
+      )
     eventIds.add(event.id)
     const change = event.change
     switch (change.type) {
@@ -578,8 +688,8 @@ export function replayGoal(record: GoalRecord): GoalView {
         break
       case 'revise':
         requireFact(
-          !view.directPilot,
-          'Direct pilot scope changes require new operator admission',
+          !view.directPilot && !view.routedPilot,
+          'Pilot scope changes require new operator admission',
         )
         revise(view, event, change.constraints, change.criteria, change.reason)
         break
@@ -615,6 +725,26 @@ export function replayGoal(record: GoalRecord): GoalView {
         lead(event)
         addObligations(view, change.obligations)
         break
+      case 'review_scope': {
+        const scope = change.scope
+        requireFact(
+          view.routedPilot &&
+            event.actor.role === 'harness' &&
+            !!scope &&
+            snapshotValid(scope.snapshot) &&
+            sha256(scope.snapshot) === sha256(view.snapshot) &&
+            digest(scope.digest) &&
+            strings(scope.paths) &&
+            strings(scope.authors) &&
+            (scope.paths.length === 0 || scope.authors.length > 0) &&
+            [...view.authors].every((author) => scope.authors.includes(author)),
+          'Review scope requires current trusted change and cumulative author evidence',
+        )
+        addObligations(view, scope.obligations)
+        view.reviewScope = scope
+        view.authors = new Set(scope.authors)
+        break
+      }
       case 'task':
         requireFact(
           view.directPilot && view.directPilot.leadId === event.actor.id,
@@ -734,6 +864,9 @@ export function evaluateGoal(view: GoalView): {
   })
   return {
     accepted:
+      (!view.routedPilot ||
+        (!!view.reviewScope &&
+          sha256(view.reviewScope.snapshot) === sha256(view.snapshot))) &&
       criteria.every((c) => c.status === 'met') &&
       [...view.tasks.values()].every(
         (task) =>

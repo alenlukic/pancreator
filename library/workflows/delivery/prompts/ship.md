@@ -36,8 +36,10 @@ overrides and which remain unverified. The harness carries the verifier's
    the packet for operator approval before any remote action.
 
 Ship MUST NOT run tests, inspect, collect, or check evidence, review artifact
-diagnostics, validate release artifacts, or gate on validation. The verifier, or
+diagnostics, validate release artifacts, or gate on validation (`SHIP-001`).
+The verifier, or
 the implement gates when the workflow has no verify stage, and the harness own
-evidence correctness, runtime evidence repairs, and the final fast profile
-check. Ship follows their supplied outcome and does not collect another
-evidence bundle.
+evidence correctness, runtime evidence repairs, and applicable check
+receipts. Ship follows their supplied outcome and collects no other evidence.
+An empty verified-profile list proves no tests ran through that operation.
+Report only the supplied proof; local landing is coordination, not a test pass.

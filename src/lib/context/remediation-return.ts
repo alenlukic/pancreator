@@ -1,6 +1,7 @@
 /** The remediation return and the scoped return of a stage. */
 
 import { readJson, resolveInside, isRecord } from '../io.js'
+import { potentialTestPath } from '../goals/change-scope.js'
 import { matchWorkspaceGlob } from '../workspace/roots.js'
 import type {
   RunState,
@@ -119,6 +120,8 @@ export interface ScopedReturnFacts {
   blast_radius: string[]
   /** Workspace paths Git reports as deleted. */
   deleted_paths: string[]
+  /** Unknown target test discovery or comparison base forbids scoped review. */
+  deletion_scope_unknown?: boolean
 }
 
 export type ScopedReturnDecision =
@@ -177,9 +180,9 @@ export function evaluateScopedReturn(
     return decline(`the remediation changed ${excluded.join(', ')}`)
   }
 
-  const deletedTests = facts.deleted_paths.filter((deleted) =>
-    deleted.startsWith('tests/'),
-  )
+  if (facts.deletion_scope_unknown)
+    return decline('Cannot establish complete test deletion scope')
+  const deletedTests = facts.deleted_paths.filter(potentialTestPath)
 
   if (deletedTests.length > 0) {
     return decline(`the workspace deletes tests: ${deletedTests.join(', ')}`)
@@ -227,6 +230,7 @@ export function scopedReturnForStage(
   // off the visit assigns no dimension, so the stage worker does not take it
   // over either.
   workers: StageEvidenceWorkerDefinition[] | undefined = stage.evidence_workers,
+  deletionScopeUnknown = false,
 ): ScopedReturnDecision | undefined {
   if (!stage.scoped_return || !workers || workers.length === 0) {
     return undefined
@@ -282,5 +286,6 @@ export function scopedReturnForStage(
     routing,
     blast_radius: visit.blast_radius,
     deleted_paths: deletedPaths,
+    deletion_scope_unknown: deletionScopeUnknown,
   })
 }

@@ -73,7 +73,7 @@ export function goalReceipt(file: string): GoalReceipt {
   return { path: absolute, digest: sha256(readFileSync(absolute)) }
 }
 
-function receiptCurrent(receipt: GoalReceipt): boolean {
+export function receiptCurrent(receipt: GoalReceipt): boolean {
   try {
     return goalReceipt(receipt.path).digest === receipt.digest
   } catch {
@@ -95,7 +95,12 @@ export function assessGoal(record: GoalRecord, current: GoalSnapshot) {
   view.snapshot = current
   const missingReceipts: string[] = []
   for (const [id, { fact }] of view.evidence) {
-    if (!receiptCurrent(fact.receipt)) {
+    if (
+      !receiptCurrent(fact.receipt) ||
+      (fact.supportingReceipts ?? []).some(
+        (receipt) => !receiptCurrent(receipt),
+      )
+    ) {
       missingReceipts.push(id)
       // Keep the historical fact, but withhold its ability to close proof or
       // supersede another report in this ephemeral assessment.

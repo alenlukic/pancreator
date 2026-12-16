@@ -62,6 +62,7 @@ import {
   checkpointStyleArtifacts,
   scanStyleArtifacts,
 } from '../lib/code-style.js'
+import { scanScopedMaintenance } from '../lib/scoped-maintenance.js'
 import { runBenchmarkSession } from '../lib/test-tuning/benchmark.js'
 
 import type { CliContext } from './context.js'
@@ -99,6 +100,76 @@ export function technologiesCommand({ root, args }: CliContext): void {
   return
 }
 
+/** Explicit selections never fall through to the legacy global checkpoint. */
+function scopedMaintenanceCommand(
+  root: string,
+  args: string[],
+  kind: 'conform' | 'style',
+  workspace: string,
+): boolean {
+  const commit = option(args, '--commit')
+  const range = option(args, '--range')
+  const dirty = hasFlag(args, '--dirty')
+  const base = option(args, '--base')
+  const repairOf = option(args, '--repair-of')
+  if (!commit && !range && !dirty && !base && !repairOf) return false
+  if (
+    Number(!!commit) + Number(!!range) + Number(dirty) !== 1 ||
+    hasFlag(args, '--since') ||
+    hasFlag(args, '--all') ||
+    !['scan', 'checkpoint'].includes(args[0] ?? '')
+  )
+    throw new PanError(
+      'Select exactly one explicit commit, range, or dirty scope; do not combine with --since or --all.',
+      { code: 'INVALID_ARGUMENT' },
+    )
+  const parts = range?.split('..')
+  if (
+    range
+      ? base ||
+        parts?.length !== 2 ||
+        !parts.every((part) => part && !part.startsWith('.'))
+      : !base
+  )
+    throw new PanError(
+      'Use --commit <ref> --base <ref>, --range <base>..<head>, or --dirty --base <ref>.',
+      { code: 'INVALID_ARGUMENT' },
+    )
+  const selection = range
+    ? { kind: 'range' as const, base: parts![0]!, head: parts![1]! }
+    : commit
+      ? { kind: 'commit' as const, base: base!, head: commit }
+      : { kind: 'dirty' as const, base: base! }
+  const result = scanScopedMaintenance(
+    root,
+    workspace,
+    kind,
+    selection,
+    args[0] === 'checkpoint',
+    repairOf ?? undefined,
+  )
+  print(
+    hasFlag(args, '--json')
+      ? result
+      : [
+          `${kind} ${args[0]}: ${result.status}`,
+          `Scope: ${result.scope_digest}`,
+          `Base: ${result.scope.base}`,
+          `Head: ${result.scope.head}`,
+          ...result.files.map(
+            (file) =>
+              `- ${file.relative_path}: ${file.issues.length} issue(s)${file.editable ? '' : ' (report-only)'}`,
+          ),
+          ...(result.wrote_checkpoint
+            ? [`Checkpoint: ${result.checkpoint_path}`]
+            : []),
+        ].join('\n'),
+    hasFlag(args, '--json'),
+  )
+  if (result.status !== 'passed') process.exitCode = 1
+  return true
+}
+
 /** `pan conform`. */
 export function conformCommand({ root, args }: CliContext): void {
   const subcommand = requiredArgument(args[0], 'conform subcommand')
@@ -111,6 +182,7 @@ export function conformCommand({ root, args }: CliContext): void {
     root,
     worktreeWorkspace?.path ?? configuredWorkspaceRoot(root),
   )
+  if (scopedMaintenanceCommand(root, args, 'conform', workspaceRoot)) return
 
   function formatResultFiles(
     files: Array<{
@@ -209,6 +281,7 @@ export function styleCommand({ root, args }: CliContext): void {
     root,
     worktreeWorkspace?.path ?? configuredWorkspaceRoot(root),
   )
+  if (scopedMaintenanceCommand(root, args, 'style', workspaceRoot)) return
 
   function formatStyleFiles(
     files: Array<{

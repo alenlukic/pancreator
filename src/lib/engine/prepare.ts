@@ -72,6 +72,7 @@ import type { Invocation, PersonaExecutorKind } from '../types.js'
 import { delegationPath } from '../validation.js'
 import { loadStagePrompt, stageBySlug } from '../workflow.js'
 import { snapshotEntryPath } from '../git.js'
+import { selectChanges } from '../goals/change-scope.js'
 import { PROTECTED_PATH_RULE } from '../workspace/protected-paths.js'
 
 import {
@@ -80,6 +81,7 @@ import {
   loadRunWorkflow,
   persistRun,
   readInvocation,
+  readInvocationRecord,
   recordRunAdvisories,
   runPipelineConfigAdvisories,
   workspaceDirectory,
@@ -488,16 +490,50 @@ export function prepareInvocation(
     }
     // A return visit that serves a small repair runs the stage worker alone;
     // the stage declares the limits and the harness decides from the record.
+    // A committed removal disappears from porcelain status. Compare to the
+    // first invocation's actual starting tree, not the current branch tip.
+    const deletedPaths = workspace.entries
+      .filter((entry) => entry.slice(0, 2).includes('D'))
+      .map(snapshotEntryPath)
+    let deletionScopeUnknown = false
+    if (
+      stage.scoped_return &&
+      scheduledWorkers?.length &&
+      remediationReturn(root, state, stage)
+    ) {
+      try {
+        const first = state.stage_history[0]
+        invariant(first, 'No initial invocation')
+        const base = readInvocationRecord(root, state, first.invocation_id)
+          .invocation.workspace_before.head
+        invariant(base, 'Initial comparison commit unavailable')
+        for (const change of selectChanges(workspaceDirectory(root, state), {
+          kind: 'dirty',
+          base,
+        }).changes)
+          if (
+            change.before !== null &&
+            change.after === null &&
+            !deletedPaths.includes(change.path)
+          )
+            deletedPaths.push(change.path)
+        // No generic authoritative target test inventory exists in v10.
+        // A removed target file cannot safely qualify for the reduced topology.
+        deletionScopeUnknown =
+          isTargetInstallation(root) && deletedPaths.length > 0
+      } catch {
+        deletionScopeUnknown = true
+      }
+    }
     const scopedDecision =
       stage.persona !== 'orchestrator'
         ? scopedReturnForStage(
             root,
             state,
             stage,
-            workspace.entries
-              .filter((entry) => entry.slice(0, 2).includes('D'))
-              .map(snapshotEntryPath),
+            deletedPaths,
             scheduledWorkers,
+            deletionScopeUnknown,
           )
         : undefined
     const scopedReturn = scopedDecision?.scoped ?? undefined

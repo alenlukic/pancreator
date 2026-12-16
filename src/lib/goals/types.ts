@@ -1,3 +1,5 @@
+import type { WorkflowDefinition } from '../types.js'
+
 /** Phase C record contract. Admission and actor authentication belong to D/F. */
 export interface GoalActor {
   id: string
@@ -47,6 +49,10 @@ export interface GoalEvidence {
   snapshot: GoalSnapshot
   criterionDigest: string
   receipt: GoalReceipt
+  /** Additional immutable receipts supporting a trusted stage verdict. */
+  supportingReceipts?: GoalReceipt[]
+  /** Exact approved stage proof, not merely a stage name. */
+  approvalOf?: string
   kind: 'check' | 'review' | 'approval' | 'step' | 'observation'
   result: 'pass' | 'fail' | 'gap' | 'warning' | 'skip' | 'silence'
   /** Exact executed check/profile, not the intended command. */
@@ -118,6 +124,29 @@ export interface DirectPilotSpec {
   }[]
 }
 
+/** Phase F admission pins the workflow and comparison base. No live engine
+ * is enabled by this record format. The trusted adapter authenticates actors. */
+export interface RoutedPilotSpec {
+  leadId: string
+  comparisonBase: string
+  workflow?: {
+    name: string
+    digest: string
+    obligations: GoalObligation[]
+    historical: string[]
+    definition: WorkflowDefinition
+  }
+}
+
+/** Observed from the actual comparison trees, not a declared changed-file list. */
+export interface GoalReviewScope {
+  snapshot: GoalSnapshot
+  digest: string
+  paths: string[]
+  authors: string[]
+  obligations: GoalObligation[]
+}
+
 export type GoalChange =
   | {
       type: 'create'
@@ -126,6 +155,7 @@ export type GoalChange =
       criteria: GoalCriterion[]
       snapshot: GoalSnapshot
       directPilot?: DirectPilotSpec
+      routedPilot?: RoutedPilotSpec
     }
   | {
       type: 'revise'
@@ -142,6 +172,7 @@ export type GoalChange =
       obligations: GoalObligation[]
     }
   | { type: 'obligate'; obligations: GoalObligation[] }
+  | { type: 'review_scope'; scope: GoalReviewScope }
   | { type: 'task'; task: GoalTask }
   | { type: 'evidence'; evidence: GoalEvidence }
   | { type: 'finding'; finding: GoalFinding }
@@ -158,7 +189,7 @@ export interface GoalEvent {
 
 export interface GoalRecord {
   format: 'pancreator-goal'
-  formatVersion: 1 | 2
+  formatVersion: 1 | 2 | 3
   id: string
   events: GoalEvent[]
 }

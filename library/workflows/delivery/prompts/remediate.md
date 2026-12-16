@@ -2,9 +2,9 @@
 
 Repair the recorded failures in one focused pass and hand the workspace back
 to the stage that routed you here. A verify verdict routes to this stage with
-its findings; the ship release gate routes here with its failed `full` run.
-Either way the run returns through verify, which retakes its evidence at the
-repaired workspace before the release gate runs again. The routing stage's
+its findings. A pinned legacy ship entry gate can also route here with its
+recorded failure. The run returns through verify, which retakes its evidence
+at the repaired workspace. Only declared gates run. The routing stage's
 evidence is your primary input.
 
 ## Steps
@@ -14,9 +14,8 @@ evidence is your primary input.
    files at those lines instead of exploring again. Then read the failure
    evidence. After a verify verdict: the verdict, every
    blocking finding, every failed acceptance criterion or QA case, and the
-   remediation guidance. After a release-gate failure: the failed gate's
-   evidence log the card lists as required input, which carries the `full`
-   profile output.
+   remediation guidance. After a release-gate failure: read the evidence log the card lists as
+   required input. It identifies the profile that actually ran.
 2. Read the ratified plan. The plan is the `plan` stage output when the card
    lists one under its required inputs, otherwise the request the card
    delivers. A request that is the plan is the child specification, with the
@@ -51,8 +50,8 @@ evidence is your primary input.
    pass, submit. The remediate exit gate runs the stage's declared gate
    profiles, which the card lists, and verify refreshes every interior gate
    profile before it starts. A failure of either returns the run to you with
-   its log. The ship release gate runs `full` when the run enters ship. This
-   saves worker turns and context. The gates rerun every profile anyway.
+   its log. Do not expect a new check at ship unless the pinned workflow declares one.
+   Current release commands run no checks. Report only actual applicable receipts.
 8. Map evidence to every acceptance criterion honestly, including the ones
    verify marked as failed.
 
@@ -101,14 +100,13 @@ When the prior ship output carries `data.landing.status` of `conflict`:
 3. Stage all resolved paths and commit.
 4. Run the impacted profile to confirm the resolution is clean.
 5. The run then returns to verify and ship. `pan release land` re-reads the
-   tip, so a tip that moved again is merged too, and verification reruns.
+   tip. Any further source change requires renewed product verification.
 
-When `data.landing.status` is `verification_failed`:
+When a retained legacy output has `data.landing.status` of `verification_failed`:
 
 1. Repair each failure named in the land result's `verification_output`.
 2. Run the impacted profile; fix any remaining failures.
-3. The run returns to verify and ship. `pan release land` re-runs finalize and
-   verification from the repaired state.
+3. The run returns to verify for renewed proof, then ship for coordination.
 
 ## Done when
 

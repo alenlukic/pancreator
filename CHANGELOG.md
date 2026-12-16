@@ -1,5 +1,19 @@
 # Changelog
 
+## [10.34.0] - 2026-12-16
+
+### Changed
+
+- Cite `SHIP-001` on the ship prompt ([ship](library/workflows/delivery/prompts/ship.md), [39443695](https://github.com/alenlukic/pancreator/commit/39443695)).
+- Cite `SHIP-001` on the release steward ([release-steward](library/personas/release-steward.md), [39443695](https://github.com/alenlukic/pancreator/commit/39443695)).
+- Return a successful remediate stage to verify ([REMED-001](governance/policies/REMED-001.json), [39443695](https://github.com/alenlukic/pancreator/commit/39443695)).
+
+### Added
+
+- Add a routed goal adapter for format 3 records ([routed](src/lib/goals/routed.ts), [39443695](https://github.com/alenlukic/pancreator/commit/39443695)).
+- Add exact comparison trees for change scope ([change-scope](src/lib/goals/change-scope.ts), [39443695](https://github.com/alenlukic/pancreator/commit/39443695)).
+- Add scoped conform and style maintenance ([scoped-maintenance](src/lib/scoped-maintenance.ts), [39443695](https://github.com/alenlukic/pancreator/commit/39443695)).
+
 ## [10.33.1] - 2026-12-16
 
 ### Changed

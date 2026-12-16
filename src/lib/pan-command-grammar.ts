@@ -80,8 +80,8 @@ export const HELP_BODY = `Usage:
       --role names the evidence-worker role running the profile, which its evidence brief supplies. Two evidence workers of one stage share an invocation id, so the role is what gives each its own recorded pass and log.
       --harness-initiated declares a harness-started execution, which suppresses streaming and spends no agent allowance. It is honored only when the process carries the launch token the harness hands the child it spawns, and a caller that passes it without that token is refused; only the release-profile prefetch passes both.
   pan repository-check validate [--json]
-  pan conform scan|checkpoint [--since <ref> | --all] [--worktree <name>] [--json]
-  pan style scan|checkpoint [--since <ref> | --all] [--worktree <name>] [--json]
+  pan conform scan|checkpoint [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
+  pan style scan|checkpoint [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
       Select the workspace source a detected language owns that changed since the last checkpoint, and report the style handbook rules a scanner can decide. checkpoint inspects the complete eligible set, returns blocked without writing while an editable file still has issues, and writes runtime/cache/style.json once the set is clean. Both subcommands exit 1 on a non-passing status. npm run lint stays authoritative for mechanical style.
   pan tests impacted [--worktree <name>] [--changed <ref> | --staged | --worktree-dirty] [--file <path>]... [--include <glob>]... [--ignore <path>]... [--lane <unit|regression|integration>]... [--depth <n>] [--list] [--verbose] [--json] [--advisory-ratio <0..1>]
       Self-development only. Select and run the lane tests whose import closure reaches the changed files. The default change set is the dirty working tree. An iteration aid, never a gate by itself.

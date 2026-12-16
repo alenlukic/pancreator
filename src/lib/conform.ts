@@ -115,7 +115,7 @@ function toPosix(relativePath: string): string {
  * target owns its tracked files, and `LIBRARIAN-001` forbids imposing
  * Pancreator writing rules on them.
  */
-function isEligibleWorkspacePath(
+export function isEligibleWorkspacePath(
   relativePath: string,
   selfDevelopment: boolean,
 ): boolean {
