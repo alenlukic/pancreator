@@ -64,7 +64,7 @@ allocate or finalize beforehand.
 
 The release steward and release commands MUST NOT run tests, inspect, collect,
 or check evidence, review artifact diagnostics, validate release artifacts, or
-gate on validation. Only the release commands may create the immutable release
+gate on validation (`VERSION-001`). Only the release commands may create the immutable release
 and index commits. Only `pan release land` may advance `pan-dev`. The landing
 mutex and allocation authority serialize shared release resources. Remote actions
 require the operator.

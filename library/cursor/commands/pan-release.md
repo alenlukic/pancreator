@@ -10,6 +10,6 @@ Coordinate the local release for `$ARGUMENTS`, which must select one `--worktree
 8. Return control before any push, pull request, publication, deployment, or additional history rewrite.
 
 Release MUST NOT run tests, inspect, collect, or check evidence, review artifact
-diagnostics, validate release artifacts, or gate on validation. The verifier and
+diagnostics, validate release artifacts, or gate on validation (`SHIP-001`). The verifier and
 harness own evidence correctness, runtime normalization, and the final fast
 profile check. Release follows their supplied data without checking it.

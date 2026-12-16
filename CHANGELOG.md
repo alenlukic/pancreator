@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.33.1] - 2026-12-16
+
+### Changed
+
+- Cite `SHIP-001` on the pan-release command ([pan-release](library/cursor/commands/pan-release.md), [e6f07d5a](https://github.com/alenlukic/pancreator/commit/e6f07d5a)).
+- Cite `VERSION-001` on the release-metadata skill ([update-release-metadata](library/skills/update-release-metadata.md), [e6f07d5a](https://github.com/alenlukic/pancreator/commit/e6f07d5a)).
+- Refresh the target primer to version 10.33.0 ([target-repo-primer](docs/target-repo-primer.md), [e6f07d5a](https://github.com/alenlukic/pancreator/commit/e6f07d5a)).
+
 ## [10.33.0] - 2026-12-16
 
 ### Changed
