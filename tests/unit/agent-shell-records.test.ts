@@ -207,3 +207,10 @@ test('parseProcessTable keeps the full lstart so a live wrapper matches its iden
     'running',
   )
 })
+
+test('failed process table samples preserve uncertainty despite a fresh heartbeat', () => {
+  const record = baseRecord()
+  assert.equal(classifyShellRecord(record, null, null), 'unknown')
+  assert.equal(classifyShellRecord(record, record, null), 'unknown')
+  assert.equal(classifyShellRecord(record, record, new Map()), 'dead')
+})

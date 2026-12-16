@@ -471,6 +471,7 @@ test('AC-007: pan watch --attach', async (t) => {
               JSON.stringify({
                 schema_version: 1,
                 event: 'wake',
+                watch_session_id: 'session-until',
                 wake: 1,
                 terminal_state: 'completed',
               }) + '\n',
@@ -514,4 +515,72 @@ test('AC-007: pan watch --attach', async (t) => {
       'attach appends nothing to the followed ledger',
     )
   })
+})
+
+test('pinned attach ignores successor and late sibling wakes on handoff', async () => {
+  const root = createTestTempDirectory('watch-pinned-')
+  const relative = path.posix.join(
+    GENERIC_WATCH_RECORD_DIRECTORY,
+    'pinned.jsonl',
+  )
+  const absolute = path.join(root, relative)
+  mkdirSync(path.dirname(absolute), { recursive: true })
+  const append = (entry: object) =>
+    appendFileSync(absolute, JSON.stringify(entry) + '\n')
+  append({
+    event: 'session_started',
+    watch_session_id: 'full-A',
+    watcher_pid: process.pid,
+    wake: 0,
+  })
+  let current = Date.now()
+  const attached = await watchAttach(root, {
+    ledgers: [relative],
+    cadenceSeconds: 0.1,
+    timeoutSeconds: 1,
+    now: () => current,
+    sleep: async (ms) => {
+      current += ms
+      append({ event: 'session_ended', watch_session_id: 'full-A' })
+      append({
+        event: 'session_started',
+        watch_session_id: 'full-B',
+        watcher_pid: process.pid,
+        wake: 0,
+      })
+      append({
+        event: 'wake',
+        watch_session_id: 'full-A',
+        wake: 9,
+        terminal_state: 'completed',
+      })
+      append({
+        event: 'wake',
+        watch_session_id: 'full-B',
+        wake: 1,
+        terminal_state: 'completed',
+      })
+    },
+  })
+  assert.equal(attached.state, 'handoff')
+  assert.equal(attached.exit_code, 4)
+  assert.equal(attached.ledgers[0]?.session_terminal_state, undefined)
+})
+
+test('malformed lock and interrupted lock recovery cannot be stolen', () => {
+  const root = createTestTempDirectory('watch-recovery-guard-')
+  const run = 'run-guard'
+  const invocation = '01_implement-1_guard'
+  const absolute = path.join(root, watchLockPath(root, run, invocation))
+  mkdirSync(path.dirname(absolute), { recursive: true })
+  writeFileSync(absolute, '{')
+  assert.throws(() => acquireWatchLock(root, run, invocation, 'other'), {
+    code: WATCH_TARGET_BUSY,
+  })
+  assert.equal(readFileSync(absolute, 'utf8'), '{')
+  mkdirSync(`${absolute}.recovery`)
+  assert.throws(() => acquireWatchLock(root, run, invocation, 'other'), {
+    code: WATCH_TARGET_BUSY,
+  })
+  assert.equal(readFileSync(absolute, 'utf8'), '{')
 })

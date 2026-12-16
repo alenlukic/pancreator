@@ -3,7 +3,7 @@
 import path from 'node:path'
 
 import { invariant } from '../errors.js'
-import { fileExists, isRecord, readText, resolveInside } from '../io.js'
+import { fileExists, isRecord, readText, resolveInside, sha256 } from '../io.js'
 
 import {
   ATTACH_POLL_MS,
@@ -48,12 +48,16 @@ export type AttachTerminalState =
   | 'attach_timed_out'
   | 'attach_wake'
   | 'orphaned'
+  | 'handoff'
 
 export interface AttachLatestWake {
   wake: number
   recorded_at: string
   terminal_state?: string
   exit_status?: number | 'unknown'
+  watch_exit_code?: number
+  evidence_gate?: import('../engine/evidence-gate.js').EvidenceGateResult | null
+  evidence_gate_deferred?: string | null
   command_observation?: CommandObservation
   completion_hold?: string
   stall_cause?: WatchStallCause
@@ -118,7 +122,7 @@ function readLedgerEntries(
 
 function inspectLedger(
   absolutePath: string,
-  pinnedSession?: unknown,
+  pinnedKey?: string,
 ): {
   watcherPid: number | null
   watcherIdentity: string | null
@@ -126,14 +130,31 @@ function inspectLedger(
   latestWake: AttachLatestWake | null
   entries: Array<Record<string, unknown>>
   sessionId: unknown
+  sessionKey?: string
+  handedOff: boolean
 } {
   const entries = readLedgerEntries(absolutePath)
-  const newestSession = [...entries]
-    .reverse()
-    .find((entry) => entry.event === 'session_started')
+  const starts = entries.flatMap((entry, i) =>
+    entry.event === 'session_started'
+      ? [
+          {
+            entry,
+            i,
+            key:
+              typeof entry.watch_session_id === 'string'
+                ? `session:${entry.watch_session_id}`
+                : `legacy:${i}:${sha256(entry)}`,
+          },
+        ]
+      : [],
+  )
+  const selected =
+    pinnedKey === undefined
+      ? starts.at(-1)
+      : starts.find((start) => start.key === pinnedKey)
   if (
-    pinnedSession !== undefined &&
-    newestSession?.watch_session_id !== pinnedSession
+    !selected ||
+    starts.filter((start) => start.key === selected.key).length !== 1
   ) {
     return {
       watcherPid: null,
@@ -141,92 +162,103 @@ function inspectLedger(
       terminalState: null,
       latestWake: null,
       entries: [],
-      sessionId: newestSession?.watch_session_id,
+      sessionId: undefined,
+      handedOff: false,
     }
   }
-
-  let watcherPid: number | null = null
-  let watcherIdentity: string | null = null
-
-  for (const entry of entries) {
-    if (
-      entry.event === 'session_started' &&
-      typeof entry.watcher_pid === 'number'
-    ) {
-      watcherPid = entry.watcher_pid
-      watcherIdentity =
-        typeof entry.watcher_process_identity === 'string'
-          ? entry.watcher_process_identity
-          : null
+  const sessionId = selected.entry.watch_session_id
+  const next = starts.find((start) => start.i > selected.i)
+  // Historical anonymous ledgers remain readable. Identified sessions accept
+  // only exact matches, never a late wake from a sibling or predecessor.
+  const sessionEntries = entries
+    .slice(selected.i, next?.i)
+    .filter((entry) => entry.watch_session_id === sessionId)
+  let terminalState: string | null = null
+  let latestWake: AttachLatestWake | null = null
+  let handedOff = next !== undefined
+  for (const entry of sessionEntries.slice(1)) {
+    if (entry.event === 'session_ended') {
+      handedOff = true
+      break
     }
-  }
-
-  let lastSessionIdx = -1
-
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    if (entries[i]?.event === 'session_started') {
-      lastSessionIdx = i
+    if (entry.event !== 'wake' || typeof entry.wake !== 'number') continue
+    const observation = isRecord(entry.observation)
+      ? (entry.observation as { agent_activity?: AgentActivity })
+      : undefined
+    const activity = observation?.agent_activity ?? null
+    const evidenceCompletion =
+      entry.terminal_basis === 'evidence_complete' &&
+      entry.terminal_state === 'completed'
+    // Old evidence ledgers lack the exact exit code. A blocking report must
+    // not become success simply because the transport said completed.
+    const evidenceExit = evidenceCompletion
+      ? entry.watch_exit_code === 0 || entry.watch_exit_code === 5
+        ? entry.watch_exit_code
+        : Array.isArray(entry.evidence_roles) &&
+            entry.evidence_roles.length > 0 &&
+            entry.evidence_roles.every(
+              (role) => isRecord(role) && role.passes === true,
+            )
+          ? 0
+          : 5
+      : undefined
+    latestWake = {
+      wake: entry.wake,
+      recorded_at:
+        typeof entry.recorded_at === 'string'
+          ? entry.recorded_at
+          : new Date(0).toISOString(),
+      ...(typeof entry.terminal_state === 'string'
+        ? { terminal_state: entry.terminal_state }
+        : {}),
+      ...(typeof entry.exit_status === 'number' ||
+      entry.exit_status === 'unknown'
+        ? { exit_status: entry.exit_status }
+        : {}),
+      ...(evidenceExit !== undefined ? { watch_exit_code: evidenceExit } : {}),
+      ...(evidenceCompletion && isRecord(entry.evidence_gate)
+        ? {
+            evidence_gate:
+              entry.evidence_gate as unknown as import('../engine/evidence-gate.js').EvidenceGateResult,
+          }
+        : {}),
+      ...(evidenceCompletion && typeof entry.evidence_gate_deferred === 'string'
+        ? { evidence_gate_deferred: entry.evidence_gate_deferred }
+        : {}),
+      ...(isRecord(entry.command_observation)
+        ? {
+            command_observation:
+              entry.command_observation as unknown as CommandObservation,
+          }
+        : {}),
+      ...(typeof entry.completion_hold === 'string'
+        ? { completion_hold: entry.completion_hold }
+        : {}),
+      ...(typeof entry.stall_cause === 'string'
+        ? { stall_cause: entry.stall_cause as WatchStallCause }
+        : {}),
+      liveness: agentLiveness(activity),
+    }
+    if (typeof entry.terminal_state === 'string') {
+      terminalState = entry.terminal_state
       break
     }
   }
-
-  let terminalState: string | null = null
-  let latestWake: AttachLatestWake | null = null
-
-  for (let i = lastSessionIdx + 1; i < entries.length; i += 1) {
-    const entry = entries[i]
-
-    if (entry === undefined) {
-      continue
-    }
-
-    if (entry.event === 'wake' && typeof entry.wake === 'number') {
-      const observation = isRecord(entry.observation)
-        ? (entry.observation as { agent_activity?: AgentActivity })
-        : undefined
-      const activity = observation?.agent_activity ?? null
-
-      latestWake = {
-        wake: entry.wake,
-        recorded_at:
-          typeof entry.recorded_at === 'string'
-            ? entry.recorded_at
-            : new Date(0).toISOString(),
-        ...(typeof entry.terminal_state === 'string'
-          ? { terminal_state: entry.terminal_state }
-          : {}),
-        ...(typeof entry.exit_status === 'number' ||
-        entry.exit_status === 'unknown'
-          ? { exit_status: entry.exit_status }
-          : {}),
-        ...(isRecord(entry.command_observation)
-          ? {
-              command_observation:
-                entry.command_observation as unknown as CommandObservation,
-            }
-          : {}),
-        ...(typeof entry.completion_hold === 'string'
-          ? { completion_hold: entry.completion_hold }
-          : {}),
-        ...(typeof entry.stall_cause === 'string'
-          ? { stall_cause: entry.stall_cause as WatchStallCause }
-          : {}),
-        liveness: agentLiveness(activity),
-      }
-
-      if (typeof entry.terminal_state === 'string') {
-        terminalState = entry.terminal_state
-      }
-    }
-  }
-
   return {
-    watcherPid,
-    watcherIdentity,
+    watcherPid:
+      typeof selected.entry.watcher_pid === 'number'
+        ? selected.entry.watcher_pid
+        : null,
+    watcherIdentity:
+      typeof selected.entry.watcher_process_identity === 'string'
+        ? selected.entry.watcher_process_identity
+        : null,
     terminalState,
     latestWake,
-    entries: entries.slice(Math.max(0, lastSessionIdx)),
-    sessionId: newestSession?.watch_session_id,
+    entries: sessionEntries,
+    sessionId,
+    sessionKey: selected.key,
+    handedOff,
   }
 }
 
@@ -324,7 +356,10 @@ export async function watchAttach(
   const startedAt = new Date(startedMs).toISOString()
   const timeoutMs = Math.round(timeoutSeconds * 1000)
   const backstopMs = WATCH_PARENT_BACKSTOP_SECONDS * 1000
-  const pollMs = Math.min(ATTACH_POLL_MS, Math.round(cadenceSeconds * 1000))
+  const pollMs = Math.max(
+    1,
+    Math.min(ATTACH_POLL_MS, Math.round(cadenceSeconds * 1000)),
+  )
 
   const sessions: AttachSessionEntry[] = options.ledgers.map((ledger) => ({
     ledger,
@@ -368,9 +403,13 @@ export async function watchAttach(
         terminalState,
         latestWake,
         entries,
-        sessionId,
-      } = inspectLedger(abs, pinned.get(session.ledger)?.sessionId)
-      if (sessionId !== pinned.get(session.ledger)?.sessionId) {
+        sessionKey,
+        handedOff,
+      } = inspectLedger(abs, pinned.get(session.ledger)?.sessionKey)
+      if (
+        sessionKey === undefined ||
+        sessionKey !== pinned.get(session.ledger)?.sessionKey
+      ) {
         session.state = 'orphaned'
         continue
       }
@@ -394,6 +433,11 @@ export async function watchAttach(
         continue
       }
 
+      if (handedOff) {
+        session.state = 'handoff'
+        continue
+      }
+
       if (watcherPid !== null) {
         const alive = processRunning(watcherPid)
         const nowMs = now()
@@ -407,6 +451,7 @@ export async function watchAttach(
           alive &&
           (watcherIdentity === null ||
             !identityDue ||
+            identityNow === null ||
             identityNow === watcherIdentity)
 
         if (identityDue) {
@@ -414,7 +459,21 @@ export async function watchAttach(
         }
 
         if (!alive || !identityMatch) {
-          session.state = 'orphaned'
+          // A final write can race process exit. Re-read the same session,
+          // never adopt a successor simply because it shares the ledger.
+          const final = inspectLedger(abs, sessionKey)
+          if (final.sessionKey === sessionKey && final.terminalState !== null) {
+            for (const entry of final.entries.slice(entries.length))
+              options.onEntry?.(entry)
+            session.latest_wake = final.latestWake ?? undefined
+            session.state = 'attach_completed'
+            session.session_terminal_state = final.terminalState
+          } else {
+            session.state =
+              final.sessionKey === sessionKey && final.handedOff
+                ? 'handoff'
+                : 'orphaned'
+          }
           continue
         }
       }
@@ -452,7 +511,16 @@ export async function watchAttach(
       break
     }
 
-    await sleep(pollMs)
+    await sleep(
+      Math.max(
+        0,
+        Math.min(
+          pollMs,
+          timeoutMs - elapsedMs,
+          options.untilTerminal ? Infinity : backstopMs - elapsedMs,
+        ),
+      ),
+    )
   }
 
   let overallState: AttachTerminalState = 'attach_completed'
@@ -463,9 +531,17 @@ export async function watchAttach(
       break
     }
 
-    if (session.state === 'attach_timed_out') {
+    if (session.state === 'handoff') {
+      overallState = 'handoff'
+    } else if (
+      session.state === 'attach_timed_out' &&
+      overallState !== 'handoff'
+    ) {
       overallState = 'attach_timed_out'
-    } else if (session.state === 'attach_wake') {
+    } else if (
+      session.state === 'attach_wake' &&
+      overallState === 'attach_completed'
+    ) {
       overallState = 'attach_wake'
     }
   }
@@ -501,23 +577,27 @@ export async function watchAttach(
   const exitCode =
     overallState === 'orphaned'
       ? WATCH_ATTACH_EXIT_ORPHANED
-      : overallState === 'attach_timed_out'
-        ? WATCH_EXIT_CODES.timed_out
-        : overallState === 'attach_wake'
-          ? WATCH_ATTACH_EXIT_WAKE
-          : Math.max(
-              0,
-              ...sessions.map((session) =>
-                session.session_terminal_state === 'exited'
-                  ? processWatchExitCode(
-                      'exited',
-                      session.latest_wake?.exit_status,
-                    )
-                  : (FOLLOWED_VERDICT_EXIT_CODES[
-                      session.session_terminal_state ?? ''
-                    ] ?? 1),
-              ),
-            )
+      : overallState === 'handoff'
+        ? WATCH_EXIT_CODES.unverified
+        : overallState === 'attach_timed_out'
+          ? WATCH_EXIT_CODES.timed_out
+          : overallState === 'attach_wake'
+            ? WATCH_ATTACH_EXIT_WAKE
+            : Math.max(
+                0,
+                ...sessions.map((session) =>
+                  session.session_terminal_state === 'exited'
+                    ? processWatchExitCode(
+                        'exited',
+                        session.latest_wake?.exit_status,
+                      )
+                    : (session.latest_wake?.watch_exit_code ??
+                      FOLLOWED_VERDICT_EXIT_CODES[
+                        session.session_terminal_state ?? ''
+                      ] ??
+                      1),
+                ),
+              )
 
   return {
     state: overallState,

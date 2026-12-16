@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.33.0] - 2026-12-16
+
+### Changed
+
+- Route a terminal evidence watch through the evidence gate before the watch writes transport evidence ([watch-evidence](src/lib/watch-evidence.ts), [ed2b2896](https://github.com/alenlukic/pancreator/commit/ed2b2896)).
+- Pin each attach session identity and return handoff (exit 4) when the session ends without a verdict ([attach](src/lib/watch/attach.ts), [ed2b2896](https://github.com/alenlukic/pancreator/commit/ed2b2896)).
+- Share the DirectGoal transaction lock with the supervision reservation ([direct](src/lib/goals/direct.ts), [ed2b2896](https://github.com/alenlukic/pancreator/commit/ed2b2896)).
+
+### Added
+
+- Add a trusted SupervisionController for one reserved workspace assignment ([supervision-pilot](docs/supervision-pilot.md), [controller](src/lib/supervision/controller.ts), [ed2b2896](https://github.com/alenlukic/pancreator/commit/ed2b2896)).
+
+### Fixed
+
+- Return unknown, not dead, when a process table sample fails ([shell-records](src/lib/agent-index/shell-records.ts), [ed2b2896](https://github.com/alenlukic/pancreator/commit/ed2b2896)).
+
 ## [10.32.0] - 2026-12-16
 
 ### Changed

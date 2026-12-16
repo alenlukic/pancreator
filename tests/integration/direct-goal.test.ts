@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { DirectGoal, type DirectBoundary } from '../../src/lib/goals/direct.js'
+import { SupervisionController } from '../../src/lib/supervision/controller.js'
 import {
   type DirectAction,
   type DirectAuthority,
@@ -300,4 +301,47 @@ test('unknown custody retains reservation even if a command reports green', () =
     'gap',
   )
   assert.throws(() => f.open().resume(), /EEXIST/u)
+})
+
+test('a v11 supervision reservation excludes the direct pilot until reconciliation', () => {
+  const f = fixture(false)
+  const record = readGoal(path.join(f.root, 'runtime'), 'pilot')
+  const view = replayGoal(record)
+  const state = path.join(f.root, 'runtime')
+  const supervision = new SupervisionController(state, f.root, 'lead', {
+    qualification: () => ({
+      adapterId: 'fixture-v1',
+      independentObservation: true,
+      boundedCalls: true,
+      exclusiveWrites: true,
+      rootRecovery: true,
+      limits: { maxGapMs: 1000, probeMs: 100, launchMs: 100 },
+    }),
+    authorize: () => true,
+    snapshot: () => view.snapshot,
+    launch: async () => {
+      throw new Error('not invoked')
+    },
+    probe: async () => {
+      throw new Error('not invoked')
+    },
+    reconcile: () => {
+      throw new Error('not invoked')
+    },
+  })
+  supervision.reserve({
+    attemptId: 'attempt',
+    assignmentId: 'assignment',
+    goalId: 'pilot',
+    goalRevision: view.revision,
+    objectiveRevision: view.objectiveRevision,
+    snapshotDigest: sha256(view.snapshot),
+    workspace: f.root,
+    parentId: 'lead',
+    workerId: 'worker',
+    adapterId: 'fixture-v1',
+    instructionDigest: sha256('fixture'),
+    writePaths: f.files,
+  })
+  assert.throws(() => f.lead.resume(), /reserved by supervised attempt/u)
 })

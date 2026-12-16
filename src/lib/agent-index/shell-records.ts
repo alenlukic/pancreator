@@ -13,6 +13,7 @@ const RECORD_DIR_MS_PATTERN = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-/u
 
 export type ShellRecordState =
   | 'exited'
+  | 'unknown'
   | 'dead'
   | 'stopped'
   | 'heartbeat_stale'
@@ -214,6 +215,9 @@ export function classifyShellRecord(
   if (record.ended_at !== null) {
     return 'exited'
   }
+
+  // An unavailable sample is not proof of process exit.
+  if (table === null) return 'unknown'
 
   const wrapperPid = record.wrapper_pid
   const wrapperRow =

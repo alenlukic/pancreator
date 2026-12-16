@@ -284,6 +284,10 @@ export interface WatchRecordEntry {
    * Present only in the evidence watch ledger.
    */
   evidence_roles?: EvidenceRoleObservation[]
+  /** Evidence-watch final routing, persisted before terminal transport. */
+  watch_exit_code?: number
+  evidence_gate?: import('../engine/evidence-gate.js').EvidenceGateResult | null
+  evidence_gate_deferred?: string | null
   /**
    * The observation looked finished but its evidence was weak, so the watch
    * held it for one more observation instead of completing. Present on the

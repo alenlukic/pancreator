@@ -402,7 +402,11 @@ test('shell rearm retains the concrete subject when latest moves', async (t) => 
     mkdirSync(path.join(root, 'runtime/logs/shell', name), { recursive: true })
     writeFileSync(
       path.join(root, 'runtime/logs/shell', name, 'record.json'),
-      JSON.stringify({ pid, label: name }),
+      JSON.stringify({
+        pid,
+        label: name,
+        command_process_identity: 'original-P1',
+      }),
     )
   }
   const latest = path.join(root, 'runtime/logs/shell/latest')

@@ -42,6 +42,7 @@ import {
   resolveWatchedInvocation,
   summarizeDelegationObservation,
   watchRecordPath,
+  watchAttach,
 } from '../../src/lib/watch.js'
 import { checkpoint } from './delivery-helpers.js'
 import { CADENCE_SECONDS, fakeClock } from './watch-helpers.js'
@@ -259,6 +260,13 @@ test('a failing evidence verdict that cites a defect skips the verifier and rout
   assert.equal(result.all_pass, false)
   assert.equal(evidenceWatchExitCode(result), EVIDENCE_GATE_EXIT_CODE)
   assert.deepEqual(result.gate?.failing_roles, [review.role])
+  const attached = await watchAttach(root, {
+    ledgers: [evidenceWatchRecordPath(root, runId, invocation.invocation_id)],
+  })
+  assert.equal(attached.state, 'attach_completed')
+  assert.equal(attached.exit_code, EVIDENCE_GATE_EXIT_CODE)
+  assert.deepEqual(attached.ledgers[0]?.latest_wake?.evidence_gate, result.gate)
+
   assert.match(
     formatEvidenceWatchResult(result),
     new RegExp(`verifier gated: ${review.role} reported fail`, 'u'),

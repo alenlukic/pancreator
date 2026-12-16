@@ -1,6 +1,12 @@
 /** Watch sessions: ownership lock, interruption closure, and gap recovery. */
 
-import { readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  rmdirSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 
 import { PanError, isNodeError } from '../errors.js'
@@ -88,8 +94,14 @@ function readWatchLock(absolute: string): WatchLockRecord | null {
 
     return isRecord(value) &&
       value.schema_version === 1 &&
+      typeof value.run_id === 'string' &&
+      typeof value.invocation_id === 'string' &&
+      typeof value.armed_at === 'string' &&
       typeof value.watch_session_id === 'string' &&
-      typeof value.pid === 'number'
+      Number.isSafeInteger(value.pid) &&
+      Number(value.pid) > 0 &&
+      (value.process_identity === null ||
+        typeof value.process_identity === 'string')
       ? (value as unknown as WatchLockRecord)
       : null
   } catch {
@@ -109,7 +121,9 @@ export function watchLockOwnerAlive(record: WatchLockRecord): boolean {
     return true
   }
 
-  return processStartIdentity(record.pid) === record.process_identity
+  const identity = processStartIdentity(record.pid)
+  // A failed lookup cannot establish that a still-present PID was replaced.
+  return identity === null || identity === record.process_identity
 }
 
 /**
@@ -128,11 +142,14 @@ export function runHasLiveWatch(root: string, runId: string): boolean {
   }
 
   return names
-    .filter((name) => name.endsWith('-watch.lock'))
+    .filter(
+      (name) =>
+        name.endsWith('-watch.lock') || name.endsWith('-watch.lock.recovery'),
+    )
     .some((name) => {
       const record = readWatchLock(path.join(evidenceDir.absolute, name))
 
-      return record !== null && watchLockOwnerAlive(record)
+      return record === null || watchLockOwnerAlive(record)
     })
 }
 
@@ -169,71 +186,96 @@ export function acquireWatchLock(
     armed_at: new Date().toISOString(),
   }
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    let recovered: WatchLockRecord | null = null
-    const existing = readWatchLock(absolute)
-
-    if (existing !== null) {
-      if (watchLockOwnerAlive(existing)) {
-        const recordPath = paths.record
+  // Serialize inspect/remove/claim across recoverers. A crashed recovery guard
+  // is left for explicit reconciliation rather than risking two writers.
+  const recovery = `${absolute}.recovery`
+  try {
+    mkdirSync(recovery)
+  } catch (error) {
+    throw new PanError(
+      `Watch lock recovery is busy or uncertain: ${recovery}`,
+      { code: WATCH_TARGET_BUSY, details: { cause: String(error) } },
+    )
+  }
+  try {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let recovered: WatchLockRecord | null = null
+      const existing = readWatchLock(absolute)
+      if (existing === null && fileExists(absolute)) {
         throw new PanError(
-          `Invocation ${invocationId} already has a live watch: session ` +
-            `${existing.watch_session_id} (pid ${existing.pid}, armed ` +
-            `${existing.armed_at}). Run ` +
-            `\`./bin/pan watch --attach ${recordPath}\` to follow it instead of arming a ` +
-            `second watch over the same target.`,
+          `Unreadable watch lock ${absolute}; reconcile its owner before retrying.`,
           { code: WATCH_TARGET_BUSY },
         )
       }
 
-      recovered = existing
-      rmSync(absolute, { force: true })
-    }
+      if (existing !== null) {
+        if (
+          existing.run_id !== runId ||
+          existing.invocation_id !== invocationId ||
+          watchLockOwnerAlive(existing)
+        ) {
+          const recordPath = paths.record
+          throw new PanError(
+            `Invocation ${invocationId} already has a live watch: session ` +
+              `${existing.watch_session_id} (pid ${existing.pid}, armed ` +
+              `${existing.armed_at}). Run ` +
+              `\`./bin/pan watch --attach ${recordPath}\` to follow it instead of arming a ` +
+              `second watch over the same target.`,
+            { code: WATCH_TARGET_BUSY },
+          )
+        }
 
-    try {
-      writeFileSync(absolute, `${JSON.stringify(record)}\n`, {
-        encoding: 'utf8',
-        flag: 'wx',
-      })
-
-      return {
-        release: () => {
-          // Only the session that acquired the lock may release it: a late
-          // release from a recovered watch must not clear a live successor.
-          const current = readWatchLock(absolute)
-
-          if (current?.watch_session_id === sessionId) {
-            rmSync(absolute, { force: true })
-          }
-        },
-        recovered,
-      }
-    } catch (error) {
-      if (isNodeError(error) && error.code === 'EEXIST') {
-        // Lost a race with another acquirer; re-read and judge that owner.
-        continue
+        recovered = existing
+        rmSync(absolute, { force: true })
       }
 
-      throw error
+      try {
+        writeFileSync(absolute, `${JSON.stringify(record)}\n`, {
+          encoding: 'utf8',
+          flag: 'wx',
+        })
+
+        return {
+          release: () => {
+            // Only the session that acquired the lock may release it: a late
+            // release from a recovered watch must not clear a live successor.
+            const current = readWatchLock(absolute)
+
+            if (current?.watch_session_id === sessionId) {
+              rmSync(absolute, { force: true })
+            }
+          },
+          recovered,
+        }
+      } catch (error) {
+        if (isNodeError(error) && error.code === 'EEXIST') {
+          // Lost a race with another acquirer; re-read and judge that owner.
+          continue
+        }
+
+        throw error
+      }
     }
+
+    // The second pass found a live owner or could not write; say which.
+    const standing = readWatchLock(absolute)
+
+    if (standing !== null && watchLockOwnerAlive(standing)) {
+      const recordPath = paths.record
+      throw new PanError(
+        `Invocation ${invocationId} already has a live watch: session ` +
+          `${standing.watch_session_id} (pid ${standing.pid}). ` +
+          `Run \`./bin/pan watch --attach ${recordPath}\` to follow it instead.`,
+        { code: WATCH_TARGET_BUSY },
+      )
+    }
+
+    throw new PanError(`Failed to claim the watch lock for ${invocationId}.`, {
+      code: 'WATCH_LOCK_UNAVAILABLE',
+    })
+  } finally {
+    rmdirSync(recovery)
   }
-
-  // The second pass found a live owner or could not write; say which.
-  const standing = readWatchLock(absolute)
-
-  if (standing !== null && watchLockOwnerAlive(standing)) {
-    const recordPath = paths.record
-    throw new PanError(
-      `Invocation ${invocationId} already has a live watch: session ` +
-        `${standing.watch_session_id} (pid ${standing.pid}). ` +
-        `Run \`./bin/pan watch --attach ${recordPath}\` to follow it instead.`,
-      { code: WATCH_TARGET_BUSY },
-    )
-  }
-
-  throw new PanError(`Failed to claim the watch lock for ${invocationId}.`, {
-    code: 'WATCH_LOCK_UNAVAILABLE',
-  })
 }
 
 /**

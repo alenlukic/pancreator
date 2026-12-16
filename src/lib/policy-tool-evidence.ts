@@ -141,7 +141,7 @@ export function normalizeToolPaths(
 function watchRecoveryResult(output: unknown): boolean {
   if (typeof output === 'string') {
     if (
-      /^\s*(?:(?:agent |evidence )?watch (?:stalled|unregistered|unverified|timed_out|interrupted)\b|watch changed:[^\n]*; needs inspection:|(?:stalled|unregistered|unverified|timed_out|interrupted|attach_wake|attach_timed_out|orphaned) ·|Watch: (?:stalled|unverified|timed_out|interrupted|unregistered)\b)/mu.test(
+      /^\s*(?:(?:agent |evidence )?watch (?:stalled|unregistered|unverified|timed_out|interrupted)\b|watch changed:[^\n]*; needs inspection:|(?:stalled|unregistered|unverified|timed_out|interrupted|attach_wake|attach_timed_out|orphaned|handoff) ·|Watch: (?:stalled|unverified|timed_out|interrupted|unregistered)\b)/mu.test(
         output,
       )
     )
@@ -166,6 +166,7 @@ function watchRecoveryResult(output: unknown): boolean {
       'attach_wake',
       'attach_timed_out',
       'orphaned',
+      'handoff',
     ].includes(output.state)
   )
     return true

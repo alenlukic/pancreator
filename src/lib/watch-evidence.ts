@@ -458,6 +458,7 @@ export async function watchEvidenceCompletion(
     const initial = observeEvidenceReports(root, invocation)
 
     if (initial.all_complete) {
+      const result = complete(initial.roles)
       append({
         schema_version: 1,
         event: 'wake',
@@ -470,9 +471,12 @@ export async function watchEvidenceCompletion(
         evidence_roles: initial.roles,
         terminal_state: 'completed',
         terminal_basis: 'evidence_complete',
+        watch_exit_code: evidenceWatchExitCode(result),
+        evidence_gate: result.gate,
+        evidence_gate_deferred: result.gate_deferred,
       })
 
-      return complete(initial.roles)
+      return result
     }
 
     // Progress is the stage watch's own fingerprint: reports, the run tree,
@@ -486,10 +490,14 @@ export async function watchEvidenceCompletion(
     ).fingerprint
     let unchanged = 0
     const deadlineMs = startedMs + timeoutSeconds * 1000
+    let lastObservationStartedMs = startedMs
 
     for (;;) {
       armings += 1
-      const wakeDueMs = now() + cadenceSeconds * 1000
+      const wakeDueMs = Math.min(
+        deadlineMs,
+        lastObservationStartedMs + cadenceSeconds * 1000,
+      )
 
       append({
         schema_version: 1,
@@ -504,7 +512,8 @@ export async function watchEvidenceCompletion(
         wake_due_at: new Date(wakeDueMs).toISOString(),
       })
 
-      await sleep(cadenceSeconds * 1000)
+      await sleep(Math.max(0, wakeDueMs - now()))
+      lastObservationStartedMs = now()
       wakes += 1
 
       const readiness = observeEvidenceReports(root, invocation)
@@ -546,12 +555,18 @@ export async function watchEvidenceCompletion(
           : {}),
       }
 
+      // Do not expose a terminal transport verdict before durable routing.
+      // If routing throws, attach must see an unresolved/orphaned session.
+      const result = terminal === 'completed' ? complete(readiness.roles) : null
+      if (result) {
+        entry.watch_exit_code = evidenceWatchExitCode(result)
+        entry.evidence_gate = result.gate
+        entry.evidence_gate_deferred = result.gate_deferred
+      }
       append(entry)
       options.onWake?.(entry)
 
-      if (terminal === 'completed') {
-        return complete(readiness.roles)
-      }
+      if (result) return result
 
       if (terminal) {
         return finish(terminal, readiness.roles)

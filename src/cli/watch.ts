@@ -208,15 +208,20 @@ async function runWatchCommand(
               .filter(
                 (entry) =>
                   entry.session_terminal_state &&
-                  entry.session_terminal_state !== 'completed',
+                  (entry.session_terminal_state !== 'completed' ||
+                    (entry.latest_wake?.watch_exit_code ?? 0) !== 0),
               )
               .map(
                 (entry) =>
-                  `  Watch: ${entry.session_terminal_state}${typeof entry.latest_wake?.exit_status === 'number' ? `; exit status ${entry.latest_wake.exit_status}` : ''}`,
+                  `  Watch: ${entry.session_terminal_state}${typeof entry.latest_wake?.exit_status === 'number' ? `; exit status ${entry.latest_wake.exit_status}` : ''}${entry.latest_wake?.watch_exit_code ? `; evidence gate exit ${entry.latest_wake.watch_exit_code}` : ''}${entry.latest_wake?.evidence_gate_deferred ? `; ${entry.latest_wake.evidence_gate_deferred}` : ''}`,
               ),
-            ...(result.state !== 'attach_completed'
-              ? [`  Resume: ${result.reattach_command}`]
-              : []),
+            ...(result.state === 'handoff'
+              ? [
+                  '  Watch ended without a target verdict; reconcile and rearm unresolved targets.',
+                ]
+              : result.state !== 'attach_completed'
+                ? [`  Resume: ${result.reattach_command}`]
+                : []),
           ].join('\n'),
       json,
     )

@@ -24,6 +24,7 @@ import { captureGoalSnapshot, assessGoal, goalReceipt } from './inputs.js'
 import { criterionDigest, replayGoal } from './model.js'
 import { appendGoalEvents, readGoal } from './store.js'
 import { goalCheckEvidence, resolveGoalObligations } from './checks.js'
+import { activeAttempt, readSupervision } from '../supervision/store.js'
 import {
   directDiscretion,
   requireDirectAction,
@@ -136,6 +137,12 @@ export class DirectGoal {
     this.holdReservation = false
     try {
       invariant(this.boundary.exclusive(), 'Direct workspace custody changed')
+      invariant(
+        !activeAttempt(
+          readSupervision(this.roots.state_root, this.roots.workspace_root),
+        ),
+        'Workspace reserved by supervised attempt; reconcile owner before direct work',
+      )
       return work()
     } finally {
       if (!this.holdReservation && this.boundary.exclusive()) rmdirSync(lock)
