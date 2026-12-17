@@ -340,7 +340,7 @@
           "id": "debloat-irreversible",
           "type": "policy",
           "policy_id": "DEBLOAT-001",
-          "instruction_sha256": "d2e00470c5d1e522929a8c678673fbbafbd3846f576344e033c613e1c924fd49"
+          "instruction_sha256": "c2bd43a5f96abe60e9c96ba6aa1dc057b6222d5c2a13a76b9ba7042e4a4d16ba"
         }
       ]
     },

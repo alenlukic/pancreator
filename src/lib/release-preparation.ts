@@ -5,6 +5,7 @@ import {
   releaseAllocationForVersion,
   releaseVersionCollision,
 } from './release-allocation.js'
+import { formatReleaseChangelog } from './release-changelog-format.js'
 import {
   gitBranchExists,
   gitCommit,
@@ -917,6 +918,10 @@ export function finalizeLocalRelease(
         `Release finalization found a non-metadata path: ${relativePath}`,
         { code: 'RELEASE_SCOPE_INVALID' },
       )
+    }
+
+    if (releasePaths.includes('CHANGELOG.md')) {
+      formatReleaseChangelog(resolved.absolute)
     }
 
     gitStagePaths(resolved.absolute, releasePaths)

@@ -37,6 +37,7 @@ import { createTestTempDirectory } from '../temp.js'
 import {
   CADENCE_SECONDS,
   await_message,
+  fakeClock,
   fillPreparedOutput,
   preparedRun,
 } from './watch-helpers.js'
@@ -583,10 +584,17 @@ test('an attested elapsed time below the watch wake span is labeled with both nu
 
   fillPreparedOutput(root, state)
 
+  // Wall-clock wakes can land a millisecond apart under load, which makes the
+  // span shorter than the attestation's own elapsed time. Drive the watch from
+  // the fixture clock so the span is a known number of cadences.
+  const clock = fakeClock()
+
   await watchInvocation(root, state.run_id, {
     cadenceSeconds: CADENCE_SECONDS,
     timeoutSeconds: CADENCE_SECONDS * 3,
     agentState: 'running',
+    now: clock.now,
+    sleep: clock.sleep,
   })
 
   const span = watchWakeSpanSeconds(root, state.run_id, invocationId)

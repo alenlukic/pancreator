@@ -55,7 +55,7 @@ test('a candidate behind pan-dev integrates metadata changes before allocating',
   const workspace = makeCandidate(
     root,
     'behind-tip',
-    '### Fixed\n\n- Refuse an unverified integration.',
+    '### Fixed\n\n\n- Refuse an unverified integration.',
   )
   const head = git(workspace, ['rev-parse', 'HEAD'])
   advanceTip(root)
@@ -68,6 +68,10 @@ test('a candidate behind pan-dev integrates metadata changes before allocating',
   assert.equal(git(root, ['rev-parse', 'pan-dev']), result.tip_after)
   assert.equal(git(workspace, ['rev-list', '--count', `${tip}..HEAD`]), '2')
   assert.equal(git(workspace, ['rev-parse', 'HEAD~2']), tip)
+  assert.match(
+    git(workspace, ['show', `${result.release_commit}:CHANGELOG.md`]),
+    /### Fixed\n\n- Refuse an unverified integration\./u,
+  )
   assert.equal(
     git(workspace, ['show', 'HEAD~1:src/behind-tip.ts']),
     "export const marker = 'behind-tip'",

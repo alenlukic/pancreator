@@ -22,7 +22,7 @@
     "After removing and repairing, the debloater MUST run `pan models --sync`, then the resolved configuration and full repository-check profiles, the type check, and `pan debloat verify`. It MUST NOT report success while `pan debloat verify` reports `incomplete`.",
     "The debloater MUST attribute every check failure to the removal or to a pre-existing condition. It MUST NOT weaken, skip, or waive a check to make a removal pass.",
     "A debloat session runs in self-development only, on its own worktree branch created from the default branch. It MUST complete the release flow on that branch before the branch merges into `pan-dev`. `bin/check-landing` and the installer refuse a landing without a version.",
-    "The debloater MUST NOT push, publish, deploy, rewrite history, or invoke `pan set-stage`."
+    "The debloater MUST NOT push, publish, deploy, rewrite history, or change the workflow stage."
   ],
   "guidance_sources": [
     {

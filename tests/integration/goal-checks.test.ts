@@ -160,6 +160,53 @@ test('actual runner coverage and exact dirty inputs bind check evidence; green T
   assert.equal(proof.result, 'fail')
   assert.equal(proof.exitCode, 0)
   assert.deepEqual(proof.structuredErrors, ['real failure'])
+  writeFileSync(
+    resultPath,
+    JSON.stringify({
+      ...green,
+      results: green.results.map((entry) => ({
+        ...entry,
+        stdout: '[output truncated by Pancreator]',
+      })),
+    }),
+  )
+  assert.equal(
+    goalCheckEvidence(
+      identity,
+      check,
+      root,
+      greenBefore,
+      snap(),
+      resultPath,
+      [],
+    ).result,
+    'gap',
+  )
+  writeFileSync(resultPath, JSON.stringify(green))
+  writeFileSync(manifest, '{invalid')
+  assert.equal(
+    goalCheckEvidence(
+      identity,
+      check,
+      root,
+      greenBefore,
+      snap(),
+      resultPath,
+      [],
+    ).result,
+    'gap',
+  )
+  setProfile(['printf "not ok 1 - real failure\\n"'])
   writeFileSync(parent, 'changed parent')
   assert.notEqual(snap().inputs.parent, greenBefore.inputs.parent)
+  if (process.platform !== 'win32') {
+    setProfile(['node -e "setTimeout(() => {}, 500)" &', 'echo unexpected'])
+    const pending = runRepositoryCheck(root, 'fast', {
+      workspace: root,
+      require_settled: true,
+    })
+    assert.equal(pending.status, 'failed')
+    assert.equal(pending.results.length, 1)
+    assert.equal(pending.results[0]?.process_group_unsettled, true)
+  }
 })

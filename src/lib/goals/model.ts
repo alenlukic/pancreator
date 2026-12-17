@@ -2,6 +2,7 @@ import { invariant } from '../errors.js'
 import { sha256 } from '../io.js'
 import type {
   DirectPilotSpec,
+  ForegroundGoalSpec,
   GoalActor,
   GoalCriterion,
   GoalEvidence,
@@ -94,6 +95,8 @@ export interface GoalView {
   amendments: Map<number, string[]>
   amendmentEvents: Map<number, GoalEvent>
   directPilot?: DirectPilotSpec
+  foreground?: ForegroundGoalSpec
+  foregroundState?: 'active' | 'paused' | 'canceled' | 'accepted'
   routedPilot?: RoutedPilotSpec
   reviewScope?: GoalReviewScope
   authors: Set<string>
@@ -577,7 +580,7 @@ function updateTask(view: GoalView, event: GoalEvent, task: GoalTask): void {
 export function replayGoal(record: GoalRecord): GoalView {
   requireFact(
     record?.format === 'pancreator-goal' &&
-      [1, 2, 3].includes(record.formatVersion) &&
+      [1, 2, 3, 4].includes(record.formatVersion) &&
       text(record.id) &&
       Array.isArray(record.events) &&
       record.events.length > 0,
@@ -641,6 +644,28 @@ export function replayGoal(record: GoalRecord): GoalView {
               ))),
     'Invalid routed pilot format or workflow binding',
   )
+  const foreground = first.change.foreground
+  requireFact(
+    record.formatVersion !== 4
+      ? foreground === undefined
+      : !!foreground &&
+          strings(foreground.paths) &&
+          foreground.paths.length > 0 &&
+          Array.isArray(foreground.proof) &&
+          foreground.proof.length === criteria.length &&
+          new Set(foreground.proof.map((p) => p.criterionId)).size ===
+            criteria.length &&
+          foreground.proof.every(
+            (p) =>
+              criteria.some((c) => c.id === p.criterionId) &&
+              strings(p.profiles) &&
+              (p.profiles.length > 0 || !!p.file) &&
+              (!p.file ||
+                (foreground.paths.includes(p.file.path) &&
+                  text(p.file.contains))),
+          ),
+    'Invalid foreground goal proof specification',
+  )
   const view: GoalView = {
     revision: 0,
     objectiveRevision: 1,
@@ -656,6 +681,7 @@ export function replayGoal(record: GoalRecord): GoalView {
     amendments: new Map(),
     amendmentEvents: new Map(),
     ...(pilot ? { directPilot: pilot } : {}),
+    ...(foreground ? { foreground, foregroundState: 'active' as const } : {}),
     ...(routed ? { routedPilot: routed } : {}),
     authors: new Set(),
     tasks: new Map(),
@@ -682,13 +708,18 @@ export function replayGoal(record: GoalRecord): GoalView {
       )
     eventIds.add(event.id)
     const change = event.change
+    if (view.foreground && view.foregroundState !== 'active')
+      requireFact(
+        change.type === 'foreground_state' && view.foregroundState === 'paused',
+        'Foreground goal is not active',
+      )
     switch (change.type) {
       case 'create':
         requireFact(view.revision === 0, 'Duplicate goal creation')
         break
       case 'revise':
         requireFact(
-          !view.directPilot && !view.routedPilot,
+          !view.directPilot && !view.routedPilot && !view.foreground,
           'Pilot scope changes require new operator admission',
         )
         revise(view, event, change.constraints, change.criteria, change.reason)
@@ -705,7 +736,7 @@ export function replayGoal(record: GoalRecord): GoalView {
         break
       case 'route':
         requireFact(
-          !view.directPilot || change.route === 'direct',
+          (!view.directPilot && !view.foreground) || change.route === 'direct',
           'Direct pilot cannot switch to prescribed route',
         )
         lead(event)
@@ -747,7 +778,8 @@ export function replayGoal(record: GoalRecord): GoalView {
       }
       case 'task':
         requireFact(
-          view.directPilot && view.directPilot.leadId === event.actor.id,
+          (view.directPilot && view.directPilot.leadId === event.actor.id) ||
+            (view.foreground && event.actor.id === `foreground:${record.id}`),
           'Task requires bound direct pilot lead',
         )
         updateTask(view, event, change.task)
@@ -773,6 +805,20 @@ export function replayGoal(record: GoalRecord): GoalView {
           'Acceptance requires complete current criterion proof',
         )
         view.acceptance = event
+        if (view.foreground) view.foregroundState = 'accepted'
+        break
+      case 'foreground_state':
+        requireFact(
+          view.foreground &&
+            event.actor.role === 'operator' &&
+            text(change.reason) &&
+            ((view.foregroundState === 'active' &&
+              ['paused', 'canceled'].includes(change.state)) ||
+              (view.foregroundState === 'paused' &&
+                ['active', 'canceled'].includes(change.state))),
+          'Invalid foreground lifecycle transition',
+        )
+        view.foregroundState = change.state
         break
       default:
         requireFact(false, 'Unknown goal event type')
@@ -831,6 +877,32 @@ export function evaluateGoal(view: GoalView): {
     const pilotGuide = view.directPilot?.guides.find(
       (guide) => guide.criterionId === criterion.id,
     )
+    const declaredProof = view.foreground?.proof.find(
+      (p) => p.criterionId === criterion.id,
+    )
+    const fileProof = declaredProof?.file
+    for (const profile of declaredProof?.profiles ?? []) {
+      if (
+        ![...view.obligations.values()].some(
+          (o) =>
+            o.criterionId === criterion.id &&
+            o.kind === 'check' &&
+            o.requirement === profile &&
+            supports(view, o),
+        )
+      ) {
+        const id = `check:${criterion.id}:${profile}`
+        if (!missingObligations.includes(id)) missingObligations.push(id)
+      }
+    }
+    const missingFileProof =
+      !!fileProof &&
+      !relevant.some(
+        ({ fact }) =>
+          fact.kind === 'observation' &&
+          fact.requirement === `file:${fileProof.path}` &&
+          isPass(fact),
+      )
     const missingGuideProof =
       !!pilotGuide &&
       !relevant.some(
@@ -842,7 +914,8 @@ export function evaluateGoal(view: GoalView): {
     const unresolved = relevant.some(({ fact }) => !isPass(fact))
     const status = findings.length
       ? 'defect'
-      : missingGuideProof ||
+      : missingFileProof ||
+          missingGuideProof ||
           missingObligations.length ||
           staleFindings.length ||
           unresolved ||

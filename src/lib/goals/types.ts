@@ -147,6 +147,17 @@ export interface GoalReviewScope {
   obligations: GoalObligation[]
 }
 
+/** Operator-session goals: proof comes from configured checks and actual files.
+ * This format does not confer authority to execute a worker or publish changes. */
+export interface ForegroundGoalSpec {
+  paths: string[]
+  proof: {
+    criterionId: string
+    profiles: string[]
+    file?: { path: string; contains: string }
+  }[]
+}
+
 export type GoalChange =
   | {
       type: 'create'
@@ -156,6 +167,7 @@ export type GoalChange =
       snapshot: GoalSnapshot
       directPilot?: DirectPilotSpec
       routedPilot?: RoutedPilotSpec
+      foreground?: ForegroundGoalSpec
     }
   | {
       type: 'revise'
@@ -178,6 +190,11 @@ export type GoalChange =
   | { type: 'finding'; finding: GoalFinding }
   | { type: 'repair'; repair: GoalRepair }
   | { type: 'accept'; snapshot: GoalSnapshot; reason: string }
+  | {
+      type: 'foreground_state'
+      state: 'paused' | 'active' | 'canceled'
+      reason: string
+    }
 
 export interface GoalEvent {
   id: string
@@ -189,7 +206,7 @@ export interface GoalEvent {
 
 export interface GoalRecord {
   format: 'pancreator-goal'
-  formatVersion: 1 | 2 | 3
+  formatVersion: 1 | 2 | 3 | 4
   id: string
   events: GoalEvent[]
 }

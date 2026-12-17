@@ -43,6 +43,8 @@ export interface RepositoryCheckCommandResult {
   timed_out: boolean
   duration_ms: number
   error?: string
+  /** A synchronous shell exited without proving its process group drained. */
+  process_group_unsettled?: boolean
 }
 
 export interface RepositoryCheckResult {
@@ -58,6 +60,8 @@ export interface RepositoryCheckResult {
 }
 
 export interface RepositoryCheckRunOptions {
+  /** Stop synchronous verification before starting another potential writer. */
+  require_settled?: boolean
   timeout_ms?: number
   /**
    * Directory the profile commands run in, absolute or installation-relative.

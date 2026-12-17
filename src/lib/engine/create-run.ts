@@ -85,6 +85,10 @@ import {
   stagePersonaCandidates,
   validateWorkflow,
 } from '../workflow.js'
+import {
+  assertNoForegroundGoal,
+  withGoalAdmission,
+} from '../goals/foreground-custody.js'
 import { resolveRoots } from '../workspace/roots.js'
 
 import { persistRun, personaSubset } from './core.js'
@@ -275,6 +279,20 @@ export const DEFAULT_WORKFLOW_SLUG = 'planning'
  * `INVALID_BRIEF_SYSTEM`, among others.
  */
 export function createRun(root: string, options: CreateRunOptions): RunState {
+  const workspace = path.resolve(
+    root,
+    normalizeWorkspaceRoot(root, options.workspace),
+  )
+  return withGoalAdmission(root, workspace, (stateRoot) => {
+    assertNoForegroundGoal(stateRoot, workspace)
+    return createRunUnderAdmission(root, options)
+  })
+}
+
+function createRunUnderAdmission(
+  root: string,
+  options: CreateRunOptions,
+): RunState {
   const workflowSlug = options.workflowSlug ?? DEFAULT_WORKFLOW_SLUG
   const requestPath = options.requestPath
 

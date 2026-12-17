@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.36.0] - 2026-12-17
+
+### Changed
+
+- Keep stage commands out of worker policies and verify one-shot card isolation ([dd63c67e](https://github.com/alenlukic/pancreator/commit/dd63c67e)).
+- Format the changelog through Prettier before a release stages it ([release-changelog-format](src/lib/release-changelog-format.ts), [4003eaca](https://github.com/alenlukic/pancreator/commit/4003eaca)).
+
+### Added
+
+- Add a foreground goal lifecycle with workspace reservations and current proof checks ([foreground](src/lib/goals/foreground.ts), [f06b45a4](https://github.com/alenlukic/pancreator/commit/f06b45a4)).
+- Add `pan goal` and `/pan-goal` for operator-session goals ([goal](src/cli/goal.ts), [pan-goal](library/cursor/commands/pan-goal.md), [f06b45a4](https://github.com/alenlukic/pancreator/commit/f06b45a4)).
+
+### Fixed
+
+- Drive the watch elapsed-span test with a fixture clock ([watch-delegation](tests/integration/watch-delegation.test.ts), [32ede4ff](https://github.com/alenlukic/pancreator/commit/32ede4ff)).
+
 ## [10.35.0] - 2026-12-16
 
 ### Changed
@@ -829,7 +845,6 @@ Add optional VS Code customizations to source checkouts and installed harnesses.
 The source passed static checks and 21 automated tests. The 1.142.0 sandbox passed 18 native behavior checks and the apply, repeat, and restore cycle. Restore reproduced the original bytes. GUI startup and authenticated provider requests are unverified.
 
 The operator explicitly authorized local release with the recorded pair validation and bypass of the workflow evidence requirement. No workflow verification pass is claimed.
-
 
 ## [9.0.1] - 2026-10-15
 

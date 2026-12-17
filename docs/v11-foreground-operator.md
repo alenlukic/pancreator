@@ -1,0 +1,55 @@
+# v11 foreground goals — operator reference
+
+The installed `pan goal` interface uses the versioned goal journal. `/pan-goal <request>` is the corresponding foreground host instruction; existing `/pan-start`, `/pan-resume`, `pan init`, `pan status`, `pan decide` and `pan watch` still use their original engine. This is not a release or a grant of new permissions. Do not switch a live run to another engine.
+
+## Common commands
+
+From the resolved installation, use `./bin/pan` (or the executable for your target installation). Forward the same `--worktree <name>` to every goal command if selected. This selects an existing worktree, not a request to create a new one. The CLI emits JSON even without `--json`.
+
+| Command                                               | Purpose / parameters                                                                                                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/pan-goal <request>`                                 | Start a new foreground goal in a host with the installed command projection.                                                                                                       |
+| `/pan-goal status <id>`                               | Recover the journal view and current proof.                                                                                                                                        |
+| `/pan-goal resume <id>`                               | Continue the existing goal in the foreground; paused goals require the operator-directed resume transition.                                                                        |
+| `pan goal start <id> --spec <path>`                   | Reserve a clean workspace, bind the request and proof. `id`: 1–128 alphanumeric, underscore or hyphen characters, starting alphanumeric. `path`: installation-relative JSON input. |
+| `pan goal status <id>`                                | Inspect state, revision, scope, criteria, obligations and current assessment. Read-only.                                                                                           |
+| `pan goal verify <id> --revision <n>`                 | Execute configured check profiles and file observations. Nonzero means proof remains incomplete or execution failed.                                                               |
+| `pan goal accept <id> --revision <n> --note <reason>` | Record completion only if current criterion proof is complete. No release or commit.                                                                                               |
+| `pan goal pause <id> --revision <n> --note <reason>`  | Operator-directed pause; keep workspace reservation.                                                                                                                               |
+| `pan goal resume <id> --revision <n> --note <reason>` | Resume a paused goal. For a still-active interrupted session, inspect status and continue only after reconciling owners.                                                           |
+| `pan goal cancel <id> --revision <n> --note <reason>` | Close an active/paused goal without claiming success. Does not revert edits.                                                                                                       |
+
+`--revision` is the latest returned **journal** revision, not a Git SHA. Mutations reject stale revisions. `--note-file <installation-relative-path>` is an alternative to `--note`. `--worktree <name>` and `--json` are optional for each goal command. Never hand-edit goal state. An interrupted admission/check may retain `direct-<workspace-hash>.lock` under the installation state root. Do not clear it until actual writers and their effects have been reconciled by the operator. A lock is not proof that no worker exists. Existing checks must be trusted foreground commands, not commands that intentionally detach background writers or use external side effects.
+
+## Example specification
+
+Save in the installation runtime directory, not tracked target source. Adapt `fast` to an existing profile for the selected workspace; do not define a weaker check for this goal.
+
+```json
+{
+  "request": "Correct the total in the example to 2.",
+  "constraints": ["Do not weaken existing tests."],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "The example total is 2",
+      "source": "operator request",
+      "inferred": false
+    }
+  ],
+  "paths": ["example.js"],
+  "proof": [
+    {
+      "criterionId": "C1",
+      "profiles": ["fast"],
+      "file": { "path": "example.js", "contains": "result = 2" }
+    }
+  ]
+}
+```
+
+`paths` is an exact scope, not a glob. `proof` maps each criterion to configured profiles and/or a regular-file text observation. Configured `configuration`, `static`, and `fast` checks are retained when available. A substring observation is useful only for a criterion it actually proves. It cannot establish independent review, semantic correctness or performance by itself. A green shell containing failing TAP output, truncated output, incomplete coverage, wrong root, stale input, changed config, or unsettled process group cannot prove acceptance. Actual receipts are stored beside the goal journal. Recheck after edits; do not infer completion from stale status.
+
+## Compatibility and limits
+
+This change makes a direct foreground goal usable without a model adapter. Host access and all target instructions remain binding. It does not qualify live delegated workers, temporary roles, arbitrary new model pools, or prescribed v11 workflow adapters. Use the existing workflow commands when those are required. Existing test/check changes detected in scope require an independent review route; repository-specific test discovery and review triggers must also be respected. Do not use the direct route to avoid mandatory review. Admission prevents new harness runs from acquiring the same reserved workspace, not arbitrary external programs or another installation sharing that workspace. No new remote authority is granted.

@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { workflowSupportsDesignComposition } from '../../src/lib/design-composition.js'
 import { prepareInvocation } from '../../src/lib/engine.js'
+import { loadValidationArtifact } from '../../src/lib/validation.js'
 import { listWorkflowSlugs, loadWorkflow } from '../../src/lib/workflow.js'
 import { createFixture } from '../helpers.js'
 import { createRun } from '../run-helpers.js'
@@ -40,6 +41,26 @@ test('every installed workflow prepares its start stage', () => {
         assert.equal(invocation.workflow.slug, slug)
 
         if (slug === 'one-shot' && invocation.stage.slug === 'implement') {
+          assert.equal(invocation.stage.persona, 'spotfixer')
+          assert.ok(
+            invocation.policies.some((policy) => policy.id === 'SPOT-001'),
+          )
+          assert.ok(invocation.delegation)
+          // Preparation can return an invocation even if its worker card failed.
+          const validation = loadValidationArtifact(
+            root,
+            invocation.delegation.invocation_validation_path,
+          )
+          assert.ok(
+            !('state' in validation),
+            'Invalid invocation validation artifact',
+          )
+          const isolation = validation.checks.find(
+            (check) => check.id === 'delegation.worker_isolation',
+          )
+          assert.ok(isolation, 'Missing worker isolation check')
+          assert.ok(isolation.passed, isolation.message)
+          assert.equal(validation.status, 'pass', validation.summary)
           assert.ok(
             invocation.output.field_contract?.validators.some(
               (validator) =>

@@ -41,6 +41,8 @@ const RUN_CONSTRUCTION_ALLOWLIST = new Set([
   'tests/integration/entry-gate-known-failing.test.ts',
   'tests/integration/eval-cli.test.ts',
   'tests/integration/evidence-path-attempts.test.ts',
+  // A fresh minimal repository proves admission rejects a legacy run before construction.
+  'tests/integration/foreground-goal-cli.test.ts',
   'tests/integration/gate-cache.test.ts',
   'tests/integration/hypervisor-cli.test.ts',
   // Fresh classified trace and continuation runs have no shared checkpoint.

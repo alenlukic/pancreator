@@ -1,3 +1,4 @@
+import { assertNoForegroundGoal } from '../goals/foreground-custody.js'
 /** Phase E transport and custody. Deliberately not an agent-facing dispatch route. */
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
@@ -263,6 +264,7 @@ export class SupervisionController {
     )
     const limits = this.authorize('reserve', binding)
     return updateSupervision(this.stateRoot, this.workspace, (record) => {
+      assertNoForegroundGoal(this.stateRoot, this.workspace)
       const existing = record.attempts.find(
         (item) => item.binding.attemptId === binding.attemptId,
       )

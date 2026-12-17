@@ -1,3 +1,4 @@
+import { assertNoForegroundGoal } from './foreground-custody.js'
 import { randomUUID } from 'node:crypto'
 import {
   lstatSync,
@@ -136,6 +137,7 @@ export class DirectGoal {
     mkdirSync(lock)
     this.holdReservation = false
     try {
+      assertNoForegroundGoal(this.roots.state_root, this.roots.workspace_root)
       invariant(this.boundary.exclusive(), 'Direct workspace custody changed')
       invariant(
         !activeAttempt(

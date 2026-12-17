@@ -65,6 +65,7 @@ import {
   horizonCommand,
   scheduleCommand,
 } from './cli/orchestration.js'
+import { goalCommand } from './cli/goal.js'
 import { intakeCommand } from './cli/intake.js'
 import { requirementsCommand } from './cli/requirements.js'
 import {
@@ -130,6 +131,8 @@ async function main(): Promise<void> {
     case '-h':
       print(help)
       return
+    case 'goal':
+      return goalCommand(context)
     case 'init':
       return initCommand(context)
     case 'prepare':

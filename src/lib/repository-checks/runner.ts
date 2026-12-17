@@ -286,9 +286,22 @@ function execute(
       }
     }
 
+    // Exit of the shell does not establish exit of its descendants. Keep the
+    // observation distinct from the command result. A foreground goal cannot
+    // treat an unsettled group as proof or release its workspace reservation.
+    let groupUnsettled = !detached
+    if (detached && result.pid > 0) {
+      try {
+        process.kill(-result.pid, 0)
+        groupUnsettled = true
+      } catch (error) {
+        groupUnsettled = (error as NodeJS.ErrnoException).code !== 'ESRCH'
+      }
+    }
     return {
       kind,
       command,
+      ...(groupUnsettled ? { process_group_unsettled: true } : {}),
       exit_code: result.status,
       signal: result.signal,
       stdout,
@@ -614,7 +627,10 @@ export function runRepositoryCheck(
     )
     results.push(result)
 
-    if (!result.passed) {
+    if (
+      !result.passed ||
+      (options.require_settled && result.process_group_unsettled)
+    ) {
       return baseResult(
         root,
         profileName,
@@ -649,7 +665,12 @@ export function runRepositoryCheck(
       commandsPassed = false
     }
 
-    if (result.timed_out) {
+    if (
+      result.timed_out ||
+      (options.require_settled &&
+        (result.signal || result.process_group_unsettled))
+    ) {
+      commandsPassed = false
       break
     }
   }

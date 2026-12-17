@@ -81,8 +81,15 @@ export function goalCheckEvidence(
   )
   const result = JSON.parse(bytes.toString('utf8')) as RepositoryCheckResult
   assertRepositoryCheckWorkspace(installationRoot, before.workspaceRoot)
-  const profile = loadRepositoryChecks(installationRoot, before.workspaceRoot)
-    .profiles[obligation.requirement]
+  let profile:
+    | ReturnType<typeof loadRepositoryChecks>['profiles'][string]
+    | undefined
+  try {
+    profile = loadRepositoryChecks(installationRoot, before.workspaceRoot)
+      .profiles[obligation.requirement]
+  } catch {
+    // A deleted or invalid definition cannot prove coverage of the original check.
+  }
   const expected = profile
     ? [
         ...(profile.environment_probes ?? []).map((command) => ({
@@ -114,7 +121,13 @@ export function goalCheckEvidence(
     result.profile === obligation.requirement &&
     expected.length > 0 &&
     (profile?.commands.length ?? 0) > 0 &&
-    sha256(expected) === sha256(actual)
+    sha256(expected) === sha256(actual) &&
+    result.results.every(
+      (entry) =>
+        !entry.stdout.includes('[output truncated by Pancreator]') &&
+        !entry.stderr.includes('[output truncated by Pancreator]') &&
+        !entry.process_group_unsettled,
+    )
   const structuredErrors = [
     ...new Set([
       ...inspectedErrors,

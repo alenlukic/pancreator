@@ -54,6 +54,10 @@
     {
       "command": "pan-trace",
       "card_mode": "trace"
+    },
+    {
+      "command": "pan-goal",
+      "card_mode": "unbound"
     }
   ],
   "supervisor_commands": [
@@ -143,6 +147,16 @@
       "worktree_forwarding": [
         "prepare <run-id> --worktree <name>",
         "submit <run-id> <output-json> --worktree <name>"
+      ]
+    },
+    {
+      "command": "pan-goal",
+      "worktree_forwarding": [
+        "governance card --mode unbound --worktree <name>",
+        "goal start <id> --spec <path> --worktree <name>",
+        "goal status <id> --worktree <name>",
+        "goal verify <id> --revision <n> --worktree <name>",
+        "goal accept <id> --revision <n> --worktree <name>"
       ]
     }
   ],

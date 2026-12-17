@@ -6,6 +6,12 @@ const STANDALONE_MODE_NAMES =
 
 export const HELP_BODY = `Usage:
   pan help
+  pan goal start <goal-id> --spec <installation-relative-json> [--worktree <name>] [--json]
+  pan goal status <goal-id> [--worktree <name>] [--json]
+  pan goal verify <goal-id> --revision <n> [--worktree <name>] [--json]
+  pan goal accept <goal-id> --revision <n> (--note <reason> | --note-file <path>) [--worktree <name>] [--json]
+  pan goal pause|resume|cancel <goal-id> --revision <n> (--note <directive> | --note-file <path>) [--worktree <name>] [--json]
+      Foreground operator-session goals retain original criteria, scope and real check evidence. Verify executes configured profiles and file observations; accept requires fresh proof. Pause/resume/cancel are operator-owned. The worktree must exist, and the same selector is required on continuation. Existing workflow runs keep their original commands.
   pan exception record <run-id> --file <permitted-json-path> [--json]
   pan exception list <run-id> [--unresolved] [--id <entry-id>] [--json]
   pan exception resolve <run-id> --entry <entry-id> --file <permitted-json-path> [--json]

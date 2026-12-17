@@ -196,6 +196,7 @@ export function integerOption(args: string[], name: string): number | null {
  */
 export const WORKTREE_CAPABLE_SURFACES = [
   'init',
+  'goal start|status|verify|accept|pause|resume|cancel',
   'decide',
   'away decide',
   'cohort route',
@@ -226,6 +227,7 @@ const SUBCOMMAND_STYLE_COMMANDS = new Set([
   'conform',
   'context',
   'governance',
+  'goal',
   'hypervisor',
   'horizon',
   'inbox',

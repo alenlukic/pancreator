@@ -57,11 +57,13 @@ export function appendGoalEvents(
           format: 'pancreator-goal',
           formatVersion:
             events[0]?.change.type === 'create'
-              ? events[0].change.routedPilot
-                ? 3
-                : events[0].change.directPilot
-                  ? 2
-                  : 1
+              ? events[0].change.foreground
+                ? 4
+                : events[0].change.routedPilot
+                  ? 3
+                  : events[0].change.directPilot
+                    ? 2
+                    : 1
               : 1,
           id,
           events: [],

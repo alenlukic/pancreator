@@ -10,6 +10,8 @@ import {
 import path from 'node:path'
 import test from 'node:test'
 
+import { check } from 'prettier'
+
 import { scanStyleArtifacts } from '../../src/lib/code-style.js'
 import { scanConformArtifacts } from '../../src/lib/conform.js'
 import { allocateReleaseVersion } from '../../src/lib/release-allocation.js'
@@ -98,10 +100,17 @@ function commitReleaseMetadata(worktreePath: string, version: string): string {
   return git(worktreePath, ['rev-parse', 'HEAD'])
 }
 
-test('release finalize succeeds without quality preconditions', () => {
+test('release finalize formats the changelog without running general quality checks', async () => {
   const candidate = prepareReleaseCandidate('release-no-quality-gate')
 
   try {
+    const changelogPath = path.join(candidate.worktreePath, 'CHANGELOG.md')
+    const changelog = readFileSync(changelogPath, 'utf8')
+    const unformatted = changelog.replace('# Changelog\n', '# Changelog\n\n\n')
+
+    assert.equal(await check(unformatted, { filepath: changelogPath }), false)
+    writeFileSync(changelogPath, unformatted)
+
     writeFileSync(
       path.join(candidate.worktreePath, 'AGENTS.md'),
       `${readFileSync(path.join(candidate.worktreePath, 'AGENTS.md'), 'utf8')}\nDon't ship this sentence.\n`,
@@ -139,6 +148,55 @@ test('release finalize succeeds without quality preconditions', () => {
     assert.equal(finalized.status, 'finalized')
     assert.equal(finalized.release_commit.length, 40)
     assert.equal('overridden_quality_passes' in finalized, false)
+
+    const committed = execFileSync(
+      'git',
+      ['show', `${finalized.release_commit}:CHANGELOG.md`],
+      { cwd: candidate.worktreePath, encoding: 'utf8', timeout: 10_000 },
+    )
+
+    assert.equal(await check(committed, { filepath: changelogPath }), true)
+    assert.deepEqual(
+      committed.match(/^## \[.*$/gmu),
+      changelog.match(/^## \[.*$/gmu),
+    )
+  } finally {
+    rmSync(candidate.remote, { recursive: true, force: true })
+  }
+})
+
+test('release finalize leaves HEAD and the index unchanged when Prettier fails', () => {
+  const candidate = prepareReleaseCandidate('release-invalid-prettier-config')
+
+  try {
+    const configPath = '.prettierrc.json'
+    writeFileSync(path.join(candidate.worktreePath, configPath), '{\n')
+    git(candidate.worktreePath, ['add', configPath])
+    git(candidate.worktreePath, [
+      'commit',
+      '-qm',
+      'test: add invalid Prettier config',
+    ])
+
+    const head = git(candidate.worktreePath, ['rev-parse', 'HEAD'])
+    const changelogPath = path.join(candidate.worktreePath, 'CHANGELOG.md')
+    const original = readFileSync(changelogPath, 'utf8')
+
+    assert.throws(
+      () =>
+        finalizeLocalRelease(
+          candidate.root,
+          candidate.record.name,
+          candidate.fetchedMain,
+        ),
+      { code: 'RELEASE_CHANGELOG_FORMAT_FAILED' },
+    )
+    assert.equal(git(candidate.worktreePath, ['rev-parse', 'HEAD']), head)
+    assert.equal(
+      git(candidate.worktreePath, ['diff', '--cached', '--name-only']),
+      '',
+    )
+    assert.equal(readFileSync(changelogPath, 'utf8'), original)
   } finally {
     rmSync(candidate.remote, { recursive: true, force: true })
   }

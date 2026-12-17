@@ -1,3 +1,4 @@
+import { assertNoForegroundGoal } from './foreground-custody.js'
 /** Phase F: trusted, foreground prescribed/adaptive goal proof adapter.
  * No agent-facing dispatch, host qualification or publication authority. */
 import { randomUUID } from 'node:crypto'
@@ -250,6 +251,7 @@ export class RoutedGoal {
     )
     mkdirSync(lock)
     try {
+      assertNoForegroundGoal(this.roots.state_root, this.roots.workspace_root)
       invariant(
         this.boundary.exclusive() &&
           !activeAttempt(
