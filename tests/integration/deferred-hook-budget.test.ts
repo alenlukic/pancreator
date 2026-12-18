@@ -117,6 +117,33 @@ function hook(
     : null
 }
 
+test('a broken policy cannot veto repair through the installed hooks', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+  writeFileSync(path.join(root, 'governance/policies/ASK-001.json'), '{')
+  const input = { command: 'git status' }
+  const cursor = hook(root, 'cursor', 'preToolUse', 'repair', 'Shell', input)
+  assert.equal(cursor?.permission, 'allow')
+  assert.match(cursor.agent_message ?? '', /could not deliver/u)
+
+  for (const payload of [
+    { session_id: 'repair', tool_name: 'run_in_terminal', tool_input: input },
+    { sessionId: 'repair', toolName: 'bash', toolArgs: input },
+  ]) {
+    const output = invoke(
+      root,
+      path.join(root, 'bin/pan-hook-adapter'),
+      ['preToolUse', 'pan-hook-deferred-clause'],
+      payload,
+    )
+    const response = JSON.parse(output)
+    assert.equal(response.permissionDecision, undefined)
+    assert.equal(response.hookSpecificOutput.permissionDecision, undefined)
+    assert.equal(response.hookSpecificOutput.hookEventName, 'PreToolUse')
+    assert.match(response.additionalContext, /could not deliver/u)
+  }
+})
+
 function commandFrom(text: string, policyId: string): string {
   const lines = text.split('\n')
   const index = lines.findIndex((part) =>

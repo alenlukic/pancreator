@@ -366,13 +366,13 @@ const VSCODE_HOOKS_SOURCE = 'library/vscode/hooks.json'
 const VSCODE_HOOKS_TARGET = '.github/hooks/pan-hooks.json'
 
 /**
- * Hook guards a VS Code or Copilot CLI registration MUST run fail-closed on
+ * VS Code and Copilot CLI enforce launch restrictions independently of shell monitoring on
  * `preToolUse`. Those hosts discard a matcher, so each guard filters on the
  * tool name inside the adapter instead.
  */
 const VSCODE_REQUIRED_GUARDS = [
   `--fail-closed preToolUse ${DENY_HOOK_COMMAND}`,
-  '--fail-closed beforeShellExecution pan-hook-shell-monitor',
+  'beforeShellExecution pan-hook-shell-monitor',
 ]
 
 function vscodeHookFileIssues(root: string, relativePath: string): Issue[] {
@@ -402,13 +402,14 @@ function vscodeHookFileIssues(root: string, relativePath: string): Issue[] {
     (guard) =>
       !commands.some(
         (command) =>
-          command.includes('pan-hook-adapter ') && command.endsWith(guard),
+          command.endsWith(`pan-hook-adapter ${guard}`) ||
+          command.endsWith(`pan-hook-adapter' ${guard}`),
       ),
   ).map((guard) => ({
     code: 'await_shell_ban.pre_tool_use_hook_missing',
     message:
       `${relativePath}: no preToolUse entry runs 'pan-hook-adapter ${guard}'. ` +
-      'VS Code and Copilot CLI enforce the ban only through that fail-closed guard.',
+      'Check the guard and its failure mode.',
     pointer: relativePath,
   }))
 }
@@ -444,7 +445,7 @@ function vscodeHooksIssues(root: string): Issue[] {
  *  - `library/cursor/hooks.json` declares a `preToolUse` entry whose command
  *    contains `pan-hook-deny-await-shell`.
  *  - `library/vscode/hooks.json`, and `.github/hooks/pan-hooks.json` when
- *    projected, run the deny hook and the shell guard fail-closed through
+ *    projected, run the deny hook and the shell monitor through
  *    `bin/pan-hook-adapter`.
  */
 export function collectAwaitShellBanIssues(root: string): Issue[] {

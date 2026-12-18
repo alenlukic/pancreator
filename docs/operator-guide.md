@@ -2761,7 +2761,7 @@ The bootstrap and OUTPUT-001 teach request preparation before a shell tool call 
 
 `bin/pan-hook-shell-monitor` runs as a `beforeShellExecution` hook in every Cursor session where the harness is projected. It allows commands wrapped with `bin/pan-run` and a short read-only allowlist (`git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `ls`, `rg`, `cat`, `pwd`). An allowlisted command must be named bare, may chain only into other allowlisted commands, and may redirect only `2>/dev/null`. A command or process substitution, a refused flag, and every other command are denied, and the agent message names both wrapper forms. Outside single quotes, a `$` may introduce only a plain parameter name or a special parameter, so `$'...'`, `$"..."`, `${...}`, `$[...]`, and the zsh `$~`, `$=`, and `$^` forms are denied in both the allowlist and the wrapped form; put such syntax inside a `bin/pan-run -c '...'` string.
 
-`SHELL-MONITOR-VALIDATE-001`, which `pan validate` runs, checks the fail-closed hook entry, both scripts, and that the hook's `ALLOWLIST` equals the allowlist `DELEGATE-001` states.
+`SHELL-MONITOR-VALIDATE-001`, which `pan validate` runs, checks the fail-open shell monitor registration, both scripts, and that the hook's `ALLOWLIST` equals the allowlist `DELEGATE-001` states.
 
 After the release lands, run `./bin/pan models --sync` so the new hook projection and the updated policy rules reach the local `.cursor/` tree.
 

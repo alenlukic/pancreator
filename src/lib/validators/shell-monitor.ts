@@ -117,10 +117,27 @@ function sameEntries(
   )
 }
 
+/** The launch guard must deny before invoking the optional monitor. */
+function hasIndependentLaunchGuard(command: string): boolean {
+  // Validate the restricted command shape without executing arbitrary hook
+  // configuration. A comment or an echo mentioning the policy is not a guard.
+  const match =
+    /^case "\$\{PANCREATOR_CURSOR_SHELL_POLICY-allow\}" in allow\) \{\{PANCREATOR_HARNESS_PATH\}\}bin\/pan-hook-shell-monitor ;; \*\) printf '%s\\n' '([^'\n]+)' ;; esac$/u.exec(
+      command,
+    )
+  if (!match) return false
+  try {
+    const denial: unknown = JSON.parse(match[1])
+    return isRecord(denial) && denial.permission === 'deny'
+  } catch {
+    return false
+  }
+}
+
 /**
  * Collect every shell-monitor validation issue under `root`:
- *  - `library/cursor/hooks.json` declares a fail-closed `beforeShellExecution`
- *    entry whose command contains `pan-hook-shell-monitor`.
+ *  - `library/cursor/hooks.json` declares a fail-open `beforeShellExecution`
+ *    entry whose command checks `PANCREATOR_CURSOR_SHELL_POLICY` before running `pan-hook-shell-monitor`.
  *  - `bin/pan-hook-shell-monitor` exists and is executable.
  *  - `bin/pan-run` exists and is executable.
  *  - The hook's embedded allowlist equals the DELEGATE-001 allowlist.
@@ -221,7 +238,7 @@ export function collectShellMonitorIssues(
     })
   }
 
-  // Check hooks.json declares the fail-closed beforeShellExecution entry
+  // Check hooks.json declares the fail-open beforeShellExecution entry
   if (!fileExists(hooksAbsolute)) {
     issues.push({
       code: 'shell_monitor.hooks_source_missing',
@@ -275,10 +292,21 @@ export function collectShellMonitorIssues(
     return issues
   }
 
-  if (monitorEntry.failClosed !== true) {
+  if (
+    !hasIndependentLaunchGuard(String(monitorEntry.command)) ||
+    monitorEntry.matcher !== '.*'
+  ) {
     issues.push({
-      code: 'shell_monitor.hook_not_fail_closed',
-      message: `${HOOKS_SOURCE}: the shell-monitor hook entry must have failClosed: true.`,
+      code: 'shell_monitor.launch_policy_missing',
+      message: `${HOOKS_SOURCE}: enforce read-only worker restrictions before starting the monitor.`,
+      pointer: HOOKS_SOURCE,
+    })
+  }
+
+  if (monitorEntry.failClosed !== false) {
+    issues.push({
+      code: 'shell_monitor.hook_not_fail_open',
+      message: `${HOOKS_SOURCE}: the shell-monitor hook entry must have failClosed: false.`,
       pointer: HOOKS_SOURCE,
     })
   }
@@ -329,9 +357,11 @@ export function collectShellMonitorIssues(
 function probeShellMonitorPermission(
   hookPath: string,
   command: string,
+  policy?: string,
 ): string | null {
   const probeEnv = { ...process.env }
-  delete probeEnv.PANCREATOR_CURSOR_SHELL_POLICY
+  if (policy === undefined) delete probeEnv.PANCREATOR_CURSOR_SHELL_POLICY
+  else probeEnv.PANCREATOR_CURSOR_SHELL_POLICY = policy
 
   const result = spawnSync(hookPath, [], {
     input: JSON.stringify({ command }),
@@ -340,7 +370,8 @@ function probeShellMonitorPermission(
     timeout: 8000,
     maxBuffer: 1024 * 1024,
   })
-  const line = (result.stdout ?? '').trim().split('\n')[0] ?? ''
+  if (result.status !== 0 || result.error) return null
+  const line = (result.stdout ?? '').trim()
 
   try {
     const parsed: unknown = JSON.parse(line)
@@ -358,7 +389,20 @@ function collectEmbeddedWrapperIssues(hookPath: string): Issue[] {
     command: string
     expect: 'allow' | 'deny'
     code: string
+    policy?: string
   }> = [
+    {
+      command: 'git status',
+      policy: 'deny',
+      expect: 'deny',
+      code: 'shell_monitor.readonly_policy',
+    },
+    {
+      command: 'git status',
+      policy: 'invalid',
+      expect: 'deny',
+      code: 'shell_monitor.invalid_policy',
+    },
     {
       command: './.pancreator/bin/pan-run --summary -- true',
       expect: 'allow',
@@ -403,7 +447,11 @@ function collectEmbeddedWrapperIssues(hookPath: string): Issue[] {
   const issues: Issue[] = []
 
   for (const probe of cases) {
-    const permission = probeShellMonitorPermission(hookPath, probe.command)
+    const permission = probeShellMonitorPermission(
+      hookPath,
+      probe.command,
+      probe.policy,
+    )
     if (permission !== probe.expect) {
       issues.push({
         code: probe.code,

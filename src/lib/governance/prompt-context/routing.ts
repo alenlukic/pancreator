@@ -34,6 +34,7 @@ import {
   boundedReminder,
   hookByteBudget,
   deliveryScope,
+  deferredUnavailable,
   firedContext,
   preToolDecision,
   type PreToolDecision,
@@ -631,11 +632,10 @@ export function resolvePreToolDecision(
       delivery,
       payload.tool_input,
     )
-  } catch (error) {
-    return {
-      permission: 'deny',
-      agent_message: `Pancreator context could not be resolved: ${error instanceof Error ? error.message : String(error)}`,
-    }
+  } catch {
+    // A wildcard hook cannot turn a failure of its own dependencies into
+    // authority over every tool. Keep errors and payload data out of stdout.
+    return deferredUnavailable()
   }
 }
 

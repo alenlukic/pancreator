@@ -59,7 +59,7 @@ function vscodeHooks(...guards: string[]) {
 
 const VALID_VSCODE_HOOKS = vscodeHooks(
   '--fail-closed preToolUse pan-hook-deny-await-shell',
-  '--fail-closed beforeShellExecution pan-hook-shell-monitor',
+  'beforeShellExecution pan-hook-shell-monitor',
 )
 
 const VALID_HOOKS = {
@@ -363,7 +363,7 @@ test('AC-003: deny matcher must include Task', () => {
   assert.equal(resultWith.issues.length, 0)
 })
 
-test('the VS Code hooks and their projection run both guards fail-closed', () => {
+test('the VS Code hooks and their projection reserve fail-closed behavior for the await guard', () => {
   const root = createTestTempDirectory('ban-validator-vscode-')
   writeAgentFile(
     root,
@@ -376,7 +376,7 @@ test('the VS Code hooks and their projection run both guards fail-closed', () =>
     'library/vscode/hooks.json',
     vscodeHooks(
       'preToolUse pan-hook-deny-await-shell',
-      '--fail-closed beforeShellExecution pan-hook-shell-monitor',
+      'beforeShellExecution pan-hook-shell-monitor',
     ),
   )
   const openSource = validateAwaitShellBan(makeInput(root))

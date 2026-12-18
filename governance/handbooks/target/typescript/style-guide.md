@@ -8,7 +8,7 @@ This handbook records conventions verified in this repository. It is not a gener
 
 ## Detection evidence
 
-`./bin/pan technologies detect --json` reported `typescript` from `tsconfig.json` and the tracked TypeScript sources: the entrypoints `src/cli.ts`, `src/openai-cli.ts`, `src/openai-agent-cli.ts`, `src/runtime-maintenance-cli.ts`, `src/vscode-customizations.ts`, and the three hook entrypoints; the `src/cli/` command modules; the whole `src/lib/**` tree; the suites under `tests/**`; and the three Cursor Canvas templates `library/templates/spend-canvas-shared.tsx`, `spend-report.canvas.tsx`, and `spend-trends.canvas.tsx`. TypeScript is the implementation language of the harness.
+`./bin/pan technologies detect --json` reported `typescript` from `tsconfig.json`, `src/cli.ts`, modules under `src/lib/`, tests under `tests/` and `library/templates/spend-*.tsx`. `package.json` declares TypeScript `^6.0.3` as a development dependency.
 
 ## Compiler contract
 
@@ -28,7 +28,7 @@ This handbook records conventions verified in this repository. It is not a gener
 - Type-only imports MUST use `import type`, because `verbatimModuleSyntax` forbids eliding a value import that carries only types.
 - Modules under `src/lib/` use named exports. Agents SHOULD NOT introduce a default export there.
 - A large subsystem is a directory of focused modules beside a barrel of the same name that re-exports its public surface, as `src/lib/watch.ts` does for `src/lib/watch/` and `src/lib/engine.ts` does for `src/lib/engine/`. Agents SHOULD extend a subsystem by adding a module and re-exporting it, rather than by growing the barrel.
-- `src/cli.ts` is dispatch only: one `switch` over the first argument, each arm returning one command function imported from `src/cli/`. A new command is one `src/cli/` function plus one arm plus its usage block in `src/lib/pan-command-grammar.ts`.
+- Follow `src/cli.ts` for dispatch. Keep handlers in `src/cli/` and update `src/lib/pan-command-grammar.ts` when command syntax changes. For example, `src/cli/goal.ts` handles foreground goals separately from workflow commands.
 
 ## Dependency boundary
 

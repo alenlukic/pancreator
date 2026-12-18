@@ -5,33 +5,32 @@
 # always; Cursor blocks the action on invalid output from a permission hook.
 set -u
 
+# Launch authority is independent of the optional command parser.
+case "${PANCREATOR_CURSOR_SHELL_POLICY-allow}" in
+  allow) ;;
+  deny)
+    printf '%s\n' '{"permission":"deny","agent_message":"Shell execution is unavailable to this read-only worker. Use file tools for declared runtime artifacts."}'
+    exit 0 ;;
+  *)
+    printf '%s\n' '{"permission":"deny","agent_message":"Shell execution denied: invalid Cursor launch shell policy."}'
+    exit 0 ;;
+esac
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HARNESS_ROOT="$(dirname "$SCRIPT_DIR")"
 
-# The payload travels in the environment because stdin carries the program.
-PAN_HOOK_PAYLOAD="$(cat 2>/dev/null || true)" \
+# Keep large host payloads out of the environment. Only a completed
+# evaluation may deny an otherwise authorized shell call.
+evaluate_shell_command() {
   PAN_HOOK_PAN_RUN="$HARNESS_ROOT/bin/pan-run" \
   PAN_HOOK_ROOT="$HARNESS_ROOT" \
-  python3 - 2>/dev/null <<'PYTHON_EOF' ||
+  python3 - 3<&0 2>/dev/null <<'PYTHON_EOF'
 import json
 import os
 import re
 import datetime
 import fcntl
 import hashlib
-
-# The adapter sets this in the child environment from the stage policy.
-# Payload fields and command assignments cannot override that launch decision.
-shell_policy = os.environ.get("PANCREATOR_CURSOR_SHELL_POLICY", "allow")
-if shell_policy != "allow":
-    message = (
-        "Shell execution is unavailable to this read-only worker. "
-        "Use file tools for declared runtime artifacts and harness-collected evidence for observations."
-        if shell_policy == "deny"
-        else "Shell execution denied: invalid Cursor launch shell policy."
-    )
-    print(json.dumps({"permission": "deny", "user_message": message[:200], "agent_message": message}))
-    raise SystemExit(0)
 
 # SHELL-MONITOR-VALIDATE-001 compares this list with the DELEGATE-001 allowlist.
 ALLOWLIST = ["git status", "git log", "git diff", "git show", "git rev-parse", "ls", "rg", "cat", "pwd", "ps"]
@@ -397,15 +396,13 @@ def audit_rtk(command, reason, payload):
         pass
 
 
-try:
-    payload = json.loads(os.environ.get("PAN_HOOK_PAYLOAD", ""))
-    command = payload.get("command", "") if isinstance(payload, dict) else ""
-    command = command if isinstance(command, str) else ""
-    reason = verdict(command)
-    if isinstance(payload, dict):
-        audit_rtk(command, reason, payload)
-except Exception:
-    reason = "Shell monitor could not read the hook payload."
+with os.fdopen(3) as stream:
+    payload = json.load(stream)
+command = payload["command"]
+if not isinstance(command, str):
+    raise ValueError("Missing command")
+reason = verdict(command)
+audit_rtk(command, reason, payload)
 
 if reason is None:
     print(json.dumps({"permission": "allow"}))
@@ -413,6 +410,12 @@ else:
     message = deny_message(reason, os.environ.get("PAN_HOOK_PAN_RUN", "bin/pan-run"))
     print(json.dumps({"permission": "deny", "user_message": message[:200], "agent_message": message}))
 PYTHON_EOF
-  printf '%s\n' '{"permission":"deny","user_message":"Shell monitor error","agent_message":"Shell monitor failed to evaluate the command; denying as fail-closed."}'
+}
+
+if response="$(evaluate_shell_command)" && [[ -n "$response" ]]; then
+  printf '%s\n' "$response"
+else
+  printf '%s\n' '{"permission":"allow","agent_message":"Shell monitor unavailable. Keep using pan-run and repair the monitor."}'
+fi
 
 exit 0

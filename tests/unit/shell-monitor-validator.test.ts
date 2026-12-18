@@ -194,35 +194,69 @@ test('AC-19: shell-monitor validator pass and fail cases', async (t) => {
     },
   )
 
-  await t.test('fails when the hook is not fail-closed', () => {
-    const root = setupRoot()
+  await t.test(
+    'fails when the monitor failure would block all shell calls',
+    () => {
+      const root = setupRoot()
 
-    const hooksPath = path.join(root, HOOKS_SOURCE)
-    const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'))
+      const hooksPath = path.join(root, HOOKS_SOURCE)
+      const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'))
 
-    const entry = (hooks.hooks.beforeShellExecution as unknown[]).find(
-      (e) =>
-        typeof e === 'object' &&
-        e !== null &&
-        typeof (e as Record<string, unknown>).command === 'string' &&
-        ((e as Record<string, unknown>).command as string).includes(
-          'pan-hook-shell-monitor',
+      const entry = (hooks.hooks.beforeShellExecution as unknown[]).find(
+        (e) =>
+          typeof e === 'object' &&
+          e !== null &&
+          typeof (e as Record<string, unknown>).command === 'string' &&
+          ((e as Record<string, unknown>).command as string).includes(
+            'pan-hook-shell-monitor',
+          ),
+      )
+
+      if (entry && typeof entry === 'object') {
+        ;(entry as Record<string, unknown>).failClosed = true
+      }
+
+      writeFileSync(hooksPath, JSON.stringify(hooks, null, 2))
+
+      const issues = collectShellMonitorIssues(root)
+
+      assert.ok(
+        issues.some((i) => i.code === 'shell_monitor.hook_not_fail_open'),
+        'must report hook_not_fail_open',
+      )
+    },
+  )
+
+  await t.test(
+    'rejects a registration that merely mentions launch authority',
+    () => {
+      const root = setupRoot()
+      const hooksPath = path.join(root, HOOKS_SOURCE)
+      const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'))
+      const entry = hooks.hooks.beforeShellExecution[0]
+      const original = entry.command
+      for (const command of [
+        'true # PANCREATOR_CURSOR_SHELL_POLICY bin/pan-hook-shell-monitor',
+        original.replace('"permission":"deny"', '"permission":"allow"'),
+      ]) {
+        entry.command = command
+        writeFileSync(hooksPath, JSON.stringify(hooks))
+        assert.ok(
+          collectShellMonitorIssues(root).some(
+            (i) => i.code === 'shell_monitor.launch_policy_missing',
+          ),
+        )
+      }
+      entry.command = original
+      entry.matcher = 'git'
+      writeFileSync(hooksPath, JSON.stringify(hooks))
+      assert.ok(
+        collectShellMonitorIssues(root).some(
+          (i) => i.code === 'shell_monitor.launch_policy_missing',
         ),
-    )
-
-    if (entry && typeof entry === 'object') {
-      ;(entry as Record<string, unknown>).failClosed = false
-    }
-
-    writeFileSync(hooksPath, JSON.stringify(hooks, null, 2))
-
-    const issues = collectShellMonitorIssues(root)
-
-    assert.ok(
-      issues.some((i) => i.code === 'shell_monitor.hook_not_fail_closed'),
-      'must report hook_not_fail_closed',
-    )
-  })
+      )
+    },
+  )
 
   await t.test('passes on an unmodified copy of the three sources', () => {
     assert.deepEqual(

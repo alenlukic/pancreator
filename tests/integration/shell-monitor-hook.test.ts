@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { mkdirSync, copyFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { createTestTempDirectory } from '../temp.js'
 import test from 'node:test'
 
@@ -44,6 +44,52 @@ function permission(command: string): string {
 
   return 'error'
 }
+
+test('Cursor enforces worker authority even without a monitor or Python', () => {
+  const root = createTestTempDirectory('shell-recovery-')
+  const hooks = JSON.parse(readFileSync('library/cursor/hooks.json', 'utf8'))
+  const entry = hooks.hooks.beforeShellExecution[0]
+  assert.equal(entry.failClosed, false)
+  const command = entry.command.replace('{{PANCREATOR_HARNESS_PATH}}', '')
+  const bin = path.join(root, 'bin')
+  mkdirSync(bin)
+  const monitor = path.join(bin, 'pan-hook-shell-monitor')
+  const run = (policy: string) =>
+    spawnSync('/bin/sh', ['-c', command], {
+      cwd: root,
+      input: JSON.stringify({ command: 'git status' }),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PANCREATOR_CURSOR_SHELL_POLICY: policy,
+        PATH: bin + ':/usr/bin:/bin',
+      },
+    })
+
+  for (const fault of ['missing', 'crash', 'python']) {
+    if (fault === 'crash') {
+      writeFileSync(monitor, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    }
+    if (fault === 'python') {
+      copyFileSync(HOOK, monitor)
+      writeFileSync(path.join(bin, 'python3'), '#!/bin/sh\nexit 1\n', {
+        mode: 0o755,
+      })
+    }
+    for (const policy of ['deny', 'invalid']) {
+      const result = run(policy)
+      assert.equal(result.status, 0)
+      assert.equal(JSON.parse(result.stdout).permission, 'deny')
+    }
+    const result = run('allow')
+    if (fault === 'python') {
+      assert.equal(JSON.parse(result.stdout).permission, 'allow')
+    } else {
+      assert.notEqual(result.status, 0)
+      assert.equal(result.stdout, '')
+    }
+  }
+})
 
 test('AC-18: shell-monitor hook allow and deny cases', async (t) => {
   // ---- wrapped form ----
@@ -355,7 +401,7 @@ test('AC-18: shell-monitor hook allow and deny cases', async (t) => {
     assert.equal(permission("bin/pan-run -c 'echo ${HOME}'"), 'allow')
   })
 
-  await t.test('denies a payload that is not JSON and exits 0', () => {
+  await t.test('allows recovery when the payload is not JSON', () => {
     const result = spawnSync(HOOK, {
       input: 'not json',
       encoding: 'utf8',
@@ -365,7 +411,7 @@ test('AC-18: shell-monitor hook allow and deny cases', async (t) => {
     assert.equal(result.status, 0)
     assert.equal(
       (JSON.parse(result.stdout) as Record<string, unknown>).permission,
-      'deny',
+      'allow',
     )
   })
 

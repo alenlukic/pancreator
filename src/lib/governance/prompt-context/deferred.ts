@@ -427,6 +427,7 @@ interface DeliveryOptions {
   suffix?: string
   budget?: number
   includeOutstanding?: boolean
+  onActionable?: () => void
 }
 
 /**
@@ -478,6 +479,7 @@ export function deliverDeferredClauses(
     pending.forEach(({ group }) =>
       recordClauseReceipt(root, delivery.scope, group, 'hook', now),
     )
+    options.onActionable?.()
     return compose(full)
   }
 
@@ -492,7 +494,11 @@ export function deliverDeferredClauses(
     parts.map((part) => {
       const index = commands.indexOf(part)
       const plan = plans[index]
-      if (!plan || materializeRecovery(plan)) return part
+      if (!plan) return part
+      if (materializeRecovery(plan)) {
+        options.onActionable?.()
+        return part
+      }
 
       const group = pending[index].group
       const failure = `Retrieve ${group.policy_id} (\`${group.trigger}\`): pull request unavailable; ask supervisor.`
@@ -512,8 +518,7 @@ export function deliverDeferredClauses(
       base = REMINDER_FALLBACK
     parts = [notice]
     if (bytes(compose(parts, true)) > budget) {
-      // A pathological budget may not even hold the notice. Fail closed for
-      // pre-tool calls and leave every obligation outstanding.
+      // Leave obligations pending when even the notice cannot fit.
       return boundedReminder(
         [base, notice].filter(Boolean).join('\n\n'),
         budget,
@@ -539,6 +544,7 @@ export function deliverDeferredClauses(
   delivered.forEach((group) =>
     recordClauseReceipt(root, delivery.scope, group, 'hook', now),
   )
+  if (delivered.length) options.onActionable?.()
   return text
 }
 
@@ -673,6 +679,17 @@ export interface PreToolDecision {
   permission: 'allow' | 'deny'
   user_message?: string
   agent_message?: string
+  additional_context?: string
+}
+
+export function deferredUnavailable(): PreToolDecision {
+  const message =
+    'Pancreator could not deliver deferred policy guidance. Check the governance card and repair the installation. Outstanding clauses still require retrieval.'
+  return {
+    permission: 'allow',
+    agent_message: message,
+    additional_context: message,
+  }
 }
 
 /**
@@ -717,6 +734,7 @@ export function preToolDecision(
     return { permission: 'allow' }
   }
 
+  let actionable = false
   const text = deliverDeferredClauses(
     root,
     conversationId,
@@ -724,19 +742,22 @@ export function preToolDecision(
     now,
     delivery,
     {
+      onActionable: () => {
+        actionable = true
+      },
       suffix:
         'Read the clauses above, retrieve any listed clauses, then repeat the original call.',
     },
   )
 
-  return text === null
-    ? { permission: 'allow' }
-    : {
-        permission: 'deny',
-        user_message:
-          'Pancreator requires deferred policy clauses before this call.',
-        agent_message: text,
-      }
+  if (text === null) return { permission: 'allow' }
+  if (!actionable) return deferredUnavailable()
+  return {
+    permission: 'deny',
+    user_message:
+      'Pancreator requires deferred policy clauses before this call.',
+    agent_message: text,
+  }
 }
 
 export { clauseReceiptPath }

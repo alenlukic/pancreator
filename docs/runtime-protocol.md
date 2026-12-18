@@ -264,11 +264,31 @@ legacy all-history input behavior for compatibility. New runs use the scoped
 | `operator_decision`     | operator                  | Resolve a pause/circuit breaker or operator pause |
 | `none`                  | nobody                    | Run is terminal                                   |
 
+### Recovery when hooks fail
+
+The deferred policy hook runs on every tool. It can hold a call only when
+it delivers a complete clause or offers a retrieval command. A broken
+catalog, unreadable request, or delivery failure leaves tools available
+for diagnosis and repair. Undelivered clauses remain pending. Restore the
+missing guidance or fix its policy reference, then retry the governance
+card. The next call evaluates the repaired catalog automatically.
+
+VS Code and Copilot run guards without host matchers. The adapter scopes
+each guard to its own tools before enforcing a failure. If Python cannot
+start, the adapter uses Node to identify the top-level tool before a guard
+denies it. If both runtimes fail, the adapter still checks the top-level tool
+field for standard shell calls under a restricted launch policy. Other
+tools remain available for repair. The shell monitor may deny a
+command only after evaluating it. If it fails, shell access remains
+available for repairs. Keep using the wrapper. The launch policy denies
+shell access to read-only workers independently of the monitor. Host
+permissions and submission checks still apply.
+
 ### Cursor RTK hook interoperability (Linux, WSL and macOS)
 
 RTK's optional Cursor `preToolUse` hook rewrites supported read-only shell
 commands, for example `git status` to `rtk git status`, through Cursor's
-`updated_input`. Pancreator's fail-closed `beforeShellExecution` monitor
+`updated_input`. Pancreator's `beforeShellExecution` monitor
 validates the command that reaches the shell. The unwrapped exception covers
 read-only allowlisted commands with an `rtk` prefix, or `rtk bypass` when raw
 read-only output is needed, including allowlisted pipeline segments. The

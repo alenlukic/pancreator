@@ -8,7 +8,7 @@ This handbook records conventions verified in this repository. It is not a gener
 
 ## Detection evidence
 
-`./bin/pan technologies detect --json` reported `javascript` from `package.json`, `prettier.config.js`, the eval fixture modules `evals/fixtures/toy-node/src/greet.mjs` and `evals/fixtures/toy-node/tests/greet.test.mjs`, the four `services/spend-sync/` modules, and the VS Code relay extension entry `library/vscode/relay-extension.cjs`. Those files plus the extensionless `bin/install-support` are the complete JavaScript surface, so the conventions below are narrow by construction.
+`./bin/pan technologies detect --json` reported `javascript` from `package.json`, `prettier.config.js`, `evals/fixtures/toy-node/src/greet.mjs`, `evals/fixtures/toy-node/tests/greet.test.mjs`, `library/templates/host-command-fixture.mjs`, `library/vscode/relay-extension.cjs` and the four `services/spend-sync/` modules listed below.
 
 ## Where JavaScript lives
 
@@ -69,7 +69,7 @@ Some installer functions deliberately mirror compiled TypeScript, because the in
 
 Bounded inspection found no target-specific convention for these areas, so agents MUST NOT invent one:
 
-- No JavaScript test file exists. Every test is TypeScript, and `evals/fixtures/toy-node/tests/greet.test.mjs` follows the fixture's own minimal `node:test` shape rather than a repository-wide JavaScript test convention.
+- No separate JavaScript harness test convention was found. `evals/fixtures/toy-node/tests/greet.test.mjs` belongs to the toy target. The shared `runHostFixture` helper in `library/templates/host-command-fixture.mjs` uses named exports and `node:` imports.
 - No ESLint or other JavaScript lint-rule configuration exists.
 - No JSDoc coverage requirement applies beyond the single editor-typing annotation in `prettier.config.js` and the descriptive blocks in `services/spend-sync/`.
 - No `.jsx` file exists, and no convention exists for browser or bundled JavaScript, because this repository ships none.

@@ -37,13 +37,88 @@ shift 2 2>/dev/null || true
 
 input="$(cat 2>/dev/null || true)"
 
+# Older projections passed --fail-closed for the monitor. Only a launch
+# restriction can deny shell access independently of command evaluation.
+if [[ "$event" == beforeShellExecution && "$script" == pan-hook-shell-monitor ]]; then
+  fail_closed=false
+  if [[ "${PANCREATOR_CURSOR_SHELL_POLICY-allow}" != allow ]]; then
+    fail_closed=true
+  fi
+fi
+
+# Last resort for an explicit shell restriction when both JSON runtimes
+# failed. Track string escapes and container depth so an edit containing a
+# shell payload cannot masquerade as a shell call.
+restricted_shell_call() {
+  [[ "$script" == pan-hook-shell-monitor && "${PANCREATOR_CURSOR_SHELL_POLICY-allow}" != allow ]] || return 1
+  LC_ALL=C awk '
+    {
+      for (i = 1; i <= length($0); i++) {
+        c = substr($0, i, 1)
+        if (quoted) {
+          if (c == "\\") { i++; continue }
+          if (c != "\"") continue
+          quoted = 0
+          if (depth == 1) {
+            token = substr($0, start, i - start)
+            if (key && colon) { found = (token == "bash" || token == "run_in_terminal"); exit }
+            key = (token == "toolName" || token == "tool_name")
+            colon = 0
+          }
+        } else if (c == "\"") { quoted = 1; start = i + 1 }
+        else if (c == "{" || c == "[") depth++
+        else if (c == "}" || c == "]") depth--
+        else if (depth == 1 && c == ":") colon = 1
+        else if (depth == 1 && c == ",") key = colon = 0
+      }
+    }
+    END { exit !found }
+  ' <<<"$input"
+}
+
 bootstrap_denial() {
+  # If Python cannot normalize the payload, use the harness's other required
+  # runtime. A textual search can mistake nested tool arguments for the
+  # actual tool and lock out the file edits needed to repair the guard.
+  case "$script" in
+    pan-hook-shell-monitor|pan-hook-deny-await-shell)
+      local decision
+      if ! decision="$(node -e '
+        const fs = require("node:fs");
+        let payload;
+        try { payload = JSON.parse(fs.readFileSync(0, "utf8")); }
+        catch { process.exit(1); }
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) process.exit(1);
+        const tool = payload.toolName ?? payload.tool_name;
+        const host = ["toolName", "toolArgs", "toolResult", "sessionId", "transcriptPath"].some(key => Object.hasOwn(payload, key)) ? "copilot-cli" : "vscode";
+        const shell = process.argv[1] === "pan-hook-shell-monitor";
+        const terms = shell ? ["shell"] : ["platform_await", "subagent_launch", "agent_session"];
+        let tools;
+        try {
+          const registry = JSON.parse(fs.readFileSync(process.argv[2], "utf8")).terms;
+          tools = terms.flatMap(term => {
+            const names = registry[term].tools[host];
+            if (!Array.isArray(names)) throw new Error("invalid tool list");
+            return names;
+          });
+        } catch {
+          tools = shell ? (host === "vscode" ? ["run_in_terminal"] : ["bash"])
+            : (host === "vscode" ? ["runSubagent"] : ["read_bash", "read_agent", "task", "create_session", "send_message"]);
+        }
+        console.log(typeof tool === "string" && tools.includes(tool) ? "deny" : "skip");
+      ' "$script" "$HARNESS_ROOT/governance/registries/host_tools.json" <<<"$input" 2>/dev/null)"; then
+        printf '%s\n' 'pan-hook-adapter: cannot normalize the tool with Python or Node.' >&2
+        restricted_shell_call || exit 0
+      elif [[ "$decision" != deny ]]; then
+        exit 0
+      fi
+      ;;
+  esac
   printf '%s\n' '{"permissionDecision":"deny","permissionDecisionReason":"Pancreator hook could not start; verify the hook script and Python 3 installation.","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Pancreator hook could not start; verify the hook script and Python 3 installation."}}'
   exit 0
 }
 
-if [[ ! "$script" =~ ^pan-hook-[a-z-]+$ ]] || [[ "$script" == "pan-hook-adapter" ]] ||
-  [[ ! -x "$SCRIPT_DIR/$script" ]]; then
+if [[ ! "$script" =~ ^pan-hook-[a-z-]+$ ]] || [[ "$script" == "pan-hook-adapter" ]]; then
   printf 'pan-hook-adapter: unknown hook script %s\n' "$script" >&2
   [[ "$fail_closed" == true ]] && bootstrap_denial
   exit 0
@@ -59,7 +134,8 @@ fi
 
 # The payload travels on descriptor 3: an environment string is capped at
 # 128 KB on Linux, and a large file edit would exceed it.
-PAN_HOOK_EVENT="$event" \
+run_adapter() {
+  PAN_HOOK_EVENT="$event" \
   PAN_HOOK_SCRIPT="$SCRIPT_DIR/$script" \
   PAN_HOOK_FAIL_CLOSED="$fail_closed" \
   PAN_HOOK_HOST_TOOLS="$HARNESS_ROOT/governance/registries/host_tools.json" \
@@ -103,12 +179,13 @@ def parse_json(text):
         return None
 
 
-def shell_tools(dialect):
+def guard_tools(dialect, terms, fallback):
     try:
         with open(os.environ["PAN_HOOK_HOST_TOOLS"], encoding="utf-8") as handle:
-            return list(json.load(handle)["terms"]["shell"]["tools"][dialect])
+            registry = json.load(handle)["terms"]
+        return {tool for term in terms for tool in registry[term]["tools"][dialect]}
     except Exception:
-        return FALLBACK_SHELL_TOOLS.get(dialect, [])
+        return fallback
 
 
 def first(payload, *keys):
@@ -185,23 +262,39 @@ def read_payload():
 
 payload = parse_json(read_payload())
 if not isinstance(payload, dict):
-    if fail_closed:
-        deny("Pancreator hook could not read the hook payload; denying as fail-closed.")
+    # No normalized tool means no jurisdiction for a wildcard guard.
     finish_without_output()
 
 dialect = "copilot-cli" if any(key in payload for key in COPILOT_KEYS) else "vscode"
 cursor_payload = normalize(payload, dialect)
 
-if event == "beforeShellExecution":
-    if cursor_payload.get("tool_name") not in shell_tools(dialect):
+if os.path.basename(os.environ["PAN_HOOK_SCRIPT"]) == "pan-hook-deny-await-shell":
+    terms = ("platform_await", "subagent_launch", "agent_session")
+    fallback = {"runSubagent"} if dialect == "vscode" else {
+        "read_bash", "read_agent", "task", "create_session", "send_message"
+    }
+    if cursor_payload.get("tool_name") not in guard_tools(dialect, terms, fallback):
         finish_without_output()
+
+if event == "beforeShellExecution":
+    if cursor_payload.get("tool_name") not in guard_tools(dialect, ("shell",), FALLBACK_SHELL_TOOLS[dialect]):
+        finish_without_output()
+    if os.environ.get("PANCREATOR_CURSOR_SHELL_POLICY", "allow") != "allow":
+        deny("Shell execution is unavailable to this read-only worker or invalid launch policy.")
     tool_input = cursor_payload.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        finish_without_output()
     cursor_payload = {
         "hook_event_name": event,
         "host": dialect,
-        "command": command if isinstance(command, str) else "",
+        "command": command,
     }
+
+if not os.access(os.environ["PAN_HOOK_SCRIPT"], os.X_OK):
+    if fail_closed:
+        deny("Pancreator hook could not start; verify the hook script and Python 3 installation.")
+    finish_without_output()
 
 try:
     result = subprocess.run(
@@ -209,11 +302,13 @@ try:
         input=json.dumps(cursor_payload),
         capture_output=True,
         text=True,
-        timeout=5 if fail_closed else 25,
+        timeout=5 if fail_closed or event == "beforeShellExecution" else 25,
         env={**os.environ, "PAN_HOOK_HOST": dialect},
     )
     if fail_closed and result.returncode != 0:
         deny("Pancreator guard exited with code " + str(result.returncode) + "; denying as fail-closed.")
+    if event == "beforeShellExecution" and result.returncode != 0:
+        finish_without_output()
     stdout = result.stdout.strip()
     response = (parse_json(stdout) or parse_json(stdout.splitlines()[-1])) if stdout else None
 except subprocess.TimeoutExpired:
@@ -228,6 +323,12 @@ if not isinstance(response, dict):
         deny("Pancreator hook failed to evaluate the call; denying as fail-closed.")
     finish_without_output()
 
+if response.get("permission") == "ask":
+    reason = response.get("user_message") or "Operator approval required."
+    decision = {"permissionDecision": "ask", "permissionDecisionReason": reason}
+    print(json.dumps({**decision, "hookSpecificOutput": {"hookEventName": "PreToolUse", **decision}}))
+    sys.exit(0)
+
 if response.get("permission") == "deny":
     deny(str(response.get("agent_message") or response.get("user_message") or "Denied by a Pancreator hook."))
 
@@ -237,6 +338,7 @@ followup = response.get("followup_message")
 
 if isinstance(context, str) and context:
     hook_event = {
+        "preToolUse": "PreToolUse",
         "beforeSubmitPrompt": "UserPromptSubmit",
         "sessionStart": "SessionStart",
         "postToolUseFailure": "PostToolUseFailure",
@@ -255,9 +357,11 @@ elif event == "stop" and isinstance(followup, str) and followup:
 if output is not None:
     print(json.dumps(output))
 PYTHON_EOF
-status=$?
+}
 
-if [[ "$status" -ne 0 && "$status" -ne 2 ]]; then
+# Exit 2 has host-level blocking semantics. The Python adapter itself emits
+# structured decisions and never deliberately uses that exit status.
+if ! response="$(run_adapter "$@")"; then
   [[ "$fail_closed" == true ]] && {
     printf '%s\n' 'pan-hook-adapter: internal error; denying as fail-closed.' >&2
     bootstrap_denial
@@ -265,4 +369,7 @@ if [[ "$status" -ne 0 && "$status" -ne 2 ]]; then
   exit 0
 fi
 
-exit "$status"
+if [[ -n "$response" ]]; then
+  printf '%s\n' "$response"
+fi
+exit 0

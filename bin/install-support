@@ -239,7 +239,7 @@ function targetTracksCursorHooks(targetRoot) {
 
 const USER_HOOK_DISPATCHER = 'pan-cursor-user-hook'
 const HARNESS_HOOK_COMMAND =
-  /^\{\{PANCREATOR_HARNESS_PATH\}\}bin\/(pan-hook-[a-z-]+)(.*)$/u
+  /\{\{PANCREATOR_HARNESS_PATH\}\}bin\/(pan-hook-[a-z-]+)/u
 
 function userCursorDirectory() {
   return (
@@ -298,7 +298,10 @@ function registerUserCursorHooks(sourceRoot, sourceText, backupRoot) {
         ? [
             {
               ...entry,
-              command: `./hooks/${USER_HOOK_DISPATCHER} ${match[1]}${match[2]}`,
+              command: entry.command.replace(
+                match[0],
+                `./hooks/${USER_HOOK_DISPATCHER} ${match[1]}`,
+              ),
             },
           ]
         : []

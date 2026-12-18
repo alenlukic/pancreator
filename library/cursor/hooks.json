@@ -81,10 +81,10 @@
     ],
     "beforeShellExecution": [
       {
-        "command": "{{PANCREATOR_HARNESS_PATH}}bin/pan-hook-shell-monitor",
+        "command": "case \"${PANCREATOR_CURSOR_SHELL_POLICY-allow}\" in allow) {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-shell-monitor ;; *) printf '%s\\n' '{\"permission\":\"deny\",\"agent_message\":\"Shell execution is unavailable to this read-only worker or invalid launch policy.\"}' ;; esac",
         "matcher": ".*",
         "timeout": 5,
-        "failClosed": true
+        "failClosed": false
       }
     ]
   }

@@ -204,10 +204,10 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
   })
 })
 
-test('fail-closed decides an unreadable payload and an unknown script', () => {
+test('a guard needs a recognizable tool before denying a call', () => {
   const args = ['preToolUse', 'pan-hook-deny-await-shell']
 
-  assertDenied(runAdapter(['--fail-closed', ...args], 'not json'))
+  assert.equal(runAdapter(['--fail-closed', ...args], 'not json').stdout, '')
   assert.equal(runAdapter(args, 'not json').status, 0)
   assertDenied(
     runAdapter(['--fail-closed', 'preToolUse', 'rm'], vscodeTool('x')),

@@ -22,6 +22,8 @@ function runGuard(
   hook = tool === 'bash' || tool === 'run_in_terminal'
     ? 'pan-hook-shell-monitor'
     : 'pan-hook-deny-await-shell',
+  policy = 'allow',
+  env: NodeJS.ProcessEnv = {},
 ) {
   const payload =
     host === 'copilot-cli'
@@ -40,7 +42,12 @@ function runGuard(
       encoding: 'utf8',
       timeout: 20_000,
       maxBuffer: 2 * 1024 * 1024,
-      env: { ...process.env, PANCREATOR_ROOT: AUTHORITY_ROOT },
+      env: {
+        ...process.env,
+        PANCREATOR_ROOT: AUTHORITY_ROOT,
+        PANCREATOR_CURSOR_SHELL_POLICY: policy,
+        ...env,
+      },
     },
   )
 }
@@ -140,6 +147,96 @@ test('large tool payloads preserve file-edit access and subagent restrictions', 
   }
 })
 
+test('broken guards cannot veto unrelated repairs on either host', () => {
+  const bin = path.join(createTestTempDirectory('guard-recovery-'), 'bin')
+  mkdirSync(bin)
+  copyFileSync(
+    path.join(BIN, 'pan-hook-adapter'),
+    path.join(bin, 'pan-hook-adapter'),
+  )
+  for (const guard of ['pan-hook-deny-await-shell', 'pan-hook-shell-monitor']) {
+    for (const broken of ['missing', 'crashed']) {
+      if (broken === 'crashed') {
+        writeFileSync(path.join(bin, guard), '#!/usr/bin/env bash\nexit 1\n', {
+          mode: 0o755,
+        })
+      }
+      for (const host of ['copilot-cli', 'vscode'] as const) {
+        const shell = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'
+        const launch = host === 'copilot-cli' ? 'task' : 'runSubagent'
+        const run = (tool: string, policy = 'allow') =>
+          runGuard(tool, { command: 'git status' }, host, bin, guard, policy)
+        assert.equal(run('edit').stdout, '')
+        if (guard === 'pan-hook-deny-await-shell') {
+          assert.equal(run(shell).stdout, '')
+          assertDenied(run(launch), /start|exit/u)
+        } else {
+          assert.equal(run(shell).stdout, '')
+          assertDenied(run(shell, 'deny'), /start|read-only/u)
+        }
+      }
+    }
+  }
+})
+
+test('guard startup failures use the actual top-level tool, not nested arguments', () => {
+  const bin = path.join(createTestTempDirectory('guard-jurisdiction-'), 'bin')
+  mkdirSync(bin)
+  copyFileSync(
+    path.join(BIN, 'pan-hook-adapter'),
+    path.join(bin, 'pan-hook-adapter'),
+  )
+
+  for (const host of ['copilot-cli', 'vscode'] as const) {
+    const shell = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'
+    const launch = host === 'copilot-cli' ? 'task' : 'runSubagent'
+    const name = host === 'copilot-cli' ? 'toolName' : 'tool_name'
+    for (const guard of [
+      'pan-hook-deny-await-shell',
+      'pan-hook-shell-monitor',
+    ]) {
+      const guarded = guard === 'pan-hook-shell-monitor' ? shell : launch
+      // Missing child, followed by a Python executable that cannot start.
+      const run = (tool: string, env: NodeJS.ProcessEnv = {}) =>
+        runGuard(
+          tool,
+          { [name]: guarded, command: 'git status' },
+          host,
+          bin,
+          guard,
+          'deny',
+          env,
+        )
+      assert.equal(run('edit').stdout, '')
+      assertDenied(run(guarded), /start|read-only/u)
+      const python = path.join(bin, 'python3')
+      writeFileSync(python, '#!/bin/sh\nprintf "partial output\\n"\nexit 2\n', {
+        mode: 0o755,
+      })
+      const env = {
+        PATH: [bin, path.dirname(process.execPath), process.env.PATH].join(
+          path.delimiter,
+        ),
+      }
+      const repair = run('edit', env)
+      assert.equal(repair.status, 0, repair.stderr)
+      assert.equal(repair.stdout, '')
+      assertDenied(run(guarded, env), /start/u)
+      const ordinary = runGuard(
+        shell,
+        { command: 'git status' },
+        host,
+        bin,
+        'pan-hook-shell-monitor',
+        'allow',
+        env,
+      )
+      assert.equal(ordinary.status, 0, ordinary.stderr)
+      assert.equal(ordinary.stdout, '')
+    }
+  }
+})
+
 test('fail-closed guards reject a child crash even when it printed an allow response', () => {
   const bin = path.join(createTestTempDirectory('startup-guard-crash-'), 'bin')
 
@@ -158,6 +255,36 @@ test('fail-closed guards reject a child crash even when it printed an allow resp
     runGuard('edit', {}, 'copilot-cli', bin, 'pan-hook-stub'),
     /failed|exit/u,
   )
+})
+
+test('read-only shell restrictions survive loss of both JSON runtimes', () => {
+  const bin = createTestTempDirectory('guard-no-runtimes-')
+  for (const runtime of ['python3', 'node']) {
+    writeFileSync(
+      path.join(bin, runtime),
+      '#!/bin/sh\necho partial\nexit 2\n',
+      {
+        mode: 0o755,
+      },
+    )
+  }
+  const env = { PATH: bin + path.delimiter + process.env.PATH }
+  for (const host of ['copilot-cli', 'vscode'] as const) {
+    const shell = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'
+    const run = (tool: string, policy = 'deny') =>
+      runGuard(
+        tool,
+        { toolName: shell, tool_name: shell },
+        host,
+        BIN,
+        'pan-hook-shell-monitor',
+        policy,
+        env,
+      )
+    assertDenied(run(shell), /start/u)
+    assert.equal(run('edit').stdout, '')
+    assert.equal(run(shell, 'allow').stdout, '')
+  }
 })
 
 test('a guard timeout returns a denial before the host timeout can allow the call', () => {

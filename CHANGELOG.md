@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.0.0] - 2026-12-18
+
+### Changed
+
+- Rebuild the target primer and the language handbooks ([target-repo-primer](docs/target-repo-primer.md), [4928df56](https://github.com/alenlukic/pancreator/commit/4928df56)).
+
+### Fixed
+
+- Repair the Cursor and VS Code hook adapter ([pan-hook-adapter](bin/pan-hook-adapter), [0a2bb5fc](https://github.com/alenlukic/pancreator/commit/0a2bb5fc)).
+- Repair the shell monitor and deferred clause routing ([pan-hook-shell-monitor](bin/pan-hook-shell-monitor), [deferred](src/lib/governance/prompt-context/deferred.ts), [4928df56](https://github.com/alenlukic/pancreator/commit/4928df56)).
+
 ## [10.36.0] - 2026-12-17
 
 ### Changed

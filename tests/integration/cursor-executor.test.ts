@@ -59,7 +59,7 @@ function withCursorFixture<T>(
   assert.ok(Array.isArray(registered))
   const hook: unknown = registered[0]
   assert.ok(isRecord(hook) && typeof hook.command === 'string')
-  assert.equal(hook.failClosed, true)
+  assert.equal(hook.failClosed, false)
   const hookPath = hook.command.replace(
     '{{PANCREATOR_HARNESS_PATH}}',
     `${process.cwd()}/`,
@@ -69,7 +69,7 @@ function withCursorFixture<T>(
     `const { spawnSync } = require('node:child_process');
 const { appendFileSync } = require('node:fs');
 const decisions = ['git status', 'bin/pan-run -- node -e "process.exit(0)"'].map(command => {
-  const result = spawnSync(${JSON.stringify(hookPath)}, {
+  const result = spawnSync('/bin/sh', ['-c', ${JSON.stringify(hookPath)}], {
     input: JSON.stringify({command, cwd: process.cwd(), workspace_policy: 'source_allowed'}),
     encoding: 'utf8', timeout: 10000, env: process.env
   });
