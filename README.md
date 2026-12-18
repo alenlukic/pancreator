@@ -1,6 +1,6 @@
 # Pancreator
 
-Pancreator is a workflow harness that helps teams use VS Code with GitHub Copilot or Cursor agents as an engineering workflow. It brings structure, repeatability, and operator control to planning, implementation, review, QA, and release preparation without asking you to leave your repository.
+Pancreator is a workflow harness that helps teams use Cursor, VS Code with GitHub Copilot, or Codex as an engineering workflow. It brings structure, repeatability, and operator control to planning, implementation, review, QA, and release preparation without asking you to leave your repository.
 
 It is built for teams that want faster agent-assisted delivery without turning approvals, validation, or release decisions into a black box.
 
@@ -15,7 +15,7 @@ It is built for teams that want faster agent-assisted delivery without turning a
 
 ## What It Does
 
-Pancreator adds a set of Cursor commands, supporting agents, and repository-aware workflow tools that help you:
+Pancreator adds a set of commands, supporting agents, and repository-aware workflow tools that help you:
 
 - turn broad requests into scoped, reviewable work;
 - run implementation through explicit validation and QA gates;
@@ -29,8 +29,8 @@ Pancreator adds a set of Cursor commands, supporting agents, and repository-awar
 
 - Node.js 22 or newer
 - Git
-- Cursor with project commands and subagents enabled, or VS Code with GitHub
-  Copilot agent mode, or both
+- Cursor with project commands and subagents enabled, VS Code with GitHub
+  Copilot agent mode, Codex, or any combination
 - Optional MCP servers configured in Cursor for teams that want them
 - Optional external stage executors, each needed only when the active persona
   mapping routes a persona to one: the Claude Code CLI for `claude-code:`, an
@@ -91,7 +91,7 @@ submission to create validated HTML from retained stage records.
    ./bin/pan models --sync
    ```
 
-3. In VS Code chat, select the `pan-supervisor` agent, then run `/pan-start <request>` or `/pan-resume <run-id>`.
+3. In the VS Code Copilot Agent Host, select the `pan-supervisor` agent, then run `/pan-start <request>` or `/pan-resume <run-id>`.
 
 4. Optionally install the captured VS Code customizations yourself. The same command ships in embedded installations:
 
@@ -103,6 +103,22 @@ submission to create validated HTML from retained stage records.
    This bundles the provider sections in the model picker, stale BYOK registration recovery, default model resolution, Luna High effort, and Pancreator governance patches and settings. It changes the selected VS Code app and existing user profiles across all workspaces. Installation and projection never apply it automatically. See [optional VS Code customizations](docs/embedded-installation.md#optional-vs-code-customizations) for restore, version checks, and signature risks.
 
 Remove `vscode` from `hosts` and sync again to remove those files. See [Choose editor hosts](docs/operator-guide.md#choose-editor-hosts) for the surfaces and the known limits.
+
+## Use In Codex
+
+1. Switch this installation to Codex:
+
+   ```sh
+   ./bin/pan host codex
+   ```
+
+   From an embedded target, use `./.pancreator/bin/pan host codex`.
+
+2. Open the workspace in Codex. Review projected hooks with `/hooks`. Start a run with `$pan-start <request>` or `$pan-resume <run-id>`.
+
+3. Switch back with `./bin/pan host cursor` or `./bin/pan host vscode`. Reopen that client before resuming a run that recorded its executor there.
+
+See [Choose editor hosts](docs/operator-guide.md#choose-editor-hosts) for the projected surfaces.
 
 ## Install Into Another Repository
 
@@ -143,3 +159,22 @@ For indexed release updates:
 - [`docs/embedded-installation.md`](docs/embedded-installation.md) for installation boundaries and update behavior
 - [`docs/workflow-authoring.md`](docs/workflow-authoring.md) for defining or extending workflows
 - [`CHANGELOG.md`](CHANGELOG.md) for release history
+
+## Execution environments and admin console
+
+Run `./bin/pan host` to see the enabled hosts. Use `./bin/pan host codex`,
+`./bin/pan host cursor`, or `./bin/pan host vscode` to select a host for
+this installation. From an embedded target, use `./.pancreator/bin/pan host`.
+Open the workspace in the selected client to pick up its agents and skills.
+In Codex, review the projected hooks with `/hooks` and invoke command skills with
+`$pan-start` or `$pan-resume`. New runs dispatch their stage and evidence workers in the selected client.
+The switch records `model_config.execution_host` in local overrides. A persona
+already mapped to that client keeps its mapping. Other personas inherit the
+new client's model. Their original mappings remain available when switching
+back. Existing runs retain their recorded executor and model. Reopen their
+original client and switch back before resuming a run.
+
+From the harness directory, run `npm ci --prefix admin` and
+`npm start --prefix admin`. Open http://127.0.0.1:4311. The local console
+offers run status, operator inbox, installation checks and host switching.
+Set `ADMIN_PORT` to choose another port.

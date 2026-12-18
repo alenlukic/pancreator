@@ -11,12 +11,20 @@ import { COPILOT_PROVIDERS } from './copilot-cli.js'
 export const PERSONA_EXECUTOR_KINDS: readonly PersonaExecutorKind[] = [
   'cursor',
   'cursor-cli',
+  'codex',
+  'vscode',
   'claude-code',
   'openai',
   'copilot',
 ]
 
 export const DEFAULT_PERSONA_EXECUTOR: PersonaExecutorKind = 'cursor'
+
+export function isNativeExecutor(
+  executor: string,
+): executor is 'cursor' | 'vscode' | 'codex' {
+  return executor === 'cursor' || executor === 'vscode' || executor === 'codex'
+}
 
 export interface ParsedPersonaMapping {
   /** The mapping string exactly as configured, executor prefix included. */

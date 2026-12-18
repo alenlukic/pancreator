@@ -1,3 +1,4 @@
+import { isNativeExecutor } from '../executors/mapping.js'
 /**
  * Submission preconditions a supervisor owns: the evidence reports and the
  * DELEGATE-001 observation of the stage worker.
@@ -187,7 +188,7 @@ export function observeSubmissionDelegation(
   const delegationObservation: DelegationObservation | undefined =
     stage.persona !== 'orchestrator'
       ? summarizeDelegationObservation(root, runId, invocation.invocation_id, {
-          externalExecutor: personaExecutor !== 'cursor',
+          externalExecutor: !isNativeExecutor(personaExecutor),
         })
       : undefined
 
@@ -336,7 +337,7 @@ export function assertWorkerNotStillActive(
     return
   }
 
-  if (personaExecutor !== 'cursor') {
+  if (!isNativeExecutor(personaExecutor)) {
     return
   }
 

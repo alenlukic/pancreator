@@ -1,3 +1,4 @@
+import { isNativeExecutor } from '../executors/mapping.js'
 /**
  * Invocation preparation: the card, the supervisor procedure, and the delivery
  * packet a stage worker receives.
@@ -44,6 +45,7 @@ import {
   requestStageOperatorArtifacts,
 } from '../operator-artifacts.js'
 import {
+  enabledHosts,
   harnessPathPrefix,
   isSelfDevelopmentInstallation,
   isTargetInstallation,
@@ -54,7 +56,8 @@ import { resolvePolicies } from '../policies.js'
 import { resolveRequirements } from '../requirements/resolve.js'
 import { resolvePersonaMapping } from '../pipeline-config.js'
 import {
-  cursorAgentTarget,
+  nativeAgentTarget,
+  cursorAgentName,
   policyDeliveryPlan,
   workerCardHost,
 } from '../projection.js'
@@ -180,6 +183,7 @@ export function prepareInvocation(
       state.current_invocation
     ) {
       const prepared = readInvocation(root, state.current_invocation.json_path)
+      assertRunHostAvailable(root, prepared.stage.persona_executor ?? 'cursor')
 
       if (prepared.stage.persona === 'verifier') {
         prepareVerificationEvidence(root, state, prepared)
@@ -236,9 +240,11 @@ export function prepareInvocation(
     }
 
     const mapping = resolvePersonaMapping(pipelineConfig, stage.persona)
+    assertRunHostAvailable(root, mapping.executor)
     const model = mapping.model_spec
-    const externalExecutor =
-      mapping.executor !== 'cursor' ? mapping.executor : undefined
+    const externalExecutor = !isNativeExecutor(mapping.executor)
+      ? mapping.executor
+      : undefined
 
     // An invocation that was prepared but never submitted did no work, so it
     // must not spend an attempt. This happens whenever a card is superseded —
@@ -497,9 +503,11 @@ export function prepareInvocation(
               pipelineConfig,
               worker.persona,
             )
-            const agentTarget = cursorAgentTarget(
+            const agentTarget = nativeAgentTarget(
               root,
+              workerMapping.executor,
               worker.persona,
+              true,
               state.cursor_agent_suffix,
             )
 
@@ -530,10 +538,7 @@ export function prepareInvocation(
                 worker.return_scope
                   ? worker.return_scope
                   : worker.scope,
-              agent: (agentTarget.split('/').pop() ?? worker.persona).replace(
-                /\.md$/u,
-                '',
-              ),
+              agent: cursorAgentName(agentTarget) ?? worker.persona,
               model: workerMapping.model_spec,
               ...paths,
               attempts: [{ attempt: 1, ...paths, recorded_at: now() }],
@@ -602,6 +607,7 @@ export function prepareInvocation(
       workflow,
       stage,
       externalExecutor,
+      personaExecutor: mapping.executor,
       invocationId,
       outputPath,
       jsonPath,
@@ -720,7 +726,9 @@ export function prepareInvocation(
         title: stage.title,
         persona: stage.persona,
         ...(stage.executor ? { executor: stage.executor } : {}),
-        ...(externalExecutor ? { persona_executor: externalExecutor } : {}),
+        ...(mapping.executor === 'cursor'
+          ? {}
+          : { persona_executor: mapping.executor }),
         model,
         model_config: pipelineConfig.name,
         workspace_policy: stage.workspace_policy,
@@ -754,7 +762,7 @@ export function prepareInvocation(
       },
       policy_delivery: policyDeliveryPlan(root, policies, {
         invocationId,
-        executor: externalExecutor ?? 'cursor',
+        executor: mapping.executor,
         host: workerCardHost(root),
         mode: installationModeOf(root),
       }),
@@ -848,7 +856,7 @@ export function prepareInvocation(
             ]),
       ],
       ...(delegation ? { delegation } : {}),
-      ...(!externalExecutor &&
+      ...(isNativeExecutor(mapping.executor) &&
       stage.persona !== 'orchestrator' &&
       runUsesModelEvidenceContract(state)
         ? { model_evidence_required: true }
@@ -887,7 +895,7 @@ export function prepareInvocation(
       writeTextAtomic(resolveInside(root, reminder.source), reminder.content)
       invocation.policy_delivery = policyDeliveryPlan(root, policies, {
         invocationId,
-        executor: externalExecutor ?? 'cursor',
+        executor: mapping.executor,
         host,
         coverage,
         mode: installationModeOf(root),
@@ -972,4 +980,13 @@ export function prepareInvocation(
   }
 
   return finishDelegation(root, runId, result, options)
+}
+
+function assertRunHostAvailable(root: string, executor: string): void {
+  if (!isNativeExecutor(executor)) return
+  invariant(
+    enabledHosts(root).includes(executor),
+    `This run uses ${executor}. Run ${panCommand(root)} host ${executor} and reopen that client to continue.`,
+    { code: 'RUN_HOST_UNAVAILABLE' },
+  )
 }

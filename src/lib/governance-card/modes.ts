@@ -252,6 +252,27 @@ export const STANDALONE_MODES: Record<string, StandaloneMode> = {
       'You MUST NOT push, publish, deploy, or perform destructive source-control actions unless the operator explicitly directs that action.',
     ],
   },
+  goal: {
+    kind: 'standalone',
+    persona: 'unbound',
+    workflow: 'standalone',
+    stage: 'goal',
+    title: 'Foreground goal',
+    summary:
+      'Execute an operator-directed goal in this foreground session with ' +
+      'durable criterion evidence. The session MAY launch ad-hoc subagents ' +
+      'for auxiliary work. It MUST track them on its to-do list and check in ' +
+      'when they do not return a status. It owns no run, no stage contract, ' +
+      'and no gate.',
+    boundaries: [
+      'You MUST treat the operator as the authority for scope, sequencing, and completion.',
+      'You MAY launch ad-hoc subagents for auxiliary work that is not a stage delegation. `pan watch --agent` is not the default. You MUST track each live subagent on your to-do list and MUST check in when it does not return a status.',
+      'You MUST remain the writer of scoped product work and MUST run `pan goal` mutations yourself. A subagent MUST NOT edit the goal journal.',
+      'You MUST NOT start a legacy run in the reserved workspace, and MUST NOT use a subagent as a substitute for a prescribed workflow, independent review, or stage delegation.',
+      PROTECTED_PATH_RULE,
+      'You MUST NOT push, publish, deploy, or perform destructive source-control actions unless the operator explicitly directs that action.',
+    ],
+  },
   supervisor: {
     kind: 'supervisor',
     persona: 'orchestrator',

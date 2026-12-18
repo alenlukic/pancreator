@@ -1073,6 +1073,12 @@
       "policies": ["DELEGATE-001"]
     },
     {
+      "persona": "unbound",
+      "workflow": "standalone",
+      "stage": "goal",
+      "policies": ["GOAL-001", "DELEGATE-001"]
+    },
+    {
       "persona": "coder",
       "workflow": "*",
       "stage": "*",

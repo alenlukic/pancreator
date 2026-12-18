@@ -69,6 +69,12 @@ test('embedded installer creates a runnable-layout harness under .pancreator', (
   const project = installedProjectTemplate()
 
   assert.equal(existsSync(path.join(project, 'config.json')), false)
+  const admin = path.join(project, '.pancreator', 'admin')
+  for (const entry of ['package-lock.json', 'server.js', 'public/index.html']) {
+    assert.ok(existsSync(path.join(admin, entry)), entry)
+  }
+  assert.equal(existsSync(path.join(admin, 'node_modules')), false)
+
   // The installer strips the self-development-only harness lineup from staging
   // but still ships the core squad skill.
   assert.equal(

@@ -1,3 +1,4 @@
+import { isNativeExecutor } from '../executors/mapping.js'
 /**
  * Stage submission: validating a worker's output, running its gates, and
  * recording the outcome and transition.
@@ -288,7 +289,7 @@ export function submitOutput(
     const attestationErrors: string[] = []
 
     if (stage.persona !== 'orchestrator') {
-      if (personaExecutor === 'cursor') {
+      if (isNativeExecutor(personaExecutor)) {
         relocateMisplacedDelegationArtifact(
           root,
           runId,

@@ -57,7 +57,7 @@
     },
     {
       "command": "pan-goal",
-      "card_mode": "unbound"
+      "card_mode": "goal"
     }
   ],
   "supervisor_commands": [
@@ -152,7 +152,7 @@
     {
       "command": "pan-goal",
       "worktree_forwarding": [
-        "governance card --mode unbound --worktree <name>",
+        "governance card --mode goal --worktree <name>",
         "goal start <id> --spec <path> --worktree <name>",
         "goal status <id> --worktree <name>",
         "goal verify <id> --revision <n> --worktree <name>",

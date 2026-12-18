@@ -26,6 +26,7 @@ export const HOST_TARGET_PREFIXES: Record<ProjectionHost, readonly string[]> = {
   shared: ['.agents/skills/'],
   cursor: ['.cursor/'],
   vscode: ['.github/', '.vscode/'],
+  codex: ['.codex/hooks.json', '.codex/agents/', '.agents/skills/'],
 }
 
 /**
@@ -41,6 +42,8 @@ export const PROJECTION_TRANSFORMS = [
   'hooks-merge',
   'vscode-instructions',
   'vscode-agent',
+  'codex-agent',
+  'readonly-agent',
   'skill-command',
 ] as const
 

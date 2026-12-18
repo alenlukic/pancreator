@@ -137,6 +137,7 @@ export function projectCursorContent(
   relativePath: string,
   installationMode: CursorInstallationMode,
   harnessPrefix: string = EMBEDDED_HARNESS_PREFIX,
+  codexHookRoot?: string,
 ): string {
   const targetInstallation = installationMode !== 'self_development'
   const harnessPath = targetInstallation ? `${harnessPrefix}/` : ''
@@ -156,13 +157,19 @@ export function projectCursorContent(
   // Ordinary {{PANCREATOR_HARNESS_PATH}} references are filesystem paths,
   // not commands, and must remain unquoted.
   const hooks =
+    relativePath === '.codex/hooks.json' ||
     relativePath === '.cursor/hooks.json' ||
     relativePath.startsWith('.github/hooks/')
+  const hookPath =
+    relativePath === '.codex/hooks.json' && codexHookRoot
+      ? `${codexHookRoot}/`
+      : harnessPath
   const source = hooks
     ? content.replaceAll(HOOK_EXECUTABLE_TOKEN, (_, name: string) =>
-        JSON.stringify(
-          shellQuoteCommandPath(`${harnessPath}bin/${name}`),
-        ).slice(1, -1),
+        JSON.stringify(shellQuoteCommandPath(`${hookPath}bin/${name}`)).slice(
+          1,
+          -1,
+        ),
       )
     : content
 

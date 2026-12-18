@@ -36,13 +36,18 @@ export type StageExecutor = 'agent' | 'harness'
  */
 export type PersonaExecutorKind =
   | 'cursor'
+  | 'codex'
+  | 'vscode'
   | 'cursor-cli'
   | 'claude-code'
   | 'openai'
   | 'copilot'
 
 /** Persona executors the harness itself dispatches through `pan delegate`. */
-export type ExternalPersonaExecutorKind = Exclude<PersonaExecutorKind, 'cursor'>
+export type ExternalPersonaExecutorKind = Exclude<
+  PersonaExecutorKind,
+  'cursor' | 'codex' | 'vscode'
+>
 
 /**
  * Non-secret request settings an external executor resolved for one

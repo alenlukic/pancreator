@@ -1301,31 +1301,39 @@ documents the hardening above but does not install or overwrite target
 
 ## Choose editor hosts
 
-Pancreator runs in Cursor and in VS Code with GitHub Copilot. The `hosts` list
-in `config_overrides.json` (or in `config.json` when shared across a target
-repository) names the editors it projects into. A configuration without the key
-behaves as `["cursor"]`:
+Pancreator runs in Cursor, in VS Code with GitHub Copilot, and in Codex. The
+`hosts` list in `config_overrides.json` (or in `config.json` when shared across
+a target repository) names the clients it projects into. A configuration
+without the key behaves as `["cursor"]`:
 
 ```json
 { "hosts": ["cursor", "vscode"] }
 ```
 
+Run `./bin/pan host` to list enabled hosts. `./bin/pan host cursor`,
+`./bin/pan host vscode`, and `./bin/pan host codex` each select one host for
+this installation, write `hosts` and `model_config.execution_host` in local
+overrides, and regenerate projections. From an embedded target, use
+`./.pancreator/bin/pan host`.
+
 Keep `hosts` in `config_overrides.json` when host availability varies per
 checkout or machine. Run `./bin/pan models --sync` after every change.
 `pan validate`, the installer, and updates project the same enabled hosts.
 
-| Surface               | Cursor                         | VS Code and Copilot CLI                                                   |
-| --------------------- | ------------------------------ | ------------------------------------------------------------------------- |
-| Operator commands     | `.cursor/commands/pan-*.md`    | `.github/skills/pan-*/SKILL.md`                                           |
-| Stage personas        | `.cursor/agents/pan-*.md`      | `.github/agents/pan-*.agent.md`, hidden from the agent picker             |
-| Supervisor mode       | none                           | `.github/agents/pan-supervisor.agent.md`                                  |
-| Operating rule        | `.cursor/rules/pancreator.mdc` | `.github/instructions/pancreator.instructions.md`                         |
-| Always-apply policies | `.cursor/rules/pan-*.mdc`      | `.github/instructions/pan-*.instructions.md`                              |
-| Hooks                 | `.cursor/hooks.json`           | `.github/hooks/pan-hooks.json`, each script behind `bin/pan-hook-adapter` |
+| Surface               | Cursor                         | VS Code and Copilot CLI                                                   | Codex                           |
+| --------------------- | ------------------------------ | ------------------------------------------------------------------------- | ------------------------------- |
+| Operator commands     | `.cursor/commands/pan-*.md`    | `.github/skills/pan-*/SKILL.md`                                           | `.agents/skills/pan-*/SKILL.md` |
+| Stage personas        | `.cursor/agents/pan-*.md`      | `.github/agents/pan-*.agent.md`, hidden from the agent picker             | `.codex/agents/pan-*.toml`      |
+| Supervisor mode       | none                           | `.github/agents/pan-supervisor.agent.md`                                  | none                            |
+| Operating rule        | `.cursor/rules/pancreator.mdc` | `.github/instructions/pancreator.instructions.md`                         | `AGENTS.md`                     |
+| Always-apply policies | `.cursor/rules/pan-*.mdc`      | `.github/instructions/pan-*.instructions.md`                              | `AGENTS.md`                     |
+| Hooks                 | `.cursor/hooks.json`           | `.github/hooks/pan-hooks.json`, each script behind `bin/pan-hook-adapter` | `.codex/hooks.json`             |
 
 `AGENTS.md`, governance, workflows, run state, and every `./bin/pan` command are
-shared. The command skills live in `.github/skills`, which Cursor does not read,
-so Cursor lists each `/pan-*` command once. To disable VS Code, remove `vscode` from `hosts`
+shared. VS Code command skills live in `.github/skills`, which Cursor does not
+read, so Cursor lists each `/pan-*` command once. Codex command skills live in
+`.agents/skills`. In Codex, invoke them with `$pan-start` or `$pan-resume` and
+review projected hooks with `/hooks`. To disable a host, remove it from `hosts`
 and sync again. Sync removes every `pan-*` file the host left behind, except a
 file the repository tracks.
 

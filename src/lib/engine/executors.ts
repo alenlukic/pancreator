@@ -200,6 +200,12 @@ export function ensureExecutorReady(
   mapping?: ParsedPersonaMapping,
 ): { ok: true } | { ok: false; error: string } {
   switch (executor) {
+    case 'codex':
+    case 'vscode':
+      return {
+        ok: false,
+        error: 'Launch the named agent in the selected client.',
+      }
     case 'cursor':
     case 'cursor-cli':
       return ensureCursorReady(root)
@@ -221,6 +227,8 @@ export function ensureExecutorReady(
 
 /** One remedy per executor, so a new kind cannot inherit another's by order. */
 const EXECUTOR_PREFLIGHT_REMEDY: Record<PersonaExecutorKind, string> = {
+  codex: 'Open the workspace in Codex.',
+  vscode: 'Open the workspace in VS Code.',
   cursor:
     'Install cursor-agent and provide CURSOR_API_KEY in the process environment or repository-local .env file',
   'cursor-cli':

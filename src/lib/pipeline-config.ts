@@ -27,6 +27,11 @@ const MODEL_CONFIG_EXECUTORS = [
   'cursor',
   'cursor-cli',
 ] as const satisfies readonly PersonaExecutorKind[]
+const MODEL_ALIAS_EXECUTORS: readonly string[] = [
+  ...MODEL_CONFIG_EXECUTORS,
+  'codex',
+  'vscode',
+]
 type ModelConfigMap = Partial<
   Record<ModelAliasFamily, Partial<Record<ModelAliasTier, string>>>
 >
@@ -129,6 +134,7 @@ export interface PipelineConfigFile {
   executor: Array<(typeof MODEL_CONFIG_EXECUTORS)[number]>
   provider: ModelAliasFamily[]
   tier: ModelAliasTier[]
+  execution_host?: 'cursor' | 'vscode' | 'codex'
   active_config: string
   model_config: ModelConfigMap
   anthropic: ModelAliasMap
@@ -233,6 +239,14 @@ function parseModelConfig(value: unknown, source: string): ModelConfigMap {
   const modelConfig: ModelConfigMap = {}
 
   for (const [provider, rawTiers] of Object.entries(value)) {
+    if (provider === 'execution_host') {
+      invariant(
+        rawTiers === 'codex' || rawTiers === 'vscode' || rawTiers === 'cursor',
+        'Unknown model_config.execution_host',
+        { code: 'INVALID_PIPELINE_CONFIG' },
+      )
+      continue
+    }
     invariant(
       MODEL_ALIAS_FAMILIES.includes(provider as ModelAliasFamily),
       `${source} provider '${provider}' is not supported. Supported providers: ${MODEL_ALIAS_FAMILIES.join(', ')}.`,
@@ -258,11 +272,8 @@ function parseModelConfig(value: unknown, source: string): ModelConfigMap {
 
       const prefix = /^([a-z][a-z0-9-]*):/u.exec(spec)?.[1]
       invariant(
-        prefix !== undefined &&
-          MODEL_CONFIG_EXECUTORS.includes(
-            prefix as (typeof MODEL_CONFIG_EXECUTORS)[number],
-          ),
-        `${source}.${provider}.${tier} MUST use one of these executors: ${MODEL_CONFIG_EXECUTORS.join(', ')}.`,
+        prefix !== undefined && MODEL_ALIAS_EXECUTORS.includes(prefix),
+        `${source}.${provider}.${tier} MUST use one of these executors: ${MODEL_ALIAS_EXECUTORS.join(', ')}.`,
         { code: 'INVALID_PIPELINE_CONFIG' },
       )
 
@@ -419,10 +430,15 @@ export function resolveConfigPersonas(
     { code: 'INVALID_PIPELINE_CONFIG' },
   )
 
-  return {
-    ...file.defaults,
-    ...config.personas,
-  }
+  const personas = { ...file.defaults, ...config.personas }
+  const host = file.execution_host
+  if (!host) return personas
+  return Object.fromEntries(
+    Object.entries(personas).map(([persona, spec]) => {
+      const mapping = parsePersonaMapping(spec)
+      return [persona, mapping.executor === host ? spec : host + ':inherit']
+    }),
+  )
 }
 
 /**
@@ -518,6 +534,12 @@ export function parsePipelineConfig(
       `${source}.tier`,
       MODEL_ALIAS_TIERS,
     ),
+    ...(isRecord(value.model_config) &&
+    (value.model_config.execution_host === 'cursor' ||
+      value.model_config.execution_host === 'vscode' ||
+      value.model_config.execution_host === 'codex')
+      ? { execution_host: value.model_config.execution_host }
+      : {}),
     active_config: value.active_config,
     model_config: modelConfig,
     anthropic: aliases.anthropic,
@@ -541,6 +563,7 @@ export function parsePipelineConfig(
 export function loadPipelineConfig(
   root: string,
   name?: string,
+  executionHost?: PipelineConfigFile['execution_host'],
 ): LoadedPipelineConfig {
   const configName = harnessConfigName(root) ?? CONFIG_PATH
   const filePath = path.join(root, configName)
@@ -556,6 +579,7 @@ export function loadPipelineConfig(
 
   const raw = readHarnessConfig(root, filePath)
   const file = parsePipelineConfig(raw, configName)
+  if (executionHost) file.execution_host = executionHost
   const resolvedName = name ?? file.active_config
   const config = file.configs[resolvedName]
 

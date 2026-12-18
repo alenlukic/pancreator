@@ -72,6 +72,20 @@ test('a plain model string parses as a cursor mapping', () => {
       model_spec: 'grok-4.6[effort=high]',
       options: { effort: 'high' },
     },
+    {
+      spec: 'codex:inherit',
+      executor: 'codex',
+      model: 'inherit',
+      model_spec: 'inherit',
+      options: {},
+    },
+    {
+      spec: 'vscode:inherit',
+      executor: 'vscode',
+      model: 'inherit',
+      model_spec: 'inherit',
+      options: {},
+    },
   ]
 
   for (const expected of cases) {
@@ -90,8 +104,8 @@ test('a plain model string parses as a cursor mapping', () => {
 
 test('unknown executor prefixes are rejected against the closed set', () => {
   assert.throws(
-    () => parsePersonaMapping('codex:gpt-5.6-sol'),
-    /unknown executor 'codex'.*cursor, cursor-cli, claude-code, openai/su,
+    () => parsePersonaMapping('bogus:gpt-5.6-sol'),
+    /unknown executor 'bogus'.*cursor, cursor-cli, codex, vscode, claude-code, openai, copilot/su,
   )
 })
 

@@ -446,7 +446,12 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
     )
     return root
   }
-  const feed = (root: string, event: string, payload: unknown): void => {
+  const feed = (
+    root: string,
+    event: string,
+    payload: unknown,
+    host?: string,
+  ): void => {
     const result = spawnSync(
       path.join(BIN, 'pan-hook-adapter'),
       [event, 'pan-hook-agent-index', event],
@@ -454,7 +459,7 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
         input: JSON.stringify(payload),
         encoding: 'utf8',
         timeout: 20_000,
-        env: { ...process.env, PANCREATOR_ROOT: root },
+        env: { ...process.env, PANCREATOR_ROOT: root, PAN_HOOK_HOST: host },
       },
     )
     assert.equal(result.status, 0, result.stderr)
@@ -537,4 +542,31 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
     })
     assert.deepEqual(readIndex(root).agents, [])
   })
+
+  await t.test(
+    'a Codex stop records the child transcript under its launch id',
+    () => {
+      const root = indexRoot()
+      const payload = {
+        session_id: 'parent-codex',
+        transcript_path: '/transcripts/parent.jsonl',
+        agent_id: 'codex-child',
+        agent_type: 'pan-coder',
+      }
+      feed(root, 'subagentStart', payload, 'codex')
+      const transcript = '/transcripts/child.jsonl'
+      feed(
+        root,
+        'subagentStop',
+        { ...payload, agent_transcript_path: transcript },
+        'codex',
+      )
+      const child = readIndex(root).agents.find(
+        (agent) => agent.agent_id === payload.agent_id,
+      )
+      assert.equal(child?.parent_agent_id, payload.session_id)
+      assert.equal(child?.stop?.status, 'completed')
+      assert.equal(child?.transcript_path, transcript)
+    },
+  )
 })

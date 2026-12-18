@@ -1,3 +1,4 @@
+import { isNativeExecutor } from '../executors/mapping.js'
 /**
  * Invocation, delegation, and attestation artifact paths, and the validation
  * artifact shape the validators build and load.
@@ -304,7 +305,7 @@ export function expectedDelegationSource(
 
   const personaExecutor = invocation.stage.persona_executor ?? 'cursor'
 
-  if (personaExecutor !== 'cursor') {
+  if (!isNativeExecutor(personaExecutor)) {
     const record = loadDelegationExecutionRecord(root, runId, invocationId)
 
     if (record?.delegation_kind === 'resumed') {
@@ -325,7 +326,7 @@ export function expectedDelegationContent(
   mode: InvocationDeliveryMode,
 ): string {
   return mode === 'verbatim' &&
-    (invocation.stage.persona_executor ?? 'cursor') !== 'cursor'
+    !isNativeExecutor(invocation.stage.persona_executor ?? 'cursor')
     ? withInitialPolicyReminder(invocation, markdown)
     : markdown
 }

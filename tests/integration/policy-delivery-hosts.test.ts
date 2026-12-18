@@ -84,6 +84,11 @@ test('the worker card host follows PAN_HOST, a Cursor id, then one enabled host'
     workerCardHost(root, { PAN_HOST: '', CURSOR_CONVERSATION_ID: 'c-1' }),
     'cursor',
   )
+  assert.equal(
+    workerCardHost(root, { PAN_HOST: '', CODEX_THREAD_ID: 'thread-1' }),
+    'codex',
+  )
+  assert.equal(workerCardHost(root, { PAN_HOST: 'codex' }), 'codex')
   assert.equal(workerCardHost(root, {}), 'cursor')
 })
 

@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -99,6 +100,7 @@ function projectCursorContent(
   content,
   relative,
   harnessPrefix = EMBEDDED_HARNESS_PREFIX,
+  codexHookRoot,
 ) {
   const panCommand = shellQuoteCommandPath(
     harnessPrefix === EMBEDDED_HARNESS_PREFIX
@@ -107,12 +109,19 @@ function projectCursorContent(
   )
   const harnessPath = `${harnessPrefix}/`
   const hooks =
-    relative === '.cursor/hooks.json' || relative.startsWith('.github/hooks/')
+    relative === '.codex/hooks.json' ||
+    relative === '.cursor/hooks.json' ||
+    relative.startsWith('.github/hooks/')
+  const hookPath =
+    relative === '.codex/hooks.json' && codexHookRoot
+      ? `${codexHookRoot}/`
+      : harnessPath
   const source = hooks
     ? content.replaceAll(HOOK_EXECUTABLE_TOKEN, (_, name) =>
-        JSON.stringify(
-          shellQuoteCommandPath(`${harnessPath}bin/${name}`),
-        ).slice(1, -1),
+        JSON.stringify(shellQuoteCommandPath(`${hookPath}bin/${name}`)).slice(
+          1,
+          -1,
+        ),
       )
     : content
   const projected = source
@@ -224,7 +233,7 @@ function mergeCursorHooksText(
 
 // Kept in sync with gitTracksFile in src/lib/git/core.ts. HEAD counts too, so
 // a staged deletion does not hand the target's committed file to Pancreator.
-function targetTracksCursorHooks(targetRoot) {
+function targetTracksCursorHooks(targetRoot, relative = '.cursor/hooks.json') {
   const git = (args) =>
     spawnSync('git', ['-C', targetRoot, ...args], {
       encoding: 'utf8',
@@ -232,8 +241,8 @@ function targetTracksCursorHooks(targetRoot) {
     }).status === 0
 
   return (
-    git(['ls-files', '--error-unmatch', '--', '.cursor/hooks.json']) ||
-    git(['cat-file', '-e', 'HEAD:.cursor/hooks.json'])
+    git(['ls-files', '--error-unmatch', '--', relative]) ||
+    git(['cat-file', '-e', 'HEAD:' + relative])
   )
 }
 
@@ -731,7 +740,30 @@ function renderCommandSkill(name, content) {
   ].join('\n')
 }
 
-function renderVscodeAgent(persona, content) {
+function renderCodexAgent(persona, content, readOnly = false, model) {
+  const { description, body } = splitFrontmatter(content)
+
+  if (description === null) {
+    fail(`persona ${persona} agent source MUST carry a description`)
+  }
+
+  return [
+    `name = ${JSON.stringify('pan-' + persona)}`,
+    `description = ${JSON.stringify(description)}`,
+    ...(model ? [`model = ${JSON.stringify(model)}`] : []),
+    ...(readOnly
+      ? [
+          'features.shell_tool = false',
+          'features.apps = false',
+          'features.plugins = false',
+        ]
+      : []),
+    `developer_instructions = ${JSON.stringify(body)}`,
+    '',
+  ].join('\n')
+}
+
+function renderVscodeAgent(persona, content, readOnly = false, model) {
   const { description, body } = splitFrontmatter(content)
 
   if (description === null) {
@@ -743,6 +775,8 @@ function renderVscodeAgent(persona, content) {
     `name: pan-${persona}`,
     `description: ${JSON.stringify(limitDescription(description))}`,
     'user-invocable: false',
+    ...(model ? [`model: ${JSON.stringify(model)}`] : []),
+    ...(readOnly ? ['tools: [read, search, edit]'] : []),
     '---',
     body,
   ].join('\n')
@@ -791,8 +825,9 @@ const HOST_TARGET_PREFIXES = {
   shared: ['.agents/skills/'],
   cursor: ['.cursor/'],
   vscode: ['.github/', '.vscode/'],
+  codex: ['.codex/hooks.json', '.codex/agents/', '.agents/skills/'],
 }
-const PROJECT_HOSTS = ['cursor', 'vscode']
+const PROJECT_HOSTS = ['cursor', 'vscode', 'codex']
 const DEFAULT_PROJECT_HOSTS = ['cursor']
 
 /**
@@ -875,6 +910,7 @@ function cursorSourceFiles(sourceRoot, hosts = DEFAULT_PROJECT_HOSTS) {
   for (const entry of expanded) {
     if (
       !/^pan(-|creator\.)/u.test(projectionOwnedName(entry.relative)) &&
+      entry.relative !== '.codex/hooks.json' &&
       !entry.transforms.includes('hooks-merge')
     ) {
       fail(
@@ -1066,6 +1102,9 @@ function modelConfigFromLegacy(config) {
     typeof config?.model_config === 'object' && config.model_config !== null
       ? config.model_config
       : {}
+  if (Object.hasOwn(configured, 'execution_host')) {
+    result.execution_host = configured.execution_host
+  }
 
   for (const family of MODEL_ALIAS_FAMILIES) {
     const legacy = config?.[family]
@@ -1091,7 +1130,7 @@ function modelConfigFromLegacy(config) {
         continue
       }
 
-      tiers[tier] = /^(copilot|cursor|cursor-cli):/u.test(spec)
+      tiers[tier] = /^(copilot|cursor|cursor-cli|codex|vscode):/u.test(spec)
         ? spec
         : `cursor:${spec}`
     }
@@ -1194,7 +1233,15 @@ function modelOverridesFromExisting(source, existing, local, target) {
   const existingModelConfig = modelConfigFromLegacy(existing)
   const changedModelConfig = {}
 
-  for (const [provider, tiers] of Object.entries(existingModelConfig)) {
+  if (
+    Object.hasOwn(existingModelConfig, 'execution_host') &&
+    existingModelConfig.execution_host !== sourceModelConfig.execution_host
+  ) {
+    changedModelConfig.execution_host = existingModelConfig.execution_host
+  }
+
+  for (const provider of MODEL_ALIAS_FAMILIES) {
+    const tiers = existingModelConfig[provider] ?? {}
     const changedTiers = Object.fromEntries(
       Object.entries(tiers).filter(
         ([tier, spec]) => sourceModelConfig[provider]?.[tier] !== spec,
@@ -1255,26 +1302,17 @@ function retainModelOverridePersonas(overrides, shipped) {
   return retained
 }
 
-function personaModelsFromConfig(configPath) {
-  const config = readConfigWithOverrides(configPath)
-  const active = config.configs?.[config.active_config]
-  const defaults =
-    typeof config.defaults === 'object' && config.defaults !== null
-      ? config.defaults
-      : {}
-
-  if (!active || typeof active !== 'object' || active === null) {
-    fail('config.json active config does not define a named config')
-  }
-
-  const aliases = aliasCatalogFromConfig(config)
-  const models = { ...defaults, ...personaMapFromNamedConfig(active) }
-
+function resolveProjectionModels(models, aliases, host) {
   return Object.fromEntries(
-    Object.entries(models).map(([persona, spec]) => [
-      persona,
-      resolveModelAlias(spec, `config.json.${persona}`, aliases),
-    ]),
+    Object.entries(models).map(([persona, spec]) => {
+      const resolved = resolveModelAlias(
+        spec,
+        `config.json.${persona}`,
+        aliases,
+      )
+      const executor = /^([a-z][a-z0-9-]*):/u.exec(resolved)?.[1] ?? 'cursor'
+      return [persona, host && host !== executor ? `${host}:inherit` : resolved]
+    }),
   )
 }
 
@@ -1295,14 +1333,10 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
 
   if (!personaConfigPath) {
     const active = sourceConfig.configs?.[sourceConfig.active_config]
-    return Object.fromEntries(
-      Object.entries({
-        ...sourceDefaults,
-        ...personaMapFromNamedConfig(active),
-      }).map(([persona, spec]) => [
-        persona,
-        resolveModelAlias(spec, `config.json.${persona}`, sourceAliases),
-      ]),
+    return resolveProjectionModels(
+      { ...sourceDefaults, ...personaMapFromNamedConfig(active) },
+      sourceAliases,
+      sourceConfig.model_config?.execution_host,
     )
   }
 
@@ -1337,11 +1371,10 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
   }
 
   if (!targetActive || typeof targetActive !== 'object') {
-    return Object.fromEntries(
-      Object.entries(mergedSource).map(([persona, spec]) => [
-        persona,
-        resolveModelAlias(spec, `config.json.${persona}`, mergedAliases),
-      ]),
+    return resolveProjectionModels(
+      mergedSource,
+      mergedAliases,
+      targetConfig.model_config?.execution_host,
     )
   }
 
@@ -1351,11 +1384,10 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
     ...personaMapFromNamedConfig(targetActive),
   }
 
-  return Object.fromEntries(
-    Object.entries(merged).map(([persona, spec]) => [
-      persona,
-      resolveModelAlias(spec, `config.json.${persona}`, mergedAliases),
-    ]),
+  return resolveProjectionModels(
+    merged,
+    mergedAliases,
+    targetConfig.model_config?.execution_host,
   )
 }
 
@@ -2172,6 +2204,13 @@ function projectCursor() {
 
   for (const entry of cursorSourceFiles(sourceRoot, hosts)) {
     const destination = path.join(targetRoot, entry.relative)
+    if (
+      entry.host === 'codex' &&
+      targetTracksCursorHooks(targetRoot, entry.relative)
+    ) {
+      currentPaths.add(entry.relative)
+      continue
+    }
     const mergesHooks = entry.transforms.includes('hooks-merge')
 
     if (mergesHooks && targetTracksCursorHooks(targetRoot)) {
@@ -2232,22 +2271,40 @@ function projectCursor() {
     }
 
     if (entry.transforms.includes('installation-paths')) {
-      content = projectCursorContent(content, entry.relative, harnessPrefix)
+      content = projectCursorContent(
+        content,
+        entry.relative,
+        harnessPrefix,
+        path.resolve(targetRoot, harnessPrefix),
+      )
     }
 
     if (entry.transforms.includes('vscode-instructions')) {
       content = renderVscodeInstructions(content)
     }
 
-    if (entry.transforms.includes('vscode-agent')) {
-      content = renderVscodeAgent(entry.variable, content)
+    const codexAgent = entry.transforms.includes('codex-agent')
+    if (codexAgent || entry.transforms.includes('vscode-agent')) {
+      const readOnly = entry.transforms.includes('readonly-agent')
+      const spec = personaModels[entry.variable]
+      const prefix = `${entry.host}:`
+      const model = spec?.startsWith(prefix)
+        ? spec.slice(prefix.length).split('[', 1)[0].trim()
+        : undefined
+      const renderAgent = codexAgent ? renderCodexAgent : renderVscodeAgent
+      content = renderAgent(
+        readOnly ? `${entry.variable}-readonly` : entry.variable,
+        content,
+        readOnly,
+        model === 'inherit' ? undefined : model,
+      )
     }
 
     if (entry.transforms.includes('skill-command')) {
       content = renderCommandSkill(entry.variable, content)
     }
 
-    if (entry.host !== 'cursor' && entry.host !== 'shared') {
+    if (entry.host === 'vscode') {
       content = translateHostToolNames(
         content,
         hostToolTranslations(sourceRoot, entry.host),
@@ -2262,6 +2319,15 @@ function projectCursor() {
       )
     }
 
+    if (entry.relative === '.codex/hooks.json') {
+      const merge = createRequire(import.meta.url)(
+        path.join(sourceRoot, 'library/codex/merge-hooks.cjs'),
+      )
+      content = merge(
+        existsSync(destination) ? readFileSync(destination, 'utf8') : null,
+        content,
+      )
+    }
     const digest = sha256(content)
 
     currentPaths.add(entry.relative)
@@ -2304,6 +2370,16 @@ function projectCursor() {
       continue
     }
 
+    if (targetTracksCursorHooks(targetRoot, relative)) continue
+    if (relative === '.codex/hooks.json') {
+      const merge = createRequire(import.meta.url)(
+        path.join(sourceRoot, 'library/codex/merge-hooks.cjs'),
+      )
+      const merged = merge(readFileSync(destination, 'utf8'), null)
+      if (merged === null) rmSync(destination)
+      else writeFileSync(destination, merged)
+      continue
+    }
     const existingDigest = sha256(readFileSync(destination))
 
     if (existingDigest === previousDigest) {

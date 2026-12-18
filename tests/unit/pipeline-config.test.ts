@@ -440,10 +440,6 @@ test('pipeline aliases preserve Copilot mappings and validate their options', ()
     ],
     ['copilot:gpt-5.6-sol[provider=missing]', /provider.*not supported/u],
     ['copilot:gpt-5.6-sol[effort=invalid]', /effort.*not supported/u],
-    [
-      'codex:gpt-5.6-sol',
-      /model_config\.oai\.advanced MUST use one of these executors/u,
-    ],
   ] as const) {
     assert.throws(
       () =>
@@ -455,6 +451,23 @@ test('pipeline aliases preserve Copilot mappings and validate their options', ()
         }),
       error,
     )
+  }
+})
+
+test('model aliases pin the selected native host and inherit for other hosts', () => {
+  for (const host of ['codex', 'vscode'] as const) {
+    const spec = `${host}:gpt-6-luna`
+    const file = parsePipelineConfig({
+      schema_version: 1,
+      active_config: 'default',
+      model_config: { execution_host: host, oai: { advanced: spec } },
+      defaults: { planner: 'oai:advanced', reviewer: 'cursor:inherit' },
+      configs: { default: {} },
+    })
+    assert.deepEqual(resolveConfigPersonas(file, 'default'), {
+      planner: spec,
+      reviewer: `${host}:inherit`,
+    })
   }
 })
 

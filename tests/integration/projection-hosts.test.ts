@@ -19,7 +19,10 @@ import {
   syncCursorProjection,
   validateProjectionDrift,
 } from '../../src/lib/projection.js'
-import { createFixture } from '../fixture-template.js'
+import { prepareInvocation, setRunStage } from '../../src/lib/engine.js'
+import { recordSupervisorModelEvidence } from '../../src/lib/engine/model-evidence.js'
+import { createRun } from '../run-helpers.js'
+import { createFixture, pinFixturePersonaModel } from '../fixture-template.js'
 
 const VSCODE_TARGET = '.github/instructions/pan-fixture.instructions.md'
 
@@ -319,4 +322,137 @@ test('an embedded host target resolves at the target repository root', () => {
     projectionTargetPath(root, '.cursor/rules/pancreator.mdc'),
     path.join(root, '.cursor', 'rules', 'pancreator.mdc'),
   )
+})
+
+test('Codex projects canonical personas and commands, retaining operator hooks across switches', () => {
+  const root = createFixture()
+  const hooks = path.join(root, '.codex/hooks.json')
+  const user = {
+    hooks: {
+      SessionStart: [{ hooks: [{ type: 'command', command: 'custom-hook' }] }],
+    },
+  }
+  mkdirSync(path.dirname(hooks), { recursive: true })
+  writeFileSync(hooks, JSON.stringify(user))
+  setHosts(root, ['codex'])
+  syncCursorProjection(root, { write: true })
+  const agent = path.join(root, '.codex/agents/pan-coder.toml')
+  assert.match(readFileSync(agent, 'utf8'), /^name = "pan-coder"/u)
+  assert.match(
+    readFileSync(agent, 'utf8'),
+    /developer_instructions = ".*library\/personas\/coder.md/u,
+  )
+  assert.match(
+    readFileSync(path.join(root, '.agents/skills/pan-start/SKILL.md'), 'utf8'),
+    /name: pan-start/u,
+  )
+  assert.match(readFileSync(hooks, 'utf8'), /pan-hook-shell-monitor/u)
+  assert.equal(
+    syncCursorProjection(root).filter((entry) => entry.changed).length,
+    0,
+  )
+  setHosts(root, ['vscode'])
+  syncCursorProjection(root, { write: true })
+  assert.deepEqual(JSON.parse(readFileSync(hooks, 'utf8')), user)
+  assert.equal(existsSync(agent), false)
+})
+
+for (const host of ['codex', 'vscode'] as const) {
+  test('host command routes stage and evidence workers into ' + host, () => {
+    const root = createFixture()
+    pinFixturePersonaModel(root, 'verifier', `${host}:gpt-6-luna`)
+    const cli = path.resolve('dist/src/cli.js')
+    const change = spawnSync(process.execPath, [cli, 'host', host, '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    assert.equal(change.status, 0, change.stderr)
+    const run = createRun(root, {
+      workflowSlug: 'delivery',
+      requestPath: 'request.md',
+    })
+    recordSupervisorModelEvidence(
+      root,
+      run.run_id,
+      'gpt-6-luna',
+      'test fixture',
+    )
+    setRunStage(root, run.run_id, 'verify', 'Check the workspace')
+    const { invocation, state } = prepareInvocation(root, run.run_id, {
+      prepareDelegation: true,
+    })
+    assert.ok(invocation)
+    assert.equal(invocation.stage.persona_executor, host)
+    assert.equal(invocation.stage.model, 'gpt-6-luna')
+    const delegation = invocation.delegation
+    assert.ok(
+      delegation?.cursor_agent_path && delegation.supervisor_procedure_path,
+    )
+    assert.equal(delegation.delegate_command, undefined)
+    assert.match(
+      readFileSync(path.join(root, delegation.cursor_agent_path), 'utf8'),
+      /^model(?: =|:) "gpt-6-luna"$/mu,
+    )
+    const procedure = readFileSync(
+      path.join(root, delegation.supervisor_procedure_path),
+      'utf8',
+    )
+    assert.ok(
+      procedure.includes(host === 'codex' ? 'spawn_agent' : 'mode: background'),
+    )
+    assert.ok(
+      state.model_evidence?.some(
+        (item) =>
+          item.invocation_id === invocation.invocation_id &&
+          item.role === 'worker' &&
+          item.result === 'default',
+      ),
+    )
+    assert.ok(invocation.evidence_workers?.length)
+    for (const worker of invocation.evidence_workers) {
+      assert.match(worker.agent, /-readonly$/u)
+      const agentPath =
+        host === 'codex'
+          ? '.codex/agents/' + worker.agent + '.toml'
+          : '.github/agents/' + worker.agent + '.agent.md'
+      assert.match(
+        readFileSync(path.join(root, agentPath), 'utf8'),
+        /features.shell_tool = false|tools: \[read, search, edit\]/u,
+      )
+    }
+    assert.match(
+      procedure,
+      /--mark-background --launched-at <iso-8601> --handle <platform-handle>/u,
+    )
+    assert.match(procedure, /--foreground-returned --launched-at <iso-8601>/u)
+
+    const switchBack = spawnSync(process.execPath, [cli, 'host', 'cursor'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    assert.equal(switchBack.status, 0, switchBack.stderr)
+    assert.throws(
+      () => prepareInvocation(root, run.run_id),
+      new RegExp(`This run uses ${host}`, 'u'),
+    )
+  })
+}
+
+test('host switching rejects a directory at a projection path before writing any changes', () => {
+  const root = createFixture()
+  const blocked = path.join(root, '.codex/agents/pan-coder.toml')
+  mkdirSync(blocked, { recursive: true })
+  const result = spawnSync(
+    process.execPath,
+    [path.resolve('dist/src/cli.js'), 'host', 'codex'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+    },
+  )
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /pan-coder\.toml/u)
+  assert.deepEqual(enabledHosts(root), ['cursor'])
+  assert.equal(existsSync(path.join(root, '.codex/hooks.json')), false)
+  assert.equal(existsSync(path.join(root, '.cursor/agents/pan-coder.md')), true)
 })

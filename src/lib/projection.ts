@@ -1,4 +1,5 @@
 import { readdirSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 
 import {
@@ -35,6 +36,7 @@ import { gitTracksFile } from './git/core.js'
 import { hostToolTranslations, loadHostToolRegistry } from './host-tools.js'
 import {
   renderCommandSkill,
+  renderCodexAgent,
   renderVscodeAgent,
   renderVscodeInstructions,
   translateHostToolNames,
@@ -48,6 +50,11 @@ import {
   readProjectionManifest,
 } from './projection/manifest.js'
 import { sweepableCandidates } from './projection/sweep.js'
+import {
+  VARIANT_SEPARATOR,
+  assertVariantSuffix,
+  cursorAgentTarget,
+} from './projection/agents.js'
 
 function variableFor(id: string, variable: string | null): string {
   invariant(variable !== null, `projection ${id} requires a name variable`, {
@@ -61,6 +68,13 @@ export {
   projectionTargetPath,
   type ProjectionHost,
 } from './projection/manifest.js'
+export {
+  assertVariantSuffix,
+  cursorAgentName,
+  cursorAgentTarget,
+  nativeAgentTarget,
+  workerCardHost,
+} from './projection/agents.js'
 
 /** Filenames Pancreator may own inside a target repository's `.cursor/`. */
 const PANCREATOR_OWNED_BASENAME = /^pan(-|creator\.)/u
@@ -75,6 +89,7 @@ const PANCREATOR_OWNED_DIRECTORIES = [
   '.cursor/commands',
   '.cursor/rules',
   '.github/agents',
+  '.codex/agents',
   '.github/hooks',
   '.github/instructions',
   '.github/skills',
@@ -123,13 +138,6 @@ function removeEmptySkillFolder(target: string, targetPath: string): void {
 export function isPancreatorOwnedCursorBasename(basename: string): boolean {
   return PANCREATOR_OWNED_BASENAME.test(basename)
 }
-
-/**
- * Separator between a persona and a run-scoped variant suffix. Two hyphens keep
- * a variant filename distinguishable from a persona whose own name contains a
- * hyphen, such as `design-qa`.
- */
-const VARIANT_SEPARATOR = '--'
 
 interface RenderedProjection {
   id: string
@@ -214,35 +222,6 @@ export function projectedPolicyRuleTargets(
   }
 
   return targets
-}
-
-/**
- * The host whose projected instructions an in-host worker reads, or null
- * when the session cannot tell. `PAN_HOST` names it outright, a Cursor
- * conversation id marks a Cursor session, and a single enabled host leaves
- * no doubt.
- */
-export function workerCardHost(
-  root: string,
-  env: NodeJS.ProcessEnv = process.env,
-): ProjectHost | null {
-  const named = env.PAN_HOST
-
-  if ((PROJECT_HOSTS as readonly unknown[]).includes(named)) {
-    return named as ProjectHost
-  }
-
-  if (named !== undefined && named !== '') {
-    return null
-  }
-
-  if ((env.CURSOR_CONVERSATION_ID ?? '') !== '') {
-    return 'cursor'
-  }
-
-  const hosts = enabledHosts(root)
-
-  return hosts.length === 1 ? (hosts[0] as ProjectHost) : null
 }
 
 /**
@@ -340,6 +319,7 @@ interface ProjectionRemoval {
 }
 
 export interface RenderProjectionsOptions {
+  hosts?: readonly ProjectHost[]
   /** Render only these projection ids. Omit to render every declared one. */
   only?: readonly string[]
   /** A pipeline config the caller already loaded, to skip a second load. */
@@ -359,7 +339,7 @@ function renderProjections(
   const mode = installationMode(root)
   const manifestMode = projectionMode(mode)
   const harnessPrefix = harnessPathPrefix(root)
-  const hosts = enabledHosts(root)
+  const hosts = options.hosts ?? enabledHosts(root)
 
   const pipeline = options.pipeline ?? loadPipelineConfig(root)
   const resolveModel = resolveCursorModelSlug
@@ -371,7 +351,8 @@ function renderProjections(
   for (const projection of manifest.projections) {
     if (
       !projection.installation_modes.includes(manifestMode) ||
-      !projectsForHosts(projection, hosts)
+      (!projectsForHosts(projection, hosts) &&
+        !(projection.id === 'codex-hooks' && options.mergeHooks !== false))
     ) {
       continue
     }
@@ -381,6 +362,12 @@ function renderProjections(
     }
 
     for (const entry of expandProjection(root, projection)) {
+      if (
+        projection.host === 'codex' &&
+        gitTracksFile(projectionTargetPath(root, entry.target))
+      ) {
+        continue
+      }
       const absoluteSource = path.join(root, entry.source)
 
       invariant(
@@ -399,6 +386,7 @@ function renderProjections(
       // Cursor fixes some filenames (`mcp.json`) that cannot be namespaced.
       invariant(
         !projection.installation_modes.includes('embedded') ||
+          entry.target === '.codex/hooks.json' ||
           PANCREATOR_OWNED_BASENAME.test(projectionOwnedName(entry.target)) ||
           projection.transforms.includes('hooks-merge'),
         `projection ${projection.id} target MUST use a pan-namespaced filename: ${entry.target}`,
@@ -457,17 +445,56 @@ function renderProjections(
           entry.target,
           mode,
           harnessPrefix,
+          root,
         )
+      }
+
+      if (
+        entry.target === '.codex/hooks.json' &&
+        options.mergeHooks !== false
+      ) {
+        const target = projectionTargetPath(root, entry.target)
+        const previous = fileExists(target) ? readText(target) : null
+        const enabled = hosts.includes('codex')
+        if (!enabled && !previous?.includes('PAN_HOOK_HOST=codex ')) continue
+        const merge = createRequire(import.meta.url)(
+          path.join(root, 'library/codex/merge-hooks.cjs'),
+        ) as (
+          previous: string | null,
+          canonical: string | null,
+        ) => string | null
+        const merged = merge(previous, enabled ? content : null)
+        if (merged === null) {
+          removals.push({
+            id: projection.id,
+            source: entry.source,
+            target: entry.target,
+          })
+          continue
+        }
+        content = merged
       }
 
       if (projection.transforms.includes('vscode-instructions')) {
         content = renderVscodeInstructions(content)
       }
 
-      if (projection.transforms.includes('vscode-agent')) {
-        content = renderVscodeAgent(
-          variableFor(projection.id, entry.variable),
+      const codexAgent = projection.transforms.includes('codex-agent')
+      if (codexAgent || projection.transforms.includes('vscode-agent')) {
+        const persona = variableFor(projection.id, entry.variable)
+        const readOnly = projection.transforms.includes('readonly-agent')
+        const spec = pipeline.config.personas[persona]
+        const mapping = spec ? parsePersonaMapping(spec) : null
+        const model =
+          mapping?.executor === projection.host && mapping.model !== 'inherit'
+            ? mapping.model
+            : undefined
+        const renderAgent = codexAgent ? renderCodexAgent : renderVscodeAgent
+        content = renderAgent(
+          readOnly ? `${persona}-readonly` : persona,
           content,
+          readOnly,
+          model,
         )
       }
 
@@ -478,7 +505,7 @@ function renderProjections(
         )
       }
 
-      if (projection.host !== 'cursor' && projection.host !== 'shared') {
+      if (projection.host === 'vscode') {
         content = translateHostToolNames(
           content,
           hostToolTranslations(loadHostToolRegistry(root), projection.host),
@@ -519,56 +546,6 @@ function renderProjections(
       left.target.localeCompare(right.target),
     ),
   }
-}
-
-/** Project canonical Pancreator Cursor artifacts into the local ignored .cursor tree. */
-/**
- * Root-relative `.cursor` path of a persona's projected subagent. Resolved from
- * the projection manifest so the manifest stays the only place the namespaced
- * filename is declared.
- */
-export function cursorAgentTarget(
-  root: string,
-  persona: string,
-  suffix?: string,
-): string {
-  const agents = readProjectionManifest(root).projections.find(
-    (projection) => projection.id === 'cursor-agents',
-  )
-
-  invariant(agents, 'projection manifest MUST declare cursor-agents', {
-    code: 'INVALID_PROJECTION_MANIFEST',
-  })
-
-  return agents.target.replace(
-    '{persona}',
-    suffix ? `${persona}${VARIANT_SEPARATOR}${suffix}` : persona,
-  )
-}
-
-/**
- * The agent name a projected Cursor agent path launches under: the file's
- * basename without its extension. Every surface that labels a delegation
- * derives it this way, so the label and the launch always agree.
- */
-export function cursorAgentName(
-  cursorAgentPath: string | null | undefined,
-): string | null {
-  if (typeof cursorAgentPath !== 'string' || cursorAgentPath.length === 0) {
-    return null
-  }
-
-  return path.basename(cursorAgentPath, path.extname(cursorAgentPath))
-}
-
-/** Throws `INVALID_AGENT_SUFFIX` unless the variant suffix is lowercase alphanumerics joined by single hyphens. */
-export function assertVariantSuffix(suffix: string): void {
-  invariant(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(suffix),
-    `Cursor agent variant suffix '${suffix}' MUST be lowercase alphanumeric ` +
-      'with single hyphens.',
-    { code: 'INVALID_AGENT_SUFFIX' },
-  )
 }
 
 /**

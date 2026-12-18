@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { evidenceWorkerAttempts } from '../render.js'
 import { invariant } from '../errors.js'
 import { cursorAgentName } from '../projection.js'
@@ -40,8 +39,7 @@ export function finishDelegation(
     const delegatesStage =
       options.agent === undefined ||
       (stageAgentPath !== undefined &&
-        path.basename(stageAgentPath, path.extname(stageAgentPath)) ===
-          options.agent)
+        cursorAgentName(stageAgentPath) === options.agent)
 
     let prepared: PrepareInvocationResult = result
 
@@ -74,7 +72,8 @@ export function finishDelegation(
         options.agent ?? cursorAgentName(stageAgentPath),
       )
       const probe =
-        written.artifact_path === null
+        written.artifact_path === null ||
+        invocation.stage.persona_executor !== undefined
           ? null
           : startDetachedWorkerModelProbe(root, runId, invocation.invocation_id)
 

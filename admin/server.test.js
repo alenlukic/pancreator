@@ -1,0 +1,241 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { WebSocket, createWebSocketStream } from 'ws'
+import { commands } from './catalog.js'
+import { build } from './public/args.js'
+import { consoleServer } from './server.js'
+
+test('every command has a runnable example and unique ID', () => {
+  assert.equal(new Set(commands.map((c) => c.id)).size, commands.length)
+  for (const c of commands) {
+    assert.ok(c.description && c.category && c.name)
+    const values = Object.fromEntries(
+      (c.fields ?? []).map((f) => [f.key, f.example ?? '']),
+    )
+    assert.ok(build(c, values).line)
+  }
+})
+async function fixture(t, extraCommands = []) {
+  const server = consoleServer([
+    {
+      id: 'prompt',
+      argv: [
+        process.execPath,
+        '-e',
+        `
+      console.log('Ready',process.stdin.isTTY)
+      process.stdin.once('data',chunk=>{console.log('Received',String(chunk)); process.exit(3)})
+    `,
+      ],
+    },
+    { id: 'write', argv: ['echo', 'write'], confirm: 'Proceed?' },
+    ...extraCommands,
+  ])
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.shutdown())
+  const host = '127.0.0.1:' + server.address().port
+  return async (id, origin = 'http://' + host, run = {}) => {
+    const ws = new WebSocket('ws://' + host + '/run', { origin })
+    await once(ws, 'open')
+    const send = (msg) => ws.send(JSON.stringify(msg))
+    const stream = createWebSocketStream(ws, { readableObjectMode: true })[
+      Symbol.asyncIterator
+    ]()
+    const read = async () => JSON.parse((await stream.next()).value)
+    send({ type: 'run', id, cols: 80, rows: 24, values: {}, ...run })
+    return { send, read, ws }
+  }
+}
+
+test('reject foreign origins, unknown commands and missing confirmation', async (t) => {
+  const connect = await fixture(t)
+  await assert.rejects(connect('prompt', 'https://example.org'))
+  for (const id of ['unknown', 'write']) {
+    const client = await connect(id)
+    assert.equal((await client.read()).type, 'error')
+  }
+})
+
+test('accept an explicit confirmation and keep user values out of flags', async (t) => {
+  const connect = await fixture(t)
+  const client = await connect('write', undefined, { confirmed: true })
+  assert.equal((await client.read()).type, 'started')
+  assert.match((await client.read()).data, /write/)
+  assert.equal((await client.read()).exitCode, 0)
+
+  const status = commands.find(({ id }) => id === 'status')
+  assert.throws(
+    () => build(status, { run: '--json' }),
+    /cannot start with a dash/,
+  )
+  assert.throws(
+    () => build(status, { run: 'run-001', extra: 'value' }),
+    /Unexpected parameters/,
+  )
+  assert.deepEqual(build(status, { run: 'run one' }).argv, [
+    './bin/pan',
+    'status',
+    'run one',
+  ])
+})
+
+test('serve the console page and every client script', async (t) => {
+  const server = consoleServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.shutdown())
+  const base = 'http://127.0.0.1:' + server.address().port
+  for (const asset of [
+    '/',
+    '/app.js',
+    '/args.js',
+    '/catalog.js',
+    '/icons.js',
+    '/xterm.js',
+    '/fit.js',
+  ]) {
+    const response = await fetch(base + asset)
+    assert.equal(response.status, 200, asset)
+    assert.match(
+      response.headers.get('content-type'),
+      asset === '/' ? /text\/html/ : /text\/javascript/,
+    )
+    assert.ok((await response.text()).length > 0)
+  }
+  const unlisted = await fetch(base + '/server.js')
+  assert.equal(unlisted.status, 404)
+})
+
+test(
+  'stream a live prompt, accept input and report a nonzero exit',
+  { timeout: 5000 },
+  async (t) => {
+    const connect = await fixture(t)
+    const client = await connect('prompt')
+    assert.equal((await client.read()).type, 'started')
+    assert.match((await client.read()).data, /Ready true/)
+    client.send({ type: 'resize', cols: 90, rows: 28 })
+    client.send({ type: 'input', data: 'hello\r' })
+    let output = ''
+    while (true) {
+      const msg = await client.read()
+      if (msg.type === 'exit') {
+        assert.equal(msg.exitCode, 3)
+        break
+      }
+      output += msg.data
+    }
+    assert.match(output, /Received hello/)
+  },
+)
+
+test(
+  'pass catalog environment overrides to the child process',
+  { timeout: 5000 },
+  async (t) => {
+    const server = consoleServer([
+      {
+        id: 'env',
+        argv: [
+          process.execPath,
+          '-e',
+          'process.stdout.write(process.env.TRAIT_WORKERS || "")',
+        ],
+        fields: [
+          { key: 'traitWorkers', label: 'Trait workers', env: 'TRAIT_WORKERS' },
+        ],
+      },
+    ])
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => server.shutdown())
+    const host = '127.0.0.1:' + server.address().port
+    const ws = new WebSocket('ws://' + host + '/run', {
+      origin: 'http://' + host,
+    })
+    await once(ws, 'open')
+    const stream = createWebSocketStream(ws, { readableObjectMode: true })[
+      Symbol.asyncIterator
+    ]()
+    ws.send(
+      JSON.stringify({
+        type: 'run',
+        id: 'env',
+        cols: 80,
+        rows: 24,
+        values: { traitWorkers: '4' },
+      }),
+    )
+    let output = ''
+    let started = false
+    while (true) {
+      const msg = JSON.parse((await stream.next()).value)
+      if (msg.type === 'started') {
+        started = true
+        continue
+      }
+      if (msg.type === 'exit') {
+        assert.equal(msg.exitCode, 0)
+        break
+      }
+      if (msg.type === 'data') output += msg.data
+    }
+    assert.equal(started, true)
+    assert.match(output, /4/)
+  },
+)
+
+test(
+  'prevent overlapping runs and stop a running process',
+  { timeout: 5000 },
+  async (t) => {
+    const connect = await fixture(t)
+    const client = await connect('prompt')
+    assert.equal((await client.read()).type, 'started')
+    assert.match((await client.read()).data, /Ready true/)
+    const second = await connect('prompt')
+    assert.match((await second.read()).message, /running/)
+    client.send({ type: 'stop' })
+    assert.equal((await client.read()).stopping, true)
+  },
+)
+
+test(
+  'stopping also kills workers that outlive the terminal process',
+  { timeout: 6000 },
+  async (t) => {
+    const listener = createServer()
+    listener.listen(0, '127.0.0.1')
+    await once(listener, 'listening')
+    t.after(() => listener.close())
+    const connected = once(listener, 'connection')
+    const stubbornWorker = `
+    for (const signal of ['SIGTERM', 'SIGHUP']) process.on(signal, () => {})
+    const socket = require('node:net').connect(${listener.address().port}, '127.0.0.1')
+    socket.on('close', () => process.exit())
+  `
+    const connect = await fixture(t, [
+      {
+        id: 'parent',
+        argv: [
+          process.execPath,
+          '-e',
+          `
+      require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(stubbornWorker)}], { stdio: 'ignore' })
+    `,
+        ],
+      },
+    ])
+    const client = await connect('parent')
+    assert.equal((await client.read()).type, 'started')
+    const [worker] = await connected
+    t.after(() => worker.destroy())
+    const closed = once(worker, 'close')
+    client.send({ type: 'stop' })
+    assert.equal((await client.read()).stopping, true)
+    await closed
+  },
+)

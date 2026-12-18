@@ -1,6 +1,6 @@
 const STANDALONE_MODE_NAMES =
   'author|best-of-n|build-briefs|build-docs|cleanup|conform|debloat|decomposition|' +
-  'harden|pair|polish|qa-workflow|release|repair|research|' +
+  'goal|harden|pair|polish|qa-workflow|release|repair|research|' +
   'review|shepherd|spend|spotfix|style|supervisor|target|trace|tune-harness|' +
   'unbound|write-pr'
 
@@ -174,6 +174,8 @@ export const HELP_BODY = `Usage:
       Collect this instance's attributed Cursor usage, merge it into runtime/spend/ledger.json, and upload the ledger as this instance's snapshot to the Vercel service at spend.vercel_host. PAN_SPEND_SYNC_TOKEN must exist in the process environment or the installation/workspace .env file. Snapshots carry only hashed event and conversation keys.
   pan spend report [--days <1..365>] [--canvas <absolute-path.canvas.tsx> [--trends]] [--brackets <labels>] [--brackets-file <path.json>] [--json]
       Download every instance's latest snapshot from the Vercel service, count each Cursor event once, and report the combined cost computation with a per-instance breakdown. Needs spend.vercel_host and PAN_SPEND_SYNC_TOKEN, and makes no Cursor request. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that absolute path and prints a summary of the written canvas instead of the report. --trends and --brackets work as they do for pan spend.
+  pan host [cursor|vscode|codex] [--json]
+      Show enabled hosts or switch this installation to one host and regenerate its projections.
   pan models [--sync] [--check-live] [--force] [--probe] [--migrate-from <previous-config.json>] [--json]
   pan models evidence --run <run-id> --role supervisor --effective-model <model> --source <source> [--json]
   pan models evidence --run <run-id> --invocation <invocation-id> --role <worker|evidence-role> --effective-model <model> --source <source> --launch-handle <handle> [--json]
@@ -276,12 +278,11 @@ export const HELP_BODY = `Usage:
       --confirm is required when the new level disables the evidence producer of a ratified acceptance criterion; the refusal lists every affected criterion.
   pan spotfix scaffold-escalation --input <path> --output <path>
 
-Cursor's supervisor reads invocation cards, delegates cursor-executor stages to
-named Cursor subagents, and returns structured output to this CLI. Stages whose
-persona mapping carries an external executor prefix (cursor-cli:<model>,
-claude-code:<model>, openai:<model>, or copilot:<model>) are delegated by the harness itself:
-'pan delegate' runs the
-executor with the canonical card and authors the delegation evidence.
+The supervisor reads invocation cards, launches named workers in Cursor, Codex,
+or VS Code, and returns structured output to this CLI. For external mappings
+(cursor-cli:<model>, claude-code:<model>, openai:<model>, or copilot:<model>),
+'pan delegate' runs the executor with the canonical card and writes the
+delegation evidence.
 `
 
 export interface PanInvocationValidation {

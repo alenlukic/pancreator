@@ -1,3 +1,4 @@
+import { isNativeExecutor } from './executors/mapping.js'
 /** Resolve a worker's policy delivery identity independently of its stage. */
 import path from 'node:path'
 import {
@@ -289,7 +290,7 @@ export function workerHasInlineDelivery(
 ): boolean {
   return Boolean(
     invocation.stage.persona_executor &&
-    invocation.stage.persona_executor !== 'cursor' &&
+    !isNativeExecutor(invocation.stage.persona_executor) &&
     !evidenceRole(root, invocation, agent),
   )
 }

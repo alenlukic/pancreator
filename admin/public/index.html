@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Pancreator admin console</title>
+    <link rel="stylesheet" href="/xterm.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/icons.js" defer></script>
+    <script src="/xterm.js" defer></script>
+    <script src="/fit.js" defer></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="logo"><i data-lucide="audio-lines"></i></div>
+      <strong id="project"></strong><span class="subtitle">Admin console</span>
+      <span class="host"
+        ><span class="dot"></span>Local<span id="address"></span
+      ></span>
+    </header>
+    <nav aria-label="Command index">
+      <button id="toggle" aria-expanded="false" aria-controls="index">
+        <i data-lucide="menu"></i> Commands <i data-lucide="chevron-down"></i>
+      </button>
+      <div id="index">
+        <label class="search"
+          ><i data-lucide="search"></i
+          ><input
+            type="search"
+            id="search"
+            placeholder="Search commands"
+            aria-label="Search commands"
+          /><kbd>/</kbd></label
+        >
+        <div id="list"></div>
+        <p id="empty" hidden>No commands found. Try another search.</p>
+      </div>
+    </nav>
+    <main>
+      <section class="panel" aria-labelledby="title">
+        <div class="intro">
+          <div id="badge"></div>
+          <div>
+            <h1 id="title" tabindex="-1">Loading commands…</h1>
+            <p id="description"></p>
+          </div>
+        </div>
+        <form>
+          <div class="params">
+            <div class="row">
+              <h2><i data-lucide="sliders-horizontal"></i>Parameters</h2>
+              <button id="reset" type="button">
+                <i data-lucide="rotate-ccw"></i>Reset
+              </button>
+            </div>
+            <div id="fields"></div>
+          </div>
+          <div class="example">
+            <h2>Example usage</h2>
+            <div class="snippet">
+              <code id="example"></code
+              ><button
+                type="button"
+                id="copy"
+                aria-label="Copy example"
+                title="Copy example"
+              >
+                <i data-lucide="copy"></i>
+              </button>
+            </div>
+          </div>
+          <footer>
+            <details>
+              <summary>Command preview</summary>
+              <code id="preview" tabindex="-1"></code>
+            </details>
+            <button id="run" type="submit" disabled>
+              <i data-lucide="play"></i>Run command
+            </button>
+          </footer>
+        </form>
+      </section>
+      <section class="console" aria-labelledby="output">
+        <div class="bar">
+          <h2 id="output"><i data-lucide="square-terminal"></i>Terminal</h2>
+          <span id="status" role="status">Idle</span>
+          <button id="stop" hidden><i data-lucide="square"></i>Stop</button>
+          <button id="clear" title="Clear terminal" aria-label="Clear terminal">
+            <i data-lucide="trash-2"></i>
+          </button>
+          <button
+            id="expand"
+            title="Expand terminal"
+            aria-label="Expand terminal"
+          >
+            <i data-lucide="maximize-2"></i>
+          </button>
+        </div>
+        <div id="screen"></div>
+      </section>
+    </main>
+  </body>
+</html>

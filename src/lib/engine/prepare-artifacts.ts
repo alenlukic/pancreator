@@ -24,7 +24,7 @@ import {
   panCommand,
 } from '../project-config.js'
 import { resolvePolicies } from '../policies.js'
-import { cursorAgentTarget } from '../projection.js'
+import { nativeAgentTarget } from '../projection.js'
 import {
   buildInvocationContractManifest,
   renderEvidenceWorkerBrief,
@@ -66,6 +66,7 @@ interface InvocationDelegationInput {
   state: RunState
   workflow: WorkflowDefinition
   stage: StageDefinition
+  personaExecutor: import('../types.js').PersonaExecutorKind
   externalExecutor: ExternalPersonaExecutorKind | undefined
   invocationId: string
   outputPath: string
@@ -89,6 +90,7 @@ export function buildInvocationDelegation(
     workflow,
     stage,
     externalExecutor,
+    personaExecutor,
     invocationId,
     outputPath,
     jsonPath,
@@ -154,9 +156,14 @@ export function buildInvocationDelegation(
           }
         : {
             persona: stage.persona,
-            cursor_agent_path: cursorAgentTarget(
+            ...(personaExecutor === 'cursor'
+              ? {}
+              : { executor: personaExecutor }),
+            cursor_agent_path: nativeAgentTarget(
               root,
+              personaExecutor,
               stage.persona,
+              stage.workspace_policy === 'read_only',
               state.cursor_agent_suffix,
             ),
             canonical_markdown_path: markdownPath,

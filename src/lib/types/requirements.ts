@@ -143,7 +143,7 @@ export type PolicyDelivery =
       mode: 'pointer'
       target: string
       sha256: string
-      host?: 'cursor' | 'vscode'
+      host?: 'cursor' | 'vscode' | 'codex'
       coverage?: PolicyDeliveryCoverage
     }
 
@@ -151,7 +151,7 @@ export interface PolicyDeliveryCoverage {
   invocation_id: string
   role: 'worker' | 'supervisor'
   executor: string
-  host: 'cursor' | 'vscode' | null
+  host: 'cursor' | 'vscode' | 'codex' | null
   route: 'projection' | 'initial_reminder' | 'verified_reminder'
   status: 'verified' | 'prepared' | 'unsupported'
   source: string

@@ -1,3 +1,4 @@
+import { isNativeExecutor } from '../executors/mapping.js'
 /**
  * Harness-dispatched delegation of a stage to an external or headless executor.
  */
@@ -128,10 +129,11 @@ export function delegateInvocation(
       )
 
       invariant(
-        mapping.executor !== 'cursor' || options.headless === true,
+        !isNativeExecutor(mapping.executor) ||
+          (mapping.executor === 'cursor' && options.headless === true),
         `Stage '${stage.slug}' resolves to the '${mapping.executor}' executor. ` +
-          `'pan delegate' dispatches only external executors; cursor personas ` +
-          `are delegated by the supervisor per INVOCATION-001.`,
+          `'pan delegate' dispatches only external executors. The supervisor ` +
+          `launches native personas per INVOCATION-001.`,
         { code: 'EXECUTOR_UNSUPPORTED' },
       )
 

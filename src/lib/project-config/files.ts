@@ -67,7 +67,7 @@ export const DEFAULT_AWAY_MODE_ACTIONS = [...AWAY_MODE_ACTIONS]
 export const DEFAULT_RETENTION_DAYS = 30
 
 /** Operator clients `config.json` `hosts` can enable. */
-export const PROJECT_HOSTS = ['cursor', 'vscode'] as const
+export const PROJECT_HOSTS = ['cursor', 'vscode', 'codex'] as const
 
 export type ProjectHost = (typeof PROJECT_HOSTS)[number]
 

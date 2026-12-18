@@ -102,6 +102,42 @@ test('the pair card resolves coder governance without workflow structure', () =>
   assert.match(written, /no gate, no declared stage output, and no transition/u)
 })
 
+test('the goal card permits auxiliary ad-hoc subagents without workflow workers', () => {
+  const root = createFixture()
+  const card = buildGovernanceCard(root, {
+    mode: 'goal',
+    outputPath: 'runtime/inbox/goal-card.md',
+  })
+  const ids = card.policies.map((policy) => policy.id)
+
+  assert.equal(STANDALONE_MODES.goal?.persona, 'unbound')
+  assert.ok(ids.includes('GOAL-001'))
+  assert.ok(ids.includes('DELEGATE-001'))
+  assert.equal(ids.includes('PAIR-001'), false)
+
+  const unbound = buildGovernanceCard(root, {
+    mode: 'unbound',
+    outputPath: 'runtime/inbox/unbound-card.md',
+  })
+
+  assert.equal(
+    unbound.policies.some((policy) => policy.id === 'GOAL-001'),
+    false,
+  )
+
+  const written = readFileSync(path.join(root, card.path), 'utf8')
+
+  assert.match(written, /# 🤝 Foreground goal/u)
+  assert.match(
+    written,
+    /\*\*GOAL-001 · Foreground goal auxiliary subagents\*\*/u,
+  )
+  assert.match(written, /to-do list/u)
+  assert.match(written, /does not return a status/u)
+  assert.match(written, /follows GOAL-001 for auxiliary subagents/u)
+  assert.doesNotMatch(written, /without background workers/u)
+})
+
 test('every standalone mode renders a card with its policies inlined', () => {
   const root = createFixture()
 
@@ -302,7 +338,7 @@ test('a missing operator input is reported rather than silently omitted', () => 
 
   assert.throws(
     () => buildGovernanceCard(root, { mode: 'nonsense' }),
-    /Available: author, best-of-n, build-briefs, build-docs, cleanup, conform, debloat, decomposition, harden, pair, polish, qa-workflow, release, repair, research, review, shepherd, spend, spotfix, style, supervisor, target, trace, tune-harness, unbound, write-pr/u,
+    /Available: author, best-of-n, build-briefs, build-docs, cleanup, conform, debloat, decomposition, goal, harden, pair, polish, qa-workflow, release, repair, research, review, shepherd, spend, spotfix, style, supervisor, target, trace, tune-harness, unbound, write-pr/u,
   )
 })
 

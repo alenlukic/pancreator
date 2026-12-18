@@ -10,10 +10,12 @@
 .claude/
 .vscode/
 
-# VS Code and Copilot CLI projections, written when config hosts names vscode.
+# Host projections written when config hosts names vscode or codex.
 .agents/skills/pan-*/
 .github/skills/pan-*/
 .github/agents/pan-*.agent.md
+.codex/agents/pan-*.toml
+.codex/hooks.json
 .github/hooks/pan-*.json
 .github/instructions/pan-*.instructions.md
 .github/instructions/pancreator.instructions.md

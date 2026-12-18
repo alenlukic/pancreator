@@ -179,6 +179,7 @@ function buildReleaseFixtureTemplate(): string {
     'README.md',
     'CHANGELOG.md',
     'VERSION',
+    'admin',
     'bin',
     'docs',
     'governance',
@@ -197,6 +198,8 @@ function buildReleaseFixtureTemplate(): string {
   for (const entry of entries) {
     cpSync(path.join(REPO_ROOT, entry), path.join(fixture, entry), {
       recursive: true,
+      filter: (source) =>
+        source !== path.join(REPO_ROOT, 'admin', 'node_modules'),
     })
   }
 

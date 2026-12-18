@@ -55,6 +55,8 @@ const RUN_CONSTRUCTION_ALLOWLIST = new Set([
   'tests/integration/operator-involvement-profiles.test.ts',
   'tests/integration/operator-layout.test.ts',
   'tests/integration/planning-workflow.test.ts',
+  // Host-switch tests construct a run to inspect invocation routing.
+  'tests/integration/projection-hosts.test.ts',
   'tests/integration/prototype-helpers.ts',
   'tests/integration/release-preparation-finalize.test.ts',
   'tests/integration/release-preparation-sync.test.ts',

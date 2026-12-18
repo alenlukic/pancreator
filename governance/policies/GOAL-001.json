@@ -1,0 +1,13 @@
+{
+  "id": "GOAL-001",
+  "title": "Foreground goal auxiliary subagents",
+  "severity": "hard",
+  "summary": "A foreground goal session MAY launch ad-hoc subagents for auxiliary work. It MUST track them on its to-do list and check in when they do not return a status. It MUST NOT treat those subagents as stage workers, journal writers, or a substitute for a prescribed workflow.",
+  "instructions": [
+    "A foreground goal session MAY launch ad-hoc subagents for auxiliary work that is not a stage delegation (repository exploration, debugging, bounded parallel investigation).",
+    "Each launch MUST run in the background. The session MUST omit `model` so the subagent inherits the session model. `pan watch --agent` is not the default observation. The session MUST record each live subagent on its to-do list, MUST check in as a matter of course when a subagent does not return a status, and MUST update that item when status arrives. This supersedes DELEGATE-001's same-turn `pan watch --agent` requirement and 60-second subagent cadence for those launches. DELEGATE-001 still owns nesting, crash and stall recovery, and background command observation.",
+    "The session MUST remain the writer of scoped product work and MUST run `pan goal` start, status, verify, accept, pause, resume, and cancel itself. A subagent MUST NOT edit the goal journal or run those transitions.",
+    "Ad-hoc subagents MUST NOT replace a prescribed workflow, independent review, or named stage delegation. When those are required, the session MUST preserve the work and obtain the authorized route.",
+    "The session MUST NOT start a legacy workflow run in the reserved workspace."
+  ]
+}

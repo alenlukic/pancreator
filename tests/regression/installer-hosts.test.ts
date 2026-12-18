@@ -15,6 +15,7 @@ import {
 } from '../../src/lib/host-tools.js'
 import { loadPolicyCatalog } from '../../src/lib/policies.js'
 import {
+  renderCodexAgent,
   renderCommandSkill,
   renderVscodeAgent,
   renderVscodeInstructions,
@@ -222,6 +223,82 @@ test('installer and compiled VS Code renderers stay byte-identical', () => {
   )
 })
 
+test('installer and compiled Codex renderers stay byte-identical', () => {
+  const source = createFixture()
+  const work = createTestTempDirectory('pancreator-installer-codex-')
+  const target = path.join(work, 'target')
+  const config = path.join(work, 'config.json')
+
+  mkdirSync(target, { recursive: true })
+  writeFileSync(
+    config,
+    JSON.stringify({
+      ...readJson(path.join(source, 'config.json')),
+      hosts: ['codex'],
+      configs: { default: { coder: 'codex:gpt-6-luna' } },
+      active_config: 'default',
+    }),
+  )
+  installSupport([
+    'project-cursor',
+    '--source-root',
+    source,
+    '--target-root',
+    target,
+    '--manifest-out',
+    path.join(work, 'cursor-manifest.json'),
+    '--persona-config',
+    config,
+  ])
+
+  const read = (root: string, relative: string) =>
+    readFileSync(path.join(root, relative), 'utf8')
+
+  assert.equal(
+    read(target, '.agents/skills/pan-status/SKILL.md'),
+    renderCommandSkill(
+      'pan-status',
+      projectCursorContent(
+        read(source, 'library/cursor/commands/pan-status.md'),
+        '.agents/skills/pan-status/SKILL.md',
+        'embedded',
+      ),
+    ),
+  )
+  assert.equal(
+    read(target, '.codex/agents/pan-coder.toml'),
+    renderCodexAgent(
+      'coder',
+      projectCursorContent(
+        read(source, 'library/cursor/agents/coder.md'),
+        '.codex/agents/pan-coder.toml',
+        'embedded',
+      ),
+      false,
+      'gpt-6-luna',
+    ),
+  )
+  const codexHooks = '.codex/hooks.json'
+  const hookRoot = path.join(target, '.pancreator')
+  assert.deepEqual(
+    JSON.parse(read(target, codexHooks)),
+    JSON.parse(
+      projectCursorContent(
+        read(source, 'library/codex/hooks.json'),
+        codexHooks,
+        'embedded',
+        '.pancreator',
+        hookRoot,
+      ),
+    ),
+  )
+  assert.ok(
+    read(target, codexHooks).includes(
+      path.join(hookRoot, 'bin/pan-hook-adapter'),
+    ),
+  )
+})
+
 test('an update keeps the operator host selection', () => {
   const work = createTestTempDirectory('pancreator-installer-hosts-')
   const source = path.join(work, 'source.json')
@@ -255,6 +332,40 @@ test('an update keeps the operator host selection', () => {
   )
   write()
   assert.deepEqual(readJson(destination).hosts, ['cursor', 'vscode'])
+
+  const overrides = path.join(work, 'config_overrides.json')
+  writeFileSync(
+    destination,
+    JSON.stringify({
+      ...readJson(destination),
+      hosts: ['vscode'],
+      model_config: { execution_host: 'vscode' },
+    }),
+  )
+  write()
+  assert.equal(
+    (readJson(overrides).model_config as Record<string, unknown>)
+      .execution_host,
+    'vscode',
+  )
+
+  writeFileSync(
+    overrides,
+    JSON.stringify({
+      hosts: ['codex'],
+      model_config: {
+        execution_host: 'codex',
+        cursor: { balanced: 'cursor:inherit' },
+      },
+    }),
+  )
+  write()
+  assert.deepEqual(readJson(overrides).hosts, ['codex'])
+  assert.equal(
+    (readJson(overrides).model_config as Record<string, unknown>)
+      .execution_host,
+    'codex',
+  )
 })
 
 test('write-project seeds embedded active_config and respects target selections', () => {

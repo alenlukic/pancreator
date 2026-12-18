@@ -1,6 +1,7 @@
 /**
- * Renderers for VS Code and Copilot CLI projection targets. Each one converts
- * a canonical source that Cursor also projects, so both hosts keep one source.
+ * Renderers for VS Code, Copilot CLI, and Codex projection targets. Each one
+ * converts a canonical source that Cursor also projects, so every host keeps
+ * one source.
  *
  * Kept in sync with the equivalent renderers in `bin/install-support`, which
  * cannot import this module during an embedded install.
@@ -117,11 +118,50 @@ export function renderCommandSkill(name: string, content: string): string {
 }
 
 /**
- * Render a persona as a VS Code and Copilot CLI custom agent. The model and
- * the tool boundary come from the executor command line, so the file names
- * neither; `user-invocable: false` keeps workers out of the agent picker.
+ * Render a persona as a Codex project agent in TOML. Read-only workers turn
+ * off shell, apps, and plugins; the supervisor launches by `name`.
  */
-export function renderVscodeAgent(persona: string, content: string): string {
+export function renderCodexAgent(
+  persona: string,
+  content: string,
+  readOnly = false,
+  model?: string,
+): string {
+  const { description, body } = splitFrontmatter(content)
+
+  invariant(
+    description !== null,
+    `persona ${persona} agent source MUST carry a description`,
+    { code: 'INVALID_CURSOR_AGENT' },
+  )
+
+  return [
+    `name = ${JSON.stringify('pan-' + persona)}`,
+    `description = ${JSON.stringify(description)}`,
+    ...(model ? [`model = ${JSON.stringify(model)}`] : []),
+    ...(readOnly
+      ? [
+          'features.shell_tool = false',
+          'features.apps = false',
+          'features.plugins = false',
+        ]
+      : []),
+    `developer_instructions = ${JSON.stringify(body)}`,
+    '',
+  ].join('\n')
+}
+
+/**
+ * Render a persona as a VS Code and Copilot CLI custom agent. Native workers
+ * can pin a model here. Harness-dispatched Copilot workers take their model
+ * from the command line. `user-invocable: false` hides workers from the picker.
+ */
+export function renderVscodeAgent(
+  persona: string,
+  content: string,
+  readOnly = false,
+  model?: string,
+): string {
   const { description, body } = splitFrontmatter(content)
 
   invariant(
@@ -135,6 +175,8 @@ export function renderVscodeAgent(persona: string, content: string): string {
     `name: pan-${persona}`,
     `description: ${yamlString(limitDescription(description))}`,
     'user-invocable: false',
+    ...(model ? [`model: ${yamlString(model)}`] : []),
+    ...(readOnly ? ['tools: [read, search, edit]'] : []),
     '---',
     body,
   ].join('\n')

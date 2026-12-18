@@ -280,7 +280,7 @@ export interface ProjectConfig {
    */
   installation_mode?: 'self_development' | 'embedded' | 'detached'
   /** Operator clients that receive projections. Absent means `["cursor"]`. */
-  hosts?: Array<'cursor' | 'vscode'>
+  hosts?: Array<'cursor' | 'vscode' | 'codex'>
   /** Autonomous blocker handling, snapshotted into each new run. */
   away_mode?: AwayModeConfig
   /** Calendar-triggered unattended work. Disabled in the shipped config. */

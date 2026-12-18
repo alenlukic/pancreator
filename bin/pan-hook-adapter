@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a Cursor-shaped Pancreator hook for a VS Code or Copilot CLI hook event.
+# Run a Cursor-shaped Pancreator hook for a VS Code, Copilot CLI, or Codex event.
 # Usage: pan-hook-adapter [--fail-closed] <event> <pan-hook-script> [args...]
 # <event> is the Cursor event name the script expects: preToolUse,
 # postToolUse, postToolUseFailure, beforeShellExecution, beforeSubmitPrompt,
@@ -146,7 +146,7 @@ import subprocess
 import sys
 
 # Used only when the registry is unreadable; mirrors its `shell` term.
-FALLBACK_SHELL_TOOLS = {"vscode": ["run_in_terminal"], "copilot-cli": ["bash"]}
+FALLBACK_SHELL_TOOLS = {"vscode": ["run_in_terminal"], "copilot-cli": ["bash"], "codex": ["Bash", "exec_command"]}
 COPILOT_KEYS = ("toolName", "toolArgs", "toolResult", "sessionId", "transcriptPath")
 
 event = os.environ.get("PAN_HOOK_EVENT", "")
@@ -217,6 +217,7 @@ def normalize(payload, dialect):
         "tool_output": first(payload, "toolResult", "tool_response"),
         "subagent_id": first(payload, "agentId", "agent_id"),
         "subagent_type": first(payload, "agentName", "agent_type"),
+        "agent_transcript_path": payload.get("agent_transcript_path"),
         "prompt": first(payload, "prompt", "initialPrompt"),
         "workspace_roots": [cwd] if isinstance(cwd, str) else [],
     }
@@ -266,6 +267,8 @@ if not isinstance(payload, dict):
     finish_without_output()
 
 dialect = "copilot-cli" if any(key in payload for key in COPILOT_KEYS) else "vscode"
+if os.environ.get("PAN_HOOK_HOST") == "codex":
+    dialect = "codex"
 cursor_payload = normalize(payload, dialect)
 
 if os.path.basename(os.environ["PAN_HOOK_SCRIPT"]) == "pan-hook-deny-await-shell":
@@ -282,7 +285,7 @@ if event == "beforeShellExecution":
     if os.environ.get("PANCREATOR_CURSOR_SHELL_POLICY", "allow") != "allow":
         deny("Shell execution is unavailable to this read-only worker or invalid launch policy.")
     tool_input = cursor_payload.get("tool_input")
-    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    command = first(tool_input, "command", "cmd") if isinstance(tool_input, dict) else None
     if not isinstance(command, str):
         finish_without_output()
     cursor_payload = {

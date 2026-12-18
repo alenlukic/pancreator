@@ -8,7 +8,7 @@
 
 ## Summary
 
-This checkout is the Pancreator self-development source (`config.json.installation_mode: self_development`, version `10.36.0`). Cursor or VS Code with GitHub Copilot supplies the agent environment. Pancreator's Node.js CLI records decisions, validates work and controls workflow transitions. Foreground goals use a separate journal. Read the governance card and `AGENTS.md` for operating rules.
+This checkout is the Pancreator self-development source (`config.json.installation_mode: self_development`, version `10.36.0`). Cursor, VS Code, or Codex supplies the agent environment. Pancreator's Node.js CLI records decisions, validates work and controls workflow transitions. Foreground goals use a separate journal. Read the governance card and `AGENTS.md` for operating rules. Browser inspection follows `BROWSER-001`.
 
 ## Administrative commands
 
@@ -71,3 +71,4 @@ The engine evaluates submissions against the recorded invocation and configurati
 - The verification note in `config.json` describes `full` at ship. For this installation `src/lib/verification.ts` maps the enabled release gate to `impacted-release`. The template omits lane flags, so its selector defaults to unit and regression only.
 - Keep executor mappings in `config_overrides.json.model_config`. Preserve `active_config`. Change canonical inputs before syncing host projections. Never edit generated run records.
 - Use one mutating workflow per workspace. Installable changes reach `pan-dev` through `pan release land` as a release payload followed by its index commit. The operator promotes and pushes.
+- Browser inspection follows `BROWSER-001`.

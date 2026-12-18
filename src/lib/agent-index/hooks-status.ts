@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { gitTracksFile } from '../git/core.js'
+import { projectionTargetPath } from '../projection/manifest.js'
 import { enabledHosts } from '../project-config/resolve.js'
 
 const AGENT_INDEX_HOOK_MARKER = 'pan-hook-agent-index'
@@ -28,6 +29,11 @@ const HOOK_PROJECTIONS = [
     host: 'cursor',
     source: 'library/cursor/hooks.json',
     target: CURSOR_HOOKS_TARGET,
+  },
+  {
+    host: 'codex',
+    source: 'library/codex/hooks.json',
+    target: '.codex/hooks.json',
   },
   {
     host: 'vscode',
@@ -66,7 +72,12 @@ function hookEventsWithMarker(document: unknown, marker: string): string[] {
     }
 
     // Cursor entries name the script in `command`, VS Code ones in `bash`.
-    const carriesMarker = entries.some(
+    const handlers = entries.flatMap((entry) =>
+      isPlainObject(entry) && Array.isArray(entry.hooks)
+        ? entry.hooks
+        : [entry],
+    )
+    const carriesMarker = handlers.some(
       (entry) =>
         isPlainObject(entry) &&
         [entry.command, entry.bash].some(
@@ -112,7 +123,7 @@ function projectionStatus(
     canonical,
     AGENT_INDEX_HOOK_MARKER,
   )
-  const targetPath = path.join(root, target)
+  const targetPath = projectionTargetPath(root, target)
   // The installer registers Cursor hooks in the user-level file when the
   // target repository tracks its own `.cursor/hooks.json`.
   const userLevel =

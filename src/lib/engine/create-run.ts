@@ -1,3 +1,4 @@
+import { isNativeExecutor } from '../executors/mapping.js'
 /**
  * Run creation. The cohort driver imports this module through the engine
  * facade, so it imports none of the cohort baseline helpers.
@@ -64,7 +65,8 @@ import {
 } from '../operator-involvement.js'
 import { resolveVerification } from '../verification.js'
 import {
-  cursorAgentTarget,
+  nativeAgentTarget,
+  projectionTargetPath,
   projectPersonaVariants,
   syncCursorProjection,
 } from '../projection.js'
@@ -400,8 +402,11 @@ function createRunUnderAdmission(
     supervisor.executor === 'copilot' && enabledHosts(root).includes('vscode')
 
   invariant(
-    supervisor.executor === 'cursor' || copilotSupervisor,
-    `Persona 'orchestrator' MUST use the active in-host executor: the cursor executor or the copilot executor with the vscode host enabled; ` +
+    (isNativeExecutor(supervisor.executor) &&
+      (supervisor.executor === 'cursor' ||
+        enabledHosts(root).includes(supervisor.executor))) ||
+      copilotSupervisor,
+    `Persona 'orchestrator' MUST use the active in-host executor: cursor, codex or vscode with its host enabled, or the copilot executor with the vscode host enabled; ` +
       `'${supervisor.raw}' routes it to '${supervisor.executor}'.`,
     { code: 'INVALID_PIPELINE_CONFIG' },
   )
@@ -412,15 +417,21 @@ function createRunUnderAdmission(
     for (const persona of stagePersonaCandidates(stage)) {
       const mapping = resolvePersonaMapping(pipelineConfig.config, persona)
 
-      if (mapping.executor === 'cursor') {
+      if (isNativeExecutor(mapping.executor)) {
         invariant(
           fileExists(
-            path.join(
+            projectionTargetPath(
               root,
-              cursorAgentTarget(root, persona, agentSuffix ?? undefined),
+              nativeAgentTarget(
+                root,
+                mapping.executor,
+                persona,
+                stage.workspace_policy === 'read_only',
+                agentSuffix ?? undefined,
+              ),
             ),
           ),
-          `Missing Cursor agent for persona '${persona}'.`,
+          `Missing ${mapping.executor === 'cursor' ? 'Cursor' : mapping.executor} agent for persona '${persona}'.`,
           { code: 'MISSING_CURSOR_AGENT' },
         )
       } else {

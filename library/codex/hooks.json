@@ -1,0 +1,58 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter beforeSubmitPrompt pan-hook-governance-reminder",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter beforeShellExecution pan-hook-shell-monitor",
+            "timeout": 10
+          }
+        ],
+        "matcher": "^(Bash|exec_command)$"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter preToolUse pan-hook-deferred-clause",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter subagentStart pan-hook-agent-index subagentStart",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter subagentStop pan-hook-agent-index subagentStop",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

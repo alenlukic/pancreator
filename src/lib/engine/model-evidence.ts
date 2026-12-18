@@ -591,8 +591,7 @@ export function settleSubmissionModelEvidence(
 
   if (!supervisor?.effective_model) {
     advisories.push(
-      `This run records no sourced supervisor model evidence. Cursor did not ` +
-        `expose model metadata for the supervising session.`,
+      'This run records no sourced model metadata for the supervising session.',
     )
   }
 

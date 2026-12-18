@@ -12,6 +12,13 @@
       }
     },
     {
+      "text": "A foreground goal session follows GOAL-001 for auxiliary subagents. For those launches, this policy's 60-second cadence and same-turn `pan watch --agent` requirement do not apply. Nesting, crash and stall recovery, background launch, and background command observation still apply.",
+      "audience": ["agent"],
+      "capabilities": {
+        "delegation": true
+      }
+    },
+    {
       "text": "The agent MUST use a 60-second cadence during normal observation. Expected duration and platform instructions do not change the cadence. Confirmed terminal evidence ends observation immediately.",
       "audience": ["agent"],
       "capabilities": {

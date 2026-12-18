@@ -1,5 +1,15 @@
 # Changelog
 
+## [11.1.0] - 2026-12-18
+
+### Changed
+
+- Track `/pan-goal` auxiliary subagents on the to-do list and check in when they do not return a status ([GOAL-001](governance/policies/GOAL-001.json), [3d773eaf](https://github.com/alenlukic/pancreator/commit/3d773eaf)).
+
+### Added
+
+- Add Codex host projections, installer support, `pan host`, and the admin console ([host](src/cli/host.ts), [ca88593e](https://github.com/alenlukic/pancreator/commit/ca88593e)).
+
 ## [11.0.0] - 2026-12-18
 
 ### Changed
