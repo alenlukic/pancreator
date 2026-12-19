@@ -13,6 +13,7 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -857,6 +858,26 @@ function enabledHostsFromConfig(configPath) {
   }
 
   return hosts
+}
+
+function checkHostEntrypoints() {
+  const targetRoot = requiredOption('--target-root')
+  const hosts = enabledHostsFromConfig(requiredOption('--persona-config'))
+  const entrypoints = {
+    cursor: '.cursor/commands/pan-start.md',
+    vscode: '.github/skills/pan-start/SKILL.md',
+    codex: '.agents/skills/pan-start/SKILL.md',
+  }
+
+  if (
+    !hosts.every((host) =>
+      statSync(path.join(targetRoot, entrypoints[host]), {
+        throwIfNoEntry: false,
+      })?.isFile(),
+    )
+  ) {
+    process.exitCode = 1
+  }
 }
 
 function cursorSourceFiles(sourceRoot, hosts = DEFAULT_PROJECT_HOSTS) {
@@ -3094,6 +3115,8 @@ const command = process.argv[2]
 
 if (command === 'project-cursor') {
   projectCursor()
+} else if (command === 'check-host-entrypoints') {
+  checkHostEntrypoints()
 } else if (command === 'write-project') {
   writeProject()
 } else if (command === 'detect-existing-harness') {

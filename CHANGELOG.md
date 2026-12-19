@@ -1,5 +1,21 @@
 # Changelog
 
+## [11.1.1] - 2026-12-19
+
+### Changed
+
+- Permit a bounded local read without a governance card, and require a card for broader work ([AGENTS.md](AGENTS.md), [dee5eaa5](https://github.com/alenlukic/pancreator/commit/dee5eaa5)).
+
+### Added
+
+- Allow `git cat-file -t` and `git cat-file -s` with one object ID on the shell allowlist ([pan-hook-shell-monitor](bin/pan-hook-shell-monitor), [dee5eaa5](https://github.com/alenlukic/pancreator/commit/dee5eaa5)).
+
+### Fixed
+
+- Route Codex `$pan-*` skills and `exec_command` through host governance ([routing](src/lib/governance/prompt-context/routing.ts), [dee5eaa5](https://github.com/alenlukic/pancreator/commit/dee5eaa5)).
+- Check install completeness for each enabled host ([install-support](bin/install-support), [dee5eaa5](https://github.com/alenlukic/pancreator/commit/dee5eaa5)).
+- Keep an explicit pan-run output mode when a request file is used ([pan-run](bin/pan-run), [dee5eaa5](https://github.com/alenlukic/pancreator/commit/dee5eaa5)).
+
 ## [11.1.0] - 2026-12-18
 
 ### Changed

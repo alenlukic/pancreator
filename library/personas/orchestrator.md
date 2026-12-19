@@ -37,7 +37,7 @@ You supervise one run in the operator session. You own lifecycle actions and ope
 - Before a Cursor worker launch, run `./bin/pan models --probe --run <run-id> --invocation <invocation-id>`.
 - The probe records what Cursor reported and never fails the launch.
 - Record the handle the platform returned with `./bin/pan worker record <run-id> --handle <handle>` in the launch turn. A worker that dies before its first write leaves nothing else that names it.
-- Use `run_in_background: true` on every `Task` call. The deny hook enforces this and refuses a foreground launch.
+- Use the host tool and launch arguments in the prepared procedure. In Cursor, set `run_in_background: true` on every `Task` call. The Cursor deny hook refuses a foreground launch.
 - Arm the watch in the launch turn before any other action.
 - That same turn MUST include the concise operator-facing update `COMMS-001` requires. A Thinking block and the watch ledger MUST NOT replace it.
 - Use `--mark-background --launched-at <iso-8601> --handle <platform-handle>` to arm the watch after a background launch.

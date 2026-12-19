@@ -134,7 +134,7 @@ test('the goal card permits auxiliary ad-hoc subagents without workflow workers'
   )
   assert.match(written, /to-do list/u)
   assert.match(written, /does not return a status/u)
-  assert.match(written, /follows GOAL-001 for auxiliary subagents/u)
+  assert.match(written, /apply the goal card's observation rules/u)
   assert.doesNotMatch(written, /without background workers/u)
 })
 

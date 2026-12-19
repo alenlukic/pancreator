@@ -100,12 +100,14 @@ Deterministic coverage:
 
 ## Agent shell commands
 
-`bin/pan-run` wraps every agent shell command with a redacted durable log, a heartbeat, and an exit record. It accepts two forms:
+`bin/pan-run` records commands that need the wrapper. Run allowlisted local reads directly. For example, use `git cat-file -t <full-object-id>` to identify the type of a named local Git object.
 
 ```sh
-bin/pan-run [--label <name>] [--quiet] [--cwd <dir>] [--heartbeat-seconds <n>] -- <command> [args...]
-bin/pan-run [same options] -c '<shell string>'
+./bin/pan-run -- ./bin/pan governance card --mode unbound
+./bin/pan-run --request runtime/commands/<request>.json
 ```
+
+Pass short commands directly. Use a prepared JSON request for long or multiline commands. Output flags such as `--stream` work before or after `--request` and override the request's default.
 
 Each invocation writes to `runtime/logs/shell/<timestamp>-<label>-<hex>/`. `runtime/logs/shell/latest` links to the newest of these directories, refreshed at every start:
 
@@ -122,7 +124,7 @@ Streaming mode keeps stdout and stderr on their own streams. The command reads t
 [pan-run] <label> started pid=<pid>; watch with ./bin/pan watch --shell runtime/logs/shell/<timestamp>-<label>-<hex>
 ```
 
-`pan watch --shell` reads the pid and label from the record's `record.json` and watches its `output.log` and exit record. When the start helper failed twice and wrote no `record.json`, the line names the explicit form instead: `./bin/pan watch --process <pid> --label <label> --output <log> --exit-record <record.json>`.
+Use the printed watch command if the host returns while the command is still running. `pan watch --shell` reads the pid and label from the record's `record.json` and watches its `output.log` and exit record. When the start helper failed twice and wrote no `record.json`, the line names the explicit form instead: `./bin/pan watch --process <pid> --label <label> --output <log> --exit-record <record.json>`.
 
 Redaction applies to values from the process environment, from the harness root `.env`, and from the `.env` at the command's Git top level, whose names match `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `API_KEY`, `ACCESS_KEY`, `PRIVATE_KEY`, `CREDENTIAL`, `AUTH`, or `SESSION` (case-insensitive) and are at least 8 characters long. One secret set serves the output, the heartbeat tail, and the recorded command.
 
@@ -138,7 +140,7 @@ The shell hook allowlist includes `ps` for read-only process sweeps such as `ps 
 
 `bin/run-quiet` is a thin shim that delegates to `pan-run`. `PAN_VERBOSE=1` streams by exec-ing `pan-run` without `--quiet`; otherwise it execs `pan-run --quiet`, which prints nothing on success and, on failure, replays the captured stdout on stdout and then the captured stderr on stderr, each truncated to its last 16 MiB.
 
-`bin/pan-hook-shell-monitor` enforces the wrapper through the `beforeShellExecution` Cursor hook. It allows both wrapped forms, including a `-c` string that holds quoted pipes or chains, and a short read-only allowlist; it denies everything else and names both wrapper forms in the agent message.
+`bin/pan-hook-shell-monitor` enforces the wrapper and the read-only allowlist. It accepts wrapped argument lists, request files, and short `-c` strings.
 
 Deterministic coverage:
 

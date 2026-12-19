@@ -20,6 +20,32 @@ import { baseInvocation } from '../unit/render-helpers.js'
 
 const COMMS_VSCODE = '.github/instructions/pan-chat-output.instructions.md'
 
+test('unbound and goal cards resolve the same policies on each host', () => {
+  const root = createFixture()
+  const cli = path.resolve('dist/src/cli.js')
+
+  for (const mode of ['unbound', 'goal']) {
+    const cards = ['cursor', 'vscode', 'copilot-cli', 'codex'].map((host) => {
+      const result = spawnSync(
+        process.execPath,
+        [cli, 'governance', 'card', '--mode', mode, '--json'],
+        {
+          cwd: root,
+          encoding: 'utf8',
+          timeout: 15_000,
+          env: { ...process.env, PANCREATOR_ROOT: root, PAN_HOST: host },
+        },
+      )
+      assert.equal(result.status, 0, result.stderr || result.stdout)
+      const { sha256, policies } = JSON.parse(result.stdout)
+      assert.ok(policies.includes('DELEGATE-001'))
+      assert.equal(policies.includes('GOAL-001'), mode === 'goal')
+      return { sha256, policies }
+    })
+    for (const card of cards.slice(1)) assert.deepEqual(card, cards[0])
+  }
+})
+
 test('a VS Code worker card points only at projected VS Code instructions', () => {
   const root = createFixture()
   const invocation = baseInvocation(root, 'delivery', 'remediate')

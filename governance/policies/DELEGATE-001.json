@@ -12,7 +12,7 @@
       }
     },
     {
-      "text": "A foreground goal session follows GOAL-001 for auxiliary subagents. For those launches, this policy's 60-second cadence and same-turn `pan watch --agent` requirement do not apply. Nesting, crash and stall recovery, background launch, and background command observation still apply.",
+      "text": "Foreground goal sessions MUST apply the goal card's observation rules to auxiliary subagents. The 60-second subagent cadence and same-turn `pan watch --agent` requirement do not apply to those launches. Nesting, crash and stall recovery, background launch, and background command observation still apply.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -339,7 +339,7 @@
       "audience": ["harness"]
     },
     {
-      "text": "Every agent shell command MUST run inside `bin/pan-run`, except commands on the read-only allowlist. The allowlist contains: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `ls`, `rg`, `cat`, `pwd`, `ps`. An allowlisted command MUST NOT chain, pipe, or redirect into a command outside the allowlist. Agents MUST run allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.",
+      "text": "Every agent shell command MUST run inside `bin/pan-run`, except commands on the read-only allowlist. The allowlist contains: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file`, `ls`, `rg`, `cat`, `pwd`, `ps`. The `git cat-file` entry covers only `-t` or `-s` with a single full object ID. An allowlisted command MUST NOT chain, pipe, or redirect into a command outside the allowlist. Agents MUST run allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.",
       "audience": ["agent"],
       "excerpt": true,
       "capabilities": {

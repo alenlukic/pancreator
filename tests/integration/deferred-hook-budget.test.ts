@@ -78,7 +78,7 @@ function invoke(
 
 function hook(
   root: string,
-  host: 'cursor' | 'vscode',
+  host: 'cursor' | 'vscode' | 'copilot-cli' | 'codex',
   event: string,
   id: string,
   tool: string,
@@ -88,14 +88,17 @@ function hook(
     event === 'preToolUse'
       ? 'pan-hook-deferred-clause'
       : 'pan-hook-governance-reminder'
-  const payload = {
-    conversation_id: id,
-    session_id: id,
-    hook_event_name: event,
-    tool_name: tool,
-    tool_input: input,
-    cwd: root,
-  }
+  const payload =
+    host === 'copilot-cli'
+      ? { sessionId: id, toolName: tool, toolArgs: input, cwd: root }
+      : {
+          conversation_id: id,
+          session_id: id,
+          hook_event_name: event,
+          tool_name: tool,
+          tool_input: input,
+          cwd: root,
+        }
   const raw =
     host === 'cursor'
       ? invoke(root, path.join(root, 'bin', script), [], payload)
@@ -104,6 +107,7 @@ function hook(
           path.join(root, 'bin/pan-hook-adapter'),
           [event, script],
           payload,
+          host === 'codex' ? { PAN_HOOK_HOST: host } : {},
         )
   return raw.trim()
     ? (JSON.parse(raw) as {
@@ -115,6 +119,100 @@ function hook(
         additionalContext?: string
       })
     : null
+}
+
+test('host shell hooks deliver the same deferred policy in a fresh session', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+  let policyDigest: string | undefined
+
+  for (const [host, tool] of [
+    ['cursor', 'Shell'],
+    ['vscode', 'run_in_terminal'],
+    ['copilot-cli', 'bash'],
+    ['codex', 'Bash'],
+  ] as const) {
+    const pre = () =>
+      hook(root, host, 'preToolUse', host, tool, {
+        command: './bin/pan-run -- node --version',
+      })
+    const first = pre()
+    assert.equal(first?.permission ?? first?.permissionDecision, 'deny', host)
+    const receipt = readClauseReceipts(root, host).find(
+      (entry) =>
+        entry.policy_id === 'DELEGATE-001' && entry.trigger === 'tool:shell',
+    )
+    assert.ok(receipt, host)
+    policyDigest ??= receipt.sha256
+    assert.equal(receipt.sha256, policyDigest, host)
+    const retry = pre()
+    assert.equal(
+      retry?.permission ?? retry?.permissionDecision ?? 'allow',
+      'allow',
+      host,
+    )
+  }
+})
+
+test('Codex prompt hooks recognize Pan Goal and Pan Start skill mentions', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+
+  for (const { prompt, role } of [
+    { prompt: '$pan-goal Check the project', role: 'standalone-other' },
+    {
+      prompt:
+        '[$pan-goal](/workspace/.agents/skills/pan-goal/SKILL.md) Check the project',
+      role: 'standalone-other',
+    },
+    { prompt: '$pan-start Check the project', role: 'regular-supervisor' },
+    { prompt: 'Describe $pan-start', role: 'unbound' },
+    { prompt: '$pan-starting Check the project', role: 'unbound' },
+  ]) {
+    const output = invoke(
+      root,
+      path.join(root, 'bin/pan-hook-adapter'),
+      ['beforeSubmitPrompt', 'pan-hook-governance-reminder'],
+      {
+        session_id: prompt,
+        hook_event_name: 'UserPromptSubmit',
+        prompt,
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'codex' },
+    )
+    const response = JSON.parse(output).hookSpecificOutput
+    assert.equal(response.hookEventName, 'UserPromptSubmit')
+    assert.equal(
+      /^Role: (.+)$/mu.exec(response.additionalContext)?.[1],
+      role,
+      prompt,
+    )
+  }
+})
+
+for (const [tool, input, trigger] of [
+  ['Bash', { command: 'node --version' }, 'tool:shell'],
+  ['exec_command', { cmd: 'node --version' }, 'tool:shell'],
+  ['spawn_agent', { agent_type: 'pan-planner' }, 'tool:delegation'],
+] as const) {
+  test(`Codex ${tool} loads deferred ${trigger} clauses before the tool call`, () => {
+    const root = createFixture()
+    installEntryPoints(root)
+    const id = 'codex-policy-smoke'
+    const pre = () => hook(root, 'codex', 'preToolUse', id, tool, input)
+    const denied = pre()
+
+    assert.equal(denied?.permissionDecision, 'deny')
+    assert.match(denied.permissionDecisionReason ?? '', /DELEGATE-001/u)
+    assert.ok(
+      readClauseReceipts(root, id).some(
+        (entry) =>
+          entry.policy_id === 'DELEGATE-001' && entry.trigger === trigger,
+      ),
+    )
+    assert.equal(pre(), null)
+  })
 }
 
 test('a broken policy cannot veto repair through the installed hooks', () => {

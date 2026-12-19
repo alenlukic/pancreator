@@ -1034,8 +1034,9 @@ is_complete_install() {
     && -f "$CONFIG_JSON" \
     && -f "$INSTALL_MARKER" \
     && -d "$INBOX_DIR" \
-    && -L "$PANCREATOR_DIR/.cursor" \
-    && -f "$CURSOR_DIR/commands/pan-start.md" ]]
+    && -L "$PANCREATOR_DIR/.cursor" ]] &&
+    node "$SCRIPT_DIR/install-support" check-host-entrypoints \
+      --target-root "$TARGET_DIR" --persona-config "$CONFIG_JSON"
 }
 
 is_partial_install() {

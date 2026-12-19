@@ -283,3 +283,30 @@ test('prepared output modes and verbose override preserve the direct streaming c
     assert.equal(result.stdout, expected)
   }
 })
+
+test('wrapper output flags override a request default in either position', () => {
+  const root = createTestTempDirectory('pan-run-request-flags-')
+  const file = writeRequest(root, {
+    label: 'request-default',
+    output: 'summary',
+    argv: ['printf', 'request result\n'],
+  })
+
+  for (const args of [
+    ['--stream', '--request', file],
+    ['--request', file, '--stream'],
+  ]) {
+    const result = runPanRun(args, { root })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, 'request result\n')
+  }
+
+  for (const args of [
+    ['--request', file, '--request', file],
+    ['--request', file, '--', 'printf', 'a second command'],
+  ]) {
+    const result = runPanRun(args, { root })
+    assert.equal(result.status, 1, result.stderr)
+    assert.equal(result.stdout, '')
+  }
+})

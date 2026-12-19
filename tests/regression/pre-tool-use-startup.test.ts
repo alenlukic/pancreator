@@ -100,6 +100,63 @@ test('read-only Git commands accept pager suppression and working directory opti
   }
 })
 
+test('the shared shell guard allows bounded Git object metadata reads on every host', () => {
+  const objectId = 'a'.repeat(40)
+  const cursor = (command: string) =>
+    spawnSync(path.join(BIN, 'pan-hook-shell-monitor'), [], {
+      input: JSON.stringify({ command }),
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        PANCREATOR_ROOT: AUTHORITY_ROOT,
+        PANCREATOR_CURSOR_SHELL_POLICY: 'allow',
+      },
+    })
+  const adapters = [
+    (command: string) => runGuard('run_in_terminal', { command }, 'vscode'),
+    (command: string) => runGuard('bash', { command }, 'copilot-cli'),
+    (command: string) =>
+      runGuard(
+        'Bash',
+        { command },
+        'vscode',
+        BIN,
+        'pan-hook-shell-monitor',
+        'allow',
+        {
+          PAN_HOOK_HOST: 'codex',
+        },
+      ),
+  ]
+
+  for (const command of [
+    `git cat-file -t ${objectId}`,
+    `git -C /workspace cat-file -s ${'a'.repeat(64)}`,
+  ]) {
+    const native = cursor(command)
+    assert.equal(native.status, 0, native.stderr)
+    assert.equal(JSON.parse(native.stdout).permission, 'allow', command)
+    for (const guard of adapters) {
+      const result = guard(command)
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stdout, '', command)
+    }
+  }
+
+  for (const command of [
+    'git cat-file -t HEAD',
+    `git cat-file -p ${objectId}`,
+    'git cat-file --batch',
+    `git cat-file -t ${objectId} && npm test`,
+  ]) {
+    const native = cursor(command)
+    assert.equal(native.status, 0, native.stderr)
+    assert.equal(JSON.parse(native.stdout).permission, 'deny', command)
+    for (const guard of adapters) assertDenied(guard(command), /bin\/pan-run/u)
+  }
+})
+
 test('intentional denials expose the same reason to both hosts without a hook failure', () => {
   for (const host of ['copilot-cli', 'vscode'] as const) {
     const tool = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'

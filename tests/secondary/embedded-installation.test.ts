@@ -31,6 +31,31 @@ import {
   runInstaller,
 } from './install-helpers.js'
 
+test('embedded installer refreshes a Codex installation with its Pan Start skill', () => {
+  const project = cloneInstalledProject()
+  const select = runInstalledPan(project, ['host', 'codex'])
+  assert.equal(select.status, 0, select.stderr)
+  assert.equal(
+    existsSync(path.join(project, '.cursor/commands/pan-start.md')),
+    false,
+  )
+
+  const refresh = runInstaller(project, ['--yes'])
+  assert.equal(refresh.status, 0, refresh.stderr)
+  for (const [name, mode] of [
+    ['pan-start', 'unbound'],
+    ['pan-goal', 'goal'],
+  ]) {
+    assert.match(
+      readFileSync(
+        path.join(project, '.agents/skills', name, 'SKILL.md'),
+        'utf8',
+      ),
+      new RegExp(`governance card --mode ${mode}`, 'u'),
+    )
+  }
+})
+
 test('embedded installer includes the optional VS Code customization command and recipes', () => {
   const project = cloneInstalledProject()
   const bootstrap = runInstalledPan(project, ['--help'])

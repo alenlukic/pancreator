@@ -528,23 +528,23 @@ Task procedure belongs in stage prompts or referenced skills.
 
 Policy applicability belongs only in
 `governance/registries/policy_lookup_table.json`. Requirements derive from the
-resolved policy set.
+resolved policy set. Pancreator resolves startup cards and deferred clauses from
+one catalog across hosts. The startup rules in `AGENTS.md` apply to ordinary
+questions and bounded local reads regardless of host.
 
 Canonical Cursor sources live under `library/cursor/`; VS Code-only sources
 live under `library/vscode/`. The projection manifest declares every
 Pancreator-owned target. Each entry is shared or bound to one `host`, and a
 host-bound entry states its `format_difference` and writes only under that
-host's roots: `.cursor/` for Cursor, and `.github/` and `.vscode/` for VS Code.
-A shared entry writes under `.agents/skills/`, which every host reads, so a
-command must not land there while Cursor also projects it to
-`.cursor/commands/`. Projection renders
-only the hosts that `config.json` `hosts` enables.
+host's roots: `.cursor/` for Cursor, `.github/` and `.vscode/` for VS Code, and
+`.codex/` and `.agents/skills/` for Codex. A shared command in `.agents/skills/`
+must not also appear in `.cursor/commands/`. Projection uses the enabled hosts
+from the effective project configuration.
 
-A hook script reads the Cursor payload. A VS Code hook registration in
-`library/vscode/hooks.json` runs the same script behind `bin/pan-hook-adapter`,
-which rewrites the payload and the response for the host. Name host tools
-through `governance/registries/host_tools.json` rather than by one host's tool
-name.
+Cursor hooks call the shared scripts directly. VS Code, Copilot CLI, and Codex
+use `bin/pan-hook-adapter` to translate host payloads and responses. Host
+permissions and tool availability still apply to each call. Use
+`governance/registries/host_tools.json` for registered tool terms.
 
 Permission denials return `permissionDecision: "deny"` and
 `permissionDecisionReason` with exit 0, in both the Copilot top-level output

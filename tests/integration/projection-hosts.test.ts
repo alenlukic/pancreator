@@ -334,6 +334,9 @@ test('Codex projects canonical personas and commands, retaining operator hooks a
   }
   mkdirSync(path.dirname(hooks), { recursive: true })
   writeFileSync(hooks, JSON.stringify(user))
+  const goalSkill = path.join(root, '.agents/skills/pan-goal/SKILL.md')
+  mkdirSync(path.dirname(goalSkill), { recursive: true })
+  writeFileSync(goalSkill, 'pan governance card --mode unbound\n')
   setHosts(root, ['codex'])
   syncCursorProjection(root, { write: true })
   const agent = path.join(root, '.codex/agents/pan-coder.toml')
@@ -344,8 +347,9 @@ test('Codex projects canonical personas and commands, retaining operator hooks a
   )
   assert.match(
     readFileSync(path.join(root, '.agents/skills/pan-start/SKILL.md'), 'utf8'),
-    /name: pan-start/u,
+    /Use the launch arguments in the procedure for the active host/u,
   )
+  assert.match(readFileSync(goalSkill, 'utf8'), /governance card --mode goal/u)
   assert.match(readFileSync(hooks, 'utf8'), /pan-hook-shell-monitor/u)
   assert.equal(
     syncCursorProjection(root).filter((entry) => entry.changed).length,
@@ -355,6 +359,75 @@ test('Codex projects canonical personas and commands, retaining operator hooks a
   syncCursorProjection(root, { write: true })
   assert.deepEqual(JSON.parse(readFileSync(hooks, 'utf8')), user)
   assert.equal(existsSync(agent), false)
+})
+
+test('Codex Pan Goal and Pan Start load their governance through the CLI', () => {
+  const root = createFixture()
+  const cli = path.resolve('dist/src/cli.js')
+  const command = (...args: string[]) =>
+    spawnSync(process.execPath, [cli, ...args, '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PANCREATOR_ROOT: root,
+        CODEX_THREAD_ID: 'host-smoke',
+      },
+    })
+  const output = (...args: string[]) => {
+    const result = command(...args)
+    assert.equal(result.status, 0, result.stderr || result.stdout)
+    return JSON.parse(result.stdout)
+  }
+
+  output('host', 'codex')
+  const goal = output('governance', 'card', '--mode', 'goal')
+  assert.ok(goal.policies.includes('GOAL-001'))
+  assert.match(readFileSync(goal.card_absolute_path, 'utf8'), /\*\*GOAL-001 ·/u)
+
+  const unbound = output('governance', 'card', '--mode', 'unbound')
+  assert.ok(unbound.policies.includes('OPERATOR-001'))
+  const { run_id: runId } = output(
+    'init',
+    '--workflow',
+    'planning',
+    '--request',
+    'request.md',
+  )
+  const card = output(
+    'governance',
+    'card',
+    '--mode',
+    'supervisor',
+    '--run',
+    runId,
+  )
+  assert.match(readFileSync(card.card_absolute_path, 'utf8'), /\*\*ORCH-001 ·/u)
+
+  const refused = command('prepare', runId)
+  assert.notEqual(refused.status, 0)
+  assert.match(refused.stderr + refused.stdout, /SUPERVISOR_CARD_UNATTESTED/u)
+  assert.equal(
+    output('governance', 'attest-supervisor', runId, '--sha256', card.sha256)
+      .status,
+    'attested',
+  )
+  const prepared = output('prepare', runId)
+  assert.equal(prepared.status, 'ready')
+  const invocation = JSON.parse(
+    readFileSync(path.join(root, prepared.invocation_json), 'utf8'),
+  )
+  assert.equal(invocation.stage.persona_executor, 'codex')
+  const workerCard = readFileSync(
+    path.join(root, prepared.invocation_markdown),
+    'utf8',
+  )
+  assert.match(workerCard, /\*\*DELEGATE-001 ·/u)
+  const procedure = readFileSync(
+    path.join(root, invocation.delegation.supervisor_procedure_path),
+    'utf8',
+  )
+  assert.match(procedure, /spawn_agent.*agent_type: pan-planner/u)
 })
 
 for (const host of ['codex', 'vscode'] as const) {

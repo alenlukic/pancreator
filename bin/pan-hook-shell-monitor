@@ -33,7 +33,7 @@ import fcntl
 import hashlib
 
 # SHELL-MONITOR-VALIDATE-001 compares this list with the DELEGATE-001 allowlist.
-ALLOWLIST = ["git status", "git log", "git diff", "git show", "git rev-parse", "ls", "rg", "cat", "pwd", "ps"]
+ALLOWLIST = ["git status", "git log", "git diff", "git show", "git rev-parse", "git cat-file", "ls", "rg", "cat", "pwd", "ps"]
 
 ALLOWED_COMMANDS = {entry.split()[0] for entry in ALLOWLIST}
 ALLOWED_GIT_SUBCOMMANDS = {entry.split()[1] for entry in ALLOWLIST if entry.startswith("git ")}
@@ -226,6 +226,12 @@ def allowlisted_segment(words):
                 break
         if index >= len(args) or args[index] not in ALLOWED_GIT_SUBCOMMANDS:
             return False
+        if args[index] == "cat-file":
+            return (
+                len(args) == index + 3
+                and args[index + 1] in ("-t", "-s")
+                and re.fullmatch(r"[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?", args[index + 2]) is not None
+            )
         return not any(arg in GIT_REFUSED_EXACT or refuses_long(arg, GIT_REFUSED_LONG) for arg in args[index + 1:])
     if command == "rg":
         for arg in args:

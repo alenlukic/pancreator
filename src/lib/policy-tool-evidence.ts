@@ -29,7 +29,13 @@ const READ_TOOLS = new Set([
   'glob_files',
   'grep_search',
 ])
-const DELEGATION_TOOLS = new Set(['Task', 'Subagent', 'task', 'runSubagent'])
+const DELEGATION_TOOLS = new Set([
+  'Task',
+  'Subagent',
+  'task',
+  'runSubagent',
+  'spawn_agent',
+])
 const BROWSER_TOOL =
   /(?:^|[:_/-])(?:browser_[a-z_]+|new_page|navigate_page|take_snapshot|take_screenshot|list_pages|select_page|close_page|chrome-devtools|playwright)(?:$|[:_/-])/iu
 const GIT_REMOTE =
@@ -84,7 +90,8 @@ export function toolClasses(
     toolName === 'Bash' ||
     toolName === 'bash' ||
     toolName === 'run_in_terminal' ||
-    toolName === 'run_terminal_cmd'
+    toolName === 'run_terminal_cmd' ||
+    toolName === 'exec_command'
   ) {
     classes.push('shell')
     if (/(?:^|[\s/])pan\s+delegate\b/u.test(command)) classes.push('delegation')

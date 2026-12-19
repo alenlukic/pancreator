@@ -105,9 +105,10 @@ while [[ $# -gt 0 ]]; do
       SUMMARY=0; QUIET=0; OUTPUT_EXPLICIT=1; shift ;;
     --request)
       [[ $# -ge 2 ]] || usage_error '--request requires a JSON file'
-      REQUEST_PATH="$2"; SUMMARY=1; QUIET=1; shift 2
-      [[ $# -eq 0 ]] || usage_error '--request must be the last option'
-      break ;;
+      [[ -z "$REQUEST_PATH" ]] || usage_error 'provide one --request file'
+      [[ -n "$2" ]] || usage_error '--request requires a JSON file'
+      REQUEST_PATH="$2"; shift 2
+      if [[ "$OUTPUT_EXPLICIT" -eq 0 ]]; then SUMMARY=1; QUIET=1; fi ;;
     --cwd)
       [[ $# -ge 2 ]] || usage_error '--cwd requires an argument'
       CWD="$2"; shift 2 ;;
@@ -125,6 +126,10 @@ while [[ $# -gt 0 ]]; do
       usage_error "unexpected argument: $1" ;;
   esac
 done
+
+if [[ -n "$REQUEST_PATH" && ( "$HAS_SHELL_STRING" -eq 1 || ${#COMMAND_ARGV[@]} -gt 0 ) ]]; then
+  usage_error '--request already supplies the command'
+fi
 
 if [[ -z "$REQUEST_PATH" && "$HAS_SHELL_STRING" -eq 0 && ${#COMMAND_ARGV[@]} -eq 0 ]]; then
   usage_error "no command given. Use --request <file.json>, -- <argv...>, or -c '<string>'"
@@ -963,11 +968,13 @@ if [[ -n "$REQUEST_PATH" ]]; then
     GIT_TOP="$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null || true)"
     [[ -z "$GIT_TOP" ]] || ENV_FILES="$ENV_FILES"$'\n'"$GIT_TOP/.env"
   fi
-  case "${FIELDS[2]}" in
-    stream) QUIET=0; SUMMARY=0; PROGRESS_FD=2 ;;
-    quiet) QUIET=1; SUMMARY=0; PROGRESS_FD="" ;;
-    summary) QUIET=1; SUMMARY=1; PROGRESS_FD=2 ;;
-  esac
+  if [[ "$OUTPUT_EXPLICIT" -eq 0 ]]; then
+    case "${FIELDS[2]}" in
+      stream) QUIET=0; SUMMARY=0; PROGRESS_FD=2 ;;
+      quiet) QUIET=1; SUMMARY=0; PROGRESS_FD="" ;;
+      summary) QUIET=1; SUMMARY=1; PROGRESS_FD=2 ;;
+    esac
+  fi
   if is_verbose; then QUIET=0; SUMMARY=0; PROGRESS_FD=2; fi
   if [[ "${FIELDS[3]}" == script ]]; then
     HAS_SHELL_STRING=1

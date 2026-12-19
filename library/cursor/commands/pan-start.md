@@ -2,7 +2,7 @@ Start a Pancreator workflow from the operator request in `$ARGUMENTS` and advanc
 
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
-You MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.
+Keep supervision and every stage launch in this top-level session. Use the named agent and host tool specified by the prepared procedure so the launch carries the projected model mapping.
 
 1. Use the unbound governance card before intake (`{{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} governance card --mode unbound` if not already resolved). Read its returned card, then read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
 2. Resolve `$ARGUMENTS` into one queue request without wrapping an existing request.
@@ -30,7 +30,7 @@ You MUST NOT relay the run to any child agent. Cursor honors a projected agent's
 10. Run the advance loop in the brief. Preserve the same worktree option on every lifecycle command.
 11. For a bound run, use `{{PANCREATOR_PAN_COMMAND}} submit <run-id> <output-json> --worktree <name>`.
 12. Follow the prepared supervisor procedure to launch the named stage worker from this session. Arm the watch in the launch turn before any other action.
-    - Pass `run_in_background: true` to Cursor's `Task`. Record the handle and launch time of every background worker with the watch command in the procedure.
+    - Use the launch arguments in the procedure for the active host. Record the handle and launch time of every background worker with the watch command in the procedure.
     - When the platform detaches a blocking call, run `{{PANCREATOR_PAN_COMMAND}} watch --attach <ledger>` at once. Name the watch session record it wrote. Rerun the same attach command on each `attach_wake` return (exit 7 at the 300-second backstop). Give every blocking `pan watch` call a 330-second block bound (330000 ms). Never call `AwaitShell`.
     - When the watch exits `unverified`, inspect the launched agent and re-run it with `--agent-state running` or `--agent-state completed`.
     - Before you act on `stalled`, `unverified`, or `timed_out`, read the linked `bin/pan-run` record's `heartbeat.json` as **Worker delivery** in the persona requires. A fresh heartbeat means rearm with `--agent-state running`, never interrupt.

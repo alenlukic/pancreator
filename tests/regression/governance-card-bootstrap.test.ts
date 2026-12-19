@@ -70,18 +70,26 @@ test('every bootstrap surface binds chat output to COMMS-001 without a card', ()
   }
 })
 
-test('the unbound routing requirement is not conditioned on repository work', () => {
-  const content = readSurface('AGENTS.md')
-
-  // A chat-only request does no repository work, which is exactly the response
-  // COMMS-001 governs. The old trigger excluded it.
-  assert.ok(
-    !content.includes('Before substantive repository work'),
-    'the unbound trigger MUST NOT exempt a response that touches no repository file',
-  )
-  assert.ok(
-    content.includes('Before its first substantive response'),
-    'the unbound trigger MUST bind the first substantive response',
+test('startup distinguishes bounded reads from work that requires a card', () => {
+  for (const surface of BOOTSTRAP_SURFACES) {
+    const content = readSurface(surface)
+    assert.match(
+      content,
+      /ordinary questions? (?:and|or).*bounded local reads?/iu,
+    )
+    assert.match(content, /governance card --mode <mode>/u)
+    assert.match(
+      content,
+      /(?:invocation card first|invocation card before any other repository context)/u,
+    )
+    assert.match(
+      content,
+      /repository-checks\.json` before setup or verification/u,
+    )
+  }
+  assert.match(
+    readSurface('AGENTS.md'),
+    /MUST resolve and read the applicable card before work outside that scope/u,
   )
 })
 

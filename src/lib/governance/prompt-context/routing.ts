@@ -58,6 +58,7 @@ interface ConversationStore {
 }
 
 interface PromptPayload {
+  host: string | null
   conversation_id: string | null
   parent_tool_call_id: string | null
   hook_event_name: string | null
@@ -122,6 +123,7 @@ function parsePayload(value: unknown): PromptPayload {
   }
 
   return {
+    host: typeof value.host === 'string' ? value.host : null,
     conversation_id:
       typeof value.conversation_id === 'string' &&
       value.conversation_id.length > 0
@@ -214,13 +216,24 @@ function knownCommands(root: string): string[] {
  * it names a projected command. Prose that mentions `pan watch` names a command
  * without invoking one, and classifying it would persist the wrong role.
  */
-function explicitCommand(root: string, prompt: string): string | null {
+function explicitCommand(
+  root: string,
+  { host, prompt }: PromptPayload,
+): string | null {
   const commands = new Set(knownCommands(root))
   const head = prompt.trimStart()
   const literal = /^\/(pan-[a-z0-9-]+)\b/u.exec(head)?.[1]
 
   if (literal && commands.has(literal)) {
     return literal
+  }
+
+  if (host === 'codex') {
+    const skill =
+      /^\$(pan-[a-z0-9-]+)(?=\s|$)/u.exec(head)?.[1] ??
+      /^\[\$(pan-[a-z0-9-]+)\]\(/u.exec(head)?.[1]
+
+    if (skill && commands.has(skill)) return skill
   }
 
   const shell = /^(?:\.\/bin\/)?pan\s+([a-z][a-z0-9-]*)\b/u.exec(head)?.[1]
@@ -391,7 +404,7 @@ function resolveRole(
     return { role: 'none', mode: null }
   }
 
-  const command = explicitCommand(root, payload.prompt)
+  const command = explicitCommand(root, payload)
 
   if (command) {
     return roleForCommand(command)
@@ -617,20 +630,31 @@ export function resolvePreToolDecision(
       payload.parent_tool_call_id,
     )
 
+    // The unified exec alias can carry the native argument name. The
+    // deferred pull exemption needs the same command as tool classification.
+    const input = payload.tool_input
+    const toolInput =
+      payload.tool_name === 'exec_command' &&
+      isRecord(input) &&
+      typeof input.command !== 'string' &&
+      typeof input.cmd === 'string'
+        ? { ...input, command: input.cmd }
+        : input
+
     return preToolDecision(
       root,
       payload.conversation_id,
       firedContext(root, {
         hookEvent: payload.hook_event_name,
         toolName: payload.tool_name,
-        toolInput: payload.tool_input,
+        toolInput,
         workspaceRoots: payload.workspace_roots,
         workspaceRoot: delivery.workspaceRoot,
         prompt: '',
       }),
       now,
       delivery,
-      payload.tool_input,
+      toolInput,
     )
   } catch {
     // A wildcard hook cannot turn a failure of its own dependencies into
