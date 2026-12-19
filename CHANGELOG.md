@@ -1,5 +1,11 @@
 # Changelog
 
+## [11.2.0] - 2026-12-19
+
+### Added
+
+- Add Debloat, Code style, Prose cleanup, Runtime cleanup, and Spend report to the admin console ([admin catalog](admin/catalog.js), [48fd6ec0](https://github.com/alenlukic/pancreator/commit/48fd6ec0dad7170c40a090e47448fe3e61b732ec)).
+
 ## [11.1.2] - 2026-12-19
 
 ### Fixed

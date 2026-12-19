@@ -46,6 +46,26 @@ test('every command has a runnable example and unique ID', () => {
     )
     assert.ok(build(c, values).line)
   }
+  for (const id of ['debloat', 'style', 'conform', 'cleanup', 'spend']) {
+    assert.ok(
+      commands.some((c) => c.id === id),
+      id,
+    )
+  }
+  assert.deepEqual(
+    build(
+      commands.find(({ id }) => id === 'style'),
+      {},
+    ).argv,
+    ['./bin/pan', 'style', 'scan'],
+  )
+  assert.deepEqual(
+    build(
+      commands.find(({ id }) => id === 'debloat'),
+      { days: '30' },
+    ).argv,
+    ['./bin/pan', 'debloat', 'scan', '--days', '30'],
+  )
 })
 async function fixture(t, extraCommands = []) {
   const server = consoleServer([
