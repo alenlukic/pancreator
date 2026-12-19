@@ -1,5 +1,13 @@
 # Changelog
 
+## [11.1.2] - 2026-12-19
+
+### Fixed
+
+- Replace a previous process on the admin console port at start ([admin console](admin/server.js), [2d683e23](https://github.com/alenlukic/pancreator/commit/2d683e23)).
+- Free the admin console port on SIGINT and SIGTERM ([admin console](admin/server.js), [2d683e23](https://github.com/alenlukic/pancreator/commit/2d683e23)).
+- Serve the admin console for a localhost Host header ([admin console](admin/server.js), [2d683e23](https://github.com/alenlukic/pancreator/commit/2d683e23)).
+
 ## [11.1.1] - 2026-12-19
 
 ### Changed

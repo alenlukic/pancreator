@@ -1,11 +1,41 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { get } from 'node:http'
 import { createServer } from 'node:net'
 import { WebSocket, createWebSocketStream } from 'ws'
 import { commands } from './catalog.js'
 import { build } from './public/args.js'
-import { consoleServer } from './server.js'
+import { consoleServer, freePort, listenExclusive } from './server.js'
+
+async function holdPort(t, stubborn = false) {
+  const ignore = stubborn
+    ? "for (const s of ['SIGTERM', 'SIGHUP']) process.on(s, () => {})\n"
+    : ''
+  const child = spawn(
+    process.execPath,
+    [
+      '-e',
+      ignore +
+        `
+        require('node:http').createServer(() => {}).listen(0, '127.0.0.1', function () {
+          process.stdout.write(String(this.address().port))
+        })
+      `,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+  t.after(() => {
+    try {
+      child.kill('SIGKILL')
+    } catch {
+      /* already gone */
+    }
+  })
+  const [chunk] = await once(child.stdout, 'data')
+  return { child, port: Number(String(chunk)) }
+}
 
 test('every command has a runnable example and unique ID', () => {
   assert.equal(new Set(commands.map((c) => c.id)).size, commands.length)
@@ -107,6 +137,21 @@ test('serve the console page and every client script', async (t) => {
   }
   const unlisted = await fetch(base + '/server.js')
   assert.equal(unlisted.status, 404)
+  const localhost = await new Promise((resolve, reject) => {
+    get(
+      {
+        hostname: '127.0.0.1',
+        port: server.address().port,
+        path: '/',
+        headers: { host: 'localhost:' + server.address().port },
+      },
+      (res) => {
+        res.resume()
+        res.on('end', () => resolve(res.statusCode))
+      },
+    ).on('error', reject)
+  })
+  assert.equal(localhost, 200)
 })
 
 test(
@@ -237,5 +282,44 @@ test(
     client.send({ type: 'stop' })
     assert.equal((await client.read()).stopping, true)
     await closed
+  },
+)
+
+test('shutdown releases the listen port', async (t) => {
+  const first = consoleServer([])
+  first.listen(0, '127.0.0.1')
+  await once(first, 'listening')
+  const port = first.address().port
+  await first.shutdown()
+  const second = consoleServer([])
+  t.after(() => second.shutdown())
+  second.listen(port, '127.0.0.1')
+  await once(second, 'listening')
+  assert.equal(second.address().port, port)
+})
+
+test('listenExclusive replaces a previous occupant', async (t) => {
+  const { port } = await holdPort(t)
+  const server = consoleServer([])
+  t.after(() => server.shutdown())
+  await listenExclusive(server, port)
+  assert.equal(server.address().port, port)
+  const response = await fetch('http://127.0.0.1:' + port + '/')
+  assert.equal(response.status, 200)
+})
+
+test(
+  'freePort SIGKILLs an occupant that ignores SIGTERM',
+  { timeout: 8000 },
+  async (t) => {
+    const { child, port } = await holdPort(t, true)
+    const exited = once(child, 'exit')
+    await freePort(port)
+    await exited
+    const probe = createServer()
+    t.after(() => probe.close())
+    probe.listen(port, '127.0.0.1')
+    await once(probe, 'listening')
+    assert.equal(probe.address().port, port)
   },
 )

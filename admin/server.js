@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -5,6 +6,85 @@ import { spawn } from 'node-pty'
 import { WebSocketServer } from 'ws'
 import { commands } from './catalog.js'
 import { build } from './public/args.js'
+
+const loopback = '127.0.0.1'
+const defaultPort = 4311
+const termWaitMs = 2500
+const haltWaitMs = 2000
+
+export function listeningPids(port, listenHost = loopback) {
+  const run = spawnSync(
+    'lsof',
+    ['-nP', '-t', `-iTCP@${listenHost}:${port}`, '-sTCP:LISTEN'],
+    { encoding: 'utf8', timeout: 5000, windowsHide: true },
+  )
+  if (run.error) {
+    if (run.error.code === 'ENOENT') return []
+    throw run.error
+  }
+  return [
+    ...new Set(
+      (run.stdout ?? '')
+        .split(/[\s,]+/)
+        .map(Number)
+        .filter((pid) => pid > 1),
+    ),
+  ]
+}
+
+function signalPid(pid, signal) {
+  try {
+    process.kill(pid, signal)
+    return true
+  } catch (error) {
+    if (error && error.code === 'ESRCH') return false
+    throw error
+  }
+}
+
+export async function freePort(port, listenHost = loopback) {
+  const self = process.pid
+  const deadline = Date.now() + termWaitMs + 1500
+  const escalateAt = Date.now() + termWaitMs
+  while (Date.now() < deadline) {
+    const pids = listeningPids(port, listenHost).filter((pid) => pid !== self)
+    if (!pids.length) return
+    const signal = Date.now() >= escalateAt ? 'SIGKILL' : 'SIGTERM'
+    for (const pid of pids) signalPid(pid, signal)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  const leftover = listeningPids(port, listenHost).filter((pid) => pid !== self)
+  if (leftover.length)
+    throw Error(`Port ${port} still held by ${leftover.join(', ')}`)
+}
+
+export async function listenExclusive(
+  server,
+  port,
+  listenHost = loopback,
+) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await freePort(port, listenHost)
+    try {
+      await new Promise((resolve, reject) => {
+        const fail = (error) => {
+          server.off('listening', ok)
+          reject(error)
+        }
+        const ok = () => {
+          server.off('error', fail)
+          resolve()
+        }
+        server.once('error', fail)
+        server.once('listening', ok)
+        server.listen(port, listenHost)
+      })
+      return
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE' || attempt === 2) throw error
+    }
+  }
+}
 
 const files = new Map([
   ['/', 'public/index.html'],
@@ -28,8 +108,11 @@ function size({ cols, rows }) {
 export function consoleServer(catalog = commands) {
   let active
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
-  const local = (req) =>
-    req.headers.host === '127.0.0.1:' + server.address().port
+  const local = (req) => {
+    const port = server.address().port
+    const value = req.headers.host
+    return value === loopback + ':' + port || value === 'localhost:' + port
+  }
   const server = createServer(async (req, res) => {
     const file = files.get(req.url)
     if (!local(req) || !file || req.method !== 'GET')
@@ -131,17 +214,34 @@ export function consoleServer(catalog = commands) {
     })
   })
   server.shutdown = () => {
-    active?.()
-    for (const ws of sockets.clients) ws.terminate()
-    server.close()
+    if (!server.closed) {
+      active?.()
+      for (const ws of sockets.clients) ws.terminate()
+      sockets.close()
+      server.closeAllConnections?.()
+      server.closed = new Promise((resolve) => {
+        server.close(() => resolve())
+      })
+    }
+    return server.closed
   }
   return server
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.ADMIN_PORT || defaultPort)
   const server = consoleServer()
-  server.listen(Number(process.env.ADMIN_PORT || 4311), '127.0.0.1', () => {
-    console.log('Command console at http://127.0.0.1:' + server.address().port)
-  })
-  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, server.shutdown)
+  const halt = () => {
+    const timer = setTimeout(() => process.exit(0), haltWaitMs)
+    timer.unref()
+    server.shutdown().finally(() => {
+      clearTimeout(timer)
+      process.exit(0)
+    })
+  }
+  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, halt)
+  await listenExclusive(server, port)
+  console.log(
+    'Command console at http://' + loopback + ':' + server.address().port,
+  )
 }
