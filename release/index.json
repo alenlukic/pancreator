@@ -800,6 +800,10 @@
     {
       "version": "11.2.0",
       "commit": "dca3b5823bd402cf16d2aad0b1c3a834bb37b319"
+    },
+    {
+      "version": "11.3.0",
+      "commit": "df7196325bd98710a5642f5243a180b095bf808f"
     }
   ]
 }
