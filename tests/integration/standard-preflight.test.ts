@@ -46,11 +46,13 @@ function findRealPython3(): string | null {
     '/Applications/Xcode.app/Contents/Developer/usr/bin/python3',
     ...(process.platform === 'darwin' ? [] : ['/usr/bin/python3']),
   ]
+
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
       const check = spawnSync(candidate, ['-c', 'print("ok")'], {
         encoding: 'utf8',
       })
+
       if (check.status === 0 && check.stdout.trim() === 'ok') {
         return realpathSync(candidate)
       }
@@ -179,6 +181,7 @@ test('standard preflight blocks when mandatory fast profile is empty instead of 
 
 test('standard preflight reuses unchanged probe lanes and selectively refreshes only changed lanes (AC-006)', () => {
   const realPython = findRealPython3()
+
   if (!realPython) {
     return
   }
@@ -231,6 +234,7 @@ test('standard preflight reuses unchanged probe lanes and selectively refreshes 
           },
         ],
       }
+
       if (testPlan.length === 0) {
         data.test_plan = [firstCase]
       }
@@ -263,6 +267,7 @@ test('standard preflight reuses unchanged probe lanes and selectively refreshes 
   state.preflight = first
 
   assert.ok(existsSync(sentinel))
+
   if (
     process.platform !== 'darwin' ||
     process.env.PANCREATOR_WRITE_SANDBOX === '0'
@@ -356,7 +361,10 @@ test('prepare reuses both completed producers on a join retry', () => {
   )
   assert.ok(invocation)
   assert.equal(invocation.evidence_workers?.length, 2)
-  for (const worker of invocation.evidence_workers!) {
+  const workers = invocation.evidence_workers
+  assert.ok(workers)
+
+  for (const worker of workers) {
     const file = path.join(root, worker.evidence_path)
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(
@@ -364,8 +372,11 @@ test('prepare reuses both completed producers on a join retry', () => {
       '<!-- marshal-tests: none -->\n<!-- evidence-verdict: pass -->\n<!-- evidence-report: complete -->\n',
     )
   }
+
+  const firstHistory = state.stage_history[0]
+  assert.ok(firstHistory)
   state.stage_history.push({
-    ...state.stage_history[0]!,
+    ...firstHistory,
     stage: 'implement',
     attempt: 1,
     invocation_id: invocation.invocation_id,
@@ -382,18 +393,24 @@ test('prepare reuses both completed producers on a join retry', () => {
     JSON.parse(readFileSync(marshalBaselinePath(root, retry), 'utf8')).files,
     [],
   )
-  for (const worker of invocation.evidence_workers!)
+  assert.ok(workers)
+
+  for (const worker of workers) {
     assert.ok(
       retry.inputs.references.some((ref) => ref.path === worker.evidence_path),
     )
+  }
 })
+
 test('blocked snapshot derives partial work from the bound workspace when no inventory is supplied', () => {
   const { root, runId, invocation } = checkpoint('standard@implement-prepared')
   assert.ok(invocation)
   const workspace = path.resolve(root, invocation.workspace_root)
   const layout = resolveRunLayout(root, runId)
-  if (gitWorkspaceSnapshot(workspace).kind !== 'git')
+
+  if (gitWorkspaceSnapshot(workspace).kind !== 'git') {
     assert.equal(spawnSync('git', ['init', '-q'], { cwd: workspace }).status, 0)
+  }
   const before = gitWorkspaceSnapshot(workspace)
   writeJson(layout.invocation(invocation.invocation_id, '.json').absolute, {
     ...invocation,
@@ -404,9 +421,12 @@ test('blocked snapshot derives partial work from the bound workspace when no inv
     result: 'blocked',
   })
   assert.ok(snapshotBlockedOutput(root, runId, invocation.invocation_id))
-  const event = JSON.parse(
-    readFileSync(layout.events.absolute, 'utf8').trim().split('\n').at(-1)!,
-  )
+  const lastLine = readFileSync(layout.events.absolute, 'utf8')
+    .trim()
+    .split('\n')
+    .at(-1)
+  assert.ok(lastLine)
+  const event = JSON.parse(lastLine)
   assert.ok(
     event.partial_work_paths?.includes('partial.py'),
     JSON.stringify(event),
@@ -433,8 +453,10 @@ test('prepare waits for a live producer and does not issue a join card', () => {
     role: 'test-author',
   })
   const state = getRunState(root, runId)
+  const firstHistory = state.stage_history[0]
+  assert.ok(firstHistory)
   state.stage_history.push({
-    ...state.stage_history[0]!,
+    ...firstHistory,
     stage: 'implement',
     attempt: 1,
     invocation_id: invocation.invocation_id,

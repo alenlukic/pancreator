@@ -103,6 +103,7 @@ function runInventoryCollection(options: {
     }
 
     ranAny = true
+
     const laneOut = `${out}.${lane}`
     const result = spawnSync(
       process.execPath,

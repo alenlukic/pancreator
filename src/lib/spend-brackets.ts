@@ -46,6 +46,7 @@ export interface SpendBrackets {
 const LABEL_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/iu
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/u
 const ITEM_RE = /^(?<label>[^@]+)(?:@(?<start>[^.]+)(?:\.\.(?<end>.+))?)?$/u
+
 const MAX_BRACKETS = 12
 const MAX_NAME_LENGTH = 60
 
@@ -78,11 +79,11 @@ export function spendBracketName(label: string): string {
 
       if (form !== undefined) {
         return form
+      } else {
+        return position === 0
+          ? `${lower.charAt(0).toUpperCase()}${lower.slice(1)}`
+          : lower
       }
-
-      return position === 0
-        ? `${lower.charAt(0).toUpperCase()}${lower.slice(1)}`
-        : lower
     })
     .join(' ')
 }
@@ -177,6 +178,7 @@ function fileBrackets(file: unknown): Map<string, SpendBracket> {
       `--brackets-file names "${label}" more than once.`,
       { code: 'INVALID_ARGUMENT' },
     )
+
     resolved.set(label, {
       label,
       name: cleanName(entry.name, label),
@@ -210,6 +212,7 @@ function listedBrackets(
     invariant(!seen.has(label), `--brackets names "${label}" more than once.`, {
       code: 'INVALID_ARGUMENT',
     })
+
     seen.add(label)
 
     if (groups?.start !== undefined) {
@@ -271,6 +274,7 @@ export function clampSpendBrackets(
   for (const item of requested) {
     if ('reason' in item) {
       skipped.push(item)
+
       continue
     }
 
@@ -279,6 +283,7 @@ export function clampSpendBrackets(
 
     if (start > end) {
       skipped.push({ label: item.label, reason: 'outside_window' })
+
       continue
     }
 

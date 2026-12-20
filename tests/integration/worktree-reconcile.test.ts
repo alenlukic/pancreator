@@ -16,6 +16,7 @@ import { TWO_SOURCES, git, worktreeCheckpoint } from './worktree-helpers.js'
 test('worktree reconcile merges each source and records the operator invocation', () => {
   const { root } = worktreeCheckpoint('two-sources')
   const target = createWorktreeRecord(root, 'target')
+
   const result = reconcileWorktrees(root, { into: 'target' }, TWO_SOURCES)
 
   assert.equal(result.status, 'merged')
@@ -222,6 +223,7 @@ test('reconcile refuses --into-branch pan-dev with LANDING_REQUIRES_RELEASE_LAND
         error.message.includes('pan release land'),
         'error message names the landing command',
       )
+
       return true
     },
   )
@@ -235,6 +237,7 @@ test('reconcile refuses --into-branch main with LANDING_REQUIRES_RELEASE_LAND', 
     (error: unknown) => {
       assert.ok(error instanceof PanError)
       assert.equal(error.code, 'LANDING_REQUIRES_RELEASE_LAND')
+
       return true
     },
   )

@@ -132,6 +132,7 @@ test('local release sync checkpoints changes and finalizes two commits', () => {
     const version = writeReleaseMetadata(worktreePath)
 
     assert.equal(version, allocation.allocation.version)
+
     const finalized = finalizeWithQualityOverrides(
       root,
       record.name,
@@ -187,6 +188,7 @@ test('local release sync checkpoints changes and finalizes two commits', () => {
       commitCountBeforeReplay,
       'a repeated same-version finalization writes no second commit pair',
     )
+
     const replayedIndex = JSON.parse(
       readFileSync(path.join(worktreePath, 'release', 'index.json'), 'utf8'),
     ) as { releases: Array<{ version: string; commit: string }> }

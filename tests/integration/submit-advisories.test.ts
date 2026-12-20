@@ -142,6 +142,7 @@ test('AC-010: submit emits DELEGATION_FOREGROUND_RETURN when observation is a fo
   })
 
   const prepared = prepareInvocation(root, created.run_id)
+
   assert.ok(prepared.invocation)
 
   const { state } = prepared
@@ -180,6 +181,7 @@ test('AC-010: submit emits no DELEGATION_FOREGROUND_RETURN for a watched backgro
     requestPath: 'request.md',
   })
   const prepared = prepareInvocation(root, created.run_id)
+
   assert.ok(prepared.invocation)
 
   const { state } = prepared

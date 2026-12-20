@@ -30,6 +30,7 @@ const RUN_STATUSES = new Set([
 ])
 const OUTCOMES = new Set(['success', 'failure', 'blocked'])
 const DECISIONS = new Set(['approve', 'reject', 'revise'])
+
 const TOP_LEVEL_KEYS = new Set([
   'schema_version',
   'name',

@@ -12,6 +12,7 @@ function git(root: string, args: string[]): string {
 
 function write(root: string, relativePath: string, content: string): void {
   const absolute = path.join(root, relativePath)
+
   mkdirSync(path.dirname(absolute), { recursive: true })
   writeFileSync(absolute, content)
 }

@@ -379,16 +379,12 @@ export function validateTuneRecordShape(
         !inventoryKeys.has(identityKey(entry.survivor)))
     ) {
       errors.push(`MERGE for ${key} MUST name a current survivor`)
-    }
-
-    if (
+    } else if (
       entry.verdict === 'DELETE' &&
       !constraints.deleteReasons.has(String(entry.delete_reason))
     ) {
       errors.push(`DELETE for ${key} MUST name a permitted reason`)
-    }
-
-    if (
+    } else if (
       entry.verdict === 'DEMOTE' &&
       !validDemoteDestination(entry.demote_destination)
     ) {

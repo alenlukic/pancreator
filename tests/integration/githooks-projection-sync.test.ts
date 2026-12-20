@@ -45,6 +45,7 @@ function createRepo(): string {
   gitOk(root, ['config', 'core.hooksPath', '.githooks'])
 
   mkdirSync(path.join(root, '.githooks'))
+
   for (const hook of ['post-checkout', 'post-merge']) {
     const source = path.join(REPO_ROOT, '.githooks', hook)
 
@@ -82,6 +83,7 @@ test('checkout and merge preserve local overrides without calling projection syn
   const root = createRepo()
   const overrides = path.join(root, 'config_overrides.json')
   const local = '{"defaults":{"coder":"cursor:inherit"}}\n'
+
   const config = path.join(root, 'config.json')
   const release = '{"active_config":"release"}\n'
 

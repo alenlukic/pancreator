@@ -29,7 +29,9 @@ async function waitFor(check: () => boolean, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
 
   while (!check()) {
-    if (Date.now() > deadline) throw new Error('waitFor deadline passed')
+    if (Date.now() > deadline) {
+      throw new Error('waitFor deadline passed')
+    }
     await new Promise((resolve) => setTimeout(resolve, 25))
   }
 }

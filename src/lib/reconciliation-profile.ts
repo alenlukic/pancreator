@@ -3,6 +3,7 @@ import {
   type RepositoryChecksConfig,
 } from './repository-checks.js'
 import type { RunState } from './types.js'
+
 const FALLBACK_RECONCILIATION_PRIORITY = ['fast', 'full']
 /**
  * Determine the supported reconciliation fallback check profile when optional
@@ -16,11 +17,13 @@ export function resolveReconciliationFallbackProfile(
     ?.optional_unconfigured_profiles ?? [],
 ): string | null {
   const recorded = state?.preflight?.reconciliation_fallback_profile
+
   if (recorded && FALLBACK_RECONCILIATION_PRIORITY.includes(recorded)) {
     return recorded.trim()
   }
 
   let checks: RepositoryChecksConfig
+
   try {
     checks = loadRepositoryChecks(root, workspace)
   } catch {

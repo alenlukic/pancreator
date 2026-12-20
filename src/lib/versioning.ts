@@ -190,25 +190,46 @@ export function normalizeHistoricalChangelogGroups(content: string): string {
     // are byte-preserved, including the prose before the first group.
     if (
       ranks.some((rank) => rank < 0) ||
-      !ranks.some((rank, i) => i > 0 && rank <= ranks[i - 1]!)
+      !ranks.some((rank, i) => {
+        const previous = ranks[i - 1]
+
+        return i > 0 && previous !== undefined && rank <= previous
+      })
     ) {
       normalized += section
       continue
     }
 
     const bodies = new Map<number, string[]>()
+
     for (const [i, group] of groups.entries()) {
-      const rank = ranks[i]!
+      const rank = ranks[i]
+
+      if (rank === undefined) {
+        continue
+      }
+
       const body = section
         .slice(group.index + group[0].length, groups[i + 1]?.index)
         .replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/gu, '')
       const fragments = bodies.get(rank) ?? []
-      if (body) fragments.push(body)
+
+      if (body) {
+        fragments.push(body)
+      }
+
       bodies.set(rank, fragments)
     }
 
+    const heading = groups[0]
+
+    if (heading?.index === undefined) {
+      normalized += section
+      continue
+    }
+
     normalized +=
-      section.slice(0, groups[0]!.index) +
+      section.slice(0, heading.index) +
       [...bodies.entries()]
         .sort(([left], [right]) => left - right)
         .map(([rank, fragments]) =>

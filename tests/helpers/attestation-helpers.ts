@@ -238,11 +238,13 @@ export function writeEvidenceReports(
   const standard =
     invocation.workflow.slug === 'standard' &&
     invocation.stage.slug === 'implement'
+
   for (const worker of invocation.evidence_workers ?? []) {
     const absolute = path.join(root, worker.evidence_path)
 
     mkdirSync(path.dirname(absolute), { recursive: true })
     const testPath = 'tests/unit/example.test.ts'
+
     if (standard && worker.role === 'test-author') {
       const target = path.resolve(root, invocation.workspace_root, testPath)
       mkdirSync(path.dirname(target), { recursive: true })
@@ -260,5 +262,8 @@ export function writeEvidenceReports(
       'utf8',
     )
   }
-  if (standard) captureMarshalBaseline(root, invocation)
+
+  if (standard) {
+    captureMarshalBaseline(root, invocation)
+  }
 }

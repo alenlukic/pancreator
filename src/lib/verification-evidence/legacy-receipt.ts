@@ -44,7 +44,11 @@ function currentProof(
   const latest = [...state.stage_history]
     .reverse()
     .find((item) => item.stage === 'verify')
-  if (latest?.outcome !== 'success') return null
+
+  if (latest?.outcome !== 'success') {
+    return null
+  }
+
   const proof = latest.deterministic?.find(
     (result) =>
       (result.id === 'verify.final_fast' || result.id === 'ship.full_suite') &&
@@ -77,32 +81,44 @@ export function collectReleaseEvidence(
     'The candidate source fingerprint is unreadable.',
     { code: 'LANDING_VERIFICATION_REQUIRED' },
   )
+
   const states = runId ? [loadState(root, runId)] : listRunStates(root)
+
   for (const state of states) {
     const proof = currentProof(state, fingerprint)
-    if (!proof) continue
+
+    if (!proof) {
+      continue
+    }
     invariant(
       fileExists(resolveInside(root, proof.evidence)),
       'The verify evidence log is missing.',
       { code: 'LANDING_VERIFICATION_REQUIRED' },
     )
+
     const tip = gitRevParse(workspaceRepositoryRoot(root), INTEGRATION_BRANCH)
     const candidateHead = gitHead(workspace)
+
     invariant(candidateHead, 'The release candidate has no HEAD.', {
       code: 'LANDING_NO_HEAD',
     })
+
     const target = bundlePath(root, worktree)
+
     if (fileExists(target)) {
       const existing = readJson(target)
+
       if (
         isRecord(existing) &&
         existing.run_id === state.run_id &&
         existing.invocation_id === proof.invocation &&
         existing.tip === tip &&
         existing.source_fingerprint === fingerprint
-      )
+      ) {
         return readReleaseEvidence(root, worktree)
+      }
     }
+
     const bundle: ReleaseEvidenceBundle = {
       schema_version: 1,
       worktree,
@@ -118,6 +134,7 @@ export function collectReleaseEvidence(
     writeJsonAtomic(target, bundle)
     return bundle
   }
+
   invariant(
     false,
     'No successful verify proves this source tree. Complete verify before collecting release evidence; release never runs tests.',

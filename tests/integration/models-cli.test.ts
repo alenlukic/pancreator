@@ -36,6 +36,7 @@ function writeEmptyCatalog(root: string): void {
     'registries',
     'cursor_model_catalog.json',
   )
+
   mkdirSync(path.dirname(catalogPath), { recursive: true })
   writeFileSync(catalogPath, `${JSON.stringify({ models: [] }, null, 2)}\n`)
 }
@@ -56,10 +57,13 @@ test('a legacy catalog does not block model projection', () => {
   )
 
   const report = JSON.parse(diagnostic.stdout) as Record<string, unknown>
+
   assert.equal(report.cursor_model_catalog, undefined)
 
   const sync = pan(root, ['models', '--sync', '--json'])
+
   assert.equal(sync.status, 0, `models --sync failed: ${sync.stderr}`)
+
   const syncReport = JSON.parse(sync.stdout) as {
     live_model_check?: { status: string }
   }

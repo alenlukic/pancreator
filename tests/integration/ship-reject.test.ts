@@ -59,6 +59,7 @@ test('ship reject with --stage routes to the chosen stage and resets attempts', 
   assert.equal(decided.consecutive_failures, 0)
 
   assert.ok(decided.operator_feedback)
+
   const feedback = decided.operator_feedback?.find(
     (item) => item.decision === 'reject' && item.to_stage === 'implement',
   )

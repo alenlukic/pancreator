@@ -340,6 +340,7 @@ test('root-driven worktree resolution uses the candidate build and never overwri
   const record = createWorktree(root, 'candidate-renderer')
   const workspace = path.join(root, record.path)
   const source = path.join(workspace, 'src', 'lib')
+
   const built = path.join(workspace, 'dist', 'src', 'lib')
   mkdirSync(source, { recursive: true })
   mkdirSync(built, { recursive: true })

@@ -61,6 +61,7 @@ function validateOne(
 
   if (!fileExists(contentPath)) {
     errors.push(`${manifest.extension_id}: missing ${manifest.content_path}`)
+
     return
   }
 
@@ -68,6 +69,7 @@ function validateOne(
 
   if (sha256(content) !== manifest.content_sha256) {
     errors.push(`${manifest.extension_id}: canonical content digest mismatch`)
+
     return
   }
 
@@ -103,6 +105,7 @@ function validateOne(
   if (manifest.projection_path && expectedProjection) {
     if (sha256(expectedProjection) !== manifest.projection_sha256) {
       errors.push(`${manifest.extension_id}: projected content digest mismatch`)
+
       return
     }
 

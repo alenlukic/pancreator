@@ -304,6 +304,7 @@ test('finishInboxRequest moves active items to complete or canceled', () => {
   assert.equal(existsSync(activePath), false)
 
   writeFileSync(activePath, content, 'utf8')
+
   const canceledPath = finishInboxRequest(
     root,
     'runtime/inbox/active/finish.md',

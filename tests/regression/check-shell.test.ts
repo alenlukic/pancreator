@@ -104,6 +104,7 @@ test('bin/check-shell notes a missing shellcheck once and still parses', (t) => 
   }
 
   const scripts = validScripts(createTestTempDirectory('check-shell-'))
+
   const result = runCheckShell(scripts, {
     ...process.env,
     PATH: '/usr/bin:/bin',

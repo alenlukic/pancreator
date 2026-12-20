@@ -103,6 +103,7 @@ test('bin/validate-chat-markdown keeps the caller directory for the default root
   assert.match(failing.stderr, /file_link\.display/u)
 
   writeFileSync(path.join(subdirectory, 'note.md'), `[${target}](${target})\n`)
+
   const fromFile = runWrapper(['note.md'], '')
 
   assert.equal(fromFile.status, 1, fromFile.stderr)

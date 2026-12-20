@@ -88,6 +88,7 @@ export function syncSelfDevelopmentWorktreeProjection(
     // Live confirmation still runs when `bin/pan` is present.
     syncCursorProjection(worktreePath, { write: true })
     const panBin = path.join(worktreePath, 'bin', 'pan')
+
     if (fileExists(panBin)) {
       spawnSync(panBin, ['models', '--check-live'], {
         cwd: worktreePath,
@@ -311,6 +312,7 @@ export function handoffSelfDevelopmentLocalConfig(
   const sourcePath = path.join(installationRoot, configName)
   const targetPath = path.join(worktreePath, configName)
   let temporaryPath: string | undefined
+
   const pinnedDescriptors: number[] = []
   let phase = 'read'
   let fields = ['configuration']
@@ -319,6 +321,7 @@ export function handoffSelfDevelopmentLocalConfig(
     if (!isSelfDevelopmentInstallation(installationRoot)) {
       return
     }
+
     if (!fileExists(sourcePath)) {
       return
     }
@@ -334,6 +337,7 @@ export function handoffSelfDevelopmentLocalConfig(
       path.join(worktreePath, STARTER_OVERRIDE_PATH),
     ]
     const before = watchedPaths.map(snapshotHandoffFile)
+
     if (process.platform !== 'win32') {
       // Pin existing watched inodes so Linux ext4 cannot recycle an unlinked
       // file's inode and coarse kernel timestamps across a concurrent replace.
@@ -393,6 +397,7 @@ export function handoffSelfDevelopmentLocalConfig(
     const staged = path.join(worktreePath, `.${configName}.${randomUUID()}.tmp`)
     const descriptor = openSync(staged, 'wx', 0o600)
     temporaryPath = staged
+
     try {
       writeFileSync(descriptor, bytes)
     } finally {
@@ -403,6 +408,7 @@ export function handoffSelfDevelopmentLocalConfig(
       'Staged override bytes changed.',
     )
     phase = 'pre_publication'
+
     for (const [index, file] of watchedPaths.entries()) {
       invariant(
         sameHandoffFile(before[index], snapshotHandoffFile(file)),
@@ -418,11 +424,18 @@ export function handoffSelfDevelopmentLocalConfig(
     if (phase === 'validation' && fields[0] === 'configuration') {
       const message = errorMessage(error)
       const field = message.match(/\bcandidate\.([a-zA-Z0-9_.-]+)/u)?.[1]
-      if (field) fields = [field]
+
+      if (field) {
+        fields = [field]
+      }
+
       const missingAlias = message.match(
         /but ((?:anthropic|oai|open|cursor|google)\.(?:balanced|advanced|ultra)) is not defined in model_config/u,
       )?.[1]
-      if (missingAlias) fields.push(`model_config.${missingAlias}`)
+
+      if (missingAlias) {
+        fields.push(`model_config.${missingAlias}`)
+      }
     }
     throw new PanError(
       `Configuration handoff from '${sourcePath}' to '${targetPath}' failed ` +
@@ -450,6 +463,7 @@ export function handoffSelfDevelopmentLocalConfig(
         // Best-effort release of read-only inode pins.
       }
     }
+
     if (temporaryPath !== undefined) {
       try {
         unlinkSync(temporaryPath)

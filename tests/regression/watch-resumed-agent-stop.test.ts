@@ -71,6 +71,7 @@ test('a watch ignores the stop a resumed agent carried from its previous attempt
 
   const clock = fakeClock()
   let sleeps = 0
+
   const result = await watchInvocation(root, state.run_id, {
     cadenceSeconds: CADENCE_SECONDS,
     now: clock.now,
@@ -88,6 +89,7 @@ test('a watch ignores the stop a resumed agent carried from its previous attempt
       }
     },
   })
+
   const wakes = readFileSync(path.join(root, result.record_path), 'utf8')
     .trim()
     .split('\n')

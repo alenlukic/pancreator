@@ -135,6 +135,7 @@ test('moves succeeded inbox request to complete through the full delivery workfl
     const expectedPrefix = String(99 - stageSequence).padStart(2, '0')
 
     assert.ok(invocation)
+
     const brief = invocation.output.operator_brief
 
     assert.ok(brief)
@@ -172,6 +173,7 @@ test('moves succeeded inbox request to complete through the full delivery workfl
     const invocationValidationPath = resolveRunLayout(root, runId).validation(
       `${invocation.invocation_id}.invocation-validation.json`,
     ).absolute
+
     assert.ok(existsSync(invocationValidationPath))
 
     const stage = stageBySlug(workflow, stageSlug)
@@ -235,6 +237,7 @@ test('moves succeeded inbox request to complete through the full delivery workfl
     ),
     '# Full delivery\n',
   )
+
   const finalLayout = resolveRunLayout(root, runId)
   const operatorFiles = readdirSync(finalLayout.operator.absolute)
 
@@ -265,10 +268,12 @@ test('moves succeeded inbox request to complete through the full delivery workfl
     readFileSync(path.join(root, 'VERSION'), 'utf8').trim(),
     nextSemanticVersion(initialVersion, 'patch'),
   )
+
   const shipHistory = final.stage_history.find((item) => item.stage === 'ship')
   const scopeResult = shipHistory?.deterministic.find(
     (item) => item.id === 'scope.no_unattributed_changes',
   )
+
   assert.equal(scopeResult?.passed, true)
   assert.match(scopeResult?.explanation ?? '', /permitted release metadata/u)
   assert.deepEqual(

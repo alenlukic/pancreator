@@ -274,6 +274,7 @@ function resolveReconcileTarget(
   )
 
   ensureDir(path.dirname(worktreePath))
+
   gitWorktreeAddOnExistingBranch(repositoryRoot, worktreePath, branch)
 
   const record: WorktreeRecord = {
@@ -398,6 +399,7 @@ export function reconcileWorktrees(
         `Indexed worktree '${record.name}' is not registered with Git.`,
         { code: 'WORKTREE_NOT_REGISTERED' },
       )
+
       const sourceCleanliness = workspaceCleanliness(root, worktreePath)
 
       if (!sourceCleanliness.clean) {
@@ -501,6 +503,7 @@ export function reconcileWorktrees(
 
       if (merge.succeeded) {
         mergedSources.push(source.name)
+
         continue
       }
 
@@ -536,6 +539,7 @@ export function reconcileWorktrees(
           conflicts,
         ),
       )
+
       appendJsonLine(evidence.absolute, {
         event: 'worktree_reconcile',
         recorded_at: now(),

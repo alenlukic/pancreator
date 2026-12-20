@@ -141,6 +141,7 @@ test('selects complete canceled or both inbox archives', () => {
   )
 
   assert.equal(canceledProcess.status, 0, canceledProcess.stderr)
+
   const canceledOnly = JSON.parse(canceledProcess.stdout) as {
     archive: { inbox_files: string[] }
   }

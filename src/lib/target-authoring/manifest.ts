@@ -71,6 +71,7 @@ export interface TargetAuthoringValidationResult {
 const EXTENSION_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
 const POLICY_ID_PATTERN = /^[A-Z][A-Z0-9-]*-\d{3}$/u
 const POLICY_FILE_PATTERN = /governance\/policies\/[A-Z]+-\d{3}\.json/u
+
 export const EXCLUDE_BEGIN = '# >>> pancreator target extensions >>>'
 export const EXCLUDE_END = '# <<< pancreator target extensions <<<'
 
@@ -132,13 +133,11 @@ export function projectionRelativePath(
 ): string | null {
   if (kind === 'command') {
     return `.cursor/commands/${extensionId}.md`
-  }
-
-  if (kind === 'persona') {
+  } else if (kind === 'persona') {
     return `.cursor/agents/${extensionId}.md`
+  } else {
+    return null
   }
-
-  return null
 }
 
 /**
@@ -296,9 +295,7 @@ function validateMarkdown(
       `A target command MUST run its target governance card for ${extensionId}.`,
       { code: 'INVALID_TARGET_AUTHORING_MARKDOWN' },
     )
-  }
-
-  if (kind === 'persona') {
+  } else if (kind === 'persona') {
     invariant(
       /^## Responsibilities\s*$/mu.test(content) &&
         /^## Boundaries\s*$/mu.test(content),

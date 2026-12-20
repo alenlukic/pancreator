@@ -208,6 +208,7 @@ function validateFrontendInspectionSection(
         'Frontend visual inspection MUST not be empty for external target primers',
       ),
     )
+
     return issues
   }
 
@@ -259,6 +260,7 @@ function validateFlowSteps(body: string): HandlerResult['issues'] {
         'Major workflows and data flows MUST not be empty for external target primers',
       ),
     )
+
     return issues
   }
 
@@ -291,6 +293,7 @@ function validateFlowSteps(body: string): HandlerResult['issues'] {
         'Major workflows and data flows MUST document ordered steps or state None identified',
       ),
     )
+
     return issues
   }
 
@@ -325,6 +328,7 @@ function validateFlowSteps(body: string): HandlerResult['issues'] {
           'Each documented flow step MUST include input, logic, and output fields',
         ),
       )
+
       continue
     }
 
@@ -404,6 +408,7 @@ export function validateTargetRepoPrimer(input: HandlerInput): HandlerResult {
       issues.push(
         issue('primer.section_missing', `Primer MUST include: ${section}`),
       )
+
       continue
     }
 

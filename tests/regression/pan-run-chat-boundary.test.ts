@@ -48,6 +48,7 @@ test('chat boundary: the submitted command contains only a request path and retu
     details: Array.from({ length: 120 }, (_, index) => ({ index })),
     token: 'synthetic-chat-secret',
   }
+
   const program =
     'const fs = require("node:fs");' +
     'fs.writeFileSync("args.json", JSON.stringify(process.argv.slice(1)));' +

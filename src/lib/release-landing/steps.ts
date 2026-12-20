@@ -417,7 +417,10 @@ export function candidateReleaseNotes(
     /^## \[Unreleased\][^\n]*\n([\s\S]*?)(?=^## \[|$(?![\s\S]))/mu
       .exec(pending)?.[1]
       ?.trim()
-  if (unreleased) return unreleased
+
+  if (unreleased) {
+    return unreleased
+  }
   const history = spawnSync(
     'git',
     ['rev-list', '--first-parent', 'HEAD', '--not', tipCommit],
@@ -723,6 +726,7 @@ export function squashFinalizedRelease(
     const stagedIndex = runGit(workspace, ['show', ':release/index.json'], {
       allowFailure: true,
     }).stdout
+
     if (
       gitHead(workspace) === indexCommit &&
       existsSync(indexPath) &&
@@ -730,8 +734,10 @@ export function squashFinalizedRelease(
       (stagedIndex === rewrittenIndex || stagedIndex === originalIndex)
     ) {
       writeTextAtomic(indexPath, originalIndex)
-      if (stagedIndex === rewrittenIndex)
+
+      if (stagedIndex === rewrittenIndex) {
         gitStagePaths(workspace, ['release/index.json'])
+      }
     }
     throw error
   }

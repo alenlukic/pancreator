@@ -48,7 +48,10 @@ export function renderPolicyCursorRule(policy: PolicyRuleSource): string {
 
   for (const instruction of instructions) {
     const text = instruction.text
-    if (typeof text !== 'string') continue
+
+    if (typeof text !== 'string') {
+      continue
+    }
 
     const condition = Object.entries(instruction.capabilities ?? {})
       .sort(([left], [right]) => left.localeCompare(right))
@@ -151,6 +154,7 @@ export function projectCursorContent(
   const npmPrefix = targetInstallation
     ? ` --prefix ${shellQuoteCommandPath(harnessPrefix)}`
     : ''
+
   // Hook fields are shell command strings. Quote the executable as a whole;
   // quoting only the path prefix would still leave the command vulnerable to
   // whitespace and shell metacharacters in a detached WSL/Linux install path.

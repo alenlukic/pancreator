@@ -611,6 +611,7 @@ test('pan away decide reject and revise reach the operator command state with aw
     const away = checkpoint('planning@plan-awaiting-operator', AWAY_ALL)
     const operator = checkpoint('planning@plan-awaiting-operator', AWAY_ALL)
     const note = `The supervisor chose ${action}.`
+
     const result = decided(
       decide(away.root, away.runId, action, '--note', note),
     )

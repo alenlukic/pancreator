@@ -38,10 +38,10 @@ export function emptyMetrics(): SpendMetrics {
  */
 export function eventMetrics(event: CursorUsageEvent): SpendMetrics {
   const usage = event.token_usage
-
   const input = usage?.input_tokens ?? 0
   const output = usage?.output_tokens ?? 0
   const cacheWrite = usage?.cache_write_tokens ?? 0
+
   const cacheRead = usage?.cache_read_tokens ?? 0
   const included = isIncludedUsage(event)
 

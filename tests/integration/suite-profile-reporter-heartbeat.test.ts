@@ -47,6 +47,7 @@ function runSlowSuite(
 test('AC-10: failures-only reporter prints heartbeat lines on long runs', () => {
   const root = createTestTempDirectory('reporter-heartbeat-')
   const testFile = path.join(root, 'slow.test.js')
+
   writeFileSync(
     testFile,
     [
@@ -68,11 +69,13 @@ test('AC-10: failures-only reporter prints heartbeat lines on long runs', () => 
 test('a run shorter than the default heartbeat interval exits at once and prints only the summary', () => {
   const root = createTestTempDirectory('reporter-heartbeat-short-')
   const testFile = path.join(root, 'quick.test.js')
+
   writeFileSync(
     testFile,
     ["import test from 'node:test'", "test('t', () => {})", ''].join('\n'),
     'utf8',
   )
+
   const { [TEST_HEARTBEAT_SECONDS_ENV]: _interval, ...env } = childEnv({})
 
   // Hang guard far below the 30 s default interval: an armed heartbeat timer

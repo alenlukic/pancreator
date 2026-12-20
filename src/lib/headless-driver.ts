@@ -143,13 +143,16 @@ export function driveRun(
       options.onProgress?.(
         `applying resolved decision ${resolution.decision} at ${stage}`,
       )
+
       const decided = decideRun(
         root,
         runId,
         resolution.decision,
         resolution.note ?? '',
       )
+
       decisionsApplied.push({ stage, decision: resolution.decision })
+
       const autostart = maybeStartDelivery(root, decided, {
         actor: 'operator',
         action: resolution.decision,
@@ -165,6 +168,7 @@ export function driveRun(
               : `delivery run ${autostart.run_id} ${autostart.status} in ${autostart.worktree}`,
         )
       }
+
       continue
     }
 
@@ -259,6 +263,7 @@ export function driveRun(
       }
 
       options.onProgress?.(`delegating ${invocation.stage.slug} to ${executor}`)
+
       let delegated: ReturnType<typeof delegateInvocation>
 
       try {

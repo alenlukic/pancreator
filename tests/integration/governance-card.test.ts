@@ -390,6 +390,7 @@ test('the review card renders base conduct for a card policy the target changes'
     'Agents MUST record a fixture-only clause added by the reviewed change.',
   )
   writeFileSync(policyPath, `${JSON.stringify(policy, null, 2)}\n`)
+
   const git = (args: string[]) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8' })
 
@@ -489,6 +490,7 @@ test('an instrument-only policy change renders no base conduct block', () => {
 
   policy.instructions.push('The session MUST record a fixture-only clause.')
   writeFileSync(policyPath, `${JSON.stringify(policy, null, 2)}\n`)
+
   const git = (args: string[]) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8' })
 
@@ -542,6 +544,7 @@ test('a guidance-only conduct conflict names the base text command', () => {
     path.join(root, guidancePath),
     `${readFileSync(path.join(root, guidancePath), 'utf8')}\nFixture-only guidance line.\n`,
   )
+
   const git = (args: string[]) =>
     execFileSync('git', args, { cwd: root, encoding: 'utf8' })
 

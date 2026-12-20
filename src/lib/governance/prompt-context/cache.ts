@@ -176,6 +176,7 @@ export function applyReminderCache(
       !['system', 'developer'].includes(String(message.role)),
   )
   const prefixEnd = firstNonDeveloper === -1 ? input.length : firstNonDeveloper
+
   const blocks = textBlocks(input)
   const initial = blocks.filter((block) => block.index < prefixEnd)
   let foundation = initial.at(-1)

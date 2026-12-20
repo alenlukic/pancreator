@@ -100,7 +100,9 @@ function splitInstalledBundle(pancreatorDir: string): Array<{ path: string }> {
     id: 'LANGSTYLE-001',
     title: 'Target language style guidance',
   })
+
   delete language.guidance_sources
+
   writeJson(paths.language, language)
 
   const lookup = readJson<LookupTable>(paths.lookup)
@@ -112,6 +114,7 @@ function splitInstalledBundle(pancreatorDir: string): Array<{ path: string }> {
     policies: ['LANGSTYLE-001'],
     generated_by: GENERATED_BY,
   })
+
   writeJson(paths.lookup, lookup)
 
   return sources
@@ -147,6 +150,7 @@ function mergeInstalledBundle(pancreatorDir: string): Array<{ path: string }> {
       row.persona !== 'librarian' ||
       row.stage !== 'style',
   )
+
   writeJson(paths.lookup, lookup)
 
   return sources
@@ -154,6 +158,7 @@ function mergeInstalledBundle(pancreatorDir: string): Array<{ path: string }> {
 
 test('embedded refresh preserves a split target language bundle', () => {
   const project = cloneInstalledProject()
+
   const pancreatorDir = path.join(project, '.pancreator')
   const paths = bundlePaths(pancreatorDir)
 
@@ -192,6 +197,7 @@ test('embedded refresh preserves a split target language bundle', () => {
 
 test('embedded refresh preserves a pre-split target language bundle', () => {
   const project = cloneInstalledProject()
+
   const pancreatorDir = path.join(project, '.pancreator')
   const paths = bundlePaths(pancreatorDir)
 
@@ -200,6 +206,7 @@ test('embedded refresh preserves a pre-split target language bundle', () => {
     const handbook = readFileSync(paths.handbook, 'utf8')
 
     assert.equal(existsSync(paths.style), false)
+
     writeFileSync(paths.handbook, `${handbook}${TARGET_NOTE}`)
 
     const result = runInstaller(project, ['--yes'])

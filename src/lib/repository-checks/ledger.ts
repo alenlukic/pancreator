@@ -108,6 +108,7 @@ export function recordAgentRepositoryCheckForRuns(
       ...(evidenceLog ? { evidence_log: evidenceLog } : {}),
       ...(forcedRepeat ? { forced_repeat: true } : {}),
     })
+
     recorded.push(evidence.relative)
   }
 

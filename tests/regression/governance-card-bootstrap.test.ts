@@ -73,6 +73,7 @@ test('every bootstrap surface binds chat output to COMMS-001 without a card', ()
 test('startup distinguishes bounded reads from work that requires a card', () => {
   for (const surface of BOOTSTRAP_SURFACES) {
     const content = readSurface(surface)
+
     assert.match(
       content,
       /ordinary questions? (?:and|or).*bounded local reads?/iu,
@@ -87,6 +88,7 @@ test('startup distinguishes bounded reads from work that requires a card', () =>
       /repository-checks\.json` before setup or verification/u,
     )
   }
+
   assert.match(
     readSurface('AGENTS.md'),
     /MUST resolve and read the applicable card before work outside that scope/u,

@@ -14,6 +14,11 @@ function scanFields() {
       key: 'action',
       label: 'Action',
       options: [
+        {
+          label: 'Repair',
+          args: ['repair'],
+          confirm: 'Launch cursor-agent to edit the listed files?',
+        },
         { label: 'Scan', args: ['scan'] },
         { label: 'Checkpoint', args: ['checkpoint'] },
       ],
@@ -90,7 +95,7 @@ export const commands = [
           ...['Codex', 'Cursor', 'VS Code'].map((label, index) => ({
             label,
             args: [['codex', 'cursor', 'vscode'][index]],
-            confirm: 'Switch this installation to ' + label + '?',
+            confirm: `Switch this installation to ${label}?`,
           })),
         ],
       },
@@ -151,13 +156,19 @@ export const commands = [
     'Utilities',
     'Debloat',
     'scissors',
-    'Inventory unused harness facilities. Scan removes nothing.',
+    'Remove the recorded selection and repair its references, then verify.',
     ['debloat'],
     [
       {
         key: 'action',
         label: 'Action',
         options: [
+          {
+            label: 'Apply selection',
+            args: ['apply'],
+            confirm:
+              'Remove the selected facilities and repair their references?',
+          },
           { label: 'Scan', args: ['scan'] },
           { label: 'Impact', args: ['impact'] },
           { label: 'Verify', args: ['verify'] },
@@ -169,7 +180,6 @@ export const commands = [
         key: 'days',
         label: 'Days',
         flag: '--days',
-        example: '30',
         placeholder: '1-365',
       },
       worktree,
@@ -193,7 +203,7 @@ export const commands = [
     'Utilities',
     'Code style',
     'sparkles',
-    'Scan or checkpoint code style, including asynchronous code rules.',
+    'Repair code style with cursor-agent and checkpoint verified fixes. Scan previews findings.',
     ['style'],
     scanFields(),
   ),
@@ -202,7 +212,7 @@ export const commands = [
     'Utilities',
     'Prose cleanup',
     'type',
-    'Scan or checkpoint Simplified Technical English on operator artifacts.',
+    'Repair operator prose with cursor-agent, then checkpoint. Scan stays optional.',
     ['conform'],
     scanFields(),
   ),
@@ -211,19 +221,19 @@ export const commands = [
     'Utilities',
     'Runtime cleanup',
     'eraser',
-    'Report the retention plan, or apply it after confirmation.',
+    'Apply the retention plan after confirmation. Report plan stays optional.',
     ['cleanup'],
     [
       {
         key: 'action',
         label: 'Action',
         options: [
-          { label: 'Report plan', args: [] },
           {
             label: 'Apply the plan',
             args: ['--apply'],
             confirm: 'Apply this cleanup plan?',
           },
+          { label: 'Report plan', args: [] },
         ],
       },
       {
@@ -245,13 +255,17 @@ export const commands = [
     'Utilities',
     'Spend report',
     'coins',
-    'Report Cursor usage for this instance, a combined ledger, or a sync.',
+    'Write the spend canvas for this instance. Print-only reports stay optional.',
     ['spend'],
     [
       {
         key: 'action',
         label: 'Action',
         options: [
+          {
+            label: 'Write canvas',
+            args: ['--canvas', 'runtime/spend/cursor-spend.canvas.tsx'],
+          },
           { label: 'This instance', args: [] },
           { label: 'Combined report', args: ['report'] },
           { label: 'Sync ledger', args: ['sync'] },

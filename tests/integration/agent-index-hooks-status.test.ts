@@ -19,6 +19,7 @@ function writeHooksJson(
   }
 
   mkdirSync(path.dirname(filePath), { recursive: true })
+
   writeFileSync(filePath, JSON.stringify({ version: 1, hooks }, null, 2))
 }
 

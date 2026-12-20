@@ -468,22 +468,36 @@ export function submitOutput(
       : release
         ? currentIntegrationEvidence(state.stage_history)
         : []
+
     const limits = evidenceLines(
       integration.filter((item) => !item.verified || item.mode !== 'live'),
     )
+
     if ((verify || release) && isRecord(submittedValue)) {
-      const packet = verify ?? release!
-      delete packet.integration_evidence
-      if (integration.length) packet.integration_evidence = integration
-      if (limits.length && submittedValue.result === 'success') {
-        const prefix = limits.join('\n') + '\n'
-        for (const target of [submittedValue, ...(release ? [release] : [])]) {
-          if (
-            typeof target.summary === 'string' &&
-            target.summary.trim() &&
-            !target.summary.startsWith(prefix)
-          )
-            target.summary = prefix + target.summary
+      const packet = verify ?? release
+
+      if (packet) {
+        delete packet.integration_evidence
+
+        if (integration.length) {
+          packet.integration_evidence = integration
+        }
+
+        if (limits.length && submittedValue.result === 'success') {
+          const prefix = limits.join('\n') + '\n'
+
+          for (const target of [
+            submittedValue,
+            ...(release ? [release] : []),
+          ]) {
+            if (
+              typeof target.summary === 'string' &&
+              target.summary.trim() &&
+              !target.summary.startsWith(prefix)
+            ) {
+              target.summary = prefix + target.summary
+            }
+          }
         }
       }
     }
@@ -682,6 +696,7 @@ export function submitOutput(
       evaluated.results,
       harnessValidation.validatorOutcome,
     )
+
     if (stage.persona === 'verifier') {
       finishVerificationEvidence(
         root,

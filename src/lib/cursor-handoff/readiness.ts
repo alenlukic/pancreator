@@ -86,12 +86,15 @@ export function cursorHandoffReadiness(
     if (result.status === 0 && result.stdout.trim().length > 0) {
       try {
         const data = JSON.parse(result.stdout.trim()) as Record<string, unknown>
+
         if (typeof data.cursor_pid === 'number') {
           cursorRunning = true
         }
+
         if (typeof data.agents_window_present === 'boolean') {
           agentsWindowPresent = data.agents_window_present
         }
+
         if (typeof data.accessibility_trusted === 'boolean') {
           accessibilityTrusted = data.accessibility_trusted
         }

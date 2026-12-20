@@ -58,6 +58,7 @@ test('a failed read attestation skips shell gates before executing them', () => 
 
   assert.ok(output.invocation_attestation)
   assert.ok(output.invocation_attestation.status === 'read')
+
   output.invocation_attestation.contract_sha256 = '0'.repeat(64)
 
   writeJson(path.join(root, invocation.output.path), output)
@@ -105,6 +106,7 @@ test('a retry may submit a merge-patch revision instead of the whole document', 
 
   assert.ok(invocation)
   assert.equal(invocation.attempt, 2)
+
   const card = readFileSync(
     path.join(root, prepared.state.current_invocation?.markdown_path ?? ''),
     'utf8',

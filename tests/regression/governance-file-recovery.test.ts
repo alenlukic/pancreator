@@ -30,14 +30,18 @@ test('missing guidance leaves diagnosis and repair available until delivery resu
     'governance/handbooks/target/javascript/style-guide.md',
   )
   const original = readFileSync(file)
+
   unlinkSync(file)
+
   assert.throws(() => loadPolicyCatalog(root))
 
   for (const tool of ['Shell', 'Read', 'Write', 'bash', 'run_in_terminal']) {
     const decision = decide(root, tool)
+
     assert.equal(decision.permission, 'allow')
     assert.match(decision.agent_message ?? '', /could not deliver/u)
   }
+
   assert.equal(
     decide(root, 'Shell', './bin/pan-run -- repair').permission,
     'allow',
@@ -45,6 +49,7 @@ test('missing guidance leaves diagnosis and repair available until delivery resu
   assert.deepEqual(readClauseReceipts(root, id), [])
 
   writeFileSync(file, original)
+
   assert.equal(decide(root).permission, 'deny')
   assert.equal(decide(root).permission, 'allow')
 })
@@ -56,15 +61,19 @@ test('an undeliverable notice cannot hold a tool or satisfy a clause', () => {
     'governance/registries/turn_reminder_profiles.json',
   )
   const registry = loadTurnReminderRegistry(root)
+
   writeFileSync(file, JSON.stringify({ ...registry, byte_budget: 1 }))
+
   assert.equal(decide(root).permission, 'allow')
   assert.deepEqual(readClauseReceipts(root, id), [])
   writeFileSync(file, JSON.stringify(registry))
+
   assert.equal(decide(root).permission, 'deny')
 })
 
 test('invalid payloads never produce blanket denials or echo input', () => {
   const decision = resolvePreToolDecision('.', 'invalid-sensitive-input')
+
   assert.equal(decision.permission, 'allow')
   assert.doesNotMatch(JSON.stringify(decision), /sensitive/u)
 })

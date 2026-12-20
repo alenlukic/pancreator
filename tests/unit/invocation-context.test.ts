@@ -39,6 +39,7 @@ test('delegation validation requires the exact fresh external packet and preserv
     invocation,
     'initial.md',
   ).reminder
+
   for (const executor of ['copilot', 'claude-code', 'openai'] as const) {
     invocation.stage.persona_executor = executor
     const expected = expectedDelegationContent(
@@ -94,8 +95,10 @@ test('fresh delivery suppresses only exact covered instructions and preserves le
   invocation.capabilities = { shell: true, delegation: false }
   const policy = invocation.policies.find(
     (entry) => entry.id === 'PRINCIPLES-001',
-  )!
-  const instruction = policy.instructions[0]!
+  )
+  assert.ok(policy)
+  const instruction = policy.instructions[0]
+  assert.ok(instruction)
   const coverage: PolicyDeliveryCoverage = {
     invocation_id: invocation.invocation_id,
     role: 'worker',
@@ -117,7 +120,9 @@ test('fresh delivery suppresses only exact covered instructions and preserves le
   })
   const markdown = renderInvocationMarkdown(invocation)
   assert.ok(!markdown.includes(instruction.text))
-  assert.ok(markdown.includes(policy.instructions[1]!.text))
+  const remaining = policy.instructions[1]
+  assert.ok(remaining)
+  assert.ok(markdown.includes(remaining.text))
   assert.equal(
     invocationPolicyPointers(invocation).get(policy.id)?.instruction_sha256
       ?.length,
@@ -137,8 +142,11 @@ test('fresh delivery suppresses only exact covered instructions and preserves le
 
 test('delivery diagnostics reject unsupported, stale, partial and misattributed receipts', () => {
   const invocation = baseInvocation(sharedFixture(), 'delivery', 'implement')
-  const policy = invocation.policies[0]!
-  const content = policy.instructions[0]!.text
+  const policy = invocation.policies[0]
+  assert.ok(policy)
+  const instruction = policy.instructions[0]
+  assert.ok(instruction)
+  const content = instruction.text
   const expected = {
     invocationId: invocation.invocation_id,
     executor: 'copilot',
@@ -178,12 +186,14 @@ test('delivery diagnostics reject unsupported, stale, partial and misattributed 
       'unknown_or_stale_instruction',
     ],
   ]
-  for (const [mutation, diagnostic] of cases)
+
+  for (const [mutation, diagnostic] of cases) {
     assert.equal(
       resolvePolicyCoverage(policy, { ...receipt, ...mutation }, expected)
         .diagnostic,
       diagnostic,
     )
+  }
   assert.equal(
     resolvePolicyCoverage(policy, undefined, expected).diagnostic,
     'missing_delivery_evidence',
@@ -206,7 +216,8 @@ test('worker reminders and cards follow actual capabilities and are snapshotted 
   invocation.capabilities = { shell: false, delegation: false }
   const policy = invocation.policies.find(
     (entry) => entry.id === 'DELEGATE-001',
-  )!
+  )
+  assert.ok(policy)
   const readonly = filterPolicyInstructionsForCard(
     policy.instructions,
     'agent',
@@ -268,7 +279,8 @@ test('bounded workers retain target instruction and guidance contracts without u
     invocation.capabilities = { shell: true, delegation: false }
     const primer = invocation.policies.find(
       (entry) => entry.id === 'PRIMER-001',
-    )!
+    )
+    assert.ok(primer)
     assert.ok(
       primer.instructions.some((entry) =>
         entry.text.includes('Before broad repository discovery'),
@@ -288,10 +300,11 @@ test('bounded workers retain target instruction and guidance contracts without u
     assert.equal(validateInvocationMarkdown(invocation, markdown).passed, true)
     const engineering = invocation.policies.find(
       (entry) => entry.id === 'ENG-001',
-    )!
-    assert.ok(
-      markdown.includes(engineering.guidance![0]!.reference!.read_trigger),
     )
+    assert.ok(engineering)
+    const trigger = engineering.guidance?.[0]?.reference?.read_trigger
+    assert.ok(trigger)
+    assert.ok(markdown.includes(trigger))
     assert.ok(
       !markdown.includes('worker MUST take its governance from a primer'),
     )
@@ -320,6 +333,7 @@ test('compact harness prose retains the full manifest and actionable agent requi
     /The harness runs and routes deterministic checks from the invocation manifest/,
   )
   assert.ok(!markdown.includes('harness-owned, no agent action'))
+
   for (const requirement of requirements.filter(
     (item) => item.executor !== 'harness',
   )) {
@@ -333,6 +347,7 @@ test('compact harness prose retains the full manifest and actionable agent requi
 
 test('evidence briefs keep caller coordination and procedural recovery separate from product verdicts', () => {
   const invocation = baseInvocation(sharedFixture(), 'delivery', 'verify')
+
   for (const role of ['review', 'qa']) {
     const brief = renderEvidenceWorkerBrief(invocation, {
       persona: role === 'qa' ? 'qa-tester' : 'reviewer',
@@ -391,9 +406,11 @@ test('supervisor cards retain delegated observation and exclude worker-only clau
       ],
     },
   })
-  const delegate = policies.find((entry) => entry.id === 'DELEGATE-001')!
+  const delegate = policies.find((entry) => entry.id === 'DELEGATE-001')
+  assert.ok(delegate)
   assert.match(markdown, /receipt: fixture rule; Repair the fixture/)
   assert.match(markdown, /Recording grants no authorization/)
+
   for (const instruction of delegate.instructions.filter(
     (entry) => entry.capabilities?.delegation === true,
   )) {
@@ -413,6 +430,7 @@ test('supervisor cards retain delegated observation and exclude worker-only clau
       `supervisor card MUST NOT inline deferred ${load}`,
     )
   }
+
   for (const instruction of delegate.instructions.filter(
     (entry) => entry.capabilities?.delegation === false,
   )) {

@@ -22,6 +22,7 @@ function git(root: string, args: string[]): string {
 
 function write(root: string, relativePath: string, content: string): void {
   const absolute = path.join(root, relativePath)
+
   mkdirSync(path.dirname(absolute), { recursive: true })
   writeFileSync(absolute, content)
 }
@@ -192,6 +193,40 @@ test('checkpoint blocks on an editable issue and writes once the set is clean', 
   assert.deepEqual(after.files, [])
 })
 
+test('scan finds a regression when a checkpointed repair returns to committed content', () => {
+  const root = createFixture()
+  write(root, 'src/module.ts', DIRTY_SOURCE)
+  git(root, ['add', 'src/module.ts'])
+  git(root, ['commit', '-qm', 'commit a style issue'])
+
+  write(root, 'src/module.ts', CLEAN_SOURCE)
+  const checkpoint = checkpointStyleArtifacts(root, { workspace_root: root })
+  assert.equal(checkpoint.wrote_checkpoint, true)
+
+  write(root, 'src/module.ts', DIRTY_SOURCE)
+  assert.equal(git(root, ['status', '--porcelain', '--', 'src/module.ts']), '')
+  const scan = scanStyleArtifacts(root, { workspace_root: root })
+  assert.equal(scan.status, 'failed')
+  assert.deepEqual(paths(scan.files), ['src/module.ts'])
+})
+
+test('an eligible untracked issue blocks the first scan and checkpoint', () => {
+  const root = createFixture()
+  write(root, 'src/clean.ts', CLEAN_SOURCE)
+  git(root, ['add', 'src/clean.ts'])
+  git(root, ['commit', '-qm', 'establish TypeScript source'])
+
+  write(root, 'src/untracked.ts', DIRTY_SOURCE)
+
+  const scan = scanStyleArtifacts(root, { workspace_root: root })
+  assert.equal(scan.status, 'failed')
+  assert.deepEqual(paths(scan.files), ['src/clean.ts', 'src/untracked.ts'])
+  assert.equal(scan.summary.editable_issue_files, 1)
+  const checkpoint = checkpointStyleArtifacts(root, { workspace_root: root })
+  assert.equal(checkpoint.status, 'blocked')
+  assert.equal(checkpoint.wrote_checkpoint, false)
+})
+
 test('scan selects dirty, untracked, and deleted files and --all adds unchanged files', () => {
   const root = createFixture()
 
@@ -300,18 +335,23 @@ test('checkpoint accepts lone --since and both verbs reject combined overrides',
 
 test('alternating worktrees never share style checkpoint state', () => {
   const root = createFixture()
+
   write(root, 'src/module.ts', CLEAN_SOURCE)
   git(root, ['add', 'src/module.ts'])
   git(root, ['commit', '-qm', 'fixture sources'])
+
   const a = path.resolve(root, createWorktree(root, 'phase-b-a').path)
   const b = path.resolve(root, createWorktree(root, 'phase-b-b').path)
   const saved = checkpointStyleArtifacts(root, { workspace_root: a })
+
   assert.equal(saved.wrote_checkpoint, true)
   assert.equal(
     scanStyleArtifacts(root, { workspace_root: a }).checkpoint_head,
     saved.head,
   )
+
   const other = scanStyleArtifacts(root, { workspace_root: b })
+
   assert.equal(other.checkpoint_head, null)
   assert.notEqual(other.checkpoint_path, saved.checkpoint_path)
   write(b, 'src/module.ts', DIRTY_SOURCE)

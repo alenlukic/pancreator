@@ -274,12 +274,14 @@ export function bestOfNStatus(root: string, bonId: string): BestOfNStatus {
       resume_command: `/pan-resume ${candidate.run_id}`,
     }
   })
+
   const unresolved = candidates
     .filter((candidate) => !candidate.terminal && !candidate.abandoned)
     .map((candidate) => candidate.run_id)
   const successes = candidates.filter(
     (candidate) => candidate.status === 'succeeded' && !candidate.abandoned,
   ).length
+
   const consolidationRun = state.consolidation
     ? candidateRunState(root, state.consolidation.run_id)
     : null

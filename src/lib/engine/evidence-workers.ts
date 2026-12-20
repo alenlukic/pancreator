@@ -87,6 +87,7 @@ export function delegateEvidenceWorkers(
   const workflow = loadRunWorkflow(root, state)
   const stage = stageBySlug(workflow, state.current_stage)
   const invocation = readInvocation(root, state.current_invocation.json_path)
+
   if (prepareVerificationExecution(root, state, invocation, options.roles)) {
     scaffoldStageOutput(root, invocation, invocation.output.path)
   }
@@ -258,7 +259,10 @@ export function delegateEvidenceWorkers(
 
     for (const log of [stdoutPath, stderrPath]) {
       const absolute = resolveInside(root, log)
-      if (fileExists(absolute)) archiveVerificationReport(absolute)
+
+      if (fileExists(absolute)) {
+        archiveVerificationReport(absolute)
+      }
     }
     writeTextAtomic(resolveInside(root, stdoutPath), result.stdout)
     writeTextAtomic(resolveInside(root, stderrPath), result.stderr)
@@ -266,8 +270,10 @@ export function delegateEvidenceWorkers(
     const present =
       fileExists(evidenceAbsolute) &&
       readText(evidenceAbsolute).trim().length > 0
-    if (present)
+
+    if (present) {
       reconcileProceduralExceptions(root, runId, worker.evidence_path)
+    }
 
     results.push({
       ...base,
@@ -285,6 +291,7 @@ export function delegateEvidenceWorkers(
               error: `evidence report not written at ${worker.evidence_path}`,
             }),
     })
+
     if (
       result.ok &&
       invocation.verification_execution &&

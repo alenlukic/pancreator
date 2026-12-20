@@ -335,7 +335,11 @@ function jsoncTokens(source: string): Token[] {
 
   while (position < source.length) {
     const start = position
-    const character = source[position]!
+    const character = source[position]
+
+    if (character === undefined) {
+      break
+    }
 
     if (/\s/.test(character)) {
       position++
@@ -366,12 +370,18 @@ function jsoncTokens(source: string): Token[] {
       } else if ('{}[],:'.includes(character)) {
         position++
       } else {
-        while (
-          position < source.length &&
-          !/[\s{}\[\],:]/.test(source[position]!) &&
-          !source.startsWith('//', position) &&
-          !source.startsWith('/*', position)
-        ) {
+        while (position < source.length) {
+          const current = source[position]
+
+          if (
+            current === undefined ||
+            /[\s{}\[\],:]/.test(current) ||
+            source.startsWith('//', position) ||
+            source.startsWith('/*', position)
+          ) {
+            break
+          }
+
           position++
         }
       }
@@ -401,6 +411,7 @@ export function pinCustomizationSettings(
     )
     .map((token) => token.value)
     .join(' ')
+
   try {
     object(JSON.parse(cleaned) as unknown)
   } catch {
@@ -414,7 +425,11 @@ export function pinCustomizationSettings(
   let depth = 0
 
   for (let index = 0; index < tokens.length; index++) {
-    const token = tokens[index]!
+    const token = tokens[index]
+
+    if (token === undefined) {
+      continue
+    }
 
     if (token.value === '{' || token.value === '[') {
       depth++
@@ -442,20 +457,35 @@ export function pinCustomizationSettings(
         let nested = 0
 
         do {
-          const value = tokens[end]!.value
+          const current = tokens[end]
 
-          if (value === '{' || value === '[') {
+          if (current === undefined) {
+            throw new Error(
+              'Invalid settings JSONC; repair it before applying customizations',
+            )
+          }
+
+          if (current.value === '{' || current.value === '[') {
             nested++
-          } else if (value === '}' || value === ']') {
+          } else if (current.value === '}' || current.value === ']') {
             nested--
           }
 
           end++
         } while (nested > 0)
 
+        const valueStart = tokens[index + 2]
+        const valueEnd = tokens[end - 1]
+
+        if (valueStart === undefined || valueEnd === undefined) {
+          throw new Error(
+            'Invalid settings JSONC; repair it before applying customizations',
+          )
+        }
+
         edits.push({
-          start: tokens[index + 2]!.start,
-          end: tokens[end - 1]!.end,
+          start: valueStart.start,
+          end: valueEnd.end,
           value: JSON.stringify(settings.get(key)),
         })
       }
@@ -465,8 +495,15 @@ export function pinCustomizationSettings(
   const missing = [...settings].filter(([key]) => !present.has(key))
 
   if (missing.length) {
-    const closing = tokens.at(-1)!
-    const previous = tokens.at(-2)!
+    const closing = tokens.at(-1)
+    const previous = tokens.at(-2)
+
+    if (closing === undefined || previous === undefined) {
+      throw new Error(
+        'Invalid settings JSONC; repair it before applying customizations',
+      )
+    }
+
     const separator =
       previous.value === '{' || previous.value === ',' ? '' : ','
     edits.push({
@@ -519,6 +556,7 @@ export function planCustomizations(
 ): CustomizationPlan {
   const app = realpathSync(options.appRoot)
   const version = text(json(path.join(app, 'package.json')).version)
+
   const productFile = inside(app, 'product.json')
   const product = json(productFile)
   const commit = text(product.commit)
@@ -530,6 +568,7 @@ export function planCustomizations(
   }
 
   const checksums = object(product.checksums)
+
   const rows: CustomizationPlan['rows'] = []
   const changes: Change[] = []
   const sources = new Map<string, Buffer>()
@@ -553,14 +592,25 @@ export function planCustomizations(
         patched.set(file, original.toString('utf8'))
       }
 
-      const result = patchCustomizationText(patched.get(file)!, patch)
+      const source = patched.get(file)
+
+      if (source === undefined) {
+        continue
+      }
+
+      const result = patchCustomizationText(source, patch)
       patched.set(file, result.source)
       rows.push({ id: patch.id, target, state: result.state })
     }
   }
 
   for (const [file, source] of patched) {
-    const before = sources.get(file)!
+    const before = sources.get(file)
+
+    if (before === undefined) {
+      continue
+    }
+
     const after = Buffer.from(source)
     const target = path.relative(app, file).split(path.sep).join('/')
     const key = target.startsWith('out/') ? target.slice(4) : undefined
@@ -815,6 +865,7 @@ export function revertCustomizations(
     const recordFile = path.join(directory, 'backup.json')
     const record = json(recordFile)
     const app = realpathSync(options.appRoot)
+
     const packageVersion = json(path.join(app, 'package.json')).version
     const currentCommit = json(path.join(app, 'product.json')).commit
 

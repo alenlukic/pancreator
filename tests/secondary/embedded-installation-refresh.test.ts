@@ -489,6 +489,7 @@ test('refresh removes only unmodified files from retired payload entries', () =>
 test('a pre-manifest retired tests/ tree is retained and stays outside the installed build', () => {
   const project = cloneInstalledProject()
   const pancreatorDir = path.join(project, '.pancreator')
+
   const markerPath = path.join(pancreatorDir, 'install.json')
   const testsDirectory = path.join(pancreatorDir, 'tests', 'unit')
   const legacyPath = path.join(testsDirectory, 'legacy.test.ts')

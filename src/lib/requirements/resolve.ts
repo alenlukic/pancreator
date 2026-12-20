@@ -55,27 +55,19 @@ export function requirementApplies(
     }
 
     return true
-  }
-
-  if (!registryAppliesToStage(registryId, context.stage)) {
+  } else if (!registryAppliesToStage(registryId, context.stage)) {
     return false
-  }
-
-  if (registryId.startsWith('ASSESSMENT-')) {
+  } else if (registryId.startsWith('ASSESSMENT-')) {
     return invocationKind === 'assessment'
-  }
-
-  if (registryId.startsWith('SPOTFIX-')) {
+  } else if (registryId.startsWith('SPOTFIX-')) {
     return invocationKind === 'spotfix'
-  }
-
-  if (registryId === 'INVESTIGATION-VALIDATE-001') {
+  } else if (registryId === 'INVESTIGATION-VALIDATE-001') {
     return (
       invocationKind === 'investigation' || context.persona === 'investigator'
     )
+  } else {
+    return true
   }
-
-  return true
 }
 
 function successCondition(registryId: string): string {
@@ -90,9 +82,7 @@ function resolveTarget(
     return context.invocation?.output_path
       ? { resolved: context.invocation.output_path }
       : { unresolved: target }
-  }
-
-  if (target.startsWith('artifact:')) {
+  } else if (target.startsWith('artifact:')) {
     const key = target.slice('artifact:'.length)
     const numeric = /^\d+$/u.test(key)
     const artifactPath = numeric
@@ -100,13 +90,11 @@ function resolveTarget(
       : context.invocation?.artifact_targets?.[key]
 
     return artifactPath ? { resolved: artifactPath } : { unresolved: target }
-  }
-
-  if (target === 'repository') {
+  } else if (target === 'repository') {
     return { resolved: '.' }
+  } else {
+    return { unresolved: target }
   }
-
-  return { unresolved: target }
 }
 
 function validateRequirement(
@@ -122,6 +110,7 @@ function validateRequirement(
     errors.push(
       `duplicate requirement id ${requirement.id} in policy ${policy.id}`,
     )
+
     return
   }
 

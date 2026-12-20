@@ -125,7 +125,11 @@ function hasIndependentLaunchGuard(command: string): boolean {
     /^case "\$\{PANCREATOR_CURSOR_SHELL_POLICY-allow\}" in allow\) \{\{PANCREATOR_HARNESS_PATH\}\}bin\/pan-hook-shell-monitor ;; \*\) printf '%s\\n' '([^'\n]+)' ;; esac$/u.exec(
       command,
     )
-  if (!match) return false
+
+  if (!match) {
+    return false
+  }
+
   try {
     const denial: unknown = JSON.parse(match[1])
     return isRecord(denial) && denial.permission === 'deny'
@@ -150,9 +154,11 @@ export function collectShellMonitorIssues(
   invocation?: { run_id: string; invocation_id: string },
 ): Issue[] {
   const issues: Issue[] = []
+
   if (invocation) {
     const { run_id: runId, invocation_id: invocationId } = invocation
     const launch = launchRecordPath(root, runId, invocationId)
+
     if (
       fileExists(path.join(root, launch)) &&
       !readLaunchRecord(root, runId, invocationId)
@@ -163,9 +169,12 @@ export function collectShellMonitorIssues(
         pointer: launch,
       })
     }
+
     const ledger = watchRecordPath(root, runId, invocationId)
+
     try {
       const entries = readWatchRecord(root, runId, invocationId)
+
       for (const receipt of readBlockingReceipts(path.join(root, ledger))) {
         if (
           receipt.ledger !== ledger ||
@@ -193,6 +202,7 @@ export function collectShellMonitorIssues(
       })
     }
   }
+
   if (fileExists(path.join(root, HOST_TOOLS_PATH))) {
     try {
       loadHostToolRegistry(root)
@@ -360,8 +370,12 @@ function probeShellMonitorPermission(
   policy?: string,
 ): string | null {
   const probeEnv = { ...process.env }
-  if (policy === undefined) delete probeEnv.PANCREATOR_CURSOR_SHELL_POLICY
-  else probeEnv.PANCREATOR_CURSOR_SHELL_POLICY = policy
+
+  if (policy === undefined) {
+    delete probeEnv.PANCREATOR_CURSOR_SHELL_POLICY
+  } else {
+    probeEnv.PANCREATOR_CURSOR_SHELL_POLICY = policy
+  }
 
   const result = spawnSync(hookPath, [], {
     input: JSON.stringify({ command }),
@@ -370,7 +384,11 @@ function probeShellMonitorPermission(
     timeout: 8000,
     maxBuffer: 1024 * 1024,
   })
-  if (result.status !== 0 || result.error) return null
+
+  if (result.status !== 0 || result.error) {
+    return null
+  }
+
   const line = (result.stdout ?? '').trim()
 
   try {
@@ -452,6 +470,7 @@ function collectEmbeddedWrapperIssues(hookPath: string): Issue[] {
       probe.command,
       probe.policy,
     )
+
     if (permission !== probe.expect) {
       issues.push({
         code: probe.code,

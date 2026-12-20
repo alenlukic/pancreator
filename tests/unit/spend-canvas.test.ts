@@ -8,6 +8,7 @@ import { test } from 'node:test'
 
 import {
   renderSpendCanvas,
+  resolveSpendCanvasPath,
   SPEND_CANVAS_SHARED,
   SPEND_CANVAS_TEMPLATE,
   SPEND_TRENDS_TEMPLATE,
@@ -170,6 +171,7 @@ test('brackets travel in the canvas data and trends write a second canvas', () =
     ],
     skipped: [{ label: 'later', reason: 'unresolved' as const }],
   }
+
   const result = writeSpendCanvas(process.cwd(), canvas, report(), {
     brackets,
     trends: true,
@@ -196,6 +198,15 @@ test('a template without exactly one report placeholder is refused', () => {
       code: 'SPEND_CANVAS_TEMPLATE_INVALID',
     })
   }
+})
+
+test('a relative canvas path resolves against the installation root', () => {
+  const root = '/install/root'
+  const relative = 'runtime/spend/cursor-spend.canvas.tsx'
+  const absolute = path.join(root, relative)
+
+  assert.equal(resolveSpendCanvasPath(root, relative), absolute)
+  assert.equal(resolveSpendCanvasPath(root, absolute), absolute)
 })
 
 test('the canvas path must be absolute and end in .canvas.tsx', () => {

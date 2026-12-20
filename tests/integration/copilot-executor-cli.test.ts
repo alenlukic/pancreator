@@ -98,6 +98,7 @@ function fakeCopilot(
       '',
     ].join('\n'),
   )
+
   if (options.revision) {
     writeFileSync(
       path.join(dir, 'revision.mjs'),
@@ -276,6 +277,7 @@ test(
     const { root, runId } = run
     const binary = fakeCopilot({ revision: true, root })
     const directory = resolveRunLayout(root, runId).evidence('').absolute
+
     const records = (): DelegationLiveRecord[] =>
       readdirSync(directory)
         .filter((name) => name.endsWith('.live.json'))
@@ -360,6 +362,7 @@ test(
       const observe = async (label: string) => {
         const file = path.join(path.dirname(binary), label + '.json')
         const signal = handshakeSignal()
+
         // The stub publishes its metadata before emitting session/result JSONL.
         // No socket connection or ordering of connection events is needed.
         while (!existsSync(file)) {
@@ -371,6 +374,7 @@ test(
         const { session } = JSON.parse(readFileSync(file, 'utf8')) as {
           session: string
         }
+
         while (!progress.includes(`"sessionId":"${session}","exitCode"`)) {
           await beforeExit(
             once(child.stderr, 'data', { signal }),
@@ -450,6 +454,7 @@ test(
         record.session_id,
       )
     }
+
     try {
       const first = prepareInvocation(root, runId)
       assert.ok(first.invocation)
@@ -510,6 +515,7 @@ test(
       release(resumed)
       const fresh = await running.observe('session-fallback')
       assertReleased('session-resume', resumed)
+
       for (const record of [resumed, fresh]) {
         assert.equal(record.invocation_id, revision.invocation_id)
         assert.equal(record.attempt, revision.attempt)

@@ -64,7 +64,9 @@ test('idle-window fixture locates picker in composer ancestor scope', () => {
   const nodes = loadFixture('idle-window.json')
   const composers = findComposers(nodes)
   assert.ok(composers.length > 0, 'should have a composer')
-  const result = findPickerInAncestorScope(nodes, composers[0]!.id)
+  const composer = composers[0]
+  assert.ok(composer)
+  const result = findPickerInAncestorScope(nodes, composer.id)
   assert.ok(result, 'should find picker in scope')
   assert.equal(result?.picker.role, 'AXPopUpButton')
 })
@@ -72,9 +74,11 @@ test('idle-window fixture locates picker in composer ancestor scope', () => {
 test('idle-window fixture locates Send button in picker scope', () => {
   const nodes = loadFixture('idle-window.json')
   const composers = findComposers(nodes)
-  const result = findPickerInAncestorScope(nodes, composers[0]!.id)
+  const composer = composers[0]
+  assert.ok(composer)
+  const result = findPickerInAncestorScope(nodes, composer.id)
   assert.ok(result, 'scope found')
-  const sendBtn = findSend(result!.scope)
+  const sendBtn = findSend(result.scope)
   assert.ok(sendBtn, 'should find Send button')
   assert.equal(sendBtn?.title, 'Send message')
 })
@@ -101,7 +105,7 @@ test('two-picker-window fixture has two pickers in root scope', () => {
   const nodes = loadFixture('two-picker-window.json')
   const root = rootOf(nodes)
   assert.ok(root, 'should have root')
-  const scope = [root!, ...descendantsOf(nodes, root!.id)]
+  const scope = [root, ...descendantsOf(nodes, root.id)]
   const pickers = findPickers(scope)
   assert.equal(pickers.length, 2)
 })
@@ -110,7 +114,9 @@ test('two-picker-window fixture findPickerInAncestorScope returns undefined (no 
   const nodes = loadFixture('two-picker-window.json')
   const composers = findComposers(nodes)
   assert.ok(composers.length > 0, 'should have composer')
-  const result = findPickerInAncestorScope(nodes, composers[0]!.id)
+  const composer = composers[0]
+  assert.ok(composer)
+  const result = findPickerInAncestorScope(nodes, composer.id)
   // A scope with two pickers never satisfies the single-picker condition
   assert.equal(result, undefined)
 })
@@ -130,9 +136,11 @@ test('snapshot without New Chat button returns undefined from findNewChat', () =
 test('snapshot without Send button returns undefined from findSend', () => {
   const nodes = loadFixture('idle-window.json')
   const composers = findComposers(nodes)
-  const result = findPickerInAncestorScope(nodes, composers[0]!.id)
+  const composer = composers[0]
+  assert.ok(composer)
+  const result = findPickerInAncestorScope(nodes, composer.id)
   assert.ok(result)
-  const noSend = result!.scope.filter((n) => n.title !== 'Send message')
+  const noSend = result.scope.filter((n) => n.title !== 'Send message')
   assert.equal(findSend(noSend), undefined)
 })
 

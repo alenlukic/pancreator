@@ -192,6 +192,7 @@ test('delivery severe verdict escalates the remediator and warnings reach the in
   )
 
   assert.ok(existsSync(inboxPath))
+
   const inbox = readFileSync(inboxPath, 'utf8')
 
   assert.match(inbox, /VF-WARN-1/u)
@@ -283,6 +284,7 @@ test('plan and verify cards render the complete shared field contract', () => {
   const planPath = plan.state.current_invocation?.markdown_path
 
   assert.ok(planPath)
+
   const planCard = readFileSync(path.join(root, planPath), 'utf8')
 
   for (const fieldPath of [
@@ -313,6 +315,7 @@ test('plan and verify cards render the complete shared field contract', () => {
   const verifyPath = verify.state.current_invocation?.markdown_path
 
   assert.ok(verifyPath)
+
   const verifyCard = readFileSync(path.join(root, verifyPath), 'utf8')
   const stepsPath = '`data.verify.qa_cases[].steps`'
 

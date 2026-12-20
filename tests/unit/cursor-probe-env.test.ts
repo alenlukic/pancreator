@@ -22,6 +22,7 @@ function makeRoot(): string {
 /** Make an embedded harness at `<target>/.pancreator`, below the target. */
 function makeEmbeddedInstallation(): { target: string; harness: string } {
   const target = makeRoot()
+
   const harness = path.join(target, '.pancreator')
 
   mkdirSync(harness, { recursive: true })
@@ -104,6 +105,7 @@ async function withFakeCursorAgent<T>(
   run: (root: string) => Promise<T>,
 ): Promise<T> {
   const root = makeRoot()
+
   const binary = path.join(root, 'cursor-agent')
   const previousPath = process.env.PATH
 
@@ -124,7 +126,9 @@ async function withFakeCursorAgent<T>(
       'done\n' +
       'printf \'{"type":"system","subtype":"init","model":"%s"}\\n\' "$model"\n',
   )
+
   chmodSync(binary, 0o755)
+
   process.env.PATH = `${root}:${previousPath ?? ''}`
 
   try {
@@ -360,6 +364,7 @@ test('readiness never discloses the credential or its length', () => {
 
 test('TS-10: sync and async model probes fast-fail cleanly without uncaught stdin errors when cursor-agent is absent from PATH', async () => {
   const emptyPathDir = makeRoot()
+
   const previousPath = process.env.PATH
   const previousBinary = process.env.PANCREATOR_CURSOR_AGENT_BIN
 

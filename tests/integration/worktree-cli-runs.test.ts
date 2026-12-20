@@ -99,12 +99,14 @@ test('workspace setup runs only for a worktree run whose workflow works in the t
   // The run records that nothing was configured to run and does not read the
   // declared setup again.
   const planningWorktree = createWorktreeRecord(root, 'plan-tree')
+
   const planning = createRun(root, {
     workflowSlug: 'planning',
     requestPath: 'request.md',
     workspace: planningWorktree.path,
     worktree: planningWorktree,
   })
+
   const plannedPrepare = prepareInvocation(root, planning.run_id)
 
   assert.equal(plannedPrepare.invocation?.stage.slug, 'plan')
@@ -117,6 +119,7 @@ test('workspace setup runs only for a worktree run whose workflow works in the t
   // A delivery run that starts at verify never edits source, but its shell
   // gate and evidence workers test the tree, so setup runs before the stage.
   const releaseWorktree = createWorktreeRecord(root, 'release-tree')
+
   const release = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
@@ -124,6 +127,7 @@ test('workspace setup runs only for a worktree run whose workflow works in the t
     worktree: releaseWorktree,
     startStage: 'verify',
   })
+
   const verifyPrepare = prepareInvocation(root, release.run_id)
 
   assert.equal(verifyPrepare.invocation?.stage.slug, 'verify')
@@ -167,6 +171,7 @@ test('workspace setup runs only for a worktree run whose workflow works in the t
   })
 
   const unconfiguredWorktree = createWorktreeRecord(root, 'bare-tree')
+
   const unconfigured = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
@@ -294,6 +299,7 @@ test('repository-check --worktree refuses missing names and runs in an existing 
     [CLI, 'repository-check', 'fast', '--worktree', 'checks', '--json'],
     { cwd: root, encoding: 'utf8' },
   )
+
   assert.notEqual(missing.status, 0)
   assert.equal(existsSync(path.join(root, 'worktrees/operator/checks')), false)
   createWorktreeRecord(root, 'checks')
@@ -380,6 +386,7 @@ test('repository-check records run evidence only when a run is named', () => {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
   })
+
   const evidence = resolveRunLayout(root, run.run_id).evidence(
     AGENT_REPOSITORY_CHECK_RUNS_FILE,
   )
@@ -442,6 +449,7 @@ test('repository-check reuses a recorded pass until --force-repeat asks again', 
     workflowSlug: 'delivery',
     requestPath: 'request.md',
   })
+
   const check = (extra: string[] = []) =>
     runCli<{
       status: string
@@ -503,6 +511,7 @@ test('repository-check refuses full for a verify-stage worker before execution',
     requestPath: 'request.md',
     startStage: 'verify',
   })
+
   const refused = spawnSync(
     process.execPath,
     [CLI, 'repository-check', 'full', '--run', run.run_id, '--json'],

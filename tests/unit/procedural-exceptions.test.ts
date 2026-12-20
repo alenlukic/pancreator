@@ -92,6 +92,7 @@ test('revision envelopes extract only explicitly patched pending records', () =>
     }),
     [pending],
   )
+
   for (const patch of [
     { invocation_id: 'current' },
     { invocation_id: 'current', procedural_exceptions: null },

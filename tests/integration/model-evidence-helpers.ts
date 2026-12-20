@@ -93,6 +93,7 @@ export function verifyRun() {
   const { root, run, invocation } = preparedRunCheckpoint(
     VERIFY_MODEL_EVIDENCE_VARIANT,
   )
+
   assert.equal(invocation.stage.slug, 'verify')
   assert.deepEqual(
     (invocation.evidence_workers ?? []).map((worker) => worker.role),

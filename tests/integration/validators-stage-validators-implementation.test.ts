@@ -371,6 +371,7 @@ function writeSpotfixChangedFiles(root: string, relativePaths: string[]): void {
 test('spotfix diff_bounded exempts WORK-001 documentation and projection files', () => {
   const root = createFixture()
   const target = 'runtime/inbox/spotfix-outcome.md'
+
   writeFileSync(path.join(root, target), SPOTFIX_OUTCOME)
 
   const validateStaging = (changedFiles: string[]) => {
@@ -445,6 +446,7 @@ test('spotfix diff_bounded exempts projected .cursor paths', () => {
   for (const file of testLike) {
     assert.equal(isSpotfixDiffExempt(file), false, file)
   }
+
   assert.ok(testLike.filter((file) => !isSpotfixDiffExempt(file)).length > 3)
 })
 
@@ -524,6 +526,7 @@ test('target instruction coverage demands final-line read evidence per path', ()
     path.join(root, 'AGENTS.md'),
     '# Target instructions\n\nRead this file before changing src/.\n',
   )
+
   const requirement = {
     policy_id: 'DEV-001',
     requirement_id: 'target-instruction-coverage',

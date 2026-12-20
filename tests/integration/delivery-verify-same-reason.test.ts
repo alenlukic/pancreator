@@ -189,6 +189,7 @@ test('verify same-reason failure twice pauses for operator_decision and the trac
       ['verify.acceptance_met'],
       (output) => failAcceptance(output, 'VF-RESET-6'),
     )
+
     assert.equal(paused.state.status, 'paused')
     assert.equal(paused.state.pending_action.type, 'operator_decision')
     assert.equal(paused.state.current_stage, 'verify')

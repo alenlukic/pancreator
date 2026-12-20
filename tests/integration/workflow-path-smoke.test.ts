@@ -232,6 +232,7 @@ test('every installed workflow walks its success path', () => {
 
         assert.equal(walked.status, 'succeeded')
         assert.deepEqual(walked.visited, expected)
+
         if (slug === 'standard') {
           assert.equal(getRunState(root, runId).preflight?.status, 'ready')
         }

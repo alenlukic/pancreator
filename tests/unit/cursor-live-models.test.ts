@@ -7,6 +7,7 @@ import { createTestTempDirectory } from '../temp.js'
 test('live model checks report absent models and variants as unverified', async () => {
   const old = process.env.CURSOR_API_KEY
   process.env.CURSOR_API_KEY = 'test-secret'
+
   try {
     let requests = 0
     const fetchModels: typeof fetch = async (_url, init) => {
@@ -47,14 +48,18 @@ test('live model checks report absent models and variants as unverified', async 
     )
     assert.doesNotMatch(JSON.stringify(report), /test-secret/u)
   } finally {
-    if (old === undefined) delete process.env.CURSOR_API_KEY
-    else process.env.CURSOR_API_KEY = old
+    if (old === undefined) {
+      delete process.env.CURSOR_API_KEY
+    } else {
+      process.env.CURSOR_API_KEY = old
+    }
   }
 })
 
 test('live model checks report lookup errors without exposing credentials', async () => {
   const old = process.env.CURSOR_API_KEY
   process.env.CURSOR_API_KEY = 'test-secret'
+
   try {
     const report = await checkLiveCursorModels(
       createTestTempDirectory('live-models-error-'),
@@ -65,14 +70,18 @@ test('live model checks report lookup errors without exposing credentials', asyn
     assert.match(report.reason ?? '', /HTTP 401/u)
     assert.doesNotMatch(JSON.stringify(report), /test-secret/u)
   } finally {
-    if (old === undefined) delete process.env.CURSOR_API_KEY
-    else process.env.CURSOR_API_KEY = old
+    if (old === undefined) {
+      delete process.env.CURSOR_API_KEY
+    } else {
+      process.env.CURSOR_API_KEY = old
+    }
   }
 })
 
 test('model variants are unverified when Cursor supplies no variant list', async () => {
   const old = process.env.CURSOR_API_KEY
   process.env.CURSOR_API_KEY = 'test-secret'
+
   try {
     const report = await checkLiveCursorModels(
       createTestTempDirectory('live-models-no-variants-'),
@@ -90,14 +99,18 @@ test('model variants are unverified when Cursor supplies no variant list', async
     assert.equal(report.status, 'unverified')
     assert.match(report.unverified[0]?.reason ?? '', /does not provide/u)
   } finally {
-    if (old === undefined) delete process.env.CURSOR_API_KEY
-    else process.env.CURSOR_API_KEY = old
+    if (old === undefined) {
+      delete process.env.CURSOR_API_KEY
+    } else {
+      process.env.CURSOR_API_KEY = old
+    }
   }
 })
 
 test('a malformed model response remains unverified', async () => {
   const old = process.env.CURSOR_API_KEY
   process.env.CURSOR_API_KEY = 'test-secret'
+
   try {
     const report = await checkLiveCursorModels(
       createTestTempDirectory('live-models-malformed-'),
@@ -107,7 +120,10 @@ test('a malformed model response remains unverified', async () => {
     assert.equal(report.status, 'unverified')
     assert.match(report.reason ?? '', /invalid response/u)
   } finally {
-    if (old === undefined) delete process.env.CURSOR_API_KEY
-    else process.env.CURSOR_API_KEY = old
+    if (old === undefined) {
+      delete process.env.CURSOR_API_KEY
+    } else {
+      process.env.CURSOR_API_KEY = old
+    }
   }
 })

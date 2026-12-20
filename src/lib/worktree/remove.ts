@@ -70,6 +70,7 @@ function startDetachedScratchRemoval(target: string): void {
   remover.once('error', () => {
     // The discarded tree stays beside the worktrees root for the next sweep.
   })
+
   remover.unref()
 }
 
@@ -204,6 +205,7 @@ export function removeWorktree(
       }
 
       discardedScratch = sweepWorktreeTestScratch(worktreePath)
+
       // Git refuses to remove a worktree that still holds changes, so an
       // exempt read-only input carries the force its exemption granted.
       gitWorktreeRemove(

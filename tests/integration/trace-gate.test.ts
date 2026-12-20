@@ -25,11 +25,14 @@ test('trace executes the declared test and binds the artifacts before operator a
     JSON.stringify(submitted.record.evaluation),
   )
   assert.equal(submitted.state.status, 'awaiting_operator')
-  const history = submitted.state.stage_history.at(-1)!
-  const gate = history.deterministic.find((entry) => entry.id === CHECK)!
+  const history = submitted.state.stage_history.at(-1)
+  assert.ok(history)
+  const gate = history.deterministic.find((entry) => entry.id === CHECK)
+  assert.ok(gate)
   assert.equal(gate.passed, true)
+  assert.ok(gate.evidence_path)
   const evidence = JSON.parse(
-    readFileSync(path.join(root, gate.evidence_path!), 'utf8'),
+    readFileSync(path.join(root, gate.evidence_path), 'utf8'),
   )
   assert.equal(evidence.results.length, 1)
   assert.equal(evidence.results[0].file, TEST)
@@ -37,6 +40,7 @@ test('trace executes the declared test and binds the artifacts before operator a
   assert.ok(
     history.trace_contract?.artifacts?.some((entry) => entry.path === SOURCE),
   )
+
   for (const relative of [SOURCE, TEST]) {
     const target = path.join(root, relative)
     const original = readFileSync(target, 'utf8')
@@ -86,12 +90,14 @@ test('trace refuses actual source drift when the unchanged tests fail', () => {
   assert.throws(() => traceContinuation(root, runId), {
     code: 'TRACE_NOT_APPROVED',
   })
-  const gate = submitted.state.stage_history
-    .at(-1)!
-    .deterministic.find((entry) => entry.id === CHECK)!
+  const history = submitted.state.stage_history.at(-1)
+  assert.ok(history)
+  const gate = history.deterministic.find((entry) => entry.id === CHECK)
+  assert.ok(gate)
   assert.equal(gate.passed, false)
+  assert.ok(gate.evidence_path)
   assert.match(
-    readFileSync(path.join(root, gate.evidence_path!), 'utf8'),
+    readFileSync(path.join(root, gate.evidence_path), 'utf8'),
     /# fail 1/u,
   )
   assert.equal(
@@ -115,6 +121,7 @@ test('trace fails closed without a runner and when a declared Node test file exe
     JSON.stringify(result.record.evaluation),
     /Configure repository-check profile/u,
   )
+
   for (const content of [
     '// no registered tests\n',
     "import test from 'node:test'; test.skip('not executed', () => {});\n",

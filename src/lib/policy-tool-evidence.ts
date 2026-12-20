@@ -52,7 +52,9 @@ function questionToolClass(toolName: string): boolean {
 }
 
 export function recordInput(value: unknown): Record<string, unknown> {
-  if (isRecord(value)) return value
+  if (isRecord(value)) {
+    return value
+  }
 
   if (typeof value === 'string') {
     try {
@@ -80,7 +82,9 @@ export function toolClasses(
   toolName: string | null,
   toolInput: Record<string, unknown>,
 ): string[] {
-  if (!toolName) return []
+  if (!toolName) {
+    return []
+  }
 
   const classes: string[] = []
   const command = typeof toolInput.command === 'string' ? toolInput.command : ''
@@ -94,8 +98,14 @@ export function toolClasses(
     toolName === 'exec_command'
   ) {
     classes.push('shell')
-    if (/(?:^|[\s/])pan\s+delegate\b/u.test(command)) classes.push('delegation')
-    if (GIT_REMOTE.test(command)) classes.push('git-remote')
+
+    if (/(?:^|[\s/])pan\s+delegate\b/u.test(command)) {
+      classes.push('delegation')
+    }
+
+    if (GIT_REMOTE.test(command)) {
+      classes.push('git-remote')
+    }
   } else if (DELEGATION_TOOLS.has(toolName)) {
     classes.push('delegation')
   } else if (EDIT_TOOLS.has(toolName)) {
@@ -151,17 +161,29 @@ function watchRecoveryResult(output: unknown): boolean {
       /^\s*(?:(?:agent |evidence )?watch (?:stalled|unregistered|unverified|timed_out|interrupted)\b|watch changed:[^\n]*; needs inspection:|(?:stalled|unregistered|unverified|timed_out|interrupted|attach_wake|attach_timed_out|orphaned|handoff) ·|Watch: (?:stalled|unverified|timed_out|interrupted|unregistered)\b)/mu.test(
         output,
       )
-    )
+    ) {
       return true
+    }
+
     try {
       return watchRecoveryResult(JSON.parse(output))
     } catch {
       return false
     }
   }
-  if (Array.isArray(output)) return output.some(watchRecoveryResult)
-  if (!isRecord(output)) return false
-  if (Array.isArray(output.stalled) && output.stalled.length > 0) return true
+
+  if (Array.isArray(output)) {
+    return output.some(watchRecoveryResult)
+  }
+
+  if (!isRecord(output)) {
+    return false
+  }
+
+  if (Array.isArray(output.stalled) && output.stalled.length > 0) {
+    return true
+  }
+
   if (
     typeof output.state === 'string' &&
     [
@@ -175,8 +197,10 @@ function watchRecoveryResult(output: unknown): boolean {
       'orphaned',
       'handoff',
     ].includes(output.state)
-  )
+  ) {
     return true
+  }
+
   if (
     typeof output.session_terminal_state === 'string' &&
     [
@@ -186,8 +210,10 @@ function watchRecoveryResult(output: unknown): boolean {
       'interrupted',
       'unregistered',
     ].includes(output.session_terminal_state)
-  )
+  ) {
     return true
+  }
+
   return ['stdout', 'output', 'text', 'content', 'result', 'ledgers'].some(
     (key) => watchRecoveryResult(output[key]),
   )
@@ -209,13 +235,16 @@ export function policyToolEvidence(
   const toolInput = recordInput(input)
   const classes = toolClasses(toolName, toolInput)
   const events = failed ? ['tool_failure'] : []
+
   if (
     classes.includes('shell') &&
     typeof toolInput.command === 'string' &&
     /(?:^|[\s/])pan\s+watch\b/u.test(toolInput.command) &&
     watchRecoveryResult(output)
-  )
+  ) {
     events.push('stall')
+  }
+
   return {
     classes,
     events,

@@ -239,6 +239,7 @@ test('a repeated task cannot reuse a previous transcript stop inside the mtime t
   const firstRegistration = Date.parse(
     getAgentEntry(root, 'canonical-child')?.registered_at ?? '',
   )
+
   while (Date.now() <= firstRegistration) {
     /* ensure an ordered second registration */
   }

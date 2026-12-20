@@ -27,7 +27,6 @@ test('new runs suppress briefs while explicit run and stage requests enable them
   ).invocation
 
   assert.ok(suppressedInvocation)
-
   assert.throws(
     () =>
       prepareInvocation(root, suppressed.run_id, {
@@ -116,6 +115,7 @@ test('submission rerenders the invocation-declared HTML brief from JSON', () => 
   )
 
   assert.ok(invocation)
+
   const brief = invocation.output.operator_brief
 
   assert.ok(brief)

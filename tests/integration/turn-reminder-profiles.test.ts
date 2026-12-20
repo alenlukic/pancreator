@@ -168,6 +168,7 @@ test('every role resolves its declared canonical selectors within budget', () =>
       }
 
       const policy = catalog.get(line.source)
+
       assert.ok(policy, `selector source ${line.source} exists`)
       assert.ok(
         policy.instructions.some(
@@ -280,13 +281,17 @@ test('validation names a selector whose canonical instruction changed', () => {
   const selector = loadTurnReminderRegistry(
     root,
   ).profiles.common?.selectors.find((entry) => entry.id === 'comms-outcome')
+
   assert.ok(selector?.type === 'policy')
+
   const selectedIndex = policy.instructions.findIndex(
     (entry) =>
       sha256(typeof entry === 'string' ? entry : entry.text) ===
       selector.instruction_sha256,
   )
+
   assert.ok(selectedIndex >= 0)
+
   const selected = policy.instructions[selectedIndex]
 
   assert.equal(typeof selected, 'string')

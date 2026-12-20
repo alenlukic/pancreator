@@ -263,6 +263,7 @@ export function validateCohortPlan(input: HandlerInput): HandlerResult {
   }
 
   const classified = plan.chunks.some((chunk) => chunk.size_class !== undefined)
+
   for (const chunk of plan.chunks) {
     if (classified && !isCohortChunkSize(chunk.size_class)) {
       issues.push(
@@ -538,9 +539,18 @@ export function originatingRegistryIds(collection: unknown): string[] {
   }
 
   return Object.entries(collection).flatMap(([key, entry]) => {
-    if (!key.trim()) return []
-    if (typeof entry === 'string') return entry.trim() ? [key] : []
-    if (!isRecord(entry)) return []
+    if (!key.trim()) {
+      return []
+    }
+
+    if (typeof entry === 'string') {
+      return entry.trim() ? [key] : []
+    }
+
+    if (!isRecord(entry)) {
+      return []
+    }
+
     if ('id' in entry) {
       const id = originatingItemId(entry)
 

@@ -51,11 +51,13 @@ test('directive audit rejects registry defects in one pass', () => {
     rationale: 'A stale fixture.',
     evidence: ['tests/unit/directive-audit.test.ts'],
   })
+
   const retained = record.entries.find(
     (entry) => entry.id === 'language-appendix-boundaries',
   )
 
   assert.ok(retained)
+
   retained.evidence = []
   // The fixture needs a `tests/` tree to make the cited evidence path checkable.
   mkdirSync(path.join(root, 'tests', 'unit'), { recursive: true })

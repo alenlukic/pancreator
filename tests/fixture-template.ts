@@ -171,6 +171,7 @@ export function pinFixtureCursorExecutors(
   cursorAlias?: string,
 ): void {
   const defaults = config.defaults as Record<string, unknown> | undefined
+
   if (!defaults) {
     return
   }

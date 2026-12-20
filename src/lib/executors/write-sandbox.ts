@@ -80,6 +80,7 @@ function subpaths(directories: string[]): string[] {
     resolved.add(absolute)
 
     let ancestor = absolute
+
     while (!existsSync(ancestor) && path.dirname(ancestor) !== ancestor) {
       ancestor = path.dirname(ancestor)
     }
@@ -143,6 +144,7 @@ export function writeSandboxProfile(
     typeof protectedRootsOrStrict === 'boolean'
       ? (enforceWritesOrDenySubprocesses ?? false)
       : (options.denySubprocesses ?? false)
+
   const granted = subpaths(writeRoots)
   const allowed = [
     ...granted,
@@ -150,9 +152,12 @@ export function writeSandboxProfile(
   ]
   const containmentPaths = subpaths(options.containmentRoots ?? [])
   const protectedPaths = subpaths(protectedRoots)
+
   const ancestors = new Set<string>()
+
   for (const protectedPath of protectedPaths) {
     let ancestor = path.dirname(protectedPath)
+
     while (path.dirname(ancestor) !== ancestor) {
       ancestors.add(ancestor)
       ancestor = path.dirname(ancestor)
@@ -190,15 +195,20 @@ export function writeSandboxProfile(
 }
 
 export function custodyProtectionAvailable(): boolean {
-  if (process.platform !== 'darwin') return false
+  if (process.platform !== 'darwin') {
+    return false
+  }
+
   try {
     accessSync(SANDBOX_BINARY, constants.X_OK)
     return true
   } catch (error) {
     if (
       ['ENOENT', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')
-    )
+    ) {
       return false
+    }
+
     throw error
   }
 }
@@ -228,6 +238,7 @@ export function resolveWriteSandbox(
   const options: WriteSandboxOptions = Array.isArray(protectedRootsOrOptions)
     ? {}
     : protectedRootsOrOptions
+
   if (!custodyProtectionAvailable()) {
     return unavailable(
       `Write enforcement needs executable macOS sandbox-exec; this host is ${process.platform}.`,
@@ -241,8 +252,11 @@ export function resolveWriteSandbox(
       : writeRoots.length === 0
         ? 'The caller granted no write roots to enforce.'
         : ''
-  if (reason && protectedRoots.length === 0)
+
+  if (reason && protectedRoots.length === 0) {
     return unavailable(reason, writeRoots)
+  }
+
   const profile = writeSandboxProfile(
     writeRoots,
     protectedRoots,

@@ -40,6 +40,7 @@ function scanBody(content: string): {
 
     if (trimmed.startsWith('<!--')) {
       inComment = !trimmed.includes('-->')
+
       continue
     }
 
@@ -69,6 +70,7 @@ function scanBody(content: string): {
       if (heading?.[1]) {
         current = { heading: heading[1].trim(), content: [] }
         sections.push(current)
+
         continue
       }
     }
@@ -214,6 +216,7 @@ export function validatePrDescription(input: HandlerInput): HandlerResult {
           `The PR description is missing a required section: ${heading}`,
         ),
       )
+
       continue
     }
 

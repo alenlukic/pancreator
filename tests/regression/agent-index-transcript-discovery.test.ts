@@ -222,8 +222,11 @@ test('a finished Cursor child completes the watch without any index registration
 
   process.env[CURSOR_TRANSCRIPTS_ENV] = transcriptsRoot
   t.after(() => {
-    if (original === undefined) delete process.env[CURSOR_TRANSCRIPTS_ENV]
-    else process.env[CURSOR_TRANSCRIPTS_ENV] = original
+    if (original === undefined) {
+      delete process.env[CURSOR_TRANSCRIPTS_ENV]
+    } else {
+      process.env[CURSOR_TRANSCRIPTS_ENV] = original
+    }
   })
 
   writeTranscript(subagents, 'uuid-librarian', 'Build the primer.', 'success')

@@ -26,6 +26,7 @@ function appFixture(): string {
     path.join(app, 'product.json'),
     JSON.stringify({ commit: bundle.commit, checksums: {} }),
   )
+
   return app
 }
 
@@ -42,6 +43,7 @@ test('the packaged command reports pending without writes, rejects invalid argum
   assert.equal(command(['--apply', '--check']).status, 2)
   assert.equal(command(['--app']).status, 2)
   assert.equal(command(['--unknown']).status, 2)
+
   const app = appFixture()
   const contents = new Map<string, string[]>()
 
@@ -61,11 +63,14 @@ test('the packaged command reports pending without writes, rejects invalid argum
   const state = path.join(app, 'state')
   const args = ['--app', app, '--skip-settings', '--state-dir', state]
   const check = command([...args, '--check'])
+
   assert.equal(check.status, 1, check.stderr)
   assert.match(check.stdout, /pending on disk/)
   assert.match(check.stdout, /Running windows are not verified/)
   assert.match(check.stdout, /editor updates replace app patches/)
+
   const result = command([...args, '--apply'])
+
   assert.equal(result.status, 2, result.stderr)
   assert.match(result.stderr, /syntax check failed/)
 
@@ -79,9 +84,13 @@ test('the packaged command reports pending without writes, rejects invalid argum
 
 test('the production syntax checker validates an app edit and preserves a runnable apply/check/revert cycle', () => {
   const app = appFixture()
+
   mkdirSync(path.join(app, 'out'))
+
   const file = path.join(app, 'out/fixture.js')
+
   writeFileSync(file, 'const value = 1')
+
   const selected = {
     ...bundle,
     patches: [
@@ -99,9 +108,12 @@ test('the production syntax checker validates an app edit and preserves a runnab
     userDataDir: undefined,
     stateDir: path.join(app, 'state'),
   }
+
   assert.equal(applyCustomizations(selected, options).state, 'applied')
   assert.equal(readFileSync(file, 'utf8'), 'const value = 2')
   assert.equal(planCustomizations(selected, options).state, 'applied')
+
   revertCustomizations(selected, options)
+
   assert.equal(readFileSync(file, 'utf8'), 'const value = 1')
 })

@@ -201,6 +201,7 @@ export function canonicalReminder(
   const sources = reminderSources(root, options)
   const content = `${sources.content}\n\n${principlesReminder(root)}`
   const deferred = canonicalDeferredContent(sources)
+
   const scope: CanonicalReminder['scope'] = {
     host: 'vscode',
     provider: 'openai',

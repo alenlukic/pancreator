@@ -195,6 +195,7 @@ export function initializeDelegationCustody(
   const target = path.join(directory, 'invocation.json')
   const identity = invocationCustodyIdentity(invocation)
   const preparation = delegationCustodyPreparationPath(root, invocation)
+
   if (
     fileExists(directory) &&
     readdirSync(directory).some((name) => name.endsWith('.live.json'))

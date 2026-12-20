@@ -18,4 +18,5 @@ const config = {
   proseWrap: 'preserve',
 }
 
+// style: allow style.default_export Prettier loads the default export of prettier.config.js.
 export default config

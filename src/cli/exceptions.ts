@@ -11,6 +11,7 @@ import { hasFlag, option, print, requiredArgument } from './args.js'
 export function exceptionsCommand({ root, args }: CliContext): void {
   const [action, run] = args
   const runId = requiredArgument(run, 'run-id')
+
   switch (action) {
     case 'record':
       print(
@@ -21,14 +22,16 @@ export function exceptionsCommand({ root, args }: CliContext): void {
         ),
       )
       return
-    case 'list':
+    case 'list': {
+      const id = option(args, '--id')
       print(
         listProceduralExceptions(root, runId, {
           unresolved: hasFlag(args, '--unresolved'),
-          ...(option(args, '--id') ? { id: option(args, '--id')! } : {}),
+          ...(id ? { id } : {}),
         }),
       )
       return
+    }
     case 'resolve':
       print(
         resolveProceduralException(

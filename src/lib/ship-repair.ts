@@ -38,9 +38,7 @@ export function judgeShipRepair(paths: readonly string[]): ShipRepairBound {
       paths: sorted,
       reason: 'the repair changed no path',
     }
-  }
-
-  if (sorted.length > SHIP_REPAIR_MAX_PATHS) {
+  } else if (sorted.length > SHIP_REPAIR_MAX_PATHS) {
     return {
       within: false,
       paths: sorted,

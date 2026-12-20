@@ -151,6 +151,7 @@ function renderHtml(
     ...registries.common.card_types,
     ...registries.project.card_types,
   }
+
   const sections = brief.sections
     .map((section) => {
       const semantic = sectionSemantics[section.semantic]

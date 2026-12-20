@@ -40,10 +40,12 @@ function writePromptRequest(
     'queue',
     `horizon-${state.session_id}-${task.id}.md`,
   )
+
   writeTextAtomic(
     resolveInside(root, relative),
     `${task.prompt?.trim() ?? ''}\n`,
   )
+
   return relative
 }
 
@@ -272,6 +274,7 @@ export function executePromptTask(
     'prompt-tasks',
     `${task.id}.result.json`,
   )
+
   writeJsonAtomic(resolveInside(root, artifactPath), {
     schema_version: 1,
     task_id: task.id,

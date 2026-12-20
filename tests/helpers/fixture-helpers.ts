@@ -9,6 +9,7 @@ export function read(pathname: string): unknown {
 
 export function writeJson(pathname: string, value: unknown): void {
   mkdirSync(path.dirname(pathname), { recursive: true })
+
   writeFileSync(pathname, `${JSON.stringify(value, null, 2)}\n`)
 }
 
@@ -38,6 +39,7 @@ export function writeInspectionWorkflow(root: string): string {
     },
     stages: ['inspect'],
   })
+
   writeJson(path.join(directory, 'stages', 'inspect.json'), {
     slug: 'inspect',
     title: 'Inspect repository',
@@ -65,7 +67,9 @@ export function writeInspectionWorkflow(root: string): string {
       blocked: 'paused',
     },
   })
+
   mkdirSync(path.join(directory, 'prompts'), { recursive: true })
+
   writeFileSync(
     path.join(directory, 'prompts', 'inspect.md'),
     [
@@ -159,7 +163,9 @@ export function writePlanningFixtureSpecs(
   const parentAbsolute = path.join(root, specs.parent)
 
   mkdirSync(path.dirname(parentAbsolute), { recursive: true })
+
   writeFileSync(parentAbsolute, parentBody)
+
   writeFileSync(
     path.join(root, specs.child),
     childSpecificationMarkdown({

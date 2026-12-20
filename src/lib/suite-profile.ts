@@ -374,6 +374,7 @@ export function previousSucceededRunProfileByScan(
 
     try {
       reads += 1
+
       value = readJson(stateFile)
     } catch {
       continue

@@ -175,6 +175,7 @@ export function horizonCycle(
   const visit = (taskId: string): string[] | null => {
     if (visiting.has(taskId)) {
       const start = stack.indexOf(taskId)
+
       return [...stack.slice(start), taskId]
     }
 
@@ -196,6 +197,7 @@ export function horizonCycle(
     stack.pop()
     visiting.delete(taskId)
     visited.add(taskId)
+
     return null
   }
 

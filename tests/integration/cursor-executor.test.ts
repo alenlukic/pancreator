@@ -51,6 +51,7 @@ function withCursorFixture<T>(
   const promptPath = path.join(root, 'runtime', 'cursor-prompt.txt')
   const probePath = path.join(root, 'runtime', 'cursor-hook-probe.cjs')
   const proofPath = path.join(root, 'runtime', 'cursor-hook-proof.jsonl')
+
   const hooks: unknown = JSON.parse(
     readFileSync(path.join(process.cwd(), 'library/cursor/hooks.json'), 'utf8'),
   )
@@ -228,12 +229,15 @@ function assertHookProof(root: string, expected: ('allow' | 'deny')[]): void {
     .trim()
     .split('\n')
     .map((line): unknown => JSON.parse(line))
+
   for (const [index, record] of records.entries()) {
     assert.ok(isRecord(record) && Array.isArray(record.decisions))
     assert.equal(record.decisions.length, 2)
+
     for (const decision of record.decisions) {
       assert.ok(isRecord(decision) && typeof decision.command === 'string')
       assert.equal(decision.permission, expected[index], decision.command)
+
       if (expected[index] === 'deny') {
         assert.ok(typeof decision.agent_message === 'string')
         assert.match(decision.agent_message, /read-only/u)

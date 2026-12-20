@@ -290,6 +290,7 @@ test('token spend files review workers and review sessions under the review stag
   const root = createFixture()
   const transcripts = path.join(root, 'transcripts')
   const now = new Date('2026-09-22T16:00:00.000Z')
+
   const runId = '63287_Sep-22-0300_review-spend'
   const planRunId = '63287_Sep-22-0200_review-plan'
   const invocationId = '4_verify-1_0123abcd'

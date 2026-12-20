@@ -189,6 +189,7 @@ export function acquireWatchLock(
   // Serialize inspect/remove/claim across recoverers. A crashed recovery guard
   // is left for explicit reconciliation rather than risking two writers.
   const recovery = `${absolute}.recovery`
+
   try {
     mkdirSync(recovery)
   } catch (error) {
@@ -197,10 +198,12 @@ export function acquireWatchLock(
       { code: WATCH_TARGET_BUSY, details: { cause: String(error) } },
     )
   }
+
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       let recovered: WatchLockRecord | null = null
       const existing = readWatchLock(absolute)
+
       if (existing === null && fileExists(absolute)) {
         throw new PanError(
           `Unreadable watch lock ${absolute}; reconcile its owner before retrying.`,

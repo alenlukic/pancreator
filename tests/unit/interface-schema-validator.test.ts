@@ -123,9 +123,11 @@ test('validateInterfaceSchema reports drift when claimed signatures diverge', ()
   const root = scratchRoot()
   const targetPath = 'runtime/logs/workflows/run-1/agent/trace.json'
   const data = matchingData()
-  const skeletons = data.skeletons as Array<Record<string, unknown>>
 
-  skeletons[0]!.signature = '() => Adapter'
+  const skeletons = data.skeletons as Array<Record<string, unknown>>
+  const firstSkeleton = skeletons[0]
+  assert.ok(firstSkeleton)
+  firstSkeleton.signature = '() => Adapter'
   writeMatchingSchema(root)
   writeJson(root, targetPath, { schema_version: 1, data })
 
@@ -139,9 +141,11 @@ test('validateInterfaceSchema refuses a missing end-to-end path', () => {
   const root = scratchRoot()
   const targetPath = 'runtime/logs/workflows/run-1/agent/trace.json'
   const data = matchingData()
-  const tests = data.trace_tests as Array<Record<string, unknown>>
 
-  tests[0]!.kind = 'unit'
+  const tests = data.trace_tests as Array<Record<string, unknown>>
+  const firstTest = tests[0]
+  assert.ok(firstTest)
+  firstTest.kind = 'unit'
   writeMatchingSchema(root)
   writeJson(root, targetPath, { schema_version: 1, data })
 

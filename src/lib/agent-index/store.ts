@@ -26,16 +26,19 @@ export const AGENTS_DIR = 'runtime/logs/agents'
 const INDEX_FILE = 'index.json'
 const LOCK_FILE = 'index.lock'
 export const SCHEMA_VERSION = 1
+
 const MAX_EVENT_LINE_BYTES = 4096
 const MAX_SUMMARY_CHARS = 200
 // A truncated path names no file, so a longer one is left off the event line.
 export const MAX_TRANSCRIPT_PATH_CHARS = 1024
 const MAX_ID_CHARS = 128
+
 const HEARTBEAT_THROTTLE_MS = 15_000
 // Cost-backed bound: it keeps index.json small and its rewrite fast.
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1_000
 const LOCK_ATTEMPTS = 10
 const LOCK_RETRY_SLEEP_MS = 25
+
 // A lock file whose owner never wrote its pid is stale after this long.
 const EMPTY_LOCK_STALE_MS = 5_000
 

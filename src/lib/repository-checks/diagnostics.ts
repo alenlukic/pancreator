@@ -275,11 +275,13 @@ function runnerDiagnostics(
 ): string[] {
   const documents: string[][] = []
   let document: string[] = []
+
   for (const line of rawLines) {
     if (/^TAP version \d+\s*$/u.test(stripAnsi(line)) && document.length > 0) {
       documents.push(document)
       document = []
     }
+
     document.push(line)
   }
   documents.push(document)
@@ -296,19 +298,24 @@ function runnerDocumentDiagnostics(
   const summary: string[] = []
   const numbered = new Set<string>()
   const suites: Array<{ depth: number; name: string; instance: number }> = []
+
   let suiteInstance = 0
   let inSummary = false
 
   for (let index = 0; index < rawLines.length; index += 1) {
     const raw = stripAnsi(rawLines[index])
+
     if (raw === '# failing tests:') {
       inSummary = true
       continue
     }
+
     if (inSummary && /^# test at /u.test(raw)) {
       continue
     }
+
     const subtest = /^(\s*)# Subtest: (.+)$/u.exec(raw)
+
     if (subtest) {
       while (
         suites.length > 0 &&
@@ -316,6 +323,7 @@ function runnerDocumentDiagnostics(
       ) {
         suites.pop()
       }
+
       suiteInstance += 1
       suites.push({
         depth: subtest[1].length,
@@ -324,13 +332,17 @@ function runnerDocumentDiagnostics(
       })
       continue
     }
+
     const match = /^(\s*)not ok(?: (\d+))? - (.+)$/u.exec(raw)
+
     if (!match) {
       const line = normalize(raw)
+
       if (line) {
         const target = inSummary ? summary : diagnostics
         target.push(line)
       }
+
       continue
     }
 
@@ -338,31 +350,41 @@ function runnerDocumentDiagnostics(
     const indent = match[1].length
     let yaml = false
     let complete = false
+
     let literalDepth: number | null = null
+
     for (; index + 1 < rawLines.length; index += 1) {
       const next = stripAnsi(rawLines[index + 1])
+
       if (next.trim().length === 0) {
         if (literalDepth !== null) {
           body.push(normalize(next.slice(indent + 2), true, true))
         }
+
         continue
       }
-      const depth = /^\s*/u.exec(next)![0].length
+
+      const depth = (/^\s*/u.exec(next)?.[0] ?? '').length
+
       if (depth <= indent) {
         break
       }
+
       if (!yaml && next.trim() === '---') {
         yaml = true
         continue
       }
+
       if (yaml && depth === indent + 2 && next.trim() === '...') {
         complete = true
         index += 1
         break
       }
+
       if (literalDepth !== null && depth <= literalDepth) {
         literalDepth = null
       }
+
       if (
         yaml &&
         depth === indent + 2 &&
@@ -371,6 +393,7 @@ function runnerDocumentDiagnostics(
       ) {
         literalDepth = depth
       }
+
       // Only the immediate YAML fields are runner metadata. Nested values of
       // expected/actual (even fields named duration_ms) remain assertion data.
       if (
@@ -380,6 +403,7 @@ function runnerDocumentDiagnostics(
       ) {
         continue
       }
+
       body.push(
         normalize(
           literalDepth === null ? next : next.slice(indent + 2),
@@ -388,6 +412,7 @@ function runnerDocumentDiagnostics(
         ),
       )
     }
+
     const parents = suites
       .filter((suite) => suite.depth < indent)
       .map((suite) => normalize(suite.name))
@@ -403,12 +428,15 @@ function runnerDocumentDiagnostics(
       match[2] === undefined
         ? null
         : `${suites.map((suite) => suite.instance).join('/')}:${indent}:${match[2]}:${record}`
+
     if (occurrence !== null && numbered.has(occurrence)) {
       continue
     }
+
     if (occurrence !== null) {
       numbered.add(occurrence)
     }
+
     const target = inSummary ? summary : diagnostics
     target.push(record)
   }
@@ -416,11 +444,14 @@ function runnerDocumentDiagnostics(
   // A closing failure list repeats the main records, but can also be the only
   // retained evidence in a truncated transcript. Keep the greater multiplicity.
   const remaining = new Map<string, number>()
+
   for (const diagnostic of diagnostics) {
     remaining.set(diagnostic, (remaining.get(diagnostic) ?? 0) + 1)
   }
+
   for (const diagnostic of summary) {
     const count = remaining.get(diagnostic) ?? 0
+
     if (count > 0) {
       remaining.set(diagnostic, count - 1)
     } else {
@@ -450,6 +481,7 @@ function diagnosticCounts(
       ),
     ),
   )
+
   // A recognized failure line is kept unconditionally: pass-echo and noise
   // patterns run first, and a failure record that also mentions PASSED (xdist
   // interleaving) must not be filtered before the failure allowlist sees it.

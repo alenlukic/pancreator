@@ -48,7 +48,7 @@ export class CopilotStreamRedactor {
     this.secrets = [...new Set(secrets.filter((secret) => secret.length > 0))]
       .sort((left, right) => right.length - left.length)
       .map((text) => {
-        const prefixes = new Array<number>(text.length).fill(0)
+        const prefixes = Array.from({ length: text.length }, () => 0)
         let matched = 0
 
         for (let index = 1; index < text.length; index++) {
@@ -283,6 +283,7 @@ export async function runCopilotRelay(
   const parentPid = request.adapterParentPid
   const binary = copilotCliBinary()
   const sessionId = request.resumeSessionId || randomUUID()
+
   const argv = copilotArgv(request, sessionId)
   const started = Date.now()
   const sandbox = resolveWriteSandbox(request.writeRoots ?? [], {
@@ -300,6 +301,7 @@ export async function runCopilotRelay(
     new CopilotStreamRedactor(secrets).write(text, true)
   const live = request.live
   const timestamp = new Date().toISOString()
+
   const record: DelegationLiveRecord | undefined = live
     ? {
         ...live.identity,
@@ -337,10 +339,12 @@ export async function runCopilotRelay(
   let stderr = ''
   let failure: string | undefined
   let timedOut = false
+
   let interrupted: string | undefined
   let truncated = false
   let outputBytes = 0
   let eventBytes = 0
+
   const toolWrites = new Map<string, string[]>()
 
   const persist = (): void => {
@@ -349,6 +353,7 @@ export async function runCopilotRelay(
       updateDelegationLiveRecord(live.root, record)
     }
   }
+
   const emit = (stream: DelegationLiveEvent['stream'], text: string): void => {
     const details =
       stream === 'stdout' ? eventDetails(text) : { kind: 'diagnostic' as const }
@@ -394,6 +399,7 @@ export async function runCopilotRelay(
 
         appendJsonLine(delegationLivePaths(live.root, record).events, event)
         eventBytes = nextEventBytes
+
         if ('session' in details && details.session) {
           record.session_id = details.session
         }
@@ -403,9 +409,11 @@ export async function runCopilotRelay(
 
     writeProgress(`${text}\n`)
   }
+
   let childPid: number | undefined
   let groupKilled = false
   let killTimer: ReturnType<typeof setTimeout> | undefined
+
   const killGroup = (signal: NodeJS.Signals): void => {
     if (childPid === undefined || groupKilled) {
       return
@@ -437,12 +445,14 @@ export async function runCopilotRelay(
     interrupted = signal
     fault(`Copilot CLI interrupted by ${signal}.`)
   }
+
   const onInt = (): void => {
     onSignal('SIGINT')
   }
   const onTerm = (): void => {
     onSignal('SIGTERM')
   }
+
   if (process.ppid !== parentPid) {
     const error = 'Copilot relay parent exited before CLI launch.'
 
@@ -498,6 +508,7 @@ export async function runCopilotRelay(
     const redactor = new CopilotStreamRedactor(secrets)
     let pending = ''
     let discarding = false
+
     const accept = (text: string): void => {
       pending += text
       let newline = pending.indexOf('\n')
@@ -627,6 +638,7 @@ export async function runCopilotRelay(
     child.on('exit', () => {
       if (record) {
         record.child_ended_at = new Date().toISOString()
+
         try {
           persist()
         } catch (error) {

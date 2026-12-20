@@ -91,6 +91,7 @@ test('embedded legacy npm gates route through target-owned profiles', () => {
   const root = createFixture()
 
   configureEmbeddedFixture(root)
+
   const criterion: Criterion = {
     id: 'implement.lint',
     type: 'shell',

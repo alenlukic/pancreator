@@ -96,6 +96,7 @@ function fixture(
     },
     operator,
   )
+
   let record = appendGoalEvents(root, 'goal', [initial])
   const view = () => replayGoal(record)
   const add = (change: GoalChange, actor = lead) => {
@@ -273,10 +274,9 @@ test('green exit with structured error or missing coverage never passes; indepen
   })
   assert.equal(f.view().evidence.size, 3)
   assert.equal(assessGoal(readGoal(f.root, 'goal'), f.snapshot).accepted, true)
-  writeFileSync(
-    f.view().evidence.get('independent')!.fact.receipt.path,
-    'different bytes',
-  )
+  const independent = f.view().evidence.get('independent')
+  assert.ok(independent)
+  writeFileSync(independent.fact.receipt.path, 'different bytes')
   assert.equal(assessGoal(f.record(), f.snapshot).accepted, false)
 })
 
@@ -342,6 +342,7 @@ test('three defects remain three regardless of reporter grouping; plan error ret
   const a = fixture(t)
   const b = fixture(t)
   const ids = ['one', 'two', 'three']
+
   for (const [index, id] of ids.entries()) {
     a.add({
       type: 'finding',

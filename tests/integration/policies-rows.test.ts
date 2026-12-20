@@ -235,7 +235,9 @@ test('a technology-scoped provider row does not cover an unscoped consumer', () 
   // when the consumer declared no technology, which silenced every dependency
   // gap a language-scoped row left behind.
   const root = createFixture()
+
   prepareValidationFixture(root)
+
   const lookupPath = path.join(
     root,
     'governance',
@@ -380,6 +382,7 @@ test('a long-horizon provider cannot cover a regular consumer', () => {
   const root = createFixture()
 
   prepareValidationFixture(root)
+
   const lookupPath = path.join(
     root,
     'governance',
@@ -410,6 +413,7 @@ test('a long-horizon provider cannot cover a regular consumer', () => {
 
     return row
   })
+
   const provider = {
     persona: '*',
     workflow: '*',
@@ -570,6 +574,7 @@ test('repository validation rejects a verify field omitted from enforced_fields'
   )
 
   assert.ok(verify)
+
   verify.enforced_fields = (verify.enforced_fields as string[]).filter(
     (field) => field !== 'data.verify.findings[].evidence[]',
   )

@@ -358,7 +358,10 @@ export function genericWatchRecordPath(
 }
 
 export function commandStartIdentity(pid: number): string | null {
-  if (process.platform !== 'linux') return processStartIdentity(pid)
+  if (process.platform !== 'linux') {
+    return processStartIdentity(pid)
+  }
+
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
     const fields = stat
@@ -431,15 +434,15 @@ export async function watchProcess(
     (shell ? commandStartIdentity : processStartIdentity)
   const currentStartIdentity = identityProbe(options.pid)
   let priorIdentity: GenericWatchRecordEntry['subject_identity']
+
   if (options.resumeProcess !== undefined) {
     const priorPath = resolveInsideRuntimeLogs(
       root,
       options.resumeProcess,
       'A process continuation',
     )
-    const first: unknown = JSON.parse(
-      readFileSync(priorPath, 'utf8').split('\n')[0]!,
-    )
+    const [firstLine] = readFileSync(priorPath, 'utf8').split('\n')
+    const first: unknown = JSON.parse(firstLine ?? '')
     invariant(
       isRecord(first) &&
         first.schema_version === 1 &&
@@ -509,12 +512,14 @@ export async function watchProcess(
     wrapperIdentity?: string
   } => {
     let raw: unknown
+
     try {
       raw = JSON.parse(readFileSync(exitRecordAbsolute as string, 'utf8'))
     } catch {
       // An absent or partly written record reads as no exit code.
       return { exitCode: null, wrapperPid: 0 }
     }
+
     if (isRecord(raw)) {
       invariant(
         raw.pid === options.pid,
@@ -537,7 +542,8 @@ export async function watchProcess(
         { code: 'WATCH_LAUNCH_IDENTITY_MISMATCH' },
       )
       exitIdentity = identity
-      if (exitRecordPath !== undefined)
+
+      if (exitRecordPath !== undefined) {
         commandObservation = {
           exit_record_path: exitRecordPath,
           output_drained:
@@ -561,6 +567,8 @@ export async function watchProcess(
               ? raw.signal_status_hint
               : null,
         }
+      }
+
       return {
         exitCode: Number.isInteger(raw.exit_code)
           ? (raw.exit_code as number)
@@ -669,6 +677,7 @@ export async function watchProcess(
   try {
     // Read and pin the launch metadata before writing continuation evidence.
     const exitCodeAtArm = recordedExitCode()
+
     if (
       shell ||
       (exitIdentity &&
@@ -684,7 +693,9 @@ export async function watchProcess(
           startIdentity ||
         (priorIdentity !== undefined &&
           priorIdentity.start_identity !== startIdentity)
-    } else if (startIdentity === null) continuationMismatch = true
+    } else if (startIdentity === null) {
+      continuationMismatch = true
+    }
     append({
       schema_version: 1,
       event: 'session_started',
@@ -776,6 +787,7 @@ export async function watchProcess(
       const armWakeMs = now()
       const output = observeOutput(armWakeMs)
       const heartbeat = readSiblingHeartbeat(exitRecordAbsolute, armWakeMs)
+
       const terminalState: GenericWatchTerminalState =
         typeof deadAtArmExitStatus === 'number' ? 'exited' : 'unverified'
       const entry: GenericWatchRecordEntry = {
@@ -837,6 +849,7 @@ export async function watchProcess(
       const recordedExit = recordedExitCode()
       const alive = processRunning(options.pid)
       const identityNow = alive ? identityProbe(options.pid) : null
+
       // A change is only claimed on evidence: both identities known and
       // different. An unavailable answer never convicts a live process.
       const identityChanged =
@@ -854,6 +867,7 @@ export async function watchProcess(
       // A process can disappear between the liveness and start-time probes.
       const exitedDuringProbe =
         alive && identityNow === null && !processRunning(options.pid)
+
       if (
         recordedExit !== null ||
         !alive ||
@@ -870,12 +884,15 @@ export async function watchProcess(
       const exitStatus =
         recordedExit ??
         (terminal === 'exited' ? await settleExitStatus() : undefined)
+
       if (
         exitRecordAbsolute !== null &&
         terminal === 'exited' &&
         exitStatus === 'unknown'
-      )
+      ) {
         terminal = 'unverified'
+      }
+
       const wakeMs = now()
       const output = observeOutput(wakeMs)
       const heartbeat = readSiblingHeartbeat(exitRecordAbsolute, wakeMs)
@@ -916,15 +933,23 @@ export function processWatchExitCode(
   state: string,
   status?: number | 'unknown' | null,
 ): number {
-  if (state === 'exited')
+  if (state === 'exited') {
     return typeof status === 'number' &&
       Number.isInteger(status) &&
       status >= 0 &&
       status <= 255
       ? status
       : 0
-  if (state === 'timed_out') return 3
-  if (state === 'unverified') return 4
+  }
+
+  if (state === 'timed_out') {
+    return 3
+  }
+
+  if (state === 'unverified') {
+    return 4
+  }
+
   return 130
 }
 

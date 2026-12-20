@@ -28,6 +28,7 @@ export function buildInvocationInputs(
   const references = new Map<string, InvocationReference>()
   const missingRequired: string[] = []
   const { state, stage } = options
+
   if (state.approved_plan) {
     addReference(references, {
       path: state.approved_plan.output_path,

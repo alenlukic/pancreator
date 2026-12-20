@@ -210,6 +210,7 @@ export function normalizePolicyInstruction(
     `${source}.excerpt MUST be a boolean when present.`,
     { code: 'INVALID_POLICY' },
   )
+
   if (value.capabilities !== undefined) {
     invariant(
       isRecord(value.capabilities) &&
@@ -225,6 +226,7 @@ export function normalizePolicyInstruction(
   }
 
   const load = value.load ?? options.defaultLoad
+
   if (load !== undefined) {
     invariant(
       isPolicyLoad(load),
@@ -296,6 +298,7 @@ export function policyInstructionAppliesToCard(
 ): boolean {
   const normalized = normalizedPolicyInstruction(instruction)
   const audiences = new Set(normalized.audience)
+
   if (
     capabilities &&
     Object.entries(normalized.capabilities ?? {}).some(

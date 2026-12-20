@@ -116,6 +116,7 @@ export function commitReleasePair(
   const packagePath = path.join(checkout, 'package.json')
   const lockPath = path.join(checkout, 'package-lock.json')
   const embeddedPath = path.join(checkout, 'docs', 'embedded-installation.md')
+
   const indexPath = path.join(checkout, 'release', 'index.json')
   const pkg = JSON.parse(readFileSync(packagePath, 'utf8')) as {
     version: string

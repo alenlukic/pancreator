@@ -243,6 +243,7 @@ export function classifyGateTestFailures(options: {
             ? 'no_isolation_command'
             : 'test_outside_import_graph',
       })
+
       continue
     }
 
@@ -253,6 +254,7 @@ export function classifyGateTestFailures(options: {
         initial_diagnostic: failure.diagnostic,
         disposition: 'in_change_closure',
       })
+
       continue
     }
 
@@ -794,6 +796,7 @@ export function runShellCheck(
       }),
     )
   }
+
   const environmentBlocked = isEnvironmentBlockedDelta(
     stage,
     baselineResult,

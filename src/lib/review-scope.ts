@@ -327,6 +327,7 @@ export function classifyReviewPaths(
     }
 
     seen.add(path)
+
     conflicts.push({ path, tier, source })
   }
   const policyByPath = new Map(
@@ -431,10 +432,12 @@ function policyFields(text: string | null): {
         }
 
         const audiences = ['agent']
+
         instructions.push({
           key: `${text}::audience=${audiences.join(',')}`,
           display: text,
         })
+
         continue
       }
 
@@ -601,6 +604,7 @@ function reviewMappings(text: string | null): string {
 
       for (const key of REVIEW_MAPPING_KEYS) {
         const legacy = legacyPersonas[key]
+
         picked[`configs.${name}.${key}`] =
           legacy !== undefined ? legacy : record[key]
       }

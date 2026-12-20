@@ -27,6 +27,7 @@ function pan(args: string[]): {
   body: { error?: string }
 } {
   const env = { ...process.env }
+
   delete env.PANCREATOR_ROOT
 
   const result = spawnSync(process.execPath, [CLI, ...args, '--json'], {
@@ -58,6 +59,7 @@ test('AC-006: pan watch --agent <id> without a run id is the standalone form', (
 
 test('a stalled run-scoped watch prints the open shell call and its linked pan-run heartbeat', () => {
   const { root, state, invocationId } = preparedRun()
+
   const agent = 'shell-worker-1'
 
   handleSubagentStart(root, {
@@ -108,6 +110,7 @@ test('a stalled run-scoped watch prints the open shell call and its linked pan-r
       recent_lines: ['waiting'],
     }),
   )
+
   // Far older than two cadences below, so the link is found but does not
   // suppress the stall.
   const staleMs = (Date.now() - 10 * 60_000) / 1000

@@ -163,6 +163,7 @@ export function recordSighting(
     }
 
     appendJsonLine(resolveInside(root, relative), sighting)
+
     persist(root, state, 'platform_guidance_sighted', {
       record_path: relative,
       host,

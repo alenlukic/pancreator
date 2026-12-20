@@ -148,6 +148,7 @@ test('a multi-chunk conflict records which chunks already landed', () => {
   // merge itself is aborted; only the landed alpha has a satisfaction entry.
   assert.equal(git(root, ['status', '--porcelain']).trim(), '')
   const proofs = loadCohortState(root, session.cohort_id).satisfaction
+
   assert.deepEqual(
     proofs.map((proof) => proof.chunk),
     ['alpha'],

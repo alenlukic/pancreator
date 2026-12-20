@@ -77,8 +77,8 @@ test('validateRepository skips release metadata errors outside self-development'
     ],
     { encoding: 'utf8', timeout: 30_000 },
   )
-  assert.equal(installRes.status, 0, installRes.stderr)
 
+  assert.equal(installRes.status, 0, installRes.stderr)
   assert.ok(existsSync(path.join(embeddedRoot, 'dist/.build-stamp')))
   symlinkSync(
     path.join(process.cwd(), 'node_modules'),
@@ -100,6 +100,7 @@ test('validateRepository skips release metadata errors outside self-development'
     ],
     { encoding: 'utf8', timeout: 30_000 },
   )
+
   assert.equal(refreshRes.status, 0, refreshRes.stderr)
   assert.ok(existsSync(path.join(embeddedRoot, 'node_modules')))
 
@@ -108,6 +109,7 @@ test('validateRepository skips release metadata errors outside self-development'
     encoding: 'utf8',
     timeout: 15_000,
   })
+
   assert.equal(helpRes.status, 0, helpRes.stderr)
 
   writeFileSync(
@@ -141,6 +143,7 @@ test('validateRepository skips release metadata errors outside self-development'
   )
 
   const report = validateRepository(embeddedRoot)
+
   assert.equal(
     report.ok,
     true,
@@ -197,6 +200,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
     ],
     { env: cleanEnv, encoding: 'utf8', timeout: 30_000 },
   )
+
   assert.equal(installRes.status, 0, installRes.stderr)
   symlinkSync(
     path.join(process.cwd(), 'node_modules'),
@@ -205,6 +209,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
   )
 
   const panBin = path.join(innerRoot, 'bin/pan')
+
   assert.equal(
     spawnSync(panBin, ['briefs', 'build', '--json'], {
       cwd: targetDir,
@@ -264,7 +269,9 @@ test('agent index and prompt-context hooks route external Harness root workers t
     ],
     { cwd: targetDir, env: cleanEnv, encoding: 'utf8' },
   )
+
   assert.equal(initRes.status, 0, initRes.stderr)
+
   const initJson = JSON.parse(initRes.stdout) as {
     run_id: string
     state_path: string
@@ -273,6 +280,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
   const stateBefore = JSON.parse(
     readFileSync(path.join(innerRoot, initJson.state_path), 'utf8'),
   ) as { supervisor_card: { sha256: string } }
+
   assert.equal(
     spawnSync(
       panBin,
@@ -293,7 +301,9 @@ test('agent index and prompt-context hooks route external Harness root workers t
     env: cleanEnv,
     encoding: 'utf8',
   })
+
   assert.equal(prepRes.status, 0, prepRes.stderr)
+
   const stateAfter = JSON.parse(
     readFileSync(path.join(innerRoot, initJson.state_path), 'utf8'),
   ) as { current_invocation: { id: string; json_path: string } }
@@ -320,16 +330,19 @@ test('agent index and prompt-context hooks route external Harness root workers t
     env: { ...process.env, PANCREATOR_ROOT: outerRoot },
     encoding: 'utf8',
   })
+
   assert.equal(startOut.status, 0, startOut.stderr)
 
   assert.equal(
     findAgentHarnessRoot(outerRoot, 'worker-sub-1'),
     path.resolve(innerRoot),
   )
+
   const innerIndex = readIndex(innerRoot)
   const innerWorker = innerIndex.agents.find(
     (entry) => entry.agent_id === 'worker-sub-1',
   )
+
   assert.ok(innerWorker)
   assert.equal(innerWorker.run_id, runId)
   assert.equal(innerWorker.invocation_id, stateAfter.current_invocation.id)
@@ -344,6 +357,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
       workspace_roots: [targetDir],
     }),
   )
+
   assert.equal(decision1.permission, 'deny')
   assert.ok(existsSync(path.join(innerRoot, 'runtime/policy-clauses')))
   assert.ok(!existsSync(path.join(outerRoot, 'runtime/policy-clauses')))
@@ -358,6 +372,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
       workspace_roots: [targetDir],
     }),
   )
+
   assert.equal(decision2.permission, 'allow')
 
   const promptCtx = resolvePromptContext(
@@ -370,17 +385,21 @@ test('agent index and prompt-context hooks route external Harness root workers t
       workspace_roots: [targetDir],
     }),
   )
+
   assert.equal(promptCtx.continue, true)
+
   const clauseFiles = readdirSync(
     path.join(innerRoot, 'runtime/policy-clauses'),
   )
   const receiptFiles = clauseFiles.filter(
     (name) => name.endsWith('.jsonl') && !name.endsWith('.fired.jsonl'),
   )
+
   assert.ok(
     receiptFiles.length > 0,
     `Expected receipt ledger under innerRoot/runtime/policy-clauses, got: ${clauseFiles.join(', ')}`,
   )
+
   const receiptEntries = receiptFiles.flatMap((name) =>
     readFileSync(path.join(innerRoot, 'runtime/policy-clauses', name), 'utf8')
       .trim()
@@ -390,6 +409,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
         (line) => JSON.parse(line) as { policy_id?: string; scope?: string },
       ),
   )
+
   assert.ok(receiptEntries.length > 0)
 })
 
@@ -421,6 +441,7 @@ function configureTargetHarness(
   config.installation_mode = mode
   config.workspace_root = workspaceRoot
   config.state_root = 'runtime'
+
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`)
 }
 
@@ -485,6 +506,7 @@ test('TS-07: target root routes hooks without recursion', () => {
   const embRoots = { workspace_roots: [embeddedWorkspace] }
   // The registered detached install must win over an embedded decoy.
   const decoy = path.join(detachedWorkspace, '.pancreator')
+
   mkdirSync(decoy)
   writeFileSync(
     path.join(decoy, 'config.json'),
@@ -494,6 +516,7 @@ test('TS-07: target root routes hooks without recursion', () => {
       workspace_root: '..',
     }),
   )
+
   const detRoots = { workspace_roots: [detachedWorkspace] }
   const outRoots = { workspace_roots: [outerRoot] }
 
@@ -631,6 +654,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     task: 'Follow-up turn omitting the Harness root header.',
     subagent_type: 'pan-spotfixer',
   })
+
   assert.equal(
     findAgentHarnessRoot(outerRoot, 'direct-resume-1'),
     path.resolve(innerRoot),
@@ -648,6 +672,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     conversation_id: 'sup-resume-1',
     status: 'completed',
   })
+
   assert.equal(agentStatus(innerRoot, 'hook-resume-1'), 'completed')
 
   runAgentIndexHook(outerRoot, 'subagentStart', {
@@ -657,6 +682,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     subagent_type: 'pan-spotfixer',
     task: 'Continue addressing the edge case without repeating Harness root.',
   })
+
   assert.equal(
     findAgentHarnessRoot(outerRoot, 'hook-resume-1'),
     path.resolve(innerRoot),
@@ -682,6 +708,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     conversation_id: 'sup-resume-1',
     status: 'completed',
   })
+
   assert.equal(agentStatus(innerRoot, 'hook-resume-1'), 'completed')
 })
 
@@ -769,11 +796,13 @@ const GITIGNORED_TARGET_VARIANT: CheckpointVariant = {
 
     mkdirSync(path.join(targetDir, 'src'), { recursive: true })
     writeFileSync(path.join(targetDir, 'AGENTS.md'), IGNORED_AGENTS)
+
     const configPath = path.join(root, 'config.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8')) as Record<
       string,
       unknown
     >
+
     writeFileSync(
       configPath,
       JSON.stringify({

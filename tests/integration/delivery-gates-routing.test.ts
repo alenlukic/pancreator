@@ -79,6 +79,7 @@ test('an unevaluated verify criterion blocks success', () => {
       criterion.result = 'unevaluated'
     },
   )
+
   assert.equal(submitted.record.outcome, 'failure')
   assert.equal(submitted.state.current_stage, 'remediate')
   assertShellGatesSkipped(submitted.record.evaluation.deterministic)
@@ -114,6 +115,7 @@ test('a blocked verify submission pauses without product-field errors', () => {
       }
     },
   )
+
   assert.equal(submitted.record.outcome, 'blocked')
   assert.equal(submitted.state.status, 'paused')
   assert.equal(submitted.state.current_stage, 'verify')

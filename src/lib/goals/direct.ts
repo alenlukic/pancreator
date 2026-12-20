@@ -136,6 +136,7 @@ export class DirectGoal {
     )
     mkdirSync(lock)
     this.holdReservation = false
+
     try {
       assertNoForegroundGoal(this.roots.state_root, this.roots.workspace_root)
       invariant(this.boundary.exclusive(), 'Direct workspace custody changed')
@@ -147,7 +148,9 @@ export class DirectGoal {
       )
       return work()
     } finally {
-      if (!this.holdReservation && this.boundary.exclusive()) rmdirSync(lock)
+      if (!this.holdReservation && this.boundary.exclusive()) {
+        rmdirSync(lock)
+      }
     }
   }
   /** Only an authenticated operator invokes this trusted entrypoint. */
@@ -160,6 +163,7 @@ export class DirectGoal {
   ) {
     return this.exclusive(() => {
       this.authorize('plan')
+
       for (const guide of guides) {
         this.authorize('read', guide.path)
         invariant(
@@ -198,12 +202,15 @@ export class DirectGoal {
       'Direct workspace identity changed',
     )
     const changes: GoalChange[] = []
-    if (sha256(snapshot) !== sha256(view.snapshot))
+
+    if (sha256(snapshot) !== sha256(view.snapshot)) {
       changes.push({
         type: 'snapshot',
         snapshot,
         reason: 'Reconcile actual workspace and inputs',
       })
+    }
+
     const obligations = resolveGoalObligations(
       this.boundary.obligations(),
       this.boundary.triggers(),
@@ -211,7 +218,10 @@ export class DirectGoal {
     const fresh = obligations.filter(
       (o) => sha256(view.obligations.get(o.id) ?? null) !== sha256(o),
     )
-    if (fresh.length) changes.push({ type: 'obligate', obligations: fresh })
+
+    if (fresh.length) {
+      changes.push({ type: 'obligate', obligations: fresh })
+    }
     return changes.length ? this.append(record, changes) : record
   }
   resume() {
@@ -318,7 +328,8 @@ export class DirectGoal {
           sha256(after) === intent.afterDigest,
         'Edit differs from the authorized guide intent',
       )
-      if (authority.complexity === 'substantive')
+
+      if (authority.complexity === 'substantive') {
         invariant(
           [...view.tasks.values()].some(
             (task) =>
@@ -329,6 +340,8 @@ export class DirectGoal {
           ),
           'Active task does not cover this criterion',
         )
+      }
+
       const file = this.guide(relative)
       invariant(
         before !== after && readFileSync(file, 'utf8') === before,
@@ -341,6 +354,7 @@ export class DirectGoal {
       )
       const temp = `${file}.${randomUUID()}.tmp`
       this.holdReservation = true
+
       try {
         writeFileSync(temp, after, {
           flag: 'wx',
@@ -443,7 +457,11 @@ export class DirectGoal {
         execution.custody === 'reconciled' && this.boundary.exclusive()
           ? this.snapshot()
           : null
-      if (after) this.holdReservation = false
+
+      if (after) {
+        this.holdReservation = false
+      }
+
       const evidence = goalCheckEvidence(
         {
           id: randomUUID(),
@@ -460,6 +478,7 @@ export class DirectGoal {
         resultPath,
         execution.inspectedErrors,
       )
+
       // A refreshed, matching pass can retire only prior gaps, never a confirmed
       // failure or contradictory result that needs independent corroboration.
       if (evidence.result === 'pass') {
@@ -473,7 +492,10 @@ export class DirectGoal {
               fact.receipt.digest !== evidence.receipt.digest,
           )
           .map(({ fact }) => fact.id)
-        if (gaps.length) evidence.corrects = gaps
+
+        if (gaps.length) {
+          evidence.corrects = gaps
+        }
       }
       return this.append(record, [{ type: 'evidence', evidence }])
     })

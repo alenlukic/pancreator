@@ -233,7 +233,9 @@ function explicitCommand(
       /^\$(pan-[a-z0-9-]+)(?=\s|$)/u.exec(head)?.[1] ??
       /^\[\$(pan-[a-z0-9-]+)\]\(/u.exec(head)?.[1]
 
-    if (skill && commands.has(skill)) return skill
+    if (skill && commands.has(skill)) {
+      return skill
+    }
   }
 
   const shell = /^(?:\.\/bin\/)?pan\s+([a-z][a-z0-9-]*)\b/u.exec(head)?.[1]
@@ -444,7 +446,11 @@ function rootGovernsWorkspace(
   workspaceRoots: readonly string[],
 ): boolean {
   const identity = readInstallationIdentity(root)
-  if (!identity?.installation_mode) return false
+
+  if (!identity?.installation_mode) {
+    return false
+  }
+
   const workspace = path.resolve(root, identity.workspace_root ?? '.')
   return workspaceRoots.some(
     (entry) =>
@@ -470,9 +476,13 @@ export function resolveTargetHarnessRoot(
     payload.conversation_id,
     payload.parent_tool_call_id,
   )
-  if (indexed) return indexed
+
+  if (indexed) {
+    return indexed
+  }
 
   const workspaceRoots = payload.workspace_roots ?? []
+
   if (
     workspaceRoots.length === 0 ||
     rootGovernsWorkspace(root, workspaceRoots)
@@ -484,8 +494,10 @@ export function resolveTargetHarnessRoot(
   // A registered binding takes precedence over the conventional embedded path.
   // The conventional path is only eligible when its own identity agrees.
   const registered = new Set<string>()
+
   for (const installation of registeredInstallations(root)) {
     const candidate = path.resolve(installation.path)
+
     if (
       candidate !== resolvedRoot &&
       rootGovernsWorkspace(candidate, workspaceRoots)
@@ -493,11 +505,18 @@ export function resolveTargetHarnessRoot(
       registered.add(candidate)
     }
   }
-  if (registered.size > 1)
+
+  if (registered.size > 1) {
     throw new Error(
       'Ambiguous registered Pancreator installations for this workspace.',
     )
-  if (registered.size === 1) return [...registered][0]!
+  }
+
+  if (registered.size === 1) {
+    const [onlyRegistered] = registered
+    return onlyRegistered ?? null
+  }
+
   const embedded = new Set(
     workspaceRoots
       .map((workspace) => path.resolve(workspace, '.pancreator'))
@@ -507,11 +526,17 @@ export function resolveTargetHarnessRoot(
           rootGovernsWorkspace(candidate, workspaceRoots),
       ),
   )
-  if (embedded.size > 1)
+
+  if (embedded.size > 1) {
     throw new Error(
       'Ambiguous embedded Pancreator installations for this workspace.',
     )
-  if (embedded.size === 1) return [...embedded][0]!
+  }
+
+  if (embedded.size === 1) {
+    const [onlyEmbedded] = embedded
+    return onlyEmbedded ?? null
+  }
 
   return null
 }
@@ -682,8 +707,10 @@ function resolveBaseContext(
 
     const principles = principlesReminder(root)
     const indexPath = path.join(root, 'runtime/logs/agents/index.json')
+
     if (payload.conversation_id && fileExists(indexPath)) {
       const index = readJson(indexPath)
+
       if (isRecord(index) && Array.isArray(index.agents)) {
         const aliases = isRecord(index.aliases) ? index.aliases : {}
         const identity =
@@ -695,13 +722,16 @@ function resolveBaseContext(
             typeof entry.run_id === 'string' &&
             typeof entry.invocation_id === 'string',
         )
+
         if (isRecord(worker) && typeof worker.run_id === 'string') {
           const run = liveRuns(root).find(
             (entry) => entry.run_id === worker.run_id,
           )
           const active = run?.current_invocation
+
           if (active && active.id === worker.invocation_id) {
             const snapshot = readJson(path.resolve(root, active.json_path))
+
             if (
               isInvocationContext(snapshot) &&
               snapshot.context_contract_version === 1
@@ -727,6 +757,7 @@ function resolveBaseContext(
         }
       }
     }
+
     const store = readConversationStore(root, registry, now)
     const runs = liveRuns(root)
     const rolePayload =

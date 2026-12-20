@@ -22,23 +22,28 @@ export async function checkLiveCursorModels(
   fetchModels: typeof fetch = fetch,
 ): Promise<LiveModelCheck> {
   const grouped = new Map<string, string[]>()
+
   for (const [persona, raw] of Object.entries(personas)) {
     const mapping = parsePersonaMapping(raw, persona)
+
     if (
       (mapping.executor !== 'cursor' && mapping.executor !== 'cursor-cli') ||
       (mapping.executor === 'cursor' && mapping.model_spec === 'inherit')
     ) {
       continue
     }
+
     const names = grouped.get(mapping.model_spec) ?? []
     names.push(persona)
     grouped.set(mapping.model_spec, names)
   }
+
   if (grouped.size === 0) {
     return { status: 'verified', source: MODEL_ENDPOINT, unverified: [] }
   }
 
   const key = (probeEnvironment(root) ?? process.env).CURSOR_API_KEY
+
   if (!key) {
     return {
       status: 'unverified',
@@ -50,11 +55,13 @@ export async function checkLiveCursorModels(
   }
 
   let entries: unknown
+
   try {
     const response = await fetchModels(MODEL_ENDPOINT, {
       headers: { Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(10_000),
     })
+
     if (!response.ok) {
       return {
         status: 'unverified',
@@ -65,6 +72,7 @@ export async function checkLiveCursorModels(
     }
     const payload: unknown = await response.json()
     entries = isRecord(payload) ? payload.items : undefined
+
     if (!Array.isArray(entries)) {
       throw new Error('Invalid model list response')
     }
@@ -79,6 +87,7 @@ export async function checkLiveCursorModels(
 
   const models = (entries as unknown[]).filter(isRecord)
   const unverified: LiveModelCheck['unverified'] = []
+
   for (const [spec, names] of grouped) {
     const mapping = parsePersonaMapping(spec)
     const direct = models.find((entry) => entry.id === mapping.model)
@@ -86,8 +95,10 @@ export async function checkLiveCursorModels(
       (entry) =>
         Array.isArray(entry.aliases) && entry.aliases.includes(mapping.model),
     )
+
     const model = direct ?? (aliases.length === 1 ? aliases[0] : undefined)
     let reason: string | undefined
+
     if (!model) {
       reason =
         aliases.length > 1
@@ -97,8 +108,10 @@ export async function checkLiveCursorModels(
       const parameters = Array.isArray(model.parameters)
         ? model.parameters.filter(isRecord)
         : []
+
       for (const [name, value] of Object.entries(mapping.options)) {
         const parameter = parameters.find((item) => item.id === name)
+
         if (
           !parameter ||
           !Array.isArray(parameter.values) ||
@@ -110,6 +123,7 @@ export async function checkLiveCursorModels(
           break
         }
       }
+
       if (
         !reason &&
         parameters.some(
@@ -124,9 +138,11 @@ export async function checkLiveCursorModels(
       const variants = Array.isArray(model.variants)
         ? model.variants.filter(isRecord)
         : []
+
       if (!reason && variants.length === 0) {
         reason = 'The account list does not provide model variants.'
       }
+
       if (
         !reason &&
         !variants.some((variant) => {
@@ -141,10 +157,12 @@ export async function checkLiveCursorModels(
         reason = 'The parameter combination is absent from the account list.'
       }
     }
+
     if (reason) {
       unverified.push({ spec, personas: names.sort(), reason })
     }
   }
+
   return {
     status: unverified.length === 0 ? 'verified' : 'unverified',
     source: MODEL_ENDPOINT,

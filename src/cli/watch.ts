@@ -113,6 +113,7 @@ export async function watchCommand(context: CliContext): Promise<void> {
     process.stderr.write(display.refresh())
   }, 250)
   refresh.unref()
+
   try {
     await runWatchCommand(context, display)
   } finally {
@@ -426,7 +427,12 @@ async function runWatchCommand(
           }),
       ...(genericRecord ? { recordPath: genericRecord } : {}),
       ...(option(args, '--resume-process') !== null
-        ? { resumeProcess: option(args, '--resume-process')! }
+        ? {
+            resumeProcess: requiredArgument(
+              option(args, '--resume-process'),
+              '--resume-process',
+            ),
+          }
         : {}),
       cadenceSeconds: genericCadence,
       timeoutSeconds: processTimeout,

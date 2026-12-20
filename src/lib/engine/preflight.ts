@@ -93,14 +93,19 @@ function isExecutableAvailable(
   workspace: string,
   env: NodeJS.ProcessEnv,
 ): boolean {
-  if (!token || SHELL_BUILTINS.has(token)) return true
+  if (!token || SHELL_BUILTINS.has(token)) {
+    return true
+  }
 
   if (token.includes('/') || token.includes('\\')) {
     const resolved = path.isAbsolute(token)
       ? token
       : path.resolve(workspace, token)
+
     try {
-      if (!statSync(resolved).isFile()) return false
+      if (!statSync(resolved).isFile()) {
+        return false
+      }
       accessSync(resolved, constants.X_OK)
       return true
     } catch {
@@ -115,8 +120,11 @@ function isExecutableAvailable(
 
   for (const dir of dirs) {
     const candidate = path.join(dir, token)
+
     try {
-      if (!statSync(candidate).isFile()) continue
+      if (!statSync(candidate).isFile()) {
+        continue
+      }
       accessSync(candidate, constants.X_OK)
       return true
     } catch {
@@ -129,21 +137,34 @@ function isExecutableAvailable(
 
 function extractLeadingCommandToken(command: string): string | null {
   const trimmed = command.trim()
-  if (!trimmed) return null
+
+  if (!trimmed) {
+    return null
+  }
+
   const tokens = trimmed.split(/\s+/u)
   let index = 0
+
   while (index < tokens.length) {
-    const raw = tokens[index]!
+    const raw = tokens[index]
+
+    if (raw === undefined) {
+      break
+    }
+
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(raw)) {
       index += 1
       continue
     }
+
     if (raw === 'env') {
       index += 1
       continue
     }
+
     return raw.replace(/^['"]|['"]$/gu, '')
   }
+
   return null
 }
 
@@ -194,6 +215,7 @@ function implementationProbeKey(
   planHints: PlanHints,
 ): string {
   let setupInfo: unknown = null
+
   try {
     const checks = loadRepositoryChecks(root, workspace)
     setupInfo = checks.setup ?? null
@@ -264,6 +286,7 @@ function runImplementationProbe(
     workflow,
     onProgress,
   )
+
   if (
     previousSetupStatus !== state.workspace_setup?.status &&
     state.workspace_setup?.status === 'passed'
@@ -272,6 +295,7 @@ function runImplementationProbe(
       'Provisioned bound workspace via declared setup commands.',
     )
   }
+
   if (setupFailed) {
     return {
       status: 'blocked',
@@ -290,11 +314,13 @@ function runImplementationProbe(
   }
 
   let probeDir: string | undefined
+
   try {
     probeDir = mkdtempSync(path.join(workspace, '.pan-preflight-'))
     const probeFile = path.join(probeDir, 'write.tmp')
     writeFileSync(probeFile, 'ok', 'utf8')
     const content = readFileSync(probeFile, 'utf8')
+
     if (content !== 'ok') {
       throw new Error('Scratch probe round-trip content mismatch.')
     }
@@ -309,12 +335,15 @@ function runImplementationProbe(
       },
     }
   } finally {
-    if (probeDir) rmSync(probeDir, { recursive: true, force: true })
+    if (probeDir) {
+      rmSync(probeDir, { recursive: true, force: true })
+    }
   }
 
   const needsPython = planHints.files.some((file) =>
     file.toLowerCase().endsWith('.py'),
   )
+
   if (needsPython) {
     const pythonCheck = resolveVerificationExecutionLauncher({
       argv0: 'python3',
@@ -322,10 +351,12 @@ function runImplementationProbe(
       workspace,
       env,
     })
+
     if (!pythonCheck.ok) {
       const hasAnyPython =
         isExecutableAvailable('python3', workspace, env) ||
         isExecutableAvailable('python', workspace, env)
+
       if (!hasAnyPython) {
         return {
           status: 'blocked',
@@ -414,6 +445,7 @@ function runTestingProbe(
   'lane' | 'input_key' | 'checked_at' | 'reused' | 'run_count' | 'reuse_count'
 > {
   let checks: RepositoryChecksConfig
+
   try {
     checks = loadRepositoryChecks(root, workspace)
   } catch (error) {
@@ -447,6 +479,7 @@ function runTestingProbe(
 
   for (const name of declaredProfiles) {
     const profile = checks.profiles[name]
+
     if (!profile || profile.commands.length === 0) {
       if (OPTIONAL_CHECK_PROFILES.has(name)) {
         optionalUnconfigured.push(name)
@@ -456,6 +489,7 @@ function runTestingProbe(
 
     for (const command of profile.commands) {
       const token = extractLeadingCommandToken(command)
+
       if (token && !isExecutableAvailable(token, workspace, env)) {
         if (OPTIONAL_CHECK_PROFILES.has(name)) {
           optionalUnconfigured.push(name)
@@ -589,8 +623,9 @@ function qaProbeKey(
       python_version_sha: pythonVersionSha,
       venv_targets: venvTargets,
       launchers: planHints.qaOperations.map((op) => {
+        const argv0 = op.argv[0] ?? ''
         const { launcher } = resolveVerificationExecutionLauncher({
-          argv0: op.argv[0]!,
+          argv0,
           cwd: path.resolve(workspace, op.cwd),
           workspace,
           env,
@@ -642,9 +677,15 @@ function runQaProbe(
   >()
 
   for (const op of planHints.qaOperations) {
-    const argv0 = op.argv[0]!
+    const argv0 = op.argv[0]
+
+    if (!argv0) {
+      continue
+    }
+
     const key = `${argv0}\0${op.cwd}`
     const existing = uniqueLaunchTargets.get(key)
+
     if (existing) {
       existing.operationIds.push(op.id)
     } else {
@@ -658,6 +699,7 @@ function runQaProbe(
 
   const parent = path.join(workspace, 'runtime', 'verification-execution')
   let smokeRoot: string | undefined
+
   try {
     mkdirSync(parent, { recursive: true })
     smokeRoot = mkdtempSync(path.join(parent, '_preflight-smoke-'))
@@ -677,6 +719,7 @@ function runQaProbe(
         },
       }
     }
+
     for (const target of uniqueLaunchTargets.values()) {
       const opCwd = path.resolve(workspace, target.cwd)
       const resolution = resolveVerificationExecutionLauncher({
@@ -709,6 +752,7 @@ function runQaProbe(
       }
 
       const resolvedBinary = resolution.launcher.resolved
+
       if (resolution.launcher.shim_bypassed) {
         recoveryAttempted.push(
           `Bypassed shim '${resolution.launcher.shim_bypassed}' for '${target.argv0}' using verified direct interpreter '${resolvedBinary}' (${resolution.launcher.source}).`,
@@ -739,6 +783,7 @@ function runQaProbe(
 
         if (smokeArgs) {
           const launch = sandbox.wrap(resolvedBinary, smokeArgs)
+
           try {
             const result = runVerificationExecutionProcess(
               {
@@ -815,7 +860,9 @@ function runQaProbe(
       },
     }
   } finally {
-    if (smokeRoot) rmSync(smokeRoot, { recursive: true, force: true })
+    if (smokeRoot) {
+      rmSync(smokeRoot, { recursive: true, force: true })
+    }
   }
 }
 
@@ -918,6 +965,7 @@ export function executeHarnessPreflightStage(
 
   if (preflight.status === 'ready') {
     const optional = preflight.optional_unconfigured_profiles ?? []
+
     if (optional.length > 0 && preflight.reconciliation_fallback_profile) {
       recordRunAdvisories(
         state,

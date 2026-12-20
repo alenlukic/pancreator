@@ -171,8 +171,10 @@ test('receipt coverage ignores output changes and excludes gaps', () => {
     path.join(root, foreground),
     JSON.stringify({ ...receipt, run_id: 'other' }),
   )
+
   for (const watchSession of ['one', 'two']) {
     const identity = 'fixture-start'
+
     if (watchSession === 'two') {
       appendFileSync(
         path.join(root, ledger),
@@ -268,7 +270,8 @@ test('receipt coverage ignores output changes and excludes gaps', () => {
 
 test('pinned absent native worker cannot borrow a completed sibling across restart', () => {
   const { root, targets } = multiplexedTargets(1)
-  const target = targets[0]!
+  const target = targets[0]
+  assert.ok(target)
   const contract = JSON.parse(
     readFileSync(
       target.layout.invocation(target.invocationId, '.json').absolute,
@@ -290,6 +293,7 @@ test('pinned absent native worker cannot borrow a completed sibling across resta
     subagent_id: 'completed-B',
     status: 'completed',
   })
+
   for (let restart = 0; restart < 2; restart += 1) {
     assert.equal(watchedAgentActivity(root, contract, Date.now(), 60), null)
     assert.equal(watchedAgentStopped(root, contract), false)
@@ -317,6 +321,7 @@ for (const invalid of [
       elapsed_implausible: invalid === 'implausible',
       observation: { output_present: true },
     }
+
     if (invalid === 'background') {
       recordInvocationLaunch(root, run, invocation, {
         defaultLaunchedAtMs: Date.now(),
@@ -398,6 +403,7 @@ test('shell rearm retains the concrete subject when latest moves', async (t) => 
   })
   const pid = child.pid
   assert.ok(pid)
+
   for (const name of ['one', 'two']) {
     mkdirSync(path.join(root, 'runtime/logs/shell', name), { recursive: true })
     writeFileSync(
@@ -436,6 +442,7 @@ test('shell rearm retains the concrete subject when latest moves', async (t) => 
   const shellArgument = /--shell '([^']+)'/u.exec(
     result.rearm_command ?? '',
   )?.[1]
+  assert.ok(shellArgument)
   assert.equal(shellArgument, 'runtime/logs/shell/one')
   let printed = ''
   t.mock.method(process.stdout, 'write', (chunk: string | Uint8Array) => {
@@ -445,7 +452,7 @@ test('shell rearm retains the concrete subject when latest moves', async (t) => 
   t.mock.method(process.stderr, 'write', () => true)
   const args = [
     '--shell',
-    shellArgument!,
+    shellArgument,
     '--resume-process',
     continuation,
     '--timeout-seconds',
@@ -454,6 +461,7 @@ test('shell rearm retains the concrete subject when latest moves', async (t) => 
   ]
   const oldExitCode = process.exitCode
   assert.equal(validatePanInvocation(['watch', ...args]).valid, true)
+
   try {
     await watchCommand({
       root,
@@ -488,9 +496,11 @@ test('shell rearm retains the concrete subject when latest moves', async (t) => 
 
 test('G06 launch/action trace: unsupported terminal delegation recovers without creating a worker watch', () => {
   const { root, targets } = multiplexedTargets(1)
-  const target = targets[0]!
+  const target = targets[0]
+  assert.ok(target)
   const actions: string[] = []
   const started = Date.now()
+
   try {
     delegateInvocation(root, target.runId)
     assert.fail(
@@ -512,7 +522,8 @@ test('G06 launch/action trace: unsupported terminal delegation recovers without 
 
 test('G06 launch/action trace: detached transport binds the returned target before observation and unrelated work', async () => {
   const { root, targets } = multiplexedTargets(1)
-  const target = targets[0]!
+  const target = targets[0]
+  assert.ok(target)
   const shellDirectory = 'runtime/logs/shell/returned-launch'
   mkdirSync(path.join(root, shellDirectory), { recursive: true })
   writeFileSync(
@@ -663,8 +674,10 @@ test('native stop clocks need the pinned run and invocation, without a foregroun
     subagent_id: 'native-worker',
     status: 'completed',
   })
-  assert.equal(workerLifetime(root, run, invocation).basis, 'agent_stop')
-  assert.ok(workerLifetime(root, run, invocation).seconds! > 0)
+  const lifetime = workerLifetime(root, run, invocation)
+  assert.equal(lifetime.basis, 'agent_stop')
+  const seconds = lifetime.seconds
+  assert.ok(seconds != null && seconds > 0)
   assert.equal(workerLifetime(root, 'other', invocation).seconds, null)
 })
 

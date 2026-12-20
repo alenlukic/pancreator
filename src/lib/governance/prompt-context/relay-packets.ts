@@ -71,6 +71,7 @@ function textSlots(request: Record<string, unknown>): TextSlot[] {
       })
     }
   }
+
   add(request, 'instructions', 'instructions')
 
   const messages = Array.isArray(request.input)
@@ -190,6 +191,7 @@ export class ReminderRelayPackets {
               { code: 'REMINDER_RECOVERY_REQUIRED' },
             )
           }
+
           continue
         }
 
@@ -275,6 +277,7 @@ export class ReminderRelayPackets {
         previousIdentities.size > 0
           ? `${current.content}\n\n${current.deferred_content}`
           : last.packet.body
+
       stats.identity_changes += previousIdentities.size
 
       for (const previous of previousIdentities) {

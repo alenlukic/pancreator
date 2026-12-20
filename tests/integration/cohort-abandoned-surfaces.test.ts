@@ -256,6 +256,7 @@ function followUpPath(root: string, chunkId: string): string {
 test('long-horizon exclusion drops only dependent cohort units and writes a follow-up', () => {
   const root = createFixture()
   const state = writeSession(root, [chunk('c1'), chunk('c2'), chunk('c3')])
+
   writeJson(path.join(cohortDir(root, COHORT_ID), 'state.json'), {
     ...state,
     edges: [{ from: 'c1', to: 'c2' }],
@@ -319,6 +320,7 @@ test('exclusion outside the contract stays one operator-owned chunk', () => {
     chunk('c1'),
     chunk('c2', { depends_on: ['c1'] }),
   ])
+
   writeJson(path.join(cohortDir(root, COHORT_ID), 'state.json'), {
     ...state,
     edges: [{ from: 'c1', to: 'c2' }],

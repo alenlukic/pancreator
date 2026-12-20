@@ -43,6 +43,7 @@ export function validateHypervisorState(input: HandlerInput): HandlerResult {
           code: 'hypervisor.agent.invalid',
           message: `agents[${index}] MUST be an object.`,
         })
+
         continue
       }
 
@@ -153,6 +154,7 @@ export function validateAwayDecisionLedger(input: HandlerInput): HandlerResult {
           code: 'away.decision.invalid',
           message: `Ledger record ${index} MUST be an object.`,
         })
+
         continue
       }
 

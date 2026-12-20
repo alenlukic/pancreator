@@ -62,7 +62,9 @@ function inside(root: string, target: string): boolean {
 
 function isExecutableFile(filePath: string): boolean {
   try {
-    if (!statSync(filePath).isFile()) return false
+    if (!statSync(filePath).isFile()) {
+      return false
+    }
     accessSync(filePath, constants.X_OK)
     return true
   } catch {
@@ -100,7 +102,9 @@ function readHeader(filePath: string, bytes = 512): Buffer | null {
 }
 
 function isNativeBinaryHeader(header: Buffer): boolean {
-  if (header.length < 4) return false
+  if (header.length < 4) {
+    return false
+  }
   const magic = header.readUInt32BE(0)
 
   return (
@@ -145,12 +149,19 @@ export function isShimExecutable(
 
   const header = readHeader(realPath)
 
-  if (!header || header.length === 0) return false
-  if (isNativeBinaryHeader(header)) return false
+  if (!header || header.length === 0) {
+    return false
+  }
+
+  if (isNativeBinaryHeader(header)) {
+    return false
+  }
 
   const text = header.toString('utf8')
 
-  if (!text.startsWith('#!')) return false
+  if (!text.startsWith('#!')) {
+    return false
+  }
 
   const firstLine = text.split(/\r?\n/u, 1)[0] ?? ''
 
@@ -306,10 +317,15 @@ function readPinnedPythonVersion(
       }
     }
 
-    if (current === resolvedWorkspace) break
+    if (current === resolvedWorkspace) {
+      break
+    }
+
     const parent = path.dirname(current)
 
-    if (parent === current) break
+    if (parent === current) {
+      break
+    }
     current = parent
   }
 
@@ -331,7 +347,9 @@ function resolveWorkspaceVenvPython(
     for (const name of candidateNames) {
       const candidate = path.join(workspace, venvDir, 'bin', name)
 
-      if (!existsSync(candidate)) continue
+      if (!existsSync(candidate)) {
+        continue
+      }
       const validated = validateDirectCandidate(candidate, requestedBase)
 
       if (validated.ok) {
@@ -353,7 +371,9 @@ function resolveWorkspaceVenvPython(
 
   const first = [...found.entries()][0]
 
-  if (!first) return null
+  if (!first) {
+    return null
+  }
 
   return resolvedResult(
     requested,
@@ -374,7 +394,9 @@ function resolvePinnedPyenvPython(
 ): LauncherResolution | null {
   const pinned = readPinnedPythonVersion(cwd, workspace, env)
 
-  if (!pinned) return null
+  if (!pinned) {
+    return null
+  }
 
   if (pinned.versions.length > 1) {
     return unresolved(
@@ -386,7 +408,9 @@ function resolvePinnedPyenvPython(
 
   const version = pinned.versions[0]
 
-  if (!version || version === 'system') return null
+  if (!version || version === 'system') {
+    return null
+  }
 
   if (
     version.includes('/') ||
@@ -447,14 +471,20 @@ function scanPathForCommand(
   let firstHit: string | null = null
   let firstShim: string | null = null
   const seenRealpaths = new Set<string>()
+
   const directCandidates: Array<{ resolved: string; realpath: string }> = []
   const rejectedReasons: string[] = []
 
   for (const dir of dirs) {
     const candidate = path.join(dir, commandName)
 
-    if (!existsSync(candidate)) continue
-    if (!firstHit) firstHit = candidate
+    if (!existsSync(candidate)) {
+      continue
+    }
+
+    if (!firstHit) {
+      firstHit = candidate
+    }
 
     const validated = validateDirectCandidate(candidate, commandName)
 
@@ -579,7 +609,9 @@ export function resolveVerificationExecutionLauncher(
       shimBypassed,
     )
 
-    if (venv) return venv
+    if (venv) {
+      return venv
+    }
 
     const pinned = resolvePinnedPyenvPython(
       options.cwd,
@@ -590,7 +622,9 @@ export function resolveVerificationExecutionLauncher(
       shimBypassed,
     )
 
-    if (pinned) return pinned
+    if (pinned) {
+      return pinned
+    }
   }
 
   if (!shimBypassed && pathScan.firstHit) {
@@ -610,7 +644,15 @@ export function resolveVerificationExecutionLauncher(
 
   if (shimBypassed) {
     if (pathScan.directCandidates.length === 1) {
-      const only = pathScan.directCandidates[0]!
+      const [only] = pathScan.directCandidates
+
+      if (!only) {
+        return unresolved(
+          requested,
+          `Shim '${shimBypassed}' is incompatible with single-process isolation and no verified direct '${requestedBase}' interpreter was found.`,
+          shimBypassed,
+        )
+      }
 
       return resolvedResult(
         requested,
@@ -641,7 +683,16 @@ export function resolveVerificationExecutionLauncher(
   }
 
   if (pathScan.rejectedReasons.length > 0) {
-    return unresolved(requested, pathScan.rejectedReasons[0]!)
+    const reason = pathScan.rejectedReasons[0]
+
+    if (!reason) {
+      return unresolved(
+        requested,
+        `No executable '${requestedBase}' found on PATH.`,
+      )
+    }
+
+    return unresolved(requested, reason)
   }
 
   return unresolved(
@@ -660,7 +711,9 @@ export function isLauncherExecutionFailure(result: {
   stderr: string
   error?: string
 }): boolean {
-  if (result.timed_out) return false
+  if (result.timed_out) {
+    return false
+  }
 
   if (result.error) {
     if (

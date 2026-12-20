@@ -66,6 +66,7 @@ test('G01 plan refusal declarations expose field ownership and relational reason
       entry.stage === 'plan' && entry.registry_id === 'PLAN-TRACE-VALIDATE-001',
   )
   assert.ok(plan)
+
   for (const code of [
     'plan.unlabeled_item',
     'plan.duplicate_item',
@@ -78,6 +79,7 @@ test('G01 plan refusal declarations expose field ownership and relational reason
       (entry) => entry.code === code,
     )
     assert.ok(refusal, code)
+
     if (refusal.paths.length === 0) {
       assert.ok(refusal.unowned_reason, code)
     } else {
@@ -107,6 +109,7 @@ test('G01 plan refusal declarations expose field ownership and relational reason
           (entry) =>
             entry.stage === 'plan' && entry.registry_id === plan.registry_id,
         )
+
       for (const field of refusal.paths) {
         assert.ok(declared?.fields.includes(field), `${code}: ${field}`)
       }

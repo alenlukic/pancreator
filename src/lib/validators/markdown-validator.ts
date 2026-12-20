@@ -119,7 +119,7 @@ function repoRelativeDisplay(
 
 /** Compute the boolean mask of lines that fall inside a fenced code block, including the fence delimiters. */
 function computeFenceMask(lines: string[]): boolean[] {
-  const mask = new Array<boolean>(lines.length).fill(false)
+  const mask = Array.from({ length: lines.length }, () => false)
   let fenceMarker: '`' | '~' | null = null
 
   for (const [index, line] of lines.entries()) {

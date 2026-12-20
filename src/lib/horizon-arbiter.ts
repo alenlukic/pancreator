@@ -545,6 +545,7 @@ export function applyArbiterAction(
       'Headless away waiver requires explicit authorized criterion scope; use a permitted recovery action instead.',
     )
   }
+
   liftOperatorOnlyPauseForHorizon(root, run.run_id, reasoning)
 
   const note = `[horizon arbiter] ${action.note}`

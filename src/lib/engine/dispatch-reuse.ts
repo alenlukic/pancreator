@@ -112,6 +112,7 @@ export function classifyDispatchDirective(
     /\b(?:do not|don't|never|no need to)\s+(?:amend (?:the )?plan|change (?:the )?(?:plan|contract|schema|scope)|re-?plan|return to plan)\b/giu,
     '',
   )
+
   if (MATERIAL_CONTRACT_CHANGE_PATTERN.test(affirmative)) {
     return 'material_contract_change'
   }
@@ -197,19 +198,20 @@ export function evaluateStageDispatchDecision(
       continue
     }
 
+    const reportPath = artifact?.report_path
     const canReuse =
       !input.plan_digest_changed &&
       artifact !== undefined &&
       artifact.status === 'pass' &&
       artifact.plan_digest_matches &&
       !artifact.defect_cited &&
-      typeof artifact.report_path === 'string' &&
-      artifact.report_path.trim().length > 0
+      typeof reportPath === 'string' &&
+      reportPath.trim().length > 0
 
-    if (canReuse) {
+    if (canReuse && reportPath) {
       reusedRoles.push({
         role,
-        report_path: artifact.report_path!,
+        report_path: reportPath,
         reason:
           `Reusing complete passing ${role} report \`${artifact.report_path}\` ` +
           'against the unchanged ratified plan.',
@@ -303,8 +305,14 @@ export function inspectEvidenceReportStatus(
   }
 
   const report = readEvidenceReportState(readText(absolute))
-  if (!report.complete || !report.verdict) return 'incomplete'
-  if (report.defects.length > 0) return 'fail'
+
+  if (!report.complete || !report.verdict) {
+    return 'incomplete'
+  }
+
+  if (report.defects.length > 0) {
+    return 'fail'
+  }
   return report.verdict
 }
 
@@ -520,6 +528,7 @@ export function resolveReusablePriorEvidenceWorkers(
   const priorPlanRef = latestPrior
     ? planReferenceFrom(latestPrior.inputs.references)
     : undefined
+
   const currentPlanDigest =
     state.approved_plan?.sha256 ?? fileDigest(root, currentPlanRef?.path)
   const priorPlanDigest = fileDigest(root, priorPlanRef?.path)
@@ -537,6 +546,7 @@ export function resolveReusablePriorEvidenceWorkers(
       (skip) =>
         skip.role === worker.role && skip.run_when === 'reused_artifact',
     )
+
     const reportPath = priorWorker
       ? (evidenceWorkerAttempts(priorWorker).at(-1)?.evidence_path ?? null)
       : (previousSkip?.evidence_path ?? null)
@@ -626,13 +636,15 @@ export function routeMaterialChange(
   stage: StageDefinition,
 ): boolean {
   const note = state.operator_feedback?.at(-1)
+
   if (
     state.workflow_slug !== 'standard' ||
     !['preflight', 'implement'].includes(stage.slug) ||
     note?.to_stage !== 'implement' ||
     classifyDispatchDirective(note.note) !== 'material_contract_change'
-  )
+  ) {
     return false
+  }
   recordOperatorFeedback(
     root,
     state,

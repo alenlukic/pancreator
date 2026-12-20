@@ -75,13 +75,16 @@ export function invocationPolicyPointers(
       if (invocation.context_contract_version) {
         const coverage = delivery.coverage
         const policy = invocation.policies?.find((item) => item.id === policyId)
+
         if (
           !coverage ||
           !policy ||
           coverage.host !== (delivery.host ?? null) ||
           delivery.sha256 !== policySectionDigest(policy, 'agent')
-        )
+        ) {
           continue
+        }
+
         const { covered, diagnostic } = resolvePolicyCoverage(
           policy,
           coverage,
@@ -91,7 +94,11 @@ export function invocationPolicyPointers(
             host: delivery.host ?? null,
           },
         )
-        if (diagnostic) continue
+
+        if (diagnostic) {
+          continue
+        }
+
         pointers.set(policyId, {
           target: coverage.source,
           sha256: coverage.content_sha256,
@@ -100,6 +107,7 @@ export function invocationPolicyPointers(
         })
         continue
       }
+
       if (invocation.stage?.slug === 'plan') {
         const policy = invocation.policies?.find(
           (entry) => entry.id === policyId,
@@ -110,14 +118,17 @@ export function invocationPolicyPointers(
           (delivery.host === undefined ||
             delivery.host === 'cursor' ||
             delivery.host === 'vscode')
+
         if (
           !policy ||
           !matchingExecutor ||
           !delivery.target.trim() ||
           delivery.sha256 !== policySectionDigest(policy, 'agent')
-        )
+        ) {
           continue
+        }
       }
+
       pointers.set(policyId, {
         target: delivery.target,
         sha256: delivery.sha256,
@@ -180,6 +191,7 @@ export function renderInvocationMarkdown(
     command,
     invocation.invocation_id,
   )
+
   if (invocation.procedural_exception_context) {
     const context = invocation.procedural_exception_context
     policies.push(
@@ -193,6 +205,7 @@ export function renderInvocationMarkdown(
       ),
     )
   }
+
   if (invocation.initial_policy_reminder) {
     policies.push(
       '',

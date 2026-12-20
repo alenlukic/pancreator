@@ -45,6 +45,7 @@ function shellRun(root: string, workspace = root) {
     path.join(directory, 'prompts/shell.md'),
     'Run the declared shell checks. This fixture asserts no product acceptance.\n',
   )
+
   for (const stage of [verify, ship]) {
     writeJson(path.join(directory, 'stages', `${stage.slug}.json`), {
       ...stage,
@@ -139,6 +140,7 @@ test('verify runs release checks last and skips them after an earlier failure', 
     true,
   )
   assert.equal(existsSync(path.join(root, 'release-tests-ran')), false)
+
   for (const name of ['delivery', 'metacritic']) {
     const flow = loadWorkflow(root, name)
     assert.equal(stageBySlug(flow, 'ship').entry_gate, undefined)

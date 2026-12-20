@@ -247,6 +247,7 @@ function parseModelConfig(value: unknown, source: string): ModelConfigMap {
       )
       continue
     }
+
     invariant(
       MODEL_ALIAS_FAMILIES.includes(provider as ModelAliasFamily),
       `${source} provider '${provider}' is not supported. Supported providers: ${MODEL_ALIAS_FAMILIES.join(', ')}.`,
@@ -378,13 +379,16 @@ function assertTrackedConfigUsesAliases(
       if (persona === 'summary') {
         continue
       }
+
       if (persona === 'personas') {
         assertAliasMap(model, `${mappingSource}.personas`, allowEmpty)
         continue
       }
+
       if (allowEmpty && model === '') {
         continue
       }
+
       if (
         hasCanonicalPersonas &&
         !fileExists(path.join(personaDirectory, `${persona}.md`))
@@ -432,7 +436,11 @@ export function resolveConfigPersonas(
 
   const personas = { ...file.defaults, ...config.personas }
   const host = file.execution_host
-  if (!host) return personas
+
+  if (!host) {
+    return personas
+  }
+
   return Object.fromEntries(
     Object.entries(personas).map(([persona, spec]) => {
       const mapping = parsePersonaMapping(spec)
@@ -579,7 +587,11 @@ export function loadPipelineConfig(
 
   const raw = readHarnessConfig(root, filePath)
   const file = parsePipelineConfig(raw, configName)
-  if (executionHost) file.execution_host = executionHost
+
+  if (executionHost) {
+    file.execution_host = executionHost
+  }
+
   const resolvedName = name ?? file.active_config
   const config = file.configs[resolvedName]
 

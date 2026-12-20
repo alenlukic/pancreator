@@ -218,7 +218,9 @@ test('assertion bodies cannot supply known-failure case or file identity', () =>
 
     assert.deepEqual(credit.credited, [])
     assert.equal(credit.undeclared.length, 1)
-    assert.match(credit.undeclared[0]!, /AssertionError:/u)
+    const undeclared = credit.undeclared[0]
+    assert.ok(undeclared)
+    assert.match(undeclared, /AssertionError:/u)
   }
 
   const credit = creditKnownFailures(
@@ -233,7 +235,9 @@ test('assertion bodies cannot supply known-failure case or file identity', () =>
   )
 
   assert.equal(credit.credited.length, 1)
-  assert.match(credit.credited[0]!, /AssertionError: real diagnostic/u)
+  const credited = credit.credited[0]
+  assert.ok(credited)
+  assert.match(credited, /AssertionError: real diagnostic/u)
   assert.deepEqual(credit.undeclared, [])
 })
 

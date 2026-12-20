@@ -188,6 +188,7 @@ test('a gate records and accepts an isolated out-of-closure pass', () => {
     setup.root,
     reportingStub(path.join(setup.root, 'gate-rerun-marker'), 0),
   )
+
   const checks = JSON.parse(
     readFileSync(
       path.join(setup.root, 'runtime/repository-checks.json'),
@@ -272,6 +273,7 @@ test('an out-of-closure failure that passes isolation becomes an advisory pass',
   const marker = path.join(setup.root, 'rerun-marker')
 
   writeChecks(setup.root, reportingStub(marker, 0))
+
   const current = check(
     setup.root,
     'failed',
@@ -303,6 +305,7 @@ test('an out-of-closure failure that reproduces still fails', () => {
   const marker = path.join(setup.root, 'rerun-marker')
 
   writeChecks(setup.root, reportingStub(marker, 1))
+
   const current = check(
     setup.root,
     'failed',
@@ -324,6 +327,7 @@ test('a failure inside the change closure is never rerun', () => {
     setup.root,
     `node -e "require('node:fs').writeFileSync('${marker}', 'yes')" {file} {test}`,
   )
+
   const current = check(
     setup.root,
     'failed',
@@ -340,6 +344,7 @@ test('a profile without single-test selection degrades to the original failure',
   const setup = fixture()
 
   writeChecks(setup.root)
+
   const current = check(
     setup.root,
     'failed',
@@ -369,6 +374,7 @@ test('a failure the stage committed stays inside the change closure', () => {
   const marker = path.join(setup.root, 'rerun-marker')
 
   writeChecks(setup.root, reportingStub(marker, 0))
+
   const current = check(
     setup.root,
     'failed',
@@ -390,6 +396,7 @@ test('no change evidence at all reclassifies nothing', () => {
   const marker = path.join(setup.root, 'rerun-marker')
 
   writeChecks(setup.root, reportingStub(marker, 0))
+
   const current = check(
     setup.root,
     'failed',
@@ -408,6 +415,7 @@ test('a clean isolation exit that names no test never earns a pass', () => {
   const marker = path.join(setup.root, 'rerun-marker')
 
   writeChecks(setup.root, silentStub(marker))
+
   const current = check(
     setup.root,
     'failed',

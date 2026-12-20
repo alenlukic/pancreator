@@ -56,6 +56,7 @@ function recordedProvenance(
   })
 
   assert.ok(pass)
+
   recordAgentRepositoryCheckForRuns(
     root,
     [runId],
@@ -96,6 +97,7 @@ test('a ledger row and its own evidence log report the same provenance', () => {
       workflowSlug: 'delivery',
       requestPath: 'request.md',
     })
+
     const recorded = recordedProvenance(root, run.run_id, initiator)
 
     assert.equal(

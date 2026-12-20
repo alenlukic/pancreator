@@ -110,6 +110,7 @@ export function decideAwayAsSupervisor(
 
   const bases = ['administrative', 'cost', 'timing', 'mechanical'] as const
   const basis = bases.find((value) => value === request.basis)
+
   if (action === 'waive-gate') {
     invariant(
       request.criterionIds?.length && basis && !request.stage,

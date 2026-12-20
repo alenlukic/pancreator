@@ -693,6 +693,7 @@ export function copilotToolPolicy(
     ? path.resolve(workspaceAgent)
     : path.resolve(projectionTargetPath(root, copilotAgentTarget(persona)))
   const agentHome = path.resolve(path.dirname(agentFile), '..', '..')
+
   const agentProjected = fileExists(agentFile)
   const outside = (directory: string): boolean =>
     path.relative(workspaceDir, directory).startsWith('..')

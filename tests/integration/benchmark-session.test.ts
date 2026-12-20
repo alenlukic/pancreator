@@ -54,6 +54,7 @@ function writeBenchmarkProfile(root: string, command: string): void {
   }
 
   config.profiles.fast = { probes: [], commands: [command] }
+
   writeFileSync(target, `${JSON.stringify(config, null, 2)}\n`)
 }
 
@@ -65,7 +66,9 @@ function benchmarkFixture(command: string): {
   const root = createFixture()
 
   writeBenchmarkProfile(root, command)
+
   mkdirSync(path.join(root, 'sides/baseline'), { recursive: true })
+
   mkdirSync(path.join(root, 'sides/candidate'), { recursive: true })
 
   return { root, baseline: 'sides/baseline', candidate: 'sides/candidate' }

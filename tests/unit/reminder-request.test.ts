@@ -42,6 +42,7 @@ test('happy_path: synthetic request smoke keeps one full body and one cue across
   const root = fixture()
   const assembler = new ReminderRequestAssembler(root, OPTIONS)
   const original = request()
+
   const before = structuredClone(original)
   const first = assembler.assemble(original)
   const reminder = canonicalReminder(root, OPTIONS)
@@ -96,7 +97,9 @@ test('happy_path: synthetic request smoke keeps one full body and one cue across
     first.event.instructions_sha256,
     sha256(first.request.instructions),
   )
-  assert.equal(audit.includes(original.input[0]!.content), false)
+  const firstInput = original.input[0]
+  assert.ok(firstInput)
+  assert.equal(audit.includes(firstInput.content), false)
   assert.equal(audit.includes(reminder.content), false)
 })
 
@@ -105,6 +108,7 @@ test('critical_unhappy_path: compaction, cue-only context, and damaged bodies al
   const assembler = new ReminderRequestAssembler(root, OPTIONS)
   const first = assembler.assemble(request())
   const second = assembler.assemble(first.request)
+
   const cueOnly = second.request.instructions.slice(
     first.request.instructions.length,
   )
@@ -136,6 +140,7 @@ test('hidden_edge_case: history, tool results, cache identifiers, and old delive
   const root = fixture()
   const assembler = new ReminderRequestAssembler(root, OPTIONS)
   const first = assembler.assemble(request())
+
   const replay = {
     ...request(),
     previous_response_id: 'old-response-with-reminder',
@@ -161,6 +166,7 @@ test('probable_edge_case: policy changes invalidate presence even outside the se
   const root = fixture()
   const assembler = new ReminderRequestAssembler(root, OPTIONS)
   const first = assembler.assemble(request())
+
   const policyPath = path.join(root, 'governance/policies/BROWSER-001.json')
   const policy: unknown = JSON.parse(readText(policyPath))
   assert.ok(isRecord(policy))

@@ -187,6 +187,7 @@ export function prepareInvocation(
 
       if (prepared.stage.persona === 'verifier') {
         prepareVerificationEvidence(root, state, prepared)
+
         if (prepareVerificationExecution(root, state, prepared)) {
           scaffoldStageOutput(root, prepared, prepared.output.path)
         }
@@ -397,6 +398,7 @@ export function prepareInvocation(
       workspaceFingerprint: workspace.fingerprint,
       workspace,
     })
+
     // Keep passing artifacts on retries and wait for outstanding writers.
     const initialSchedule = scheduleEvidenceWorkers(root, state, stage)
     const reuseResult =
@@ -409,6 +411,7 @@ export function prepareInvocation(
             invocationInputs.references,
           )
         : undefined
+
     if (reuseResult?.decision.in_flight_roles.length) {
       const handles = reuseResult.decision.in_flight_roles.map(
         (role) => role.agent_id,
@@ -431,9 +434,11 @@ export function prepareInvocation(
       ...(reuseResult?.skips ?? []),
     ]
     const references = invocationInputs.references
+
     for (const ref of reuseResult?.reusedReferences ?? []) {
-      if (!references.some((existing) => existing.path === ref.path))
+      if (!references.some((existing) => existing.path === ref.path)) {
         references.push(ref)
+      }
     }
     // A return visit that serves a small repair runs the stage worker alone;
     // the stage declares the limits and the harness decides from the record.
@@ -443,6 +448,7 @@ export function prepareInvocation(
       .filter((entry) => entry.slice(0, 2).includes('D'))
       .map(snapshotEntryPath)
     let deletionScopeUnknown = false
+
     if (
       stage.scoped_return &&
       scheduledWorkers?.length &&
@@ -454,16 +460,19 @@ export function prepareInvocation(
         const base = readInvocationRecord(root, state, first.invocation_id)
           .invocation.workspace_before.head
         invariant(base, 'Initial comparison commit unavailable')
+
         for (const change of selectChanges(workspaceDirectory(root, state), {
           kind: 'dirty',
           base,
-        }).changes)
+        }).changes) {
           if (
             change.before !== null &&
             change.after === null &&
             !deletedPaths.includes(change.path)
-          )
+          ) {
             deletedPaths.push(change.path)
+          }
+        }
         // No generic authoritative target test inventory exists in v10.
         // A removed target file cannot safely qualify for the reduced topology.
         deletionScopeUnknown =
@@ -484,6 +493,7 @@ export function prepareInvocation(
           )
         : undefined
     const scopedReturn = scopedDecision?.scoped ?? undefined
+
     // A full-topology return visit reviews the remediation rather than the
     // whole change, so a worker's return-visit scope replaces its scope.
     const returnVisit =
@@ -890,7 +900,10 @@ export function prepareInvocation(
       }
 
       const host = workerCardHost(root)
-      for (const receipt of Object.values(coverage)) receipt.host = host
+
+      for (const receipt of Object.values(coverage)) {
+        receipt.host = host
+      }
       invocation.initial_policy_reminder = reminder
       writeTextAtomic(resolveInside(root, reminder.source), reminder.content)
       invocation.policy_delivery = policyDeliveryPlan(root, policies, {
@@ -983,7 +996,9 @@ export function prepareInvocation(
 }
 
 function assertRunHostAvailable(root: string, executor: string): void {
-  if (!isNativeExecutor(executor)) return
+  if (!isNativeExecutor(executor)) {
+    return
+  }
   invariant(
     enabledHosts(root).includes(executor),
     `This run uses ${executor}. Run ${panCommand(root)} host ${executor} and reopen that client to continue.`,

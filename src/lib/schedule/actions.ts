@@ -44,10 +44,13 @@ export function targetForJob(
     const record = readWorktreeIndex(root).worktrees.find(
       (candidate) => candidate.name === job.worktree,
     )
+
     invariant(record, `Unknown scheduled worktree: ${job.worktree}`, {
       code: 'INVALID_SCHEDULE',
     })
+
     const workspace = resolveWorktreeWorkspace(root, job.worktree)
+
     return {
       absolute: path.resolve(root, workspace),
       workspace: workspace,
@@ -56,6 +59,7 @@ export function targetForJob(
   }
 
   const workspace = job.workspace as string
+
   return {
     absolute: path.isAbsolute(workspace)
       ? path.resolve(workspace)
@@ -79,11 +83,13 @@ export function occupyingRun(root: string, job: ScheduleJob): string | null {
     (materialized) =>
       path.resolve(root, materialized.workspace_root || '.') === target,
   ).find((state) => runIsLive(state))
+
   return occupied?.run_id ?? null
 }
 
 function promptRequestPath(job: ScheduleJob, occurrence: Date): string {
   const instant = occurrence.toISOString().replaceAll(/[^0-9]/gu, '')
+
   return path.posix.join(
     'runtime',
     'inbox',
@@ -177,6 +183,7 @@ export function validateSessionTarget(
       : path.isAbsolute(task.workspace as string)
         ? path.resolve(task.workspace as string)
         : path.resolve(root, task.workspace as string)
+
     invariant(
       actual === expected,
       `Scheduled session job '${job.id}' task '${task.id}' targets a different workspace.`,
@@ -286,6 +293,7 @@ export function executeScheduleAction(
       maxBuffer: 16 * 1024 * 1024,
     })
     const ok = !command.error && command.status === 0
+
     return {
       ok,
       exit_status: command.status,
@@ -293,13 +301,11 @@ export function executeScheduleAction(
         ? 'Command completed successfully.'
         : `Command failed: ${command.error?.message ?? (command.stderr.trim() || null) ?? `exit ${String(command.status)}`}`,
     }
-  }
-
-  if (action.kind === 'session') {
+  } else if (action.kind === 'session') {
     return runSessionAction(root, job, action)
+  } else {
+    return runWorkflowAction(root, job, occurrence, action, runtime)
   }
-
-  return runWorkflowAction(root, job, occurrence, action, runtime)
 }
 
 /**

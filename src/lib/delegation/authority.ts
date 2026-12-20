@@ -122,6 +122,7 @@ export function delegationPacket(
     ? history.find((a) => a.binding.attemptId === request.parentAttemptId)
     : undefined
   let depth = 1
+
   if (request.parentAttemptId) {
     invariant(
       parent?.binding.delegation &&
@@ -168,6 +169,7 @@ export function delegationPacket(
   const role = own(policy.roles, request.role)
   let roleInstructions: string
   let origin: 'existing' | 'temporary'
+
   if (request.temporaryInstructions !== undefined) {
     invariant(
       policy.temporaryRoles &&
@@ -201,6 +203,7 @@ export function delegationPacket(
     roleInstructions = role.instructions
     origin = 'existing'
   }
+
   if (request.grant.actions.includes('review')) {
     invariant(
       !request.grant.actions.includes('write') &&
@@ -266,6 +269,7 @@ export function requireDelegationSlot(
 ) {
   const active = record.attempts.filter((a) => !a.reconciliation)
   const packet = binding.delegation
+
   if (!packet || !packet.parentAttemptId) {
     invariant(
       active.length === 0,

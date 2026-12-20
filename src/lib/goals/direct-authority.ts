@@ -59,8 +59,11 @@ export function requireDirectAction(
     'Direct authority identity mismatch',
     { code: 'DIRECT_AUTHORITY_MISMATCH' },
   )
-  if (a.tier !== 'adaptive' && a.tier !== 'directed')
+
+  if (a.tier !== 'adaptive' && a.tier !== 'directed') {
     deny('unknown model ceiling')
+  }
+
   for (const layer of [
     'operator',
     'host',
@@ -70,8 +73,11 @@ export function requireDirectAction(
     'persona',
     'assignment',
   ] as const) {
-    if (!a[layer]?.includes(action)) deny(`${layer} does not permit the action`)
+    if (!a[layer]?.includes(action)) {
+      deny(`${layer} does not permit the action`)
+    }
   }
+
   if (
     action !== 'read' &&
     action !== 'plan' &&
@@ -80,15 +86,20 @@ export function requireDirectAction(
       a.reversible !== true ||
       a.requiresReview !== false ||
       a.reservedDecision !== false)
-  )
+  ) {
     deny(
       'outside the reversible low-risk pilot or requires independent decision',
     )
+  }
+
   if (
     (action === 'write' || (action === 'read' && resource !== undefined)) &&
     !a.paths.includes(resource ?? '')
-  )
+  ) {
     deny('path outside assignment')
-  if (action === 'check' && !a.profiles.includes(resource ?? ''))
+  }
+
+  if (action === 'check' && !a.profiles.includes(resource ?? '')) {
     deny('profile outside assignment')
+  }
 }

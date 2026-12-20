@@ -193,8 +193,10 @@ test('workspace specifiers pass paths through and resolve recorded names', () =>
   assert.equal(resolveWorkspacePathOrWorktree(root, 'unknown'), 'unknown')
 
   const record = createWorktree(root, 'alpha')
+
   assert.equal(resolveWorkspacePathOrWorktree(root, 'alpha'), record.path)
   mkdirSync(path.join(root, 'alpha'))
+
   assert.throws(
     () => resolveWorkspacePathOrWorktree(root, 'alpha'),
     /Ambiguous workspace/u,

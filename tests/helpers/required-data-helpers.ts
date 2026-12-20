@@ -21,9 +21,7 @@ export function requiredData(
       ...requiredData(stage, root, invocation, runState, 'delivery'),
       cohort_plan: writePlanningFixtureSpecs(root, invocation?.run_id),
     }
-  }
-
-  if (workflowSlug === 'prototype-trace') {
+  } else if (workflowSlug === 'prototype-trace') {
     const schemaPath = 'docs/interface-schema.json'
     const interfaces = [
       {
@@ -34,6 +32,7 @@ export function requiredData(
 
     if (root) {
       mkdirSync(path.join(root, 'docs'), { recursive: true })
+
       writeFileSync(
         path.join(root, schemaPath),
         `${JSON.stringify(
@@ -49,11 +48,14 @@ export function requiredData(
 
     if (root) {
       mkdirSync(path.join(root, 'src'), { recursive: true })
+
       mkdirSync(path.join(root, 'tests/integration'), { recursive: true })
+
       writeFileSync(
         path.join(root, 'src/adapter.mjs'),
         'export function createAdapter(provider) { return { provider } }\n',
       )
+
       writeFileSync(
         path.join(root, 'tests/integration/adapter-trace.test.mjs'),
         "import test from 'node:test'\nimport assert from 'node:assert/strict'\nimport { createAdapter } from '../../src/adapter.mjs'\ntest('TT-e2e', () => assert.deepEqual(createAdapter('fixture'), { provider: 'fixture' }))\n",
@@ -84,9 +86,7 @@ export function requiredData(
         notes: 'Fixture adapter contract.',
       },
     }
-  }
-
-  if (workflowSlug === 'prototype') {
+  } else if (workflowSlug === 'prototype') {
     switch (stage) {
       case 'intake':
         return {

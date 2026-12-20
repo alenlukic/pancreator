@@ -497,6 +497,7 @@ test('shipped profiles separate local defaults from shared aliases', () => {
   assert.equal(config.defaults, undefined)
   assert.deepEqual(Object.keys(starter.defaults).sort(), personas)
   assert.equal(config.model_config, undefined)
+
   for (const provider of ['anthropic', 'oai', 'open', 'cursor', 'google']) {
     assert.equal(config[provider], undefined)
   }
@@ -504,6 +505,7 @@ test('shipped profiles separate local defaults from shared aliases', () => {
   for (const mapping of Object.values(starter.defaults)) {
     assert.equal(mapping, 'cursor:inherit')
   }
+
   for (const [name, entries] of Object.entries(config.configs)) {
     for (const [persona, mapping] of Object.entries(entries)) {
       if (persona === 'summary' || persona === 'personas' || mapping === '') {
@@ -742,6 +744,7 @@ test('the model schemas constrain aliases and local executors', () => {
     overrideSchema.properties.defaults.additionalProperties?.$ref,
     '#/$defs/modelSpecOrAlias',
   )
+
   for (const key of [
     'defaults',
     'schedule',

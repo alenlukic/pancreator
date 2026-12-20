@@ -103,6 +103,7 @@ function createReleaseBranch(
 
   git(root, ['add', 'VERSION', 'package.json', 'CHANGELOG.md'])
   git(root, ['commit', '-q', '-m', `release: prepare v${version}`])
+
   const releaseHash = git(root, ['rev-parse', 'HEAD'])
 
   // Write and commit release/index.json.
@@ -180,6 +181,7 @@ test('branch check: uses optional <base-ref> instead of HEAD', () => {
   writeFileSync(path.join(root, 'src', 'mid.ts'), '// mid\n')
   git(root, ['add', 'src/mid.ts'])
   git(root, ['commit', '-q', '-m', 'mid commit'])
+
   const midCommit = git(root, ['rev-parse', 'HEAD'])
 
   git(root, ['checkout', '-q', '-b', 'topbranch'])
@@ -189,6 +191,7 @@ test('branch check: uses optional <base-ref> instead of HEAD', () => {
   writeFileSync(path.join(root, 'VERSION'), '2.0.0\n')
   git(root, ['add', 'VERSION'])
   git(root, ['commit', '-q', '-m', 'release: prepare v2.0.0'])
+
   const relHash = git(root, ['rev-parse', 'HEAD'])
 
   writeReleaseIndex(root, '2.0.0', relHash)
@@ -214,6 +217,7 @@ test('branch check: refuses a branch that changes installables after the release
   writeFileSync(path.join(root, 'VERSION'), '1.1.0\n')
   git(root, ['add', 'VERSION'])
   git(root, ['commit', '-q', '-m', 'release: prepare v1.1.0'])
+
   const relHash = git(root, ['rev-parse', 'HEAD'])
 
   writeReleaseIndex(root, '1.1.0', relHash)
@@ -374,7 +378,9 @@ test('daily-range: accepts a range of marked daily commits inside surfaces', () 
   const { root, base } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'daily-pass'])
+
   commitFiles(root, { 'src/fixed.ts': '// fixed\n' }, 'occ-001')
+
   const head = commitFiles(
     root,
     {
@@ -401,6 +407,7 @@ test('daily-range: refuses an unmarked installable commit', () => {
   const { root, base } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'no-trailer'])
+
   const head = commitFiles(root, { 'src/fixed.ts': '// fixed\n' }, null)
 
   const result = runCheckLandingResult(['daily-range', base, head], root)
@@ -413,6 +420,7 @@ test('daily-range: refuses a marked commit that changes a path outside surfaces'
   const { root, base } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'out-of-surface'])
+
   const head = commitFiles(
     root,
     {
@@ -435,6 +443,7 @@ test('daily-range: reads the surfaces from the base commit, not the working tree
   const { root, base } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'widened'])
+
   const head = commitFiles(
     root,
     { 'package.json': '{"name":"test","version":"1.0.0"}\n' },
@@ -466,6 +475,7 @@ test('daily-range: refuses a merge commit', () => {
     'style: daily merge\n\nPancreator-Daily-Quality: occ-merge',
     'branch-a',
   ])
+
   const mergeHead = git(root, ['rev-parse', 'HEAD'])
 
   const result = runCheckLandingResult(['daily-range', base, mergeHead], root)
@@ -481,6 +491,7 @@ test('branch check: accepts a source whose only drift is marked daily commits', 
   const { root } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'pan-quality', 'pan-dev'])
+
   const head = commitFiles(root, { 'src/fixed.ts': '// fixed\n' }, 'occ-branch')
 
   const result = runCheckLandingResult(['branch', head, 'pan-dev'], root)
@@ -492,6 +503,7 @@ test('branch check: refuses an unmarked installable change at the same version',
   const { root } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'pan-quality', 'pan-dev'])
+
   const head = commitFiles(root, { 'src/fixed.ts': '// fixed\n' }, null)
 
   const result = runCheckLandingResult(['branch', head, 'pan-dev'], root)
@@ -508,6 +520,7 @@ test('branch check: accepts a marked daily commit that changes only AGENTS.md', 
   const { root } = createDailyRepo()
 
   git(root, ['checkout', '-q', '-b', 'pan-quality', 'pan-dev'])
+
   const head = commitFiles(root, { 'AGENTS.md': '# Agents\n' }, 'occ-agents')
 
   const result = runCheckLandingResult(['branch', head, 'pan-dev'], root)

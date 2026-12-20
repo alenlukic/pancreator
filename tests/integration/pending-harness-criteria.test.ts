@@ -167,6 +167,7 @@ for (const mode of ['pass', 'disabled', 'entry'] as const) {
       assert.ok(terminal)
       assert.equal(terminal.type, 'shell')
       assert.notEqual(terminal.skipped, true)
+
       if (mode === 'disabled' && id === 'implement.unit_tests') {
         assert.equal(terminal.disabled, true)
       } else {
@@ -174,6 +175,7 @@ for (const mode of ['pass', 'disabled', 'entry'] as const) {
         assert.ok(terminal.evidence_path)
         assert.ok(existsSync(path.join(root, terminal.evidence_path)))
       }
+
       if (mode === 'entry' && id === 'implement.lint') {
         assert.equal(terminal.entry_gate, true)
       }
@@ -263,10 +265,14 @@ for (const invalid of [
     )
 
     assert.ok(claim)
+
     switch (invalid) {
-      case 'judgment':
-        output.criteria[0]!.result = 'pending_harness'
+      case 'judgment': {
+        const first = output.criteria[0]
+        assert.ok(first)
+        first.result = 'pending_harness'
         break
+      }
       case 'unknown':
         output.criteria.push({ ...claim, id: 'unknown.pending' })
         break
@@ -281,6 +287,10 @@ for (const invalid of [
       case 'skipped':
         claim.result = 'skipped'
         break
+      default: {
+        const exhaustive: never = invalid
+        return exhaustive
+      }
     }
 
     writeJson(path.join(root, invocation.output.path), output)

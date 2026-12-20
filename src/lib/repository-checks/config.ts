@@ -357,13 +357,13 @@ export function assertRepositoryChecksValid(
   } catch (error) {
     if (error instanceof PanError) {
       throw error
+    } else {
+      throw new PanError('Repository check configuration is invalid.', {
+        code: 'INVALID_REPOSITORY_CHECKS',
+        details: {
+          cause: error instanceof Error ? error.message : String(error),
+        },
+      })
     }
-
-    throw new PanError('Repository check configuration is invalid.', {
-      code: 'INVALID_REPOSITORY_CHECKS',
-      details: {
-        cause: error instanceof Error ? error.message : String(error),
-      },
-    })
   }
 }

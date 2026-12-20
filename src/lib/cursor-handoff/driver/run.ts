@@ -53,6 +53,7 @@ export async function selfCheck(bridge: Bridge): Promise<SelfCheckResult> {
   const codes: Array<{ control: string; code: string }> = []
   const presses = 0
   const unchecked = [...SELF_CHECK_UNCHECKED]
+
   const result = (): SelfCheckResult => ({
     ok: codes.length === 0 && steps.every((s) => s.ok),
     steps,
@@ -63,6 +64,7 @@ export async function selfCheck(bridge: Bridge): Promise<SelfCheckResult> {
 
   const preflightStart = Date.now()
   let preflight: BridgePreflight
+
   try {
     preflight = await bridge.preflight()
     steps.push(step('preflight', preflightStart, true))
@@ -98,6 +100,7 @@ export async function selfCheck(bridge: Bridge): Promise<SelfCheckResult> {
 
   const snapshotStart = Date.now()
   let snapshot: BridgeSnapshot
+
   try {
     snapshot = await bridge.snapshot()
     steps.push(step('snapshot', snapshotStart, true))
@@ -125,6 +128,7 @@ export async function selfCheck(bridge: Bridge): Promise<SelfCheckResult> {
 
   // The current chat's composer stands in for the one New Chat would open.
   const composerNode = findComposers(nodes)[0]
+
   if (!composerNode) {
     codes.push({ control: 'composer', code: 'HANDOFF_COMPOSER_TIMEOUT' })
     return result()
@@ -136,6 +140,7 @@ export async function selfCheck(bridge: Bridge): Promise<SelfCheckResult> {
     composerNode.id,
     PICKER_ANCESTOR_LIMIT,
   )
+
   if (!pickerResult) {
     codes.push({
       control: 'picker',

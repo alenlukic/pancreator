@@ -55,6 +55,7 @@ for (const surface of ['WORKBENCH', 'SESSIONS']) {
       { id: 'local', label: 'On Device', rows: [row('local')] },
       { id: 'empty', label: 'Empty', rows: [] },
     ]
+
     const h = { configurationAccess: actions }
     const localCalls: unknown[] = []
     const receiver = {
@@ -75,7 +76,9 @@ for (const surface of ['WORKBENCH', 'SESSIONS']) {
         destination.rows.filter((item) => item.item),
       _buildLocalModelItems: (context: unknown) => {
         localCalls.push(context)
-        return g[3]!.rows
+        const local = g[3]
+        assert.ok(local)
+        return local.rows
       },
       _hasBuiltInChoices: () => true,
       _activeDestination: 'openai',
@@ -138,7 +141,9 @@ for (const surface of ['WORKBENCH', 'SESSIONS']) {
     }
     const result = options.build.call(receiver, g, h)
     assert.equal(result.tabs.length, 1)
-    assert.equal(result.initialTab, result.tabs[0]!.id)
+    const initialTab = result.tabs[0]
+    assert.ok(initialTab)
+    assert.equal(result.initialTab, initialTab.id)
     assert.equal(result.sizingTab, result.initialTab)
   })
 }
@@ -190,6 +195,7 @@ test('installed collapse recipes keep manual expansion and isolate tool arrivals
   const first = { kind: 'toolInvocation', toolCallId: 'first' }
   const second = { kind: 'toolInvocation', toolCallId: 'second' }
   const other = { kind: 'toolInvocation', toolCallId: 'other' }
+
   const collapsed: string[] = []
   const registration = state.reg('one', first, () => {
     collapsed.push('first')

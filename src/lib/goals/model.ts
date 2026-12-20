@@ -154,6 +154,7 @@ function lead(event: GoalEvent): void {
 
 function addObligations(view: GoalView, obligations: GoalObligation[]): void {
   requireFact(Array.isArray(obligations), 'Obligations must be an array')
+
   for (const obligation of obligations) {
     requireFact(
       !!obligation &&
@@ -172,14 +173,20 @@ function addObligations(view: GoalView, obligations: GoalObligation[]): void {
     )
     view.obligations.set(obligation.id, obligation)
   }
+
   const visit = (id: string, ancestors: Set<string>): void => {
     requireFact(!ancestors.has(id), `Obligation cycle at ${id}`)
     const obligation = view.obligations.get(id)
     requireFact(obligation, `Unknown predecessor ${id}`)
-    for (const predecessor of obligation.after)
+
+    for (const predecessor of obligation.after) {
       visit(predecessor, new Set([...ancestors, id]))
+    }
   }
-  for (const id of view.obligations.keys()) visit(id, new Set())
+
+  for (const id of view.obligations.keys()) {
+    visit(id, new Set())
+  }
 }
 
 /** Only an attributed correction can retire conflicting evidence. A correction
@@ -227,7 +234,11 @@ export function supports(
       fact.obligationId === obligation.id &&
       event.expectedRevision < before,
   )
-  if (relevant.some(({ fact }) => !isPass(fact))) return false
+
+  if (relevant.some(({ fact }) => !isPass(fact))) {
+    return false
+  }
+
   return relevant.some(
     ({ fact, event }) =>
       isPass(fact) &&
@@ -244,9 +255,12 @@ export function supports(
             )
           )
         })()) &&
-      obligation.after.every((id) =>
-        supports(view, view.obligations.get(id)!, event.expectedRevision),
-      ),
+      obligation.after.every((id) => {
+        const predecessor = view.obligations.get(id)
+        return predecessor
+          ? supports(view, predecessor, event.expectedRevision)
+          : false
+      }),
   )
 }
 
@@ -280,18 +294,23 @@ function addEvidence(
   )
   // Store late/stale reports, but they can never close current proof.
   lead(event)
-  if (fact.supportingReceipts !== undefined)
+
+  if (fact.supportingReceipts !== undefined) {
     requireFact(
       Array.isArray(fact.supportingReceipts) &&
         fact.supportingReceipts.every(receiptValid),
       'Invalid supporting receipts',
     )
-  if (view.routedPilot && (fact.kind === 'step' || fact.kind === 'approval'))
+  }
+
+  if (view.routedPilot && (fact.kind === 'step' || fact.kind === 'approval')) {
     requireFact(
       isCurrent(view, fact),
       'Prescribed step and approval must be current when recorded',
     )
-  if (fact.kind === 'check')
+  }
+
+  if (fact.kind === 'check') {
     requireFact(
       (Number.isInteger(fact.exitCode) ||
         (fact.exitCode === undefined &&
@@ -300,7 +319,9 @@ function addEvidence(
         fact.structuredErrors.every(text),
       'Check evidence must include exit status and structured diagnostics',
     )
-  if (fact.kind === 'review')
+  }
+
+  if (fact.kind === 'review') {
     requireFact(
       fact.producer.role === 'reviewer' &&
         strings(fact.authors) &&
@@ -308,20 +329,28 @@ function addEvidence(
         !fact.authors.includes(fact.producer.id),
       'Review must be independent of all authors',
     )
-  if (fact.kind === 'review' && view.routedPilot)
+  }
+
+  if (fact.kind === 'review' && view.routedPilot) {
+    const reviewScope = view.reviewScope
     requireFact(
       isCurrent(view, fact) &&
         sameAuthors(view, fact) &&
-        sha256(view.reviewScope!.snapshot) === sha256(view.snapshot),
+        !!reviewScope &&
+        sha256(reviewScope.snapshot) === sha256(view.snapshot),
       'Review requires the actual current author scope',
     )
-  if (fact.kind === 'approval')
+  }
+
+  if (fact.kind === 'approval') {
     requireFact(
       fact.producer.role === 'operator' &&
         event.actor.role === 'operator' &&
         event.actor.id === fact.producer.id,
       'Approval requires the operator',
     )
+  }
+
   if (fact.obligationId !== undefined) {
     const obligation = view.obligations.get(fact.obligationId)
     requireFact(
@@ -331,6 +360,7 @@ function addEvidence(
         obligation.requirement === fact.requirement,
       'Evidence does not match obligation',
     )
+
     if (
       view.routedPilot &&
       fact.kind === 'approval' &&
@@ -350,18 +380,23 @@ function addEvidence(
         'Approval must bind the exact current stage proof',
       )
     }
-    if (isPass(fact) && isCurrent(view, fact))
+
+    if (isPass(fact) && isCurrent(view, fact)) {
       requireFact(
-        obligation.after.every((id) =>
-          supports(view, view.obligations.get(id)!),
-        ),
+        obligation.after.every((id) => {
+          const predecessor = view.obligations.get(id)
+          return predecessor ? supports(view, predecessor) : false
+        }),
         'Prescribed predecessor proof is missing',
       )
-  } else
+    }
+  } else {
     requireFact(
       fact.kind === 'observation',
       'Mandatory proof must identify an obligation',
     )
+  }
+
   if (fact.corrects !== undefined) {
     requireFact(
       strings(fact.corrects) &&
@@ -369,6 +404,7 @@ function addEvidence(
         isCurrent(view, fact),
       'Corrections require current attributed evidence',
     )
+
     for (const id of fact.corrects) {
       const prior = view.evidence.get(id)?.fact
       requireFact(
@@ -384,7 +420,8 @@ function addEvidence(
       )
     }
   }
-  if (fact.verifiesFindings !== undefined)
+
+  if (fact.verifiesFindings !== undefined) {
     requireFact(
       strings(fact.verifiesFindings) &&
         fact.verifiesFindings.every(
@@ -392,6 +429,8 @@ function addEvidence(
         ),
       'Repair proof must identify known findings for this criterion',
     )
+  }
+
   view.evidence.set(fact.id, { fact, event })
 }
 
@@ -407,16 +446,20 @@ function revise(
     text(reason) && strings(constraints) && criteriaValid(criteria),
     'Invalid objective revision',
   )
+
   const changedConstraints = sha256(constraints) !== sha256(view.constraints)
   const affected = new Set<string>()
+
   for (const old of view.criteria) {
     const replacement = criteria.find((c) => c.id === old.id)
+
     if (
       changedConstraints ||
       !replacement ||
       sha256(old) !== sha256(replacement)
-    )
+    ) {
       affected.add(old.id)
+    }
     requireFact(
       replacement ||
         (![...view.obligations.values()].some(
@@ -428,16 +471,20 @@ function revise(
       `Cannot remove criterion with triggered obligations or findings: ${old.id}`,
     )
   }
+
   const additions = criteria.filter(
     (c) => !view.criteria.some((old) => old.id === c.id),
   )
-  if (event.actor.role !== 'operator')
+
+  if (event.actor.role !== 'operator') {
     requireFact(
       !changedConstraints &&
         affected.size === 0 &&
         additions.every((c) => c.inferred),
       'Material objective changes require operator authority',
     )
+  }
+
   additions.forEach((c) => affected.add(c.id))
   requireFact(affected.size > 0, 'Objective revision changes nothing')
   view.objectiveRevision++
@@ -485,30 +532,38 @@ function addRepair(view: GoalView, event: GoalEvent, repair: GoalRepair): void {
       repair.proofIds.length > 0,
     'Every repair requires finding, cause, action and proof',
   )
+
   const previous = [...view.repairs.values()].filter(
     (r) =>
       view.findings.get(r.fact.findingId)?.fact.causeKey ===
         finding.fact.causeKey &&
       r.event.expectedRevision < finding.event.expectedRevision,
   )
-  if (previous.length > 0)
+
+  if (previous.length > 0) {
     requireFact(
       repair.strategy === 'changed_process' && text(repair.causalChange),
       'Recurring cause requires changed causal inputs or process',
     )
-  if (finding.fact.kind === 'plan')
+  }
+
+  if (finding.fact.kind === 'plan') {
+    const amendmentEvent =
+      repair.amendmentRevision === undefined
+        ? undefined
+        : view.amendmentEvents.get(repair.amendmentRevision)
     requireFact(
       repair.amendmentRevision !== undefined &&
         view.amendments
           .get(repair.amendmentRevision)
           ?.includes(finding.fact.criterionId) &&
         repair.amendmentRevision <= view.objectiveRevision &&
-        view.amendmentEvents.get(repair.amendmentRevision)?.actor.role ===
-          'operator' &&
-        view.amendmentEvents.get(repair.amendmentRevision)!.expectedRevision >
-          finding.event.expectedRevision,
+        amendmentEvent?.actor.role === 'operator' &&
+        amendmentEvent.expectedRevision > finding.event.expectedRevision,
       'Plan repair requires an authorized amendment of the affected criterion',
     )
+  }
+
   for (const id of repair.proofIds) {
     const evidence = view.evidence.get(id)
     requireFact(
@@ -523,6 +578,7 @@ function addRepair(view: GoalView, event: GoalEvent, repair: GoalRepair): void {
       'Repair requires fresh current passing proof for its finding',
     )
   }
+
   view.repairs.set(repair.id, { fact: repair, event })
 }
 
@@ -543,36 +599,47 @@ function updateTask(view: GoalView, event: GoalEvent, task: GoalTask): void {
       ['pending', 'active', 'done', 'blocked', 'retired'].includes(task.state),
     'Invalid direct task or owner',
   )
+
   const prior = view.tasks.get(task.id)
   requireFact(
     !prior || prior.owner === task.owner,
     'Task owner cannot be replaced',
   )
   requireFact(prior || task.state === 'pending', 'New tasks must start pending')
+
   const visit = (id: string, seen: Set<string>): void => {
     requireFact(!seen.has(id), 'Task dependency cycle')
-    for (const dependency of (id === task.id ? task : view.tasks.get(id)!)
-      .dependsOn)
+
+    const node = id === task.id ? task : view.tasks.get(id)
+
+    for (const dependency of node?.dependsOn ?? []) {
       visit(dependency, new Set([...seen, id]))
+    }
   }
+
   visit(task.id, new Set())
-  if (task.state === 'active' || task.state === 'done')
+
+  if (task.state === 'active' || task.state === 'done') {
     requireFact(
       task.dependsOn.every((id) => {
-        const dependency = view.tasks.get(id)!
+        const dependency = view.tasks.get(id)
         return (
-          dependency.state === 'done' &&
+          dependency?.state === 'done' &&
           dependency.objectiveRevision === view.objectiveRevision
         )
       }),
       'Task dependencies are not current and done',
     )
-  if (task.state === 'done')
+  }
+
+  if (task.state === 'done') {
     requireFact(
       prior?.state === 'active' &&
         prior.objectiveRevision === view.objectiveRevision,
       'Task must be current and active before completion',
     )
+  }
+
   view.tasks.set(task.id, task)
 }
 
@@ -586,8 +653,10 @@ export function replayGoal(record: GoalRecord): GoalView {
       record.events.length > 0,
     'Unknown or invalid goal record format',
   )
+
   const first = record.events[0]
   requireFact(first?.change?.type === 'create', 'Missing goal creation')
+
   const { request, constraints, criteria, snapshot } = first.change
   requireFact(
     first.actor?.role === 'operator' &&
@@ -597,8 +666,10 @@ export function replayGoal(record: GoalRecord): GoalView {
       snapshotValid(snapshot),
     'Invalid goal creation',
   )
+
   const pilot = first.change.directPilot
   const routed = first.change.routedPilot
+  const workflow = routed?.workflow
   requireFact(
     record.formatVersion !== 2
       ? pilot === undefined
@@ -629,21 +700,22 @@ export function replayGoal(record: GoalRecord): GoalView {
           text(routed.leadId) &&
           text(routed.comparisonBase) &&
           routed.comparisonBase === snapshot.revision &&
-          (!routed.workflow ||
-            (text(routed.workflow.name) &&
-              digest(routed.workflow.digest) &&
-              Array.isArray(routed.workflow.obligations) &&
-              routed.workflow.obligations.some((o) => o.kind === 'step') &&
-              sha256(routed.workflow.definition) === routed.workflow.digest &&
-              routed.workflow.definition.slug === routed.workflow.name &&
-              strings(routed.workflow.historical) &&
-              routed.workflow.historical.every((id) =>
-                routed.workflow!.obligations.some(
+          (!workflow ||
+            (text(workflow.name) &&
+              digest(workflow.digest) &&
+              Array.isArray(workflow.obligations) &&
+              workflow.obligations.some((o) => o.kind === 'step') &&
+              sha256(workflow.definition) === workflow.digest &&
+              workflow.definition.slug === workflow.name &&
+              strings(workflow.historical) &&
+              workflow.historical.every((id) =>
+                workflow.obligations.some(
                   (o) => o.id === id && ['step', 'approval'].includes(o.kind),
                 ),
               ))),
     'Invalid routed pilot format or workflow binding',
   )
+
   const foreground = first.change.foreground
   requireFact(
     record.formatVersion !== 4
@@ -666,6 +738,7 @@ export function replayGoal(record: GoalRecord): GoalView {
           ),
     'Invalid foreground goal proof specification',
   )
+
   const view: GoalView = {
     revision: 0,
     objectiveRevision: 1,
@@ -687,8 +760,13 @@ export function replayGoal(record: GoalRecord): GoalView {
     tasks: new Map(),
     acceptance: null,
   }
-  if (routed?.workflow) addObligations(view, routed.workflow.obligations)
+
+  if (routed?.workflow) {
+    addObligations(view, routed.workflow.obligations)
+  }
+
   const eventIds = new Set<string>()
+
   for (const event of record.events) {
     requireFact(
       !!event &&
@@ -701,18 +779,24 @@ export function replayGoal(record: GoalRecord): GoalView {
         !!event.change,
       'Invalid event identity or revision',
     )
-    if (view.routedPilot && event.actor.role === 'lead')
+
+    if (view.routedPilot && event.actor.role === 'lead') {
       requireFact(
         event.actor.id === view.routedPilot.leadId,
         'Unbound routed goal lead',
       )
+    }
+
     eventIds.add(event.id)
     const change = event.change
-    if (view.foreground && view.foregroundState !== 'active')
+
+    if (view.foreground && view.foregroundState !== 'active') {
       requireFact(
         change.type === 'foreground_state' && view.foregroundState === 'paused',
         'Foreground goal is not active',
       )
+    }
+
     switch (change.type) {
       case 'create':
         requireFact(view.revision === 0, 'Duplicate goal creation')
@@ -805,7 +889,11 @@ export function replayGoal(record: GoalRecord): GoalView {
           'Acceptance requires complete current criterion proof',
         )
         view.acceptance = event
-        if (view.foreground) view.foregroundState = 'accepted'
+
+        if (view.foreground) {
+          view.foregroundState = 'accepted'
+        }
+
         break
       case 'foreground_state':
         requireFact(
@@ -823,8 +911,10 @@ export function replayGoal(record: GoalRecord): GoalView {
       default:
         requireFact(false, 'Unknown goal event type')
     }
+
     view.revision++
   }
+
   return view
 }
 
@@ -870,6 +960,7 @@ export function evaluateGoal(view: GoalView): {
       )
       .map((f) => f.fact.id)
       .sort()
+
     const staleFindings = unresolvedFindings
       .filter((f) => !findings.includes(f.fact.id))
       .map((f) => f.fact.id)
@@ -881,6 +972,7 @@ export function evaluateGoal(view: GoalView): {
       (p) => p.criterionId === criterion.id,
     )
     const fileProof = declaredProof?.file
+
     for (const profile of declaredProof?.profiles ?? []) {
       if (
         ![...view.obligations.values()].some(
@@ -892,9 +984,13 @@ export function evaluateGoal(view: GoalView): {
         )
       ) {
         const id = `check:${criterion.id}:${profile}`
-        if (!missingObligations.includes(id)) missingObligations.push(id)
+
+        if (!missingObligations.includes(id)) {
+          missingObligations.push(id)
+        }
       }
     }
+
     const missingFileProof =
       !!fileProof &&
       !relevant.some(
@@ -960,37 +1056,52 @@ export function recoveryFor(
   action: 'stop' | 'repair' | 'rediagnose' | 'refresh' | 'continue'
   reason: string
 } {
-  if (hardStop?.trim()) return { action: 'stop', reason: hardStop }
+  if (hardStop?.trim()) {
+    return { action: 'stop', reason: hardStop }
+  }
+
   const decision = evaluateGoal(view).criteria.find(
     (c) => c.criterionId === criterionId,
   )
   requireFact(decision, `Unknown criterion ${criterionId}`)
+
   if (decision.findings.length) {
-    const findings = decision.findings.map((id) => view.findings.get(id)!.fact)
+    const findings = decision.findings.flatMap((id) => {
+      const finding = view.findings.get(id)
+      return finding ? [finding.fact] : []
+    })
     const recurrence = findings.some((f) =>
-      [...view.repairs.values()].some(
-        (r) =>
+      [...view.repairs.values()].some((r) => {
+        const recorded = view.findings.get(f.id)
+        return (
           view.findings.get(r.fact.findingId)?.fact.causeKey === f.causeKey &&
-          r.event.expectedRevision <
-            view.findings.get(f.id)!.event.expectedRevision,
-      ),
+          recorded !== undefined &&
+          r.event.expectedRevision < recorded.event.expectedRevision
+        )
+      }),
     )
-    if (findings.some((f) => f.kind === 'plan'))
+
+    if (findings.some((f) => f.kind === 'plan')) {
       return {
         action: 'stop',
         reason:
           'Plan defect requires authorized amendment of the affected objective before repair',
       }
+    }
+
     return {
       action: recurrence ? 'rediagnose' : 'repair',
       reason: findings.map((f) => f.statement).join('; '),
     }
   }
-  if (decision.status !== 'met')
+
+  if (decision.status !== 'met') {
     return {
       action: 'refresh',
       reason:
         'Current verified proof or a specific diagnosed defect is missing',
     }
+  }
+
   return { action: 'continue', reason: 'Current criterion proof is complete' }
 }

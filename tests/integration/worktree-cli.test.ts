@@ -37,6 +37,7 @@ test('worktree create, list, source selection, and targeted init preserve the ma
     '--description',
     'Primary feature work',
   ])
+
   const alphaPath = path.join(root, alpha.path)
 
   assert.equal(alpha.created_from, mainHead)
@@ -145,6 +146,7 @@ test('worktree create, list, source selection, and targeted init preserve the ma
     run_id: string
     workspace_root: string
   }>(root, ['init', '--request', 'request.md', '--worktree', 'alpha'])
+
   const state = JSON.parse(
     readFileSync(
       resolveRunLayout(root, initialized.run_id).state.absolute,
@@ -248,6 +250,7 @@ test('a new worktree receives every recorded read-only input the source holds', 
   attributeReadOnlyInput(root, 'design-source.svg')
 
   const carrying = createWorktreeRecord(root, 'carrying')
+
   const carriedPath = path.join(root, carrying.path, 'design-source.svg')
 
   assert.deepEqual(carrying.carried_paths, ['design-source.svg'])
@@ -324,6 +327,7 @@ test('a blocking path alongside a recorded input refuses and names only the bloc
   assert.equal(existsSync(worktreePath), true)
   assert.equal(listWorktrees(root).length, 1)
 })
+
 test('impacted selection and requirements resolution accept the shared option', () => {
   const root = createFixture()
 

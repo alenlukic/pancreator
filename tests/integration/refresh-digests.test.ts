@@ -182,6 +182,7 @@ test('refresh-digests refuses an ambiguous edit and writes nothing', () => {
   const root = createFixture()
   const registryPath = path.join(root, REGISTRY)
   const before = readFileSync(registryPath, 'utf8')
+
   const policy = readPolicy(root)
   const index = pinnedIndex(root)
   const entry = policy.instructions[index] as string | { text: string }

@@ -107,7 +107,10 @@ function recover(
   for (const entry of missingDeferredDelivery(root, invocation)) {
     assert.equal(entry.worker_id, workerId)
     const args = pullArgs(invocation, entry)
-    if (!fromWorker) args.push('--worker', workerId)
+
+    if (!fromWorker) {
+      args.push('--worker', workerId)
+    }
     const result = spawnSync(process.execPath, args, {
       cwd: root,
       encoding: 'utf8',
@@ -148,12 +151,14 @@ test('submit derives shell obligations even without delivery or tool hooks, then
     path.join(process.cwd(), 'bin/pan-run'),
     path.join(root, 'bin/pan-run'),
   )
-  if (!existsSync(path.join(root, 'dist')))
+
+  if (!existsSync(path.join(root, 'dist'))) {
     symlinkSync(
       path.join(process.cwd(), 'dist'),
       path.join(root, 'dist'),
       'dir',
     )
+  }
   execFileSync(path.join(root, 'bin/pan-run'), ['--', 'node', '--version'], {
     cwd: root,
     env: { ...process.env, PANCREATOR_ROOT: root, CURSOR_CONVERSATION_ID: id },
@@ -204,6 +209,7 @@ test('parallel source workers are scoped by actual brief, alias and attempt; sib
   assert.equal(first.capabilities.shell, false)
   assert.equal(second.capabilities.shell, false)
   assert.equal(deliveryScope(root, 'call-implementer').scope, first.scope)
+
   for (const [id, role] of [
     [a, 'implement'],
     [b, 'test-author'],
@@ -238,6 +244,7 @@ test('parallel source workers are scoped by actual brief, alias and attempt; sib
   const missing = missingDeferredDelivery(root, invocation)
   assert.ok(missing.some((entry) => entry.policy_id === 'TS-001'))
   assert.ok(missing.every((entry) => entry.worker_id === b))
+
   // Even exact bytes in a shared stage receipt do not establish delivery to b.
   for (const entry of missing) {
     assert.ok(entry.sha256)
@@ -261,9 +268,11 @@ test('parallel source workers are scoped by actual brief, alias and attempt; sib
       }),
     /--worker/u,
   )
+  const missingEntry = missing[0]
+  assert.ok(missingEntry)
   const sibling = spawnSync(
     process.execPath,
-    [...pullArgs(invocation, missing[0]!), '--worker', b],
+    [...pullArgs(invocation, missingEntry), '--worker', b],
     {
       cwd: root,
       encoding: 'utf8',
@@ -298,12 +307,14 @@ test('a new attempt is not covered by a prior worker receipt and an independent 
       const policy = JSON.parse(readFileSync(file, 'utf8')) as {
         instructions: unknown[]
       }
-      for (const load of ['event:tool_failure', 'event:stall'])
+
+      for (const load of ['event:tool_failure', 'event:stall']) {
         policy.instructions.push({
           text: `Fixture clause for ${load}.`,
           audience: ['agent'],
           load,
         })
+      }
       writeFileSync(file, JSON.stringify(policy, null, 2) + '\n')
     },
   })
@@ -369,6 +380,7 @@ test('finalized trace correlates original worker events, receipts and build prov
         entry.policy_id === 'DELEGATE-001' && entry.trigger === 'tool:shell',
     ),
   )
+
   for (const clause of missing) {
     assert.ok(clause.sha256)
     recordClauseReceipt(
@@ -400,7 +412,8 @@ test('finalized trace correlates original worker events, receipts and build prov
   )
   const done = decideRun(root, run.run_id, 'approve', 'Approve trace')
   assert.equal(done.status, 'succeeded')
-  const history = done.stage_history.at(-1)!
+  const history = done.stage_history.at(-1)
+  assert.ok(history)
   assert.notEqual(history.invocation_id, invocation.invocation_id)
   const final = readJson(
     path.join(

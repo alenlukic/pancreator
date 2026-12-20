@@ -17,6 +17,7 @@ import { createRun } from '../run-helpers.js'
 // operator's work, so the record named an actor who never touched the tree.
 test('a pause taken because delegation is impossible records the acting agent', () => {
   const root = createFixture()
+
   const run = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
@@ -57,6 +58,7 @@ test('a pause taken because delegation is impossible records the acting agent', 
 
 test('an operator pause keeps recording the operator as the actor', () => {
   const root = createFixture()
+
   const run = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
@@ -83,6 +85,7 @@ test('an operator pause keeps recording the operator as the actor', () => {
 // belongs to nobody and the next run in the same tree inherits it silently.
 test('a run that ends while its workspace is dirty reports what it left behind', () => {
   const root = createFixture()
+
   const run = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
@@ -109,6 +112,7 @@ test('a run that ends while its workspace is dirty reports what it left behind',
 
 test('a run that ends clean reports nothing left behind', () => {
   const root = createFixture()
+
   const run = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',

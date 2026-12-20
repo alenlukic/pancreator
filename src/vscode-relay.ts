@@ -60,6 +60,7 @@ export function findVscodeRelayRoot(
       // Ordinary workspace folders need not contain a harness.
     }
   }
+
   return undefined
 }
 
@@ -77,9 +78,11 @@ export async function activateRelayExtension(
   const stop = async (): Promise<void> => {
     for (const root of roots) {
       await lifecycle(root, 'stop', { ownerPid: process.pid })
+
       roots.delete(root)
     }
   }
+
   const start = async (): Promise<void> => {
     if (closing || !host.workspace.isTrusted) {
       return
@@ -116,6 +119,7 @@ export async function activateRelayExtension(
     for (const root of roots) {
       if (!wanted.has(root)) {
         await lifecycle(root, 'stop', { ownerPid: process.pid })
+
         roots.delete(root)
       }
     }
@@ -126,17 +130,21 @@ export async function activateRelayExtension(
         port,
       })
       roots.add(root)
+
       output.appendLine(`${root}: ${result.status} ${result.url ?? ''}`)
     }
   }
+
   const enqueue = (action: () => Promise<void>): Promise<void> => {
     queue = queue.then(action).catch((error: unknown) => {
       output.appendLine(
         `Relay lifecycle failed: ${error instanceof Error ? error.message : String(error)}`,
       )
     })
+
     return queue
   }
+
   const refresh = (): void => {
     void enqueue(start)
   }
@@ -153,11 +161,13 @@ export async function activateRelayExtension(
     host.workspace.onDidGrantWorkspaceTrust(refresh),
     host.workspace.onDidChangeConfiguration(refresh),
   )
+
   await enqueue(start)
 
   return {
     deactivate: async () => {
       closing = true
+
       await enqueue(stop)
     },
   }

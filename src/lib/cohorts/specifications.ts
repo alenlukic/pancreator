@@ -95,6 +95,7 @@ function finalizedChild(
   )
   const end = next === -1 ? lines.length : next
   const block = lines.slice(start, end)
+
   const fields = (name: string) =>
     block.flatMap((line, index) =>
       new RegExp(`^\\s*-\\s+${name}:\\s*`, 'iu').test(line) ? [index] : [],

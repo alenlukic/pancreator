@@ -72,6 +72,7 @@ test('quiet transcripts give the same unknown health at different scan rates', (
     [stalledObservation],
     '2026-08-21T10:45:00.000Z',
   )
+
   assert.equal(sparse[0]?.consecutive_unchanged_scans, 1)
   assert.equal(sparse[0]?.health, 'unknown')
   assert.equal(result.agents[0]?.health, sparse[0]?.health)
@@ -181,6 +182,7 @@ test('hypervisor observes an external executor session from run state', () => {
   const persisted = JSON.parse(readFileSync(statePath, 'utf8')) as RunState
 
   assert.ok(persisted.current_stage)
+
   persisted.external_executor_sessions = {
     [persisted.current_stage]: {
       executor: 'claude-code',

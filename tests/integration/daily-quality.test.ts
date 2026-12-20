@@ -30,6 +30,7 @@ import { createTestTempDirectory } from '../temp.js'
 function assertWorktreeCheckpoints(root: string) {
   const cache = path.join(root, 'runtime', 'cache')
   const key = sha256(path.join(root, WORKTREE))
+
   for (const kind of ['conform', 'style']) {
     assert.ok(existsSync(path.join(cache, kind + '-worktrees', key + '.json')))
     assert.equal(existsSync(path.join(cache, kind + '.json')), false)
@@ -578,8 +579,12 @@ test('daily quality rebases onto a moved pan-dev tip and lands on top of it', ()
   } finally {
     names.forEach((name, index) => {
       const value = previous[index]
-      if (value === undefined) delete process.env[name]
-      else process.env[name] = value
+
+      if (value === undefined) {
+        delete process.env[name]
+      } else {
+        process.env[name] = value
+      }
     })
     restore()
   }

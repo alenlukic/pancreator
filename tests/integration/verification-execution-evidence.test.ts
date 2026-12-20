@@ -44,6 +44,7 @@ test('non-Git workspaces need a source fingerprint only for declared operations'
     operation('requires-source', 'console.log("raw")'),
   ])
   const workspace = createTestTempDirectory('execution-non-git-')
+
   const nonGit = { ...invocation, workspace_root: workspace }
   const nonGitState = { ...state, workspace_root: workspace }
   const required = collectVerificationExecutionEvidence(
@@ -58,10 +59,12 @@ test('non-Git workspaces need a source fingerprint only for declared operations'
     ),
   )
 
+  const contract = invocation.verification_execution
+  assert.ok(contract)
   const empty = {
     ...nonGit,
     verification_execution: {
-      ...invocation.verification_execution!,
+      ...contract,
       operations: [],
       sources: [],
       gaps: [],
@@ -83,6 +86,7 @@ for (const chunks of [1, 2]) {
       })),
     )
     const planState = loadState(root, planRunId)
+
     const record = planState.stage_history[0]
     const planPath = path.join(root, record.output_path)
     const plan = readJson(planPath)
@@ -111,6 +115,7 @@ for (const chunks of [1, 2]) {
       },
     ]
     writeJsonAtomic(planPath, plan)
+
     for (let index = 0; index < chunks; index++) {
       writeFileSync(
         path.join(root, `runtime/specs/unit-${index}.md`),
@@ -128,6 +133,7 @@ for (const chunks of [1, 2]) {
       routed.kind === 'delivery'
         ? [routed.run_id]
         : routed.chunks.map((chunk) => chunk.run_id)
+
     for (const runId of runIds) {
       const state = loadState(root, runId)
       assert.deepEqual(state.stage_history, [])
@@ -181,6 +187,7 @@ for (const chunks of [1, 2]) {
         consumer,
       )
       assert.equal(collected.manifest.records.length, 1)
+
       if (enforced(root)) {
         assert.equal(
           collected.manifest.records[0].stdout.trim(),
@@ -232,9 +239,9 @@ test('optional reproductions cannot satisfy mandatory live criterion authority',
         ),
     },
   )
-  assert.ok(
-    invocation.verification_execution!.gaps.some((gap) => gap.id === 'AC-01'),
-  )
+  const contract = invocation.verification_execution
+  assert.ok(contract)
+  assert.ok(contract.gaps.some((gap) => gap.id === 'AC-01'))
   const collected = collectVerificationExecutionEvidence(
     root,
     state,
@@ -308,6 +315,7 @@ test('source-authorized handoffs supply missing legacy live-case authority on th
   const recovered = { ...consumer, verification_execution: recovery }
   const collected = collectVerificationExecutionEvidence(root, state, recovered)
   assert.equal(collected.manifest.records.length, 1)
+
   if (enforced(root)) {
     assert.equal(collected.manifest.records[0].stdout.trim(), 'live')
     assert.deepEqual(verificationExecutionGaps(root, recovered), [])
@@ -352,6 +360,7 @@ test('expected files are archived before launch and sanitized before persistence
   ])
   assert.equal(readFileSync(path.join(root, 'README.md'), 'utf8'), original)
   assert.equal(JSON.stringify(result.manifest).includes(synthetic), false)
+
   if (enforced(root)) {
     assert.equal(
       readFileSync(path.join(root, output), 'utf8').includes(synthetic),
@@ -374,7 +383,8 @@ test('raw observations and a scaffold exist before read-only delegation and cach
     ),
   ])
   const { root, state, invocation } = fixture
-  const contract = invocation.verification_execution!
+  const contract = invocation.verification_execution
+  assert.ok(contract)
   const initial = collectVerificationExecutionEvidence(root, state, invocation)
   assert.equal(
     initial.collected,
@@ -401,6 +411,7 @@ test('raw observations and a scaffold exist before read-only delegation and cach
     false,
     'stdout is not a product or browser verdict',
   )
+
   if (enforced(root)) {
     assert.equal(record.status, 'collected', JSON.stringify(record))
     assert.equal(record.exit_code, 0)
@@ -446,6 +457,7 @@ test('fresh source recollects actual observations while preserving historical pr
   )
   assert.equal(next.manifest.history.length, 1)
   assert.deepEqual(next.manifest.history[0], prior.manifest.records[0])
+
   if (enforced(root)) {
     assert.equal(next.collected, 1)
     assert.equal(next.manifest.records[0].stdout, '# Changed source\n\n')
@@ -654,10 +666,9 @@ test('dispatch collects before shellless QA, independently grades stdout, and re
   assert.ok(qa && review)
   const report = path.join(root, qa.evidence_path)
   const sibling = path.join(root, review.evidence_path)
-  const manifest = path.join(
-    root,
-    invocation.verification_execution!.manifest_path,
-  )
+  const contract = invocation.verification_execution
+  assert.ok(contract)
+  const manifest = path.join(root, contract.manifest_path)
   const output = path.join(root, invocation.output.path)
   writeFileSync(sibling, 'independent sibling report')
   const stub = path.join(root, 'runtime/verification-qa-stub.cjs')
@@ -733,13 +744,17 @@ process.stdin.on('end', () => {
   ])
   assert.equal('verdict' in graded.browser, false)
   assert.equal('result' in graded.browser, false)
+
   if (enforced(root)) {
     assert.equal(
       graded.browser.terminal_observation,
       'UI appears healthy from terminal\n',
     )
   }
-  const log = readFileSync(path.join(root, result[0].stdout_path!), 'utf8')
+
+  const logPath = result[0].stdout_path
+  assert.ok(logPath)
+  const log = readFileSync(path.join(root, logPath), 'utf8')
   assert.ok(log.includes('graded raw evidence'))
 })
 
@@ -757,10 +772,9 @@ test('final verifier dispatch collects a requested reproduction and preserves it
     },
   )
   const output = path.join(root, invocation.output.path)
-  const manifest = path.join(
-    root,
-    invocation.verification_execution!.manifest_path,
-  )
+  const contract = invocation.verification_execution
+  assert.ok(contract)
+  const manifest = path.join(root, contract.manifest_path)
   const stub = path.join(root, 'runtime/verification-final-stub.cjs')
   writeFileSync(
     stub,

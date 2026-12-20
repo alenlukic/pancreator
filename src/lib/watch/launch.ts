@@ -176,6 +176,7 @@ export function resolveLaunchMs(
   options: LaunchRecordOptions,
 ): number {
   const existing = readLaunchRecord(root, runId, invocationId)
+
   if (
     existing?.launched_at_source === 'supervisor' &&
     options.launchedAt !== undefined

@@ -47,7 +47,9 @@ test('preflight refuses before mutation without card-attestation authorization',
       }),
     /requires --attest-supervisor-card/u,
   )
+
   const state = horizonStatus(root, 'preflight-refusal')
+
   assert.equal(state.status, 'created')
   assert.equal(state.preflight.away_mode_armed, false)
   assert.equal(state.preflight.card_attestation_authorized, false)

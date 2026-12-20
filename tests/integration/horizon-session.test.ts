@@ -98,13 +98,16 @@ test('a started session snapshots mode, starts one eligible task, and refuses a 
   })
 
   assert.equal(created.involvement_profile, 'long-horizon')
+
   const started = startHorizonSession(root, created.session_id, {
     attestSupervisorCard: true,
   })
+
   assert.equal(started.preflight.away_mode_armed, true)
   assert.equal(started.preflight.card_attestation_authorized, true)
 
   const first = nextHorizonTask(root, created.session_id)
+
   assert.equal(first.task?.id, 'first')
   assert.equal(first.run?.horizon?.session_id, created.session_id)
   assert.equal(first.run?.operator_involvement?.profile, 'long-horizon')
@@ -125,6 +128,7 @@ test('deferring a task other than the active one keeps the running task active',
   })
 
   const opened = nextHorizonTask(root, created.session_id)
+
   assert.equal(opened.task?.id, 'first')
 
   const deferred = deferHorizonTask(
@@ -225,6 +229,7 @@ test('deferral blocks transitive dependents and leaves unrelated work eligible',
     'The task exhausted its ladder.',
     ['runtime/evidence/failure.json'],
   )
+
   assert.equal(
     deferred.tasks.find((task) => task.id === 'first')?.status,
     'deferred',
@@ -269,6 +274,7 @@ test('deferral blocks transitive dependents and leaves unrelated work eligible',
   assert.match(item, /Dependents: dependent/u)
 
   const next = nextHorizonTask(root, created.session_id)
+
   assert.equal(next.task?.id, 'unrelated')
   assert.equal(
     horizonStatus(root, created.session_id).active_task_id,
@@ -344,6 +350,7 @@ test('a gate pause reaches the arbiter, which defers only by naming a hard block
   )
 
   const advanced = nextHorizonTask(root, created.session_id)
+
   assert.equal(advanced.task?.id, 'unrelated')
 })
 

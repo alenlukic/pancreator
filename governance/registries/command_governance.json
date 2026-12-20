@@ -77,8 +77,8 @@
     {
       "command": "pan-conform",
       "worktree_forwarding": [
-        "conform scan --worktree <name> --json",
-        "conform checkpoint --worktree <name> --json",
+        "conform scan --worktree <name> --issues-only --json",
+        "conform checkpoint --worktree <name> --issues-only --json",
         "governance card --mode conform --worktree <name>"
       ]
     },
@@ -92,8 +92,8 @@
     {
       "command": "pan-style",
       "worktree_forwarding": [
-        "style scan --worktree <name> --json",
-        "style checkpoint --worktree <name> --json"
+        "style scan --worktree <name> --issues-only --json",
+        "style checkpoint --worktree <name> --issues-only --json"
       ]
     },
     {

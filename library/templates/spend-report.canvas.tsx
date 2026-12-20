@@ -97,24 +97,66 @@ const COVERAGE_LABELS: Record<string, string> = {
   remediation: 'remediation',
 }
 
-const fee = (m: Metrics) => m.cursor_fee_cents ?? 0
-const included = (m: Metrics) => m.included_cost_cents ?? 0
-const onDemand = (m: Metrics) => m.cost_cents - included(m)
-const onDemandFee = (m: Metrics) => fee(m) - (m.included_fee_cents ?? 0)
-const usd = (cents: number) =>
-  `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-const usd2 = (cents: number) =>
-  `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const pct = (part: number, whole: number) =>
-  whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%'
-const n = (v: number) => v.toLocaleString('en-US')
-const mtok = (tokens: number) => Math.round(tokens / 1e6)
-const dollars = (cents: number) => Math.round(cents / 100)
-const isUnattributed = (key: string) => key.toLowerCase() === 'unattributed'
-const isOther = (key: string) => key === 'Other'
-const day = (iso: string) =>
-  `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`
-const stamp = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
+function fee(m: Metrics) {
+  return m.cursor_fee_cents ?? 0
+}
+
+function included(m: Metrics) {
+  return m.included_cost_cents ?? 0
+}
+
+function onDemand(m: Metrics) {
+  return m.cost_cents - included(m)
+}
+
+function onDemandFee(m: Metrics) {
+  return fee(m) - (m.included_fee_cents ?? 0)
+}
+
+function usd(cents: number) {
+  return `$${(cents / 100).toLocaleString('en-US', {
+    maximumFractionDigits: 0,
+  })}`
+}
+
+function usd2(cents: number) {
+  return `$${(cents / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+}
+
+function pct(part: number, whole: number) {
+  return whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%'
+}
+
+function n(v: number) {
+  return v.toLocaleString('en-US')
+}
+
+function mtok(tokens: number) {
+  return Math.round(tokens / 1e6)
+}
+
+function dollars(cents: number) {
+  return Math.round(cents / 100)
+}
+
+function isUnattributed(key: string) {
+  return key.toLowerCase() === 'unattributed'
+}
+
+function isOther(key: string) {
+  return key === 'Other'
+}
+
+function day(iso: string) {
+  return `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`
+}
+
+function stamp(iso: string) {
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
+}
 
 function byCost(rows: SliceRow[] | undefined): SliceRow[] {
   return [...(rows ?? [])]
@@ -130,12 +172,14 @@ const totals = REPORT.totals
 const total = totals.cost_cents
 const totalFee = fee(totals)
 const hasFee = totalFee > 0
+
 const totalIncluded = included(totals)
 const hasIncluded = totalIncluded > 0
 const stackedCost = hasFee || hasIncluded
 const includedSentence = hasIncluded
   ? ` Included usage covered ${usd(totalIncluded)} (${pct(totalIncluded, total)}) of charged cost, leaving ${usd(onDemand(totals))} on demand.`
   : ''
+
 const cacheRead = totals.cache_read_tokens
 const endHour = Number(REPORT.period.end.slice(11, 13))
 const lastDay = REPORT.daily.at(-1)
@@ -143,13 +187,17 @@ const partialLastDay =
   lastDay !== undefined &&
   lastDay.date === REPORT.period.end.slice(0, 10) &&
   endHour > 0
-const dayLabel = (date: string) =>
-  partialLastDay && date === lastDay?.date ? `${day(date)}*` : day(date)
+
+function dayLabel(date: string) {
+  return partialLastDay && date === lastDay?.date ? `${day(date)}*` : day(date)
+}
+
 const busiestDay = [...REPORT.daily].sort(
   (a, b) => b.cost_cents - a.cost_cents,
 )[0]
 const brackets = REPORT.brackets ?? []
 const dailyByDate = new Map(REPORT.daily.map((point) => [point.date, point]))
+
 // Every UTC day of the window, with days that carry no usage at zero, so the
 // bars of quiet days keep their place under the brackets.
 const days = utcDays(REPORT.period.start, REPORT.period.end).map(
@@ -165,6 +213,7 @@ const days = utcDays(REPORT.period.start, REPORT.period.end).map(
       cost_cents: 0,
     },
 )
+
 // Days above $1,000 read best on $500 gridlines; smaller reports pick their own.
 const dailyTick =
   Math.max(...days.map((point) => point.cost_cents), 0) >= 100_000
@@ -180,6 +229,7 @@ const commands = byCost(REPORT.slices.commands)
 const personaModels = byCost(REPORT.slices.persona_models)
 const tools = byCost(REPORT.slices.tools).filter((row) => !isOther(row.key))
 const stagesAll = byCost(REPORT.slices.stages)
+
 const stages = stagesAll.filter(
   (row) => !isUnattributed(row.key) && !isOther(row.key),
 )
@@ -188,6 +238,7 @@ const roles = byCost(REPORT.slices.workflow_role).map((row) =>
   row.key === 'stage' ? { ...row, key: 'stage worker' } : row,
 )
 const supervisor = roles.find((row) => row.key === 'supervisor')
+
 const stageWorker = roles.find((row) => row.key === 'stage worker')
 const fast = byCost(REPORT.slices.fast_mode).map((row) => ({
   ...row,
@@ -195,6 +246,7 @@ const fast = byCost(REPORT.slices.fast_mode).map((row) => ({
 }))
 const governance = byCost(REPORT.slices.governance)
 const remediation = byCost(REPORT.slices.remediation)
+
 const coverage = Object.entries(REPORT.coverage)
   .map(([key, value]) => ({
     label: COVERAGE_LABELS[key] ?? key,
@@ -312,10 +364,14 @@ function summaryCard(
   )
 }
 
-const perEvent = (m: Metrics) =>
-  `${usd(m.cost_cents)} · ${usd2(m.cost_cents / m.events)}/event`
-const share = (m: Metrics) =>
-  `${usd(m.cost_cents)} · ${pct(m.cost_cents, total)}`
+function perEvent(m: Metrics) {
+  return `${usd(m.cost_cents)} · ${usd2(m.cost_cents / m.events)}/event`
+}
+
+function share(m: Metrics) {
+  return `${usd(m.cost_cents)} · ${pct(m.cost_cents, total)}`
+}
+
 const cards = [
   fast.length > 0 &&
     summaryCard(

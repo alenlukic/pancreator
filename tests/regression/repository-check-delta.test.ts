@@ -245,8 +245,8 @@ test('TAP rendering echoes retain one occurrence while separate indices retain m
     baseline,
     checkResult(body + record.replace('not ok 5', 'not ok 6'), 'failed'),
   )
-  assert.deepEqual(duplicate.delta.new, [
-    { ...echo.delta.carried[0]!, count: 1 },
-  ])
+  const carried = echo.delta.carried[0]
+  assert.ok(carried)
+  assert.deepEqual(duplicate.delta.new, [{ ...carried, count: 1 }])
   assert.deepEqual(duplicate.delta.fixed, [])
 })

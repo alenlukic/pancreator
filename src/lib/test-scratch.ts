@@ -82,6 +82,7 @@ function declaredScratchRoot(checkout: string): string | null {
   }
 
   const error = testScratchDeclarationError(block)
+
   if (error) {
     throw new Error(`${source}: ${error}`)
   }

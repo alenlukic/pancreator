@@ -310,6 +310,7 @@ function validatePreconditionEntry(
           `${prefix}.exclusions[${index}] MUST be an object`,
         ),
       )
+
       continue
     }
 
@@ -453,6 +454,7 @@ function validateBuildOutput(
           `spike.precondition_checks[${index}] MUST be an object`,
         ),
       )
+
       continue
     }
 
@@ -520,6 +522,7 @@ function validateBuildOutput(
           `Build MUST recheck volatile precondition ${id}`,
         ),
       )
+
       continue
     }
 
@@ -581,6 +584,7 @@ function validateIntakeOutput(
           `data.prototype_brief.technical_questions[${index}] MUST be an object with a non-empty id (TQ-nn) and question`,
         ),
       )
+
       continue
     }
 
@@ -698,6 +702,7 @@ function validateEvaluateOutput(
           `evaluation.environment_blockers[${index}] MUST be an object`,
         ),
       )
+
       continue
     }
 
@@ -763,6 +768,7 @@ function validateEvaluateOutput(
           `evaluation.question_results[${index}] MUST be an object`,
         ),
       )
+
       continue
     }
 

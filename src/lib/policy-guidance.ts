@@ -101,17 +101,13 @@ export function guidanceSelectedRange(
 ): string {
   if (reference.start_heading && reference.end_heading) {
     return `from \`${reference.start_heading}\` to \`${reference.end_heading}\``
-  }
-
-  if (reference.start_heading) {
+  } else if (reference.start_heading) {
     return `from \`${reference.start_heading}\` to the end of the file`
-  }
-
-  if (reference.end_heading) {
+  } else if (reference.end_heading) {
     return `from the start of the file to \`${reference.end_heading}\``
+  } else {
+    return 'the complete file'
   }
-
-  return 'the complete file'
 }
 
 /**
@@ -292,8 +288,10 @@ export function renderPolicyBlocks(
       }
 
       seen.add(normalized)
+
       return true
     })
+
     const summary = normalizedPolicyStatement(policy.summary)
     const lines = [
       `**${policy.id} · ${policy.title}**`,
@@ -365,6 +363,7 @@ export function policyRulePointerSentence(pointer: PolicyRulePointer): string {
       `\`sha256:${pointer.sha256}\`. Uncovered instructions follow.`
     )
   }
+
   return (
     `> Full text: always-apply rule \`${pointer.target}\` · section ` +
     `\`sha256:${pointer.sha256}\`. It binds you as this card does.`

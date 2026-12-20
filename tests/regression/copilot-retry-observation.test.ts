@@ -29,12 +29,14 @@ function fixture(
   options: { declared?: boolean; ended?: boolean; closedWatch?: boolean } = {},
 ) {
   const { root, targets } = multiplexedTargets(1)
-  const target = targets[0]!
+  const target = targets[0]
+  assert.ok(target)
   const invocationPath = target.layout.invocation(
     target.invocationId,
     '.json',
   ).absolute
   const invocation = readJson(invocationPath) as Invocation
+
   const base = Date.now() - 20_000
   const iso = (offset: number) => new Date(base + offset).toISOString()
   invocation.created_at = iso(-1000)

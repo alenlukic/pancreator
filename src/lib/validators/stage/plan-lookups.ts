@@ -137,9 +137,7 @@ function acceptedPlanOutputPath(
 
   if (latestAccepted) {
     return latestAccepted
-  }
-
-  if (latestSuccessful) {
+  } else if (latestSuccessful) {
     return latestSuccessful
   }
 

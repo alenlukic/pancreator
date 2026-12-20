@@ -9,8 +9,10 @@ import path from 'node:path'
 // host. The audit rejects the call that starts that leak so it cannot recur.
 const PERMITTED = new Set(['tests/temp.ts'])
 const SHARED_TEMP_CALL = /\btmpdir\s*\(/u
+
 const RUN_CONSTRUCTION = /\b(?:createRun|prepareInvocation)\s*\(/u
 const CHECKPOINT_CLONE = /\bcheckpoint\s*\(/u
+
 const CHILD_PROCESS_IMPORT =
   /from\s+['"]node:child_process['"]|require\s*\(\s*['"]node:child_process['"]\s*\)/u
 const WRITABLE_FIXTURE = /\b(?:createFixture|checkpoint)\s*\(/u

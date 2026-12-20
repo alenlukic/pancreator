@@ -288,6 +288,7 @@ test('a profiled run leaves nothing transient in a run evidence directory', asyn
   const finished = new Promise<number | null>((resolve) => {
     child.on('close', (code) => resolve(code))
   })
+
   let observedActiveWorker = false
   const deadline = Date.now() + 30000
 

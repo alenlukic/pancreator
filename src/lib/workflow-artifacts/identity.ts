@@ -421,6 +421,7 @@ export function collectInvocationIds(runDirectory: string): string[] {
     }
 
     seen.add(invocationId)
+
     ordered.push(invocationId)
   }
 
@@ -501,6 +502,7 @@ export function replacementMappings(
     const values = candidates.get(occurrence.oldInvocationId) ?? new Set()
 
     values.add(occurrence.newInvocationId)
+
     candidates.set(occurrence.oldInvocationId, values)
   }
 
@@ -545,6 +547,7 @@ export function replaceMappings(
   replacements.forEach(([oldValue], index) => {
     updated = updated.replaceAll(oldValue, placeholders[index])
   })
+
   replacements.forEach(([, newValue], index) => {
     updated = updated.replaceAll(placeholders[index], newValue)
   })
@@ -589,6 +592,7 @@ function occurrenceQueues(
     const queue = queues.get(occurrence.oldInvocationId) ?? []
 
     queue.push(occurrence.newInvocationId)
+
     queues.set(occurrence.oldInvocationId, queue)
   }
 
@@ -679,6 +683,7 @@ export function rewriteStructuredFiles(
 
     if (updated !== original) {
       writeFileSync(stateFile, updated, 'utf8')
+
       updatedFiles.add(stateFile)
     }
   }
@@ -706,6 +711,7 @@ export function rewriteStructuredFiles(
 
       if (occurrence) {
         event.invocation_id = occurrence.newInvocationId
+
         occurrenceIndex += 1
       }
     }
@@ -725,6 +731,7 @@ export function rewriteStructuredFiles(
 
   if (updatedEvents !== originalEvents) {
     writeFileSync(eventsFile, updatedEvents, 'utf8')
+
     updatedFiles.add(eventsFile)
   }
 }

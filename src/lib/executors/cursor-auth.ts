@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { parseEnv } from 'node:util'
 
+import { gitCommonDir } from '../git/core.js'
 import { fileExists, readText } from '../io.js'
 import { readProjectConfig } from '../project-config.js'
 
@@ -42,11 +43,25 @@ interface DotEnvCandidate extends CursorDotEnvInspection {
 }
 
 /**
+ * Main checkout that owns a linked worktree, when that checkout differs.
+ * `bin/pan` cds into the worktree, which never carries the operator `.env`.
+ */
+function gitOwnedCheckout(root: string): string | undefined {
+  try {
+    return path.dirname(gitCommonDir(root))
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Roots whose `.env` can carry the probe credential, in precedence order: the
- * installation root first, then the workspace root.
+ * installation root, the configured workspace, then the Git main checkout a
+ * linked worktree belongs to. OpenAI auth uses the same Git fallback.
  */
 function credentialSearchRoots(root: string): string[] {
   const installationRoot = path.resolve(root)
+  const roots: string[] = [installationRoot]
   let configuredWorkspace: string | undefined
 
   try {
@@ -56,15 +71,17 @@ function credentialSearchRoots(root: string): string[] {
     // authenticates from the installation root alone.
   }
 
-  if (configuredWorkspace === undefined) {
-    return [installationRoot]
+  if (configuredWorkspace !== undefined) {
+    roots.push(path.resolve(installationRoot, configuredWorkspace))
   }
 
-  const workspaceRoot = path.resolve(installationRoot, configuredWorkspace)
+  const owned = gitOwnedCheckout(installationRoot)
 
-  return workspaceRoot === installationRoot
-    ? [installationRoot]
-    : [installationRoot, workspaceRoot]
+  if (owned !== undefined) {
+    roots.push(path.resolve(owned))
+  }
+
+  return [...new Set(roots)]
 }
 
 function inspectDotEnv(filePath: string): DotEnvCandidate {

@@ -39,13 +39,11 @@ function unquote(value: string): string {
 
   if (trimmed.startsWith('"')) {
     return JSON.parse(trimmed) as string
-  }
-
-  if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
+  } else if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
     return trimmed.slice(1, -1).replaceAll("''", "'")
+  } else {
+    return trimmed
   }
-
-  return trimmed
 }
 
 /** A YAML double-quoted scalar; JSON string syntax is valid YAML. */

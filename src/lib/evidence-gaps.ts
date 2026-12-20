@@ -86,6 +86,7 @@ export function evidenceGapOnlyFailure(value: unknown): string | null {
   const gaps = acceptance.filter(
     (item) => isRecord(item) && isEvidenceGapResult(item.result),
   )
+
   const namesDefect =
     acceptance.some((item) => isRecord(item) && isDefectResult(item.result)) ||
     criteria.some((item) => isRecord(item) && isDefectResult(item.result))

@@ -179,6 +179,7 @@ export function parseWorktreeIndex(
       `${source} names worktree '${worktree.name}' more than once.`,
       { code: 'INVALID_WORKTREE_INDEX' },
     )
+
     names.add(worktree.name)
   }
 

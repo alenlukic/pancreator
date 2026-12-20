@@ -53,14 +53,17 @@ export function selectReleaseEvidence(
     'state.json',
   )
   const session = fileExists(sessionPath) ? readJson(sessionPath) : null
+
   if (isRecord(session) && Array.isArray(session.satisfaction)) {
     for (const proof of session.satisfaction) {
       if (
         !isRecord(proof) ||
         typeof proof.evidence_path !== 'string' ||
         proof.evidence_path === binding.integration_record
-      )
+      ) {
         continue
+      }
+
       if (fileExists(resolveInside(root, proof.evidence_path))) {
         addReference(references, {
           path: proof.evidence_path,

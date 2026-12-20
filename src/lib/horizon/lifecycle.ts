@@ -95,6 +95,7 @@ export function initHorizonSession(
   }
 
   ensureDir(path.join(directory, 'handoffs'))
+
   const created = now()
   const state: HorizonSessionState = {
     schema_version: 1,
@@ -132,6 +133,7 @@ export function initHorizonSession(
   }
 
   writeJsonAtomic(sessionPath(root, sessionId), state)
+
   return persistHorizonSession(root, state, 'session_created', {
     queue_path: queuePath,
   })
@@ -160,6 +162,7 @@ export function addHorizonTask(
       (task) => task.id === input.id,
     ) as HorizonQueueTaskInput
     const next = { ...state, tasks: [...state.tasks, newTask(added)] }
+
     return persistHorizonSession(root, next, 'task_added', {
       task_id: input.id,
     })
@@ -206,6 +209,7 @@ export function startHorizonSession(
       'started',
       null,
     )
+
     return persistHorizonSession(root, armed, 'session_started', {
       involvement_profile: armed.involvement_profile,
       away_mode_armed: true,

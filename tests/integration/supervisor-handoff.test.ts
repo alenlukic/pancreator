@@ -277,8 +277,9 @@ test('AC-12: prepareHandoff writes note to evidence before returning', () => {
     dryRun: false,
   })
 
-  assert.ok(typeof result.notePath === 'string', 'notePath must be set')
-  const noteAbsolute = path.join(root, result.notePath!)
+  const notePath = result.notePath
+  assert.ok(typeof notePath === 'string', 'notePath must be set')
+  const noteAbsolute = path.join(root, notePath)
   assert.ok(existsSync(noteAbsolute), 'note file must exist on disk')
 })
 
@@ -448,10 +449,12 @@ test('AC-14: fence is lifted after markHandoffAborted', () => {
   // The card may be unattested for other reasons (e.g. SUPERVISOR_CARD_UNATTESTED)
   // but SUPERVISOR_HANDED_OFF must not be thrown
   let threwHandedOff = false
+
   try {
     assertSupervisorCardAttested(root, fresh, 'prepare')
   } catch (err: unknown) {
     const e = err as { code?: string }
+
     if (e.code === 'SUPERVISOR_HANDED_OFF') {
       threwHandedOff = true
     }
@@ -592,6 +595,7 @@ test('AC-13: the production pre-Send callback writes every record field before S
   const root = createFixture()
   const state = runningRun(root)
   const attempt = preparedAttempt(root, state.run_id)
+
   let recordAtSend: SupervisorHandoffRecord | null = null
   const { bridge } = makeStatefulBridge({
     onPress: (id) => {

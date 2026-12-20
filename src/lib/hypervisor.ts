@@ -35,13 +35,16 @@ import type {
 export const HYPERVISOR_INTERVAL_MS = 15 * 60 * 1000
 
 const HYPERVISOR_DIRECTORY = path.join('runtime', 'logs', 'hypervisor')
+
 const REGISTRY_FILE = 'registry.json'
 const EVENTS_FILE = 'events.jsonl'
 const PID_FILE = 'hypervisor.pid'
 const LEDGER_LOCK_FILE = 'registry.lock'
+
 // Independent runs share this registry. Queue short bookkeeping writes instead
 // of refusing a sibling's already-persisted prepare or submit on contention.
 const REGISTRY_MUTEX_OPTIONS = { waitForHolderMs: 10_000 }
+
 const TRANSCRIPT_PREFIX_BYTES = 256 * 1024
 
 export interface AgentRegistry {
@@ -383,6 +386,7 @@ function processIsAlive(pid: number | null): boolean | null {
 
   try {
     process.kill(pid, 0)
+
     return true
   } catch (error) {
     return isNodeError(error) && error.code === 'EPERM' ? true : false
@@ -674,6 +678,7 @@ export function tickHypervisor(
       agents = [...agents, ...registeredDuringTick].sort((left, right) =>
         left.agent_id.localeCompare(right.agent_id),
       )
+
       writeJsonAtomic(agentRegistryPath(root), {
         schema_version: 1,
         updated_at: scannedAt,
@@ -817,6 +822,7 @@ export function startHypervisorProcess(
       }
 
       rmSync(hypervisorPidPath(root), { force: true })
+
       const child = spawn(process.execPath, [cliPath, 'hypervisor', 'run'], {
         cwd: root,
         detached: true,
@@ -830,6 +836,7 @@ export function startHypervisorProcess(
       }
 
       ensureDir(path.dirname(hypervisorPidPath(root)))
+
       const descriptor = openSync(hypervisorPidPath(root), 'wx')
 
       try {
@@ -858,6 +865,7 @@ export function stopHypervisorProcess(root: string): {
 
   if (!status.running || status.pid === null) {
     rmSync(hypervisorPidPath(root), { force: true })
+
     return { stopped: false, pid: status.pid }
   }
 

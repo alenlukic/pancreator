@@ -80,6 +80,7 @@ class InventoryCollector {
     for (const entry of this.tests.values()) {
       const base = `${entry.file}\0${entry.name}`
       const next = (counts.get(base) ?? 0) + 1
+
       counts.set(base, next)
 
       rows.push({

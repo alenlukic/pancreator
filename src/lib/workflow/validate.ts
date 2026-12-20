@@ -44,6 +44,7 @@ export function validateWorkflow(
       `${source}: duplicate stage '${stage.slug}'.`,
       { code: 'INVALID_WORKFLOW' },
     )
+
     slugs.add(stage.slug)
 
     // A run contract escalates gates by checkpoint role. Two stages claiming
@@ -57,6 +58,7 @@ export function validateWorkflow(
           `checkpoint '${stage.checkpoint}'.`,
         { code: 'INVALID_WORKFLOW' },
       )
+
       checkpoints.set(stage.checkpoint, stage.slug)
     }
 
@@ -76,6 +78,7 @@ export function validateWorkflow(
         `${source}: duplicate criterion '${criterion.id}' in '${stage.slug}'.`,
         { code: 'INVALID_WORKFLOW' },
       )
+
       criterionIds.add(criterion.id)
     }
   }

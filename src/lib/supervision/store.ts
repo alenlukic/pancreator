@@ -19,7 +19,11 @@ function locator(stateRoot: string, workspace: string): string {
  * Check historical links without requiring archived files to remain online. */
 function validReconciliation(attempt: Attempt): boolean {
   const proof = attempt.reconciliation
-  if (proof === undefined) return true
+
+  if (proof === undefined) {
+    return true
+  }
+
   if (
     !proof ||
     typeof proof.parentId !== 'string' ||
@@ -31,9 +35,11 @@ function validReconciliation(attempt: Attempt): boolean {
     typeof proof.receipt?.path !== 'string' ||
     !proof.receipt.path ||
     !/^[a-f0-9]{64}$/u.test(proof.receipt.digest)
-  )
+  ) {
     return false
-  if (proof.cancelled === true)
+  }
+
+  if (proof.cancelled === true) {
     return (
       !!attempt.binding.delegation &&
       attempt.dispatchStartedAt === undefined &&
@@ -41,6 +47,8 @@ function validReconciliation(attempt: Attempt): boolean {
       attempt.observations.length === 0 &&
       proof.observationId === undefined
     )
+  }
+
   const last = attempt.observations.at(-1)
   const fact = last?.fact
   return (
@@ -68,7 +76,8 @@ export function readSupervision(
   workspace: string,
 ): SupervisionRecord {
   const file = locator(stateRoot, workspace)
-  if (!fileExists(file))
+
+  if (!fileExists(file)) {
     return {
       format: 'pancreator-supervision',
       version: 1,
@@ -76,6 +85,8 @@ export function readSupervision(
       revision: 0,
       attempts: [],
     }
+  }
+
   const record = readJson(file) as SupervisionRecord
   invariant(
     record?.format === 'pancreator-supervision' &&
@@ -88,6 +99,7 @@ export function readSupervision(
     'Unknown or invalid supervision record; preserve and reconcile',
   )
   const ids = new Set<string>()
+
   for (const [i, attempt] of record.attempts.entries()) {
     invariant(
       attempt?.binding?.workspace === workspace &&
@@ -118,6 +130,7 @@ export function readSupervision(
     )
     ids.add(attempt.binding.attemptId)
   }
+
   const active = record.attempts.filter((attempt) => !attempt.reconciliation)
   invariant(
     active.length <= 1 ||
@@ -154,6 +167,7 @@ export function updateSupervision<T>(
   ensureDir(stateRoot)
   const lock = path.join(stateRoot, `direct-${sha256(workspace)}.lock`)
   mkdirSync(lock)
+
   try {
     const record = readSupervision(stateRoot, workspace)
     const result = update(record)

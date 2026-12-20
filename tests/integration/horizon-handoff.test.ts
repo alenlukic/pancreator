@@ -41,6 +41,7 @@ function handoffAt(root: string, sessionId: string, sequence: number): Handoff {
 
 test('every task transition writes reconstructable handoff and boundary records', () => {
   const root = createFixture()
+
   writeJson(path.join(root, 'runtime', 'queue.json'), {
     tasks: [
       {
@@ -87,8 +88,11 @@ test('every task transition writes reconstructable handoff and boundary records'
     'one',
     'manual test deferral',
   )
+
   assert.equal(deferred.handoff_sequence, 3)
+
   const final = latestHorizonHandoff(root, 'handoff-session') as Handoff
+
   assert.deepEqual(final.open_deferrals, ['one'])
   assert.equal(final.next_action, 'No eligible task remains.')
   assert.equal(final.transition, 'deferred')

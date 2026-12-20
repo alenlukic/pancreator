@@ -219,17 +219,24 @@ export function collectMenuOptions(
   const directChildren = childrenOf(inScope, menuItem.id).filter(
     (n) => n.role === 'AXMenuItem',
   )
-  if (directChildren.length > 0) return directChildren
+
+  if (directChildren.length > 0) {
+    return directChildren
+  }
 
   // Fallback: options might be siblings of this menu item when the structure
   // is flat (all options at the same level as the Model/Effort items).
   // In that case the menu item's parent contains all options.
   const parent = inScope.find((n) => n.id === menuItem.parent_id)
+
   if (parent) {
     const siblings = childrenOf(inScope, parent.id).filter(
       (n) => n.role === 'AXMenuItem' && n.id !== menuItem.id,
     )
-    if (siblings.length > 0) return siblings
+
+    if (siblings.length > 0) {
+      return siblings
+    }
   }
 
   // Last resort: any AXMenuItem descendants in scope that are not the

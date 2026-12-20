@@ -126,6 +126,7 @@ export class PromptCacheComparisons {
               return normalized
             })
           : undefined
+
     const identity =
       request.conversation ?? request.prompt_cache_key ?? userIdentity
     const comparison: CacheComparison = { sequence: ++this.sequence }
@@ -183,6 +184,7 @@ export class PromptCacheComparisons {
       if (oldest === undefined) {
         break
       }
+
       this.baselines.delete(oldest)
     }
   }

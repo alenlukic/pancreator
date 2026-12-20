@@ -44,11 +44,13 @@ function request(root: string): string {
   const relative = 'design-composition-request.md'
 
   writeFileSync(path.join(root, relative), '# Request\n\nInclude design.\n')
+
   return relative
 }
 
 function snapshot(root: string, runId: string) {
   const state = loadState(root, runId)
+
   return loadWorkflowFile(root, path.join(root, state.workflow_snapshot.path))
 }
 
@@ -85,7 +87,9 @@ test('run creation snapshots design composition while off-option graphs stay unc
   assert.equal(designedPlanning.design_composition, true)
   assert.equal(designedPlanning.current_stage, 'design')
   assert.equal(designedPlanning.limits.max_total_transitions, 8)
+
   const planningWorkflow = snapshot(root, designedPlanning.run_id)
+
   assert.equal(planningWorkflow.start_stage, 'design')
   assert.equal(
     stageBySlug(planningWorkflow, 'design').transitions.success,
@@ -128,6 +132,7 @@ test('the CLI exposes with-design and refuses unsupported workflows before creat
   assert.match(help, /pan init .*--with-design/u)
 
   const before = listRunIds(root)
+
   assert.throws(
     () =>
       createRun(root, {
@@ -148,6 +153,7 @@ test('the CLI exposes with-design and refuses unsupported workflows before creat
   )
 
   assert.equal(result.status, 0, result.stderr)
+
   const output = JSON.parse(result.stdout) as Record<string, unknown>
 
   assert.equal(output.design_composition, true)
@@ -167,6 +173,7 @@ test('a design-composed plan requires the design handoff map before submission',
   const invocation = prepared.invocation
 
   assert.ok(invocation)
+
   const workflow = snapshot(root, run.run_id)
   const plan = stageBySlug(workflow, 'plan')
   const output = makeOutput(root, invocation, plan, 'success', prepared.state)
@@ -299,7 +306,9 @@ test('composition validation rejects unreachable stages and duplicate checkpoint
   writeFileSync(orphanPath, `${JSON.stringify(orphan)}\n`)
 
   const unreachable = loadWorkflow(root, 'planning')
+
   assert.ok(unreachable.design_composition)
+
   unreachable.design_composition.stages = ['design', 'orphan']
   assert.throws(
     () => composeDesignWorkflow(root, unreachable),
@@ -310,6 +319,7 @@ test('composition validation rejects unreachable stages and duplicate checkpoint
     string,
     unknown
   >
+
   design.checkpoint = 'technical_plan'
   writeFileSync(designPath, `${JSON.stringify(design)}\n`)
   assert.throws(

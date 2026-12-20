@@ -19,6 +19,7 @@ function git(root: string, args: string[]): string {
 
 function write(root: string, relativePath: string, content: string): void {
   const absolute = path.join(root, relativePath)
+
   mkdirSync(path.dirname(absolute), { recursive: true })
   writeFileSync(absolute, content)
 }
@@ -198,6 +199,7 @@ test('conform resolves tracked surfaces from selected worktree', () => {
       workspace_root: root,
       all: true,
     })
+
     assert.equal(
       main.files.find(
         (entry) => entry.relative_path === 'library/personas/coder.md',
@@ -217,6 +219,7 @@ test('an embedded install scans harness intake and never target-tracked prose', 
   // The target keeps its own instruction surfaces. No target path is editable,
   // so none of them may reach the scan.
   clearInstructionSurfaces(harness)
+
   const configPath = path.join(harness, 'config.json')
   const config = JSON.parse(readFileSync(configPath, 'utf8')) as Record<
     string,

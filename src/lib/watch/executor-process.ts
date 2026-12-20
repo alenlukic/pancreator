@@ -176,10 +176,17 @@ function descendsFrom(
   let current = pid
 
   while (!seen.has(current)) {
-    if (current === ancestor) return true
+    if (current === ancestor) {
+      return true
+    }
+
     seen.add(current)
     const row = table.get(current)
-    if (!row) return false
+
+    if (!row) {
+      return false
+    }
+
     current = row.ppid
   }
   return false
@@ -206,6 +213,7 @@ function liveActivity(
   }
 
   const wrapper = readShellRecord(root, wrapperPath, nowMs, table)
+
   if (
     !wrapper?.wrapper_process_identity ||
     wrapper.wrapper_pid === null ||
@@ -221,6 +229,7 @@ function liveActivity(
   const child =
     live.child_pid === undefined ? undefined : table.get(live.child_pid)
   const wrapperRow = table.get(wrapper.wrapper_pid)
+
   const identityFault =
     !relay ||
     relay.lstart !== live.relay_start_identity ||
@@ -331,6 +340,7 @@ export function executorProcessActivity(
     invocation.run_id,
     invocation.invocation_id,
   )
+
   if (live && !launch?.executor_launch_id) {
     recordInvocationLaunch(root, invocation.run_id, invocation.invocation_id, {
       defaultLaunchedAtMs: Date.parse(live.launched_at),
@@ -341,7 +351,10 @@ export function executorProcessActivity(
       executorLaunchId: live.launch_id,
     })
   }
+
   const recordedMs = record ? Date.parse(record.recorded_at) : NaN
+  const liveEndedAt = live === null ? undefined : liveChildEndedAt(live)
+
   // An exited child with no result has no session in its final audit.
   // A supplied session must still match; absence can prove failure only.
   if (
@@ -360,8 +373,8 @@ export function executorProcessActivity(
       launch?.worker_handle?.startsWith('copilot:')) &&
       live === null) ||
     (live !== null &&
-      (liveChildEndedAt(live) === undefined ||
-        recordedMs < Date.parse(liveChildEndedAt(live)!) ||
+      (liveEndedAt === undefined ||
+        recordedMs < Date.parse(liveEndedAt) ||
         !live.session_id ||
         (record.session_id !== undefined &&
           record.session_id !== live.session_id))) ||

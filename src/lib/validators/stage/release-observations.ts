@@ -105,6 +105,7 @@ export function releaseObservationIssues(
             `${missing.join(', ')}`,
         ),
       )
+
       continue
     }
 

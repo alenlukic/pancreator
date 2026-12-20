@@ -52,10 +52,12 @@ test('release prefetch rejects every ineligible submission state', () => {
     max_loops: 2,
   }
   ship.persona = 'orchestrator'
+  const verifyFinal = stageBySlug(workflow, 'verify').criteria.find(
+    (criterion) => criterion.id === 'verify.final_fast',
+  )
+  assert.ok(verifyFinal)
   ship.criteria.push({
-    ...stageBySlug(workflow, 'verify').criteria.find(
-      (criterion) => criterion.id === 'verify.final_fast',
-    )!,
+    ...verifyFinal,
     id: 'ship.full_suite',
     command: 'pan repository-check full',
   })

@@ -957,11 +957,13 @@ test('classified cohort plans require every chunk to be XS, S, or M', () => {
       size_class: 'M',
     },
   ]
-  for (const chunk of chunks)
+
+  for (const chunk of chunks) {
     writeFileSync(
       path.join(root, chunk.child_spec_path),
       childSpec({ inScope: '- One outcome' }),
     )
+  }
   const target = writePlanOutput(root, chunks)
   assert.ok(
     !issueCodes(validateCohortPlan(handlerInput(root, target))).has(
@@ -978,6 +980,7 @@ test('classified cohort plans require every chunk to be XS, S, or M', () => {
     parseCohortPlan(plan, 'fixture').chunks.map((chunk) => chunk.size_class),
     ['XS', 'M'],
   )
+
   for (const size of ['L', 'XL', undefined]) {
     const invalid = [chunks[0], { ...chunks[1], size_class: size }]
     const target = writePlanOutput(root, invalid)

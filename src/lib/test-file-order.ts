@@ -183,13 +183,9 @@ export function orderTestFileArguments(
 
       if (leftDuration === undefined && rightDuration !== undefined) {
         return -1
-      }
-
-      if (leftDuration !== undefined && rightDuration === undefined) {
+      } else if (leftDuration !== undefined && rightDuration === undefined) {
         return 1
-      }
-
-      if (leftDuration !== undefined && rightDuration !== undefined) {
+      } else if (leftDuration !== undefined && rightDuration !== undefined) {
         const durationOrder = rightDuration - leftDuration
 
         if (durationOrder !== 0) {
@@ -205,6 +201,7 @@ export function orderTestFileArguments(
   for (let index = 0; index < ordered.length; index += 1) {
     if (normalizedTestFile(ordered[index] as string, cwd) !== null) {
       ordered[index] = candidates[candidate]?.argument ?? ordered[index]
+
       candidate += 1
     }
   }
@@ -225,6 +222,7 @@ function main(): void {
 
   if (!recordPath) {
     process.exitCode = 1
+
     return
   }
 

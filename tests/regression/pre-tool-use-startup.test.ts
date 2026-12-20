@@ -137,6 +137,7 @@ test('the shared shell guard allows bounded Git object metadata reads on every h
     const native = cursor(command)
     assert.equal(native.status, 0, native.stderr)
     assert.equal(JSON.parse(native.stdout).permission, 'allow', command)
+
     for (const guard of adapters) {
       const result = guard(command)
       assert.equal(result.status, 0, result.stderr)
@@ -153,7 +154,10 @@ test('the shared shell guard allows bounded Git object metadata reads on every h
     const native = cursor(command)
     assert.equal(native.status, 0, native.stderr)
     assert.equal(JSON.parse(native.stdout).permission, 'deny', command)
-    for (const guard of adapters) assertDenied(guard(command), /bin\/pan-run/u)
+
+    for (const guard of adapters) {
+      assertDenied(guard(command), /bin\/pan-run/u)
+    }
   }
 })
 
@@ -211,6 +215,7 @@ test('broken guards cannot veto unrelated repairs on either host', () => {
     path.join(BIN, 'pan-hook-adapter'),
     path.join(bin, 'pan-hook-adapter'),
   )
+
   for (const guard of ['pan-hook-deny-await-shell', 'pan-hook-shell-monitor']) {
     for (const broken of ['missing', 'crashed']) {
       if (broken === 'crashed') {
@@ -218,12 +223,14 @@ test('broken guards cannot veto unrelated repairs on either host', () => {
           mode: 0o755,
         })
       }
+
       for (const host of ['copilot-cli', 'vscode'] as const) {
         const shell = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'
         const launch = host === 'copilot-cli' ? 'task' : 'runSubagent'
         const run = (tool: string, policy = 'allow') =>
           runGuard(tool, { command: 'git status' }, host, bin, guard, policy)
         assert.equal(run('edit').stdout, '')
+
         if (guard === 'pan-hook-deny-await-shell') {
           assert.equal(run(shell).stdout, '')
           assertDenied(run(launch), /start|exit/u)
@@ -248,6 +255,7 @@ test('guard startup failures use the actual top-level tool, not nested arguments
     const shell = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'
     const launch = host === 'copilot-cli' ? 'task' : 'runSubagent'
     const name = host === 'copilot-cli' ? 'toolName' : 'tool_name'
+
     for (const guard of [
       'pan-hook-deny-await-shell',
       'pan-hook-shell-monitor',
@@ -316,6 +324,7 @@ test('fail-closed guards reject a child crash even when it printed an allow resp
 
 test('read-only shell restrictions survive loss of both JSON runtimes', () => {
   const bin = createTestTempDirectory('guard-no-runtimes-')
+
   for (const runtime of ['python3', 'node']) {
     writeFileSync(
       path.join(bin, runtime),
@@ -326,6 +335,7 @@ test('read-only shell restrictions survive loss of both JSON runtimes', () => {
     )
   }
   const env = { PATH: bin + path.delimiter + process.env.PATH }
+
   for (const host of ['copilot-cli', 'vscode'] as const) {
     const shell = host === 'copilot-cli' ? 'bash' : 'run_in_terminal'
     const run = (tool: string, policy = 'deny') =>

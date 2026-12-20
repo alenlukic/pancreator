@@ -75,6 +75,7 @@ function fixture(t: { after(fn: () => void): void }) {
       },
     ]),
   )
+
   const all: DelegationGrant = {
     actions: ['read', 'write', 'check', 'delegate', 'review'],
     paths: ['guide.md'],
@@ -87,6 +88,7 @@ function fixture(t: { after(fn: () => void): void }) {
   }
   const write: DelegationGrant = { ...read, actions: ['read', 'write'] }
   const review: DelegationGrant = { ...read, actions: ['read', 'review'] }
+
   const lead: DelegationGrant = {
     ...read,
     actions: ['read', 'review', 'delegate'],
@@ -128,6 +130,7 @@ function fixture(t: { after(fn: () => void): void }) {
     ),
     authors: [],
   }
+
   const running = new Map<
     string,
     {
@@ -146,6 +149,7 @@ function fixture(t: { after(fn: () => void): void }) {
   }
   let badModel = false
   let launches = 0
+
   const boundary: DelegationBoundary = {
     policy: () => policy,
     delegationQualification: () => q,
@@ -161,7 +165,8 @@ function fixture(t: { after(fn: () => void): void }) {
     recoverParent: (actor) => actor === 'lead',
     snapshot,
     launch: async (b) => {
-      const packet = b.delegation!
+      const packet = b.delegation
+      assert.ok(packet)
       assert.throws(
         () => authorizeDelegatedEffect(state, b, boundary, 'read', 'guide.md'),
         /attested launch/u,
@@ -219,7 +224,7 @@ function fixture(t: { after(fn: () => void): void }) {
       return attested
     },
     probe: async (b, _launch, challenge) => {
-      const item = running.get(b.attemptId)!
+      const item = running.get(b.attemptId)
       assert.ok(item)
       const file = path.join(state, `${challenge}.json`)
       const usageFile = path.join(state, `usage-${challenge}.json`)
@@ -261,8 +266,11 @@ function fixture(t: { after(fn: () => void): void }) {
     }),
   }
   t.after(() => {
-    for (const item of running.values())
-      if (item.exit === undefined) item.child.kill()
+    for (const item of running.values()) {
+      if (item.exit === undefined) {
+        item.child.kill()
+      }
+    }
   })
   const open = (parent = 'lead') =>
     new DelegationController(state, root, parent, boundary)
@@ -291,25 +299,35 @@ function fixture(t: { after(fn: () => void): void }) {
     ...overrides,
   })
   const effect = async (id: string) => {
-    const item = running.get(id)!
-    const a = readSupervision(state, root).attempts.find(
-      (a) => a.binding.attemptId === id,
-    )!
+    const item = running.get(id)
+    assert.ok(item)
+    const attempt = readSupervision(state, root).attempts.find(
+      (entry) => entry.binding.attemptId === id,
+    )
+    assert.ok(attempt)
     authorizeDelegatedEffect(
       state,
-      a.binding,
+      attempt.binding,
       boundary,
-      a.binding.writePaths.length ? 'write' : 'read',
+      attempt.binding.writePaths.length ? 'write' : 'read',
       'guide.md',
     )
-    const done = once(item.child.stdout!, 'data')
-    item.child.stdin!.write('run')
+    const stdout = item.child.stdout
+    assert.ok(stdout)
+    const stdin = item.child.stdin
+    assert.ok(stdin)
+    const done = once(stdout, 'data')
+    stdin.write('run')
     await done
   }
+
   const finish = async (id: string) => {
-    const item = running.get(id)!
+    const item = running.get(id)
+    assert.ok(item)
+    const stdin = item.child.stdin
+    assert.ok(stdin)
     const closed = once(item.child, 'close')
-    item.child.stdin!.write('finish')
+    stdin.write('finish')
     await closed
   }
   const reconcile = async (id: string, parent = 'lead') => {
@@ -400,13 +418,15 @@ test('qualified existing worker executes once, restart and admission rollback pr
   const original = path.join(f.state, 'worker.json')
   writeFileSync(original, '{"changed_files":[],"reads":[]}')
   const originalReceipt = goalReceipt(original)
+  const reconciliation = recovered.reconciliation
+  assert.ok(reconciliation)
   const correction = recordContributionCorrection(
     f.state,
     f.root,
     b.attemptId,
     'lead',
     originalReceipt,
-    recovered.reconciliation!.receipt,
+    reconciliation.receipt,
     ['guide.md'],
     ['guide.md'],
   )
@@ -422,7 +442,7 @@ test('qualified existing worker executes once, restart and admission rollback pr
       b.attemptId,
       'lead',
       originalReceipt,
-      recovered.reconciliation!.receipt,
+      reconciliation.receipt,
       ['guide.md'],
       ['guide.md'],
     ),
@@ -508,7 +528,9 @@ test('nested stronger independent reviewer obeys ancestor ceilings, depth and co
   const probe = f.boundary.probe
   f.boundary.probe = async (...args) => {
     const fact = await probe(...args)
-    fact.usage!.inputTokens++
+    const usageTokens = fact.usage
+    assert.ok(usageTokens)
+    usageTokens.inputTokens++
     return fact
   }
   f.open().admit(f.binding('miscount'), f.request('reviewer', f.review))
@@ -616,7 +638,8 @@ test('cancel only with authenticated evidence before dispatch, even during rollb
   )
   const authorize = f.boundary.authorizeCancellation
   f.boundary.authorizeCancellation = (actor, binding, reason) => {
-    const receipt = authorize(actor, binding, reason)!
+    const receipt = authorize(actor, binding, reason)
+    assert.ok(receipt)
     writeFileSync(receipt.path, '{')
     return goalReceipt(receipt.path)
   }

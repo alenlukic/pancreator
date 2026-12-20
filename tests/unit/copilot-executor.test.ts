@@ -81,11 +81,14 @@ test('session argv binds a fresh UUID and resumes without assigning a different 
     addDirs: [],
   }
   const session = '7ebc3016-ded1-45a6-b1e3-1c2731066482'
+
   assert.ok(copilotArgv(request, session).includes(`--session-id=${session}`))
+
   const resumed = copilotArgv(
     { ...request, resumeSessionId: session },
     'unused-fresh',
   )
+
   assert.ok(resumed.includes(`--resume=${session}`))
   assert.equal(
     resumed.some((arg) => arg.startsWith('--session-id=')),
@@ -99,10 +102,12 @@ function stage(policy: StageDefinition['workspace_policy']): StageDefinition {
 
 function harnessRoot(): string {
   const root = createTestTempDirectory('copilot-root-')
+
   writeFileSync(
     path.join(root, 'config.json'),
     JSON.stringify({ schema_version: 1, workspace_root: '.' }),
   )
+
   return root
 }
 
@@ -155,6 +160,7 @@ test('copilot mappings validate provider, effort, and unknown options', () => {
 
 test('a read-only stage gets no shell tool and a source stage gets the bash family', () => {
   const root = harnessRoot()
+
   const readOnly = copilotToolPolicy(root, root, stage('read_only'), 'reviewer')
   const source = copilotToolPolicy(root, root, stage('source_allowed'), 'coder')
 
@@ -186,6 +192,7 @@ test('a read-only stage gets no shell tool and a source stage gets the bash fami
 
 test('a worktree workspace adds the harness root, and a projected agent is named', () => {
   const root = harnessRoot()
+
   const workspace = createTestTempDirectory('copilot-worktree-')
 
   mkdirSync(path.join(root, '.github', 'agents'), { recursive: true })
@@ -204,7 +211,9 @@ test('a worktree workspace adds the harness root, and a projected agent is named
 
 test('hook commands that reach the harness through a relative prefix become absolute', () => {
   const root = harnessRoot()
+
   const spaced = createTestTempDirectory('copilot root-')
+
   const content = JSON.stringify({
     version: 1,
     hooks: {
@@ -215,6 +224,7 @@ test('hook commands that reach the harness through a relative prefix become abso
       agentStop: [{ type: 'command', command: 'bin/pan-hook-adapter stop y' }],
     },
   })
+
   const rewritten = JSON.parse(absoluteHookCommands(root, content)) as {
     hooks: Record<string, Record<string, string>[]>
   }
@@ -244,6 +254,7 @@ test('hook commands that reach the harness through a relative prefix become abso
 
 test('provisioning skips the projection home and copies only projected surfaces', () => {
   const root = harnessRoot()
+
   const workspace = createTestTempDirectory('copilot-worktree-')
 
   assert.deepEqual(provisionCopilotWorkspace(root, workspace, 'coder'), [])
@@ -313,6 +324,7 @@ test('stream redaction hides every split credential and escaped prompt boundary'
   }
 
   const redactor = new CopilotStreamRedactor(['ababac'])
+
   assert.equal(redactor.write('abab'), '')
   assert.equal(redactor.write('abac!'), 'ab[REDACTED]!')
 
@@ -321,6 +333,7 @@ test('stream redaction hides every split credential and escaped prompt boundary'
 
     for (let split = 0; split <= longer.length; split++) {
       const overlapping = new CopilotStreamRedactor([prefix, longer])
+
       assert.equal(
         overlapping.write(longer.slice(0, split)) +
           overlapping.write(longer.slice(split)) +
@@ -331,6 +344,7 @@ test('stream redaction hides every split credential and escaped prompt boundary'
 
     for (const continuation of ['', '-different']) {
       const overlapping = new CopilotStreamRedactor([prefix, longer])
+
       assert.equal(
         overlapping.write(prefix) +
           overlapping.write(continuation) +
@@ -343,6 +357,7 @@ test('stream redaction hides every split credential and escaped prompt boundary'
 
 test('live paths reject escape and snapshots reject stale attempts and terminal reuse', () => {
   const root = harnessRoot()
+
   const identity = {
     run_id: 'run-1',
     invocation_id: 'inv-1',
@@ -369,7 +384,9 @@ test('live paths reject escape and snapshots reject stale attempts and terminal 
     () => delegationLivePaths(root, { ...identity, role: '../escape' }),
     /Invalid/u,
   )
+
   writeDelegationLiveLaunch(root, record)
+
   assert.deepEqual(loadDelegationLiveRecord(root, identity), record)
   assert.throws(
     () =>
@@ -383,6 +400,7 @@ test('live paths reject escape and snapshots reject stale attempts and terminal 
     () => writeDelegationLiveLaunch(root, record),
     /already exists/u,
   )
+
   updateDelegationLiveRecord(root, {
     ...record,
     sequence: 1,
@@ -398,17 +416,22 @@ test('live paths reject escape and snapshots reject stale attempts and terminal 
   )
 
   const paths = delegationLivePaths(root, identity)
+
   writeFileSync(
     paths.record,
     JSON.stringify({ ...record, requested_session_id: 123 }),
   )
+
   assert.throws(
     () => loadDelegationLiveRecord(root, identity),
     /Invalid delegation live field requested_session_id/u,
   )
   writeFileSync(paths.record, JSON.stringify({ ...record, attempt: 2 }))
+
   assert.throws(() => loadDelegationLiveRecord(root, identity), /Invalid/u)
+
   writeFileSync(paths.record, JSON.stringify(record))
+
   assert.throws(
     () =>
       updateDelegationLiveRecord(root, {
@@ -419,6 +442,7 @@ test('live paths reject escape and snapshots reject stale attempts and terminal 
       }),
     /reuse or regress/u,
   )
+
   updateDelegationLiveRecord(root, {
     ...record,
     sequence: 2,
@@ -426,6 +450,7 @@ test('live paths reject escape and snapshots reject stale attempts and terminal 
     ended_at: timestamp,
     exit_code: 0,
   })
+
   assert.throws(
     () => updateDelegationLiveRecord(root, record),
     /reuse or regress/u,
@@ -462,6 +487,7 @@ test('BYOK credentials come from the environment and a missing key reports no va
 
 test('a copilot worker stops on its execution record and not before', () => {
   const root = harnessRoot()
+
   const invocation = {
     run_id: 'run-1',
     invocation_id: 'inv-1',
@@ -493,6 +519,7 @@ test('a copilot worker stops on its execution record and not before', () => {
   }
 
   const submitStage = { persona: 'coder' } as StageDefinition
+
   assert.equal(executorProcessActivity(root, invocation, Date.now()), null)
   assert.equal(watchedAgentActivity(root, invocation, Date.now(), 60), null)
   assert.throws(
@@ -502,12 +529,16 @@ test('a copilot worker stops on its execution record and not before', () => {
   )
 
   writeRecord({})
+
   assertWorkerNotStillActive(root, invocation, 'copilot', submitStage)
+
   const stop = watchedAgentActivity(root, invocation, Date.now(), 60)?.stop
+
   assert.equal(stop?.status, 'completed')
   assert.equal(stop?.source, 'process')
 
   writeRecord({ is_error: true })
+
   assert.equal(
     executorProcessActivity(root, invocation, Date.now())?.stop?.status,
     'error',
@@ -517,6 +548,7 @@ test('a copilot worker stops on its execution record and not before', () => {
     ...invocation,
     stage: { ...invocation.stage, persona_executor: 'cursor' },
   } as Invocation
+
   assert.equal(
     executorProcessActivity(root, cursorInvocation, Date.now()),
     null,

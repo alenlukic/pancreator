@@ -22,6 +22,7 @@ test('deprecated profile and repair flags cannot execute tests during release', 
       'no-release-tests',
       '### Fixed\n\n- Move all test execution to verify.',
     )
+
     for (const profile of ['full', 'impacted-release']) {
       setProfileCommand(root, profile, 'exit 17')
     }

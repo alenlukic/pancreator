@@ -75,6 +75,7 @@ export function assertTraceContractCurrent(
     },
   )
   let actual: NonNullable<StageHistoryItem['trace_contract']>
+
   try {
     actual = traceContractIdentity(
       root,
@@ -89,6 +90,7 @@ export function assertTraceContractCurrent(
       { code: 'TRACE_CONTRACT_DRIFT' },
     )
   }
+
   invariant(
     actual.data_sha256 === expected.data_sha256 &&
       actual.schema_path === expected.schema_path &&

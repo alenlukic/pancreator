@@ -118,6 +118,7 @@ test('deferring the registry write still records every prepared and completed in
   const { root, runId, state, workflow } = checkpoint(
     'delivery@implement-prepared',
   )
+
   const invocationId = state.current_invocation?.id
 
   assert.ok(invocationId)

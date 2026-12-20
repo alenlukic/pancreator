@@ -613,10 +613,12 @@ export async function watchInvocations(
         const evidence = evidenceFor(item, observation)
         item.priorOutputSignature = outputSignature(observation)
         const stopVerdict = agentStopVerdict(observation)
+
         let terminal: WatchTerminalState | undefined
         let terminalBasis: WatchRecordEntry['terminal_basis']
         let hold: WeakCompletionReason | undefined
         let unverifiedReason: AgentStopReason | undefined
+
         let stallCause: WatchStallCause | undefined
         const activityNow = observation.agent_activity ?? null
 
@@ -668,6 +670,7 @@ export async function watchInvocations(
                 observation.output_is_scaffold
                   ? 'unverified'
                   : 'stalled'
+
               if (terminal === 'stalled') {
                 stallCause = 'quiet_fallback'
               } else if (

@@ -70,18 +70,22 @@ test('Cursor enforces worker authority even without a monitor or Python', () => 
     if (fault === 'crash') {
       writeFileSync(monitor, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
     }
+
     if (fault === 'python') {
       copyFileSync(HOOK, monitor)
       writeFileSync(path.join(bin, 'python3'), '#!/bin/sh\nexit 1\n', {
         mode: 0o755,
       })
     }
+
     for (const policy of ['deny', 'invalid']) {
       const result = run(policy)
       assert.equal(result.status, 0)
       assert.equal(JSON.parse(result.stdout).permission, 'deny')
     }
+
     const result = run('allow')
+
     if (fault === 'python') {
       assert.equal(JSON.parse(result.stdout).permission, 'allow')
     } else {
@@ -545,6 +549,7 @@ test('RTK hook health records effective command identity without exposing conten
   mkdirSync(path.join(root, 'bin'))
   const hook = path.join(root, 'bin', 'pan-hook-shell-monitor')
   copyFileSync(HOOK, hook)
+
   for (const command of [
     'rtk ./bin/pan-run -- echo synthetic-sensitive-value',
     'rtk git status -- synthetic-sensitive-value',

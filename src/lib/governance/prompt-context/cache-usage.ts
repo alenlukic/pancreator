@@ -184,6 +184,7 @@ export class PromptCacheUsageObserver {
           : value
     const usage = promptCacheUsage(response)
     const diagnostics = promptCacheDiagnostics(response)
+
     const completed =
       isRecord(response) &&
       (this.streaming

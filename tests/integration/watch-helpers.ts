@@ -69,6 +69,7 @@ export function stillWritingClock(
     sleep: async (milliseconds) => {
       await clock.sleep(milliseconds)
       writeStageOutput(root, state)
+
       sinceLaunchMs += 1
       pinOutputPastLaunch(root, state, sinceLaunchMs)
     },

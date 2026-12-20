@@ -222,6 +222,7 @@ function parseEntry(term: HostToolTerm, value: unknown): HostToolEntry {
               `${HOST_TOOLS_PATH}: shell.bounds.${host} MUST declare positive calls and numeric or unknown tool bounds`,
               { code: 'INVALID_HOST_TOOLS' },
             )
+
             const bounds: ShellCallBounds = {
               argument: entry.argument,
               unit: entry.unit,
@@ -231,6 +232,7 @@ function parseEntry(term: HostToolTerm, value: unknown): HostToolEntry {
               watch: entry.watch,
             }
             const schema = HOST_SHELL_SCHEMAS[host]
+
             invariant(
               bounds.argument === schema.argument &&
                 bounds.unit === schema.unit &&
@@ -250,6 +252,7 @@ function parseEntry(term: HostToolTerm, value: unknown): HostToolEntry {
               `${HOST_TOOLS_PATH}: shell.bounds.${host} projection is outside the tool range or changes the watch bound`,
               { code: 'INVALID_HOST_TOOLS' },
             )
+
             return bounds
           }),
   }
@@ -267,6 +270,7 @@ export function parseHostToolRegistry(value: unknown): HostToolRegistry {
     `${HOST_TOOLS_PATH}: policy MUST be CONTRACT-001`,
     { code: 'INVALID_HOST_TOOLS' },
   )
+
   const hosts: unknown[] = Array.isArray(value.hosts) ? value.hosts : []
 
   invariant(

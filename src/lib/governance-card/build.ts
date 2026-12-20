@@ -224,8 +224,8 @@ export function buildGovernanceCard(
             `Worktree '${options.worktreeName}'`,
           )))
     : null
-  const worktreeHost = releaseWorktree?.root ?? root
 
+  const worktreeHost = releaseWorktree?.root ?? root
   const baseConduct = options.baseRef
     ? (() => {
         const targetRoot = worktree
@@ -262,6 +262,7 @@ export function buildGovernanceCard(
     worktree,
     panCommand: panCommand(root),
   })
+
   const sessions = 'runtime/logs/sessions'
   const sessionRoot = path.join(root, sessions)
   let reusablePath: string | undefined
@@ -270,12 +271,17 @@ export function buildGovernanceCard(
   // Compare complete content, not the mode alone (which can bind another worktree).
   if (!options.outputPath && ['unbound', 'pair'].includes(options.mode)) {
     ensureDir(sessionRoot)
+
     for (const entry of readdirSync(sessionRoot, { withFileTypes: true }).sort(
       (left, right) => left.name.localeCompare(right.name),
     )) {
-      if (!entry.isDirectory() || entry.name === 'archive') continue
+      if (!entry.isDirectory() || entry.name === 'archive') {
+        continue
+      }
+
       const candidate = `${sessions}/${entry.name}/${options.mode}-card.md`
       const absolute = resolveInside(root, candidate)
+
       if (fileExists(absolute) && readText(absolute) === markdown) {
         reusablePath = candidate
         break
@@ -291,6 +297,7 @@ export function buildGovernanceCard(
   const absolute = resolveInside(root, relativePath)
 
   ensureDir(path.dirname(absolute))
+
   if (!fileExists(absolute) || readText(absolute) !== markdown) {
     writeTextAtomic(absolute, markdown)
   }

@@ -603,6 +603,7 @@ test('TEST-001 permits directed mechanical governance and preserves judgment bou
     instructions.some((instruction) =>
       terms.every((term) => instruction.includes(term)),
     )
+
   assert.ok(
     hasInstructionWith(
       'duration ceiling',

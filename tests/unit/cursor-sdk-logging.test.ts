@@ -71,6 +71,7 @@ test('Cursor SDK logger renders concise narrative and grouped tool calls', () =>
   logger.close()
 
   const rendered = output.join('')
+
   assert.match(rendered, /^I will read the operating contract/u)
   assert.match(rendered, /Explored 2 files/u)
   assert.match(rendered, /  Read AGENTS\.md L1–85/u)

@@ -154,6 +154,7 @@ test('moving a persona cursor→claude-code→cursor leaves .cursor clean', () =
   const config = JSON.parse(original) as {
     configs?: Record<string, Record<string, unknown>>
   }
+
   const overridesPath = path.join(root, 'config_overrides.json')
   const originalOverrides = readFileSync(overridesPath, 'utf8')
   const overrides = JSON.parse(originalOverrides) as {
@@ -275,9 +276,13 @@ test('a Copilot supervisor requires the VS Code host and stays in the operator s
     ...overrides.model_config.open,
     ultra: 'copilot:gpt-5.6-sol[provider=openai,effort=high]',
   }
+
   for (const profile of Object.values(config.configs)) {
     delete profile.orchestrator
-    if (profile.personas) delete profile.personas.orchestrator
+
+    if (profile.personas) {
+      delete profile.personas.orchestrator
+    }
   }
   writeFileSync(configPath, JSON.stringify(config))
   writeFileSync(overridesPath, JSON.stringify(overrides))
@@ -331,6 +336,7 @@ test('the orchestrator may use Copilot when VS Code is enabled', () => {
     configs: Record<string, Record<string, unknown>>
     hosts?: string[]
   }
+
   const overridesPath = path.join(root, 'config_overrides.json')
   const overrides = JSON.parse(readFileSync(overridesPath, 'utf8')) as {
     model_config: Record<string, Record<string, string>>

@@ -39,6 +39,7 @@ import {
 } from '../lib/spend-brackets.js'
 import {
   type RenderableSpendReport,
+  resolveSpendCanvasPath,
   writeSpendCanvas,
 } from '../lib/spend-canvas.js'
 import { writeRedlineRecord } from '../lib/watch/redline.js'
@@ -433,7 +434,9 @@ export async function spendCommand({ root, args }: CliContext): Promise<void> {
       { code: 'INVALID_ARGUMENT' },
     )
 
-    const canvas = option(args, '--canvas')
+    const canvasRaw = option(args, '--canvas')
+    const canvas =
+      canvasRaw === null ? null : resolveSpendCanvasPath(root, canvasRaw)
     const choices = spendCanvasChoices(args, canvas)
     const report = await reportMultiInstanceSpend(root, {
       ...(days === null ? {} : { days }),
@@ -453,8 +456,11 @@ export async function spendCommand({ root, args }: CliContext): Promise<void> {
   }
 
   const days = integerOption(args, '--days')
-  const canvas = option(args, '--canvas')
+  const canvasRaw = option(args, '--canvas')
+  const canvas =
+    canvasRaw === null ? null : resolveSpendCanvasPath(root, canvasRaw)
   const choices = spendCanvasChoices(args, canvas)
+
   const report = await generateTokenSpendReport(root, {
     ...(days === null ? {} : { days }),
     ...(choices.trends ? { trends: true } : {}),

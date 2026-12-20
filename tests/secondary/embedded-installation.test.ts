@@ -42,6 +42,7 @@ test('embedded installer refreshes a Codex installation with its Pan Start skill
 
   const refresh = runInstaller(project, ['--yes'])
   assert.equal(refresh.status, 0, refresh.stderr)
+
   for (const [name, mode] of [
     ['pan-start', 'unbound'],
     ['pan-goal', 'goal'],
@@ -95,6 +96,7 @@ test('embedded installer creates a runnable-layout harness under .pancreator', (
 
   assert.equal(existsSync(path.join(project, 'config.json')), false)
   const admin = path.join(project, '.pancreator', 'admin')
+
   for (const entry of ['package-lock.json', 'server.js', 'public/index.html']) {
     assert.ok(existsSync(path.join(admin, entry)), entry)
   }
@@ -602,6 +604,7 @@ test('embedded installer preserves a tracked project hooks file and registers us
   const project = makeSkeletonProject()
   const userDirectory = createTestTempDirectory('pancreator-cursor-user-')
   const hooksPath = path.join(project, '.cursor', 'hooks.json')
+
   const userHooksPath = path.join(userDirectory, 'hooks.json')
   const operatorEntry = {
     command: './hooks/deny-process-kill.py',

@@ -36,6 +36,7 @@ export const COHORT_CHUNK_WORKFLOW_SLUG = 'delivery-chunk'
  * workflow omits.
  */
 export const DELIVERY_WORKFLOW_SLUG = 'delivery'
+
 /**
  * Stage the release run starts at. The chunk runs already implemented the
  * work, so the integrated result owes only verification, remediation, and
@@ -46,6 +47,7 @@ export const RELEASE_RUN_START_STAGE = 'verify'
 export const DEFAULT_COHORT_MAX_PARALLEL = 3
 /** Occasion a cohort supervisor declares in each run's redline record. */
 export const COHORT_REDLINE_OCCASION = 'pan-cohort'
+
 export const COHORT_ID_PATTERN =
   /^\d+_[A-Z][a-z]{2}-\d{2}-\d{4}_[a-z0-9](?:[a-z0-9-]{0,10}[a-z0-9])?$/u
 export const TERMINAL_STATUSES = new Set<RunStatus>([

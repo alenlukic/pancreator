@@ -227,6 +227,7 @@ export function operatorCommitEnvironment(
   const email = runGit(root, ['config', '--get', 'user.email'], {
     allowFailure: true,
   }).stdout.trim()
+
   if (!name || !email) {
     throw new PanError(
       'Configure the operator Git user.name and user.email before committing.',

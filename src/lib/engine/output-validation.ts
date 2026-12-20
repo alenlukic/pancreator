@@ -125,6 +125,7 @@ export function validateOutputForSubmission(
   // The harness renders the operator brief during submission, so its absence
   // before submit is expected.
   const renderedPath = invocation.output.operator_brief?.rendered_path
+
   if (stage.persona === 'verifier' && isRecord(effectiveValue)) {
     normalizeVerificationEvidence(effectiveValue)
 

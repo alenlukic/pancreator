@@ -68,6 +68,7 @@ const MAX_TIMEOUT_MS = 120_000
 const MAX_OUTPUT_BYTES = 1024 * 1024
 const MISSING_REQUEST =
   'No authorized operation definition. Source-authorized recovery must supply it before grading.'
+
 function inside(root: string, target: string): boolean {
   const relative = path.relative(root, target)
   return (
@@ -84,30 +85,44 @@ function confinedPath(
   relative: string,
   ceiling?: string,
 ): string {
-  if (!relativePath(relative))
+  if (!relativePath(relative)) {
     throw new Error(`Invalid relative path: ${relative}`)
+  }
+
   const target = path.resolve(workspace, relative)
   const boundary = path.resolve(workspace, ceiling ?? '.')
-  if (!inside(boundary, target))
+
+  if (!inside(boundary, target)) {
     throw new Error(`Path escapes collector root: ${relative}`)
+  }
+
   let ancestor = target
+
   while (!existsSync(ancestor)) {
-    if (lstatExists(ancestor)) throw new Error(`Dangling symlink: ${relative}`)
+    if (lstatExists(ancestor)) {
+      throw new Error(`Dangling symlink: ${relative}`)
+    }
+
     ancestor = path.dirname(ancestor)
   }
+
   if (!inside(realpathSync(workspace), realpathSync(ancestor))) {
     throw new Error(`Symlink escapes workspace: ${relative}`)
   }
+
   // No symlink in a write grant may redirect authority, even within runtime.
   if (ceiling) {
     let current = workspace
+
     for (const part of path.relative(workspace, target).split(path.sep)) {
       current = path.join(current, part)
+
       if (lstatExists(current) && lstatSync(current).isSymbolicLink()) {
         throw new Error(`Symlink in collector write path: ${relative}`)
       }
     }
   }
+
   return target
 }
 
@@ -116,7 +131,9 @@ function lstatExists(target: string): boolean {
     lstatSync(target)
     return true
   } catch (error) {
-    if (isRecord(error) && error.code === 'ENOENT') return false
+    if (isRecord(error) && error.code === 'ENOENT') {
+      return false
+    }
     throw error
   }
 }
@@ -143,9 +160,11 @@ export function resolveVerificationExecutionOperations(
   const workflow = loadRunWorkflow(root, state)
   const proofs = runAcceptanceProofs(root, { ...state })
   const declared = new Set(invocation.inputs.references.map((ref) => ref.path))
+
   const missingCases: { id: string; criterion: string }[] = []
   const inherited = state.approved_plan
   const history = [...state.stage_history]
+
   if (inherited) {
     const planState = fileExists(statePath(root, inherited.run_id))
       ? loadState(root, inherited.run_id)
@@ -154,6 +173,7 @@ export function resolveVerificationExecutionOperations(
       .reverse()
       .find((item) => item.stage === 'plan' && item.outcome === 'success')
     const absolute = resolveInside(root, inherited.output_path)
+
     if (
       planState?.workflow_slug !== 'planning' ||
       record?.output_path !== inherited.output_path ||
@@ -170,6 +190,7 @@ export function resolveVerificationExecutionOperations(
       history.unshift(record)
     }
   }
+
   const effectivePlan = [...history]
     .reverse()
     .find((item) => item.stage === 'plan' && item.outcome === 'success')
@@ -178,17 +199,22 @@ export function resolveVerificationExecutionOperations(
       .filter((item) => item.outcome === 'success')
       .map((item) => [item.stage, item]),
   )
+
   for (const item of latest.values()) {
     const definition = workflow.stages.find(
       (stage) => stage.slug === item.stage,
     )
     const plan = item === effectivePlan
+
     if (
       !declared.has(item.output_path) ||
       (!plan && definition?.workspace_policy !== 'source_allowed')
-    )
+    ) {
       continue
+    }
+
     const absolute = resolveInside(root, item.output_path)
+
     if (!fileExists(absolute)) {
       contract.gaps.push({
         id: item.stage,
@@ -196,7 +222,9 @@ export function resolveVerificationExecutionOperations(
       })
       continue
     }
+
     const value: unknown = readJson(absolute)
+
     if (
       !isRecord(value) ||
       value.invocation_id !== item.invocation_id ||
@@ -209,6 +237,7 @@ export function resolveVerificationExecutionOperations(
       })
       continue
     }
+
     const source: VerificationExecutionSource = {
       path: item.output_path,
       sha256: sha256(readText(absolute)),
@@ -217,17 +246,24 @@ export function resolveVerificationExecutionOperations(
     }
     contract.sources.push(source)
     const declarations: { value: unknown; case_id?: string }[] = []
+
     if (plan && Array.isArray(value.data.test_plan)) {
       for (const entry of value.data.test_plan) {
-        if (!isRecord(entry)) continue
+        if (!isRecord(entry)) {
+          continue
+        }
+
         if (
           inherited &&
           item.output_path === inherited.output_path &&
           (typeof entry.criterion !== 'string' || !proofs.has(entry.criterion))
-        )
+        ) {
           continue
+        }
+
         const caseId = typeof entry.id === 'string' ? entry.id : 'unnamed-case'
         const execution = isRecord(entry.execution) ? entry.execution : null
+
         if (
           !Array.isArray(execution?.operations) ||
           !execution.operations.some(
@@ -241,7 +277,10 @@ export function resolveVerificationExecutionOperations(
           ) {
             missingCases.push({ id: caseId, criterion: entry.criterion })
           }
-          if (!Array.isArray(execution?.operations)) continue
+
+          if (!Array.isArray(execution?.operations)) {
+            continue
+          }
         }
         declarations.push(
           ...execution.operations.map((operation: unknown) => ({
@@ -251,6 +290,7 @@ export function resolveVerificationExecutionOperations(
         )
       }
     }
+
     if (!plan && Array.isArray(value.data.verification_execution_operations)) {
       declarations.push(
         ...value.data.verification_execution_operations.map(
@@ -258,12 +298,14 @@ export function resolveVerificationExecutionOperations(
         ),
       )
     }
+
     for (const entry of declarations) {
       const errors = verificationExecutionOperationErrors(
         root,
         entry.value,
         workspaceDirectory(root, state),
       )
+
       if (errors.length > 0) {
         contract.gaps.push({
           id:
@@ -274,10 +316,14 @@ export function resolveVerificationExecutionOperations(
         })
         continue
       }
+
       // The guard above checks every field before the JSON boundary is crossed.
-      if (!isOperation(root, entry.value, workspaceDirectory(root, state)))
+      if (!isOperation(root, entry.value, workspaceDirectory(root, state))) {
         continue
+      }
+
       const operation = entry.value
+
       if (
         contract.operations.some(
           (existing) => existing.operation.id === operation.id,
@@ -289,6 +335,7 @@ export function resolveVerificationExecutionOperations(
         })
         continue
       }
+
       contract.operations.push({
         operation,
         source,
@@ -296,6 +343,7 @@ export function resolveVerificationExecutionOperations(
       })
     }
   }
+
   for (const missing of missingCases) {
     if (
       !contract.operations.some(
@@ -313,6 +361,7 @@ export function resolveVerificationExecutionOperations(
     }
   }
   const live = [...proofs].filter(([, proof]) => proof === 'live')
+
   for (const [criterion] of live) {
     if (
       !contract.operations.some(
@@ -351,8 +400,11 @@ export function collectVerificationExecutionEvidence(
   updated: boolean
 } {
   const contract = invocation.verification_execution
-  if (!contract)
+
+  if (!contract) {
     throw new Error('Invocation has no verification execution authority.')
+  }
+
   return withOperationMutex(
     resolveInside(root, `${contract.manifest_path}.collection.mutex`),
     () =>
@@ -379,13 +431,18 @@ function collectVerificationExecutionEvidenceUnlocked(
   updated: boolean
 } {
   const contract = invocation.verification_execution
-  if (!contract)
+
+  if (!contract) {
     throw new Error('Invocation has no verification execution authority.')
+  }
+
   const selected = verificationExecutionRequests(requests)
   const workspace = workspaceDirectory(root, state)
   const sourceFingerprint = fingerprint(workspace)
   const previous = loadManifest(root, contract)
+
   const processEnv = options.env ?? process.env
+
   // A preflight result is evidence of readiness, not a trusted override.
   // Resolve each operation again in its own cwd on the actual runner.
   const trustedBindings = options.trustedBindings
@@ -408,6 +465,7 @@ function collectVerificationExecutionEvidenceUnlocked(
   }
   const secrets = [...collectSecrets(root), ...collectSecrets(workspace)]
   let collected = 0
+
   for (const request of selected) {
     if (
       !contract.operations.some((entry) => entry.operation.id === request.id)
@@ -418,17 +476,21 @@ function collectVerificationExecutionEvidenceUnlocked(
       })
     }
   }
+
   for (const entry of contract.operations) {
     const operation = entry.operation
     const old = previous?.records.find(
       (record) => record.operation_id === operation.id,
     )
+
     if (
       operation.required === false &&
       !selected.some((request) => request.id === operation.id) &&
       !old
-    )
+    ) {
       continue
+    }
+
     const started = Date.now()
     const record: VerificationExecutionEvidence = {
       schema_version: 1,
@@ -460,17 +522,24 @@ function collectVerificationExecutionEvidenceUnlocked(
         processes: 'unverified',
       },
     }
+
     try {
       const errors = verificationExecutionOperationErrors(
         root,
         operation,
         workspace,
       )
-      if (errors.length > 0) throw new Error(errors.join(' '))
+
+      if (errors.length > 0) {
+        throw new Error(errors.join(' '))
+      }
+
       if (contract.write_root !== 'runtime/verification-execution') {
         throw new Error('Invocation expands the fixed collector write policy.')
       }
+
       const sourcePath = resolveInside(root, entry.source.path)
+
       if (
         !fileExists(sourcePath) ||
         sha256(readText(sourcePath)) !== entry.source.sha256
@@ -479,8 +548,11 @@ function collectVerificationExecutionEvidenceUnlocked(
           'Authority source changed after preparation; prepare a new invocation.',
         )
       }
-      if (!sourceFingerprint)
+
+      if (!sourceFingerprint) {
         throw new Error('Workspace source fingerprint is unavailable.')
+      }
+
       const cwd = confinedPath(workspace, operation.cwd)
       const operationRoot = `${contract.write_root}/${operation.id}`
       const writeRoots = operation.write_roots.map((directory) =>
@@ -492,6 +564,7 @@ function collectVerificationExecutionEvidenceUnlocked(
           destination,
           contract.write_root,
         )
+
         if (!writeRoots.some((directory) => inside(directory, absolute))) {
           throw new Error(
             `Evidence destination is outside operation write roots: ${destination}`,
@@ -499,6 +572,7 @@ function collectVerificationExecutionEvidenceUnlocked(
         }
         return absolute
       })
+
       if (
         old &&
         old.status !== 'launcher_failed' &&
@@ -507,14 +581,18 @@ function collectVerificationExecutionEvidenceUnlocked(
         manifest.records.push(old)
         continue
       }
-      for (const directory of writeRoots)
+
+      for (const directory of writeRoots) {
         mkdirSync(directory, { recursive: true })
+      }
+
       const scratch = confinedPath(
         workspace,
         operationRoot,
         contract.write_root,
       )
       mkdirSync(scratch, { recursive: true })
+
       const sandbox = resolveWriteSandbox(writeRoots, {
         strict: true,
         denySubprocesses: true,
@@ -525,8 +603,11 @@ function collectVerificationExecutionEvidenceUnlocked(
         processes:
           sandbox.mode === 'sandbox-exec' ? 'single-process' : 'unverified',
       }
-      if (sandbox.mode === 'none')
+
+      if (sandbox.mode === 'none') {
         throw new Error(`Write enforcement unavailable: ${sandbox.reason}`)
+      }
+
       const launcherResolution = resolveVerificationExecutionLauncher({
         argv0: operation.argv[0],
         cwd,
@@ -535,6 +616,7 @@ function collectVerificationExecutionEvidenceUnlocked(
         trustedBindings,
       })
       record.launcher = launcherResolution.launcher
+
       if (!launcherResolution.ok || !launcherResolution.launcher.resolved) {
         record.status = 'launcher_failed'
         record.failure_kind = 'launcher'
@@ -543,6 +625,7 @@ function collectVerificationExecutionEvidenceUnlocked(
             'Direct target interpreter resolution failed.',
           secrets,
         )
+
         if (
           old &&
           old.status === 'launcher_failed' &&
@@ -563,18 +646,27 @@ function collectVerificationExecutionEvidenceUnlocked(
         }
         record.ended_at = new Date().toISOString()
         record.duration_ms = Date.now() - started
-        if (old) manifest.history.push(old)
+
+        if (old) {
+          manifest.history.push(old)
+        }
+
         manifest.records.push(record)
         continue
       }
+
       // Archive old destinations so an exit-zero process cannot reuse a stale file.
       for (const destination of destinations) {
-        if (existsSync(destination)) archiveVerificationReport(destination)
+        if (existsSync(destination)) {
+          archiveVerificationReport(destination)
+        }
       }
+
       const launch = sandbox.wrap(
         launcherResolution.launcher.resolved,
         operation.argv.slice(1),
       )
+
       try {
         const result = runVerificationExecutionProcess(
           {
@@ -596,6 +688,7 @@ function collectVerificationExecutionEvidenceUnlocked(
         record.timed_out = result.timed_out
         record.stdout = redact(result.stdout ?? '', secrets)
         record.stderr = redact(result.stderr ?? '', secrets)
+
         if (result.status === 0 && !result.error) {
           record.status = 'collected'
         } else if (isLauncherExecutionFailure(result)) {
@@ -610,8 +703,12 @@ function collectVerificationExecutionEvidenceUnlocked(
         } else {
           record.status = 'failed'
           record.failure_kind = 'application'
-          if (result.error) record.error = redact(result.error, secrets)
+
+          if (result.error) {
+            record.error = redact(result.error, secrets)
+          }
         }
+
         if (record.status === 'launcher_failed') {
           if (
             old &&
@@ -636,10 +733,13 @@ function collectVerificationExecutionEvidenceUnlocked(
               operation.evidence_paths[index],
               contract.write_root,
             )
-            if (!existsSync(destination))
+
+            if (!existsSync(destination)) {
               throw new Error(
                 `Missing expected evidence: ${operation.evidence_paths[index]}`,
               )
+            }
+
             if (
               !statSync(destination).isFile() ||
               statSync(destination).size > MAX_OUTPUT_BYTES
@@ -657,6 +757,7 @@ function collectVerificationExecutionEvidenceUnlocked(
             })
           }
         }
+
         if (fingerprint(workspace) !== sourceFingerprint) {
           throw new Error(
             'Source changed during collection; observations are stale.',
@@ -670,9 +771,11 @@ function collectVerificationExecutionEvidenceUnlocked(
         error instanceof Error ? error.message : String(error),
         secrets,
       )
+
       if (record.status !== 'failed' && record.status !== 'launcher_failed') {
         record.status = 'gap'
       }
+
       if (
         old &&
         old.status === 'gap' &&
@@ -687,15 +790,21 @@ function collectVerificationExecutionEvidenceUnlocked(
     }
     record.ended_at = new Date().toISOString()
     record.duration_ms = Date.now() - started
-    if (old) manifest.history.push(old)
+
+    if (old) {
+      manifest.history.push(old)
+    }
+
     manifest.records.push(record)
   }
+
   for (const record of manifest.records) {
-    if (record.status === 'gap' || record.status === 'launcher_failed')
+    if (record.status === 'gap' || record.status === 'launcher_failed') {
       manifest.gaps.push({
         id: record.operation_id,
         reason: record.error ?? 'Observation unavailable.',
       })
+    }
   }
   manifest.gaps = [
     ...new Map(
@@ -704,6 +813,7 @@ function collectVerificationExecutionEvidenceUnlocked(
   ]
   const updated =
     !previous || JSON.stringify(previous) !== JSON.stringify(manifest)
+
   if (updated) {
     writeJsonAtomic(resolveInside(root, contract.manifest_path), manifest)
   }
@@ -713,7 +823,11 @@ function collectVerificationExecutionEvidenceUnlocked(
 /** Preserve completed worker work before an authorized recollection reruns it. */
 export function archiveVerificationReport(absolute: string): void {
   let ordinal = 1
-  while (existsSync(`${absolute}.execution-archive-${ordinal}`)) ordinal += 1
+
+  while (existsSync(`${absolute}.execution-archive-${ordinal}`)) {
+    ordinal += 1
+  }
+
   renameSync(absolute, `${absolute}.execution-archive-${ordinal}`)
 }
 
@@ -728,7 +842,11 @@ export function consumeEvidenceExecutionRequest(
     `${report}.execution-recovery.mutex`,
     () => {
       const request = `${report}.execution-request.json`
-      if (!fileExists(request)) return false
+
+      if (!fileExists(request)) {
+        return false
+      }
+
       const collection = collectVerificationExecutionEvidence(
         root,
         state,
@@ -736,8 +854,11 @@ export function consumeEvidenceExecutionRequest(
         readJson(request),
       )
       archiveVerificationReport(request)
-      if (collection.updated && fileExists(report))
+
+      if (collection.updated && fileExists(report)) {
         archiveVerificationReport(report)
+      }
+
       return collection.updated
     },
     {
@@ -758,8 +879,10 @@ export function prepareVerificationExecution(
   if (
     invocation.stage.persona !== 'verifier' &&
     !invocation.evidence_workers?.some((worker) => worker.role === 'qa')
-  )
+  ) {
     return false
+  }
+
   invocation.verification_execution ??= resolveVerificationExecutionOperations(
     root,
     state,
@@ -787,20 +910,29 @@ export function prepareVerificationExecution(
   }
 
   const current = loadManifest(root, invocation.verification_execution)
-  if (!current)
+
+  if (!current) {
     throw new Error('Execution collection did not produce its manifest.')
+  }
+
+  const execution = invocation.verification_execution
+
+  if (!execution) {
+    throw new Error('Invocation has no verification execution authority.')
+  }
+
   const consumerKey = sha256(
     JSON.stringify({
       invocation_id: invocation.invocation_id,
       source_fingerprint: current.source_fingerprint,
       records: current.records.filter((record) =>
-        invocation.verification_execution?.operations.some(
+        execution.operations.some(
           (entry) =>
             entry.operation.id === record.operation_id &&
             entry.operation.required !== false,
         ),
       ),
-      gaps: invocation.verification_execution.gaps,
+      gaps: execution.gaps,
     }),
   )
   const invalidate = (report: string): boolean => {
@@ -808,31 +940,43 @@ export function prepareVerificationExecution(
     const prior: unknown = fileExists(context) ? readJson(context) : null
     const changed = !isRecord(prior) || prior.key !== consumerKey
     const archived = changed && fileExists(report)
-    if (archived) archiveVerificationReport(report)
-    if (changed)
+
+    if (archived) {
+      archiveVerificationReport(report)
+    }
+
+    if (changed) {
       writeJsonAtomic(context, {
         invocation_id: invocation.invocation_id,
         key: consumerKey,
       })
+    }
+
     return archived
   }
+
   for (const worker of invocation.evidence_workers ?? []) {
-    if (evidenceRoles && !evidenceRoles.includes(worker.role)) continue
+    if (evidenceRoles && !evidenceRoles.includes(worker.role)) {
+      continue
+    }
+
     const report = resolveInside(root, worker.evidence_path)
+
     if (worker.role === 'qa') {
       withOperationMutex(
         `${report}.execution-recovery.mutex`,
         () => invalidate(report),
         {
-          waitForHolderMs:
-            MAX_TIMEOUT_MS *
-            (invocation.verification_execution!.operations.length + 1),
+          waitForHolderMs: MAX_TIMEOUT_MS * (execution.operations.length + 1),
         },
       )
     }
+
     consumeEvidenceExecutionRequest(root, state, invocation, report)
   }
+
   let rerunStage = false
+
   if (invocation.stage.persona === 'verifier') {
     rerunStage = invalidate(stageReport)
 
@@ -841,17 +985,19 @@ export function prepareVerificationExecution(
       rerunStage = true
     }
   }
+
   if (
     !invocation.inputs.references.some(
-      (ref) => ref.path === invocation.verification_execution?.manifest_path,
+      (ref) => ref.path === execution.manifest_path,
     )
   ) {
     invocation.inputs.references.push({
-      path: invocation.verification_execution.manifest_path,
+      path: execution.manifest_path,
       description:
         'Harness-collected raw execution observations and explicit evidence gaps. Independently grade these observations; they are not product or browser verdicts.',
       retrieval: 'required',
     })
   }
+
   return rerunStage
 }

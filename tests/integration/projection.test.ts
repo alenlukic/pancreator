@@ -268,6 +268,7 @@ test('Cursor sync expands aliases before writing agent frontmatter', () => {
     defaults: Record<string, string>
     configs: Record<string, Record<string, unknown>>
   }
+
   const overridesPath = path.join(root, 'config_overrides.json')
   const overrides = JSON.parse(readFileSync(overridesPath, 'utf8')) as {
     model_config: Record<string, Record<string, string>>

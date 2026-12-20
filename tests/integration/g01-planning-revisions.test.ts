@@ -40,6 +40,7 @@ function fixture(name = 'three') {
   assert.equal(typeof cohort.parent_spec_path, 'string')
   const parentPath = String(cohort.parent_spec_path)
   const runId = parentPath.split('/')[3]
+
   for (const [file, content] of Object.entries(retained.specifications)) {
     assert.equal(typeof content, 'string')
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
@@ -205,6 +206,7 @@ for (const name of ['three', 'seven']) {
       materialized.value.data.engineering_plan,
       value.retained.data.engineering_plan,
     )
+
     for (const [file, content] of Object.entries(
       value.retained.specifications,
     )) {
@@ -237,6 +239,7 @@ test('G01 mechanical mode rejects replaced arrays, null deletion, changed narrat
     value.invocation,
     value.invocation.output.path,
   )
+
   for (const mutation of [
     { acceptance_criteria: [] },
     { acceptance_criteria: null },

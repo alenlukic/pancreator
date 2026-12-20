@@ -25,6 +25,7 @@ import { createTestTempDirectory } from '../temp.js'
 test('the scratch sweep renames a test tree out of a live checkout', () => {
   const root = createFixture()
   const record = createWorktree(root, 'scratch-one')
+
   const worktreePath = path.join(root, record.path)
   const scratch = path.join(worktreePath, 'runtime', 'tmp', 'tests.noindex')
 
@@ -49,6 +50,7 @@ test('the scratch sweep renames a test tree out of a live checkout', () => {
 test('the scratch sweep discards a configured external root beside itself', () => {
   const root = createFixture()
   const record = createWorktree(root, 'scratch-external')
+
   const worktreePath = path.join(root, record.path)
   const base = createTestTempDirectory('pan-scratch-base-')
 
@@ -59,6 +61,7 @@ test('the scratch sweep discards a configured external root beside itself', () =
   const scratch = testScratchRoot(worktreePath)
 
   assert.equal(path.dirname(scratch), base)
+
   mkdirSync(scratch, { recursive: true })
   writeFileSync(path.join(scratch, 'fixture'), 'temporary\n')
 
@@ -73,6 +76,7 @@ test('the scratch sweep discards a configured external root beside itself', () =
 test('removing a worktree hands its scratch to a detached remover', () => {
   const root = createFixture()
   const record = createWorktree(root, 'scratch-two')
+
   const worktreePath = path.join(root, record.path)
   const scratch = path.join(worktreePath, 'runtime', 'tmp', 'tests.noindex')
 
@@ -97,6 +101,7 @@ test('removing a worktree hands its scratch to a detached remover', () => {
 test('a discarded scratch tree an earlier remover lost is handed off again', () => {
   const root = createFixture()
   const record = createWorktree(root, 'scratch-three')
+
   const parent = path.dirname(path.join(root, record.path))
   const orphan = path.join(parent, '.gone-tests-999999-1757900000000.noindex')
 
@@ -140,6 +145,7 @@ test('a removal that removes nothing keeps the record for the retry', () => {
 test('an unresolvable repository root falls back to the workspace repository', () => {
   const root = createFixture()
   const record = createWorktree(root, 'fallback-one')
+
   const index = readWorktreeIndex(root)
 
   writeWorktreeIndex(root, {
@@ -169,6 +175,7 @@ test('an unresolvable repository root falls back to the workspace repository', (
 test('branch deletion removes a merged branch and refuses an unmerged one', () => {
   const merged = createFixture()
   const mergedRecord = createWorktree(merged, 'merged-one')
+
   const mergedResult = removeWorktree(merged, 'merged-one', {
     deleteBranch: true,
   })
@@ -185,6 +192,7 @@ test('branch deletion removes a merged branch and refuses an unmerged one', () =
 
   const ahead = createFixture()
   const aheadRecord = createWorktree(ahead, 'ahead-one')
+
   const aheadPath = path.join(ahead, aheadRecord.path)
 
   writeFileSync(path.join(aheadPath, 'ahead.txt'), 'ahead\n')

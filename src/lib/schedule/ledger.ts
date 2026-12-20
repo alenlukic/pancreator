@@ -13,8 +13,10 @@ import { loadProjectConfig } from '../project-config.js'
 import type { ScheduleJob, ScheduleConfig } from '../types.js'
 
 export const SCHEDULE_ROOT = path.posix.join('runtime', 'logs', 'schedule')
+
 const DEFAULT_CATCH_UP_WINDOW_MINUTES = 360
 const DEFAULT_GRACE_PERIOD_MINUTES = 60
+
 export const MINUTE_MS = 60_000
 const MAX_OCCURRENCE_SCAN_MINUTES = 8 * 24 * 60
 /**
@@ -24,6 +26,7 @@ const MAX_OCCURRENCE_SCAN_MINUTES = 8 * 24 * 60
  * test would label every real start a catch-up.
  */
 export const ON_TIME_START_TOLERANCE_MS = 5 * MINUTE_MS
+
 export const LAUNCH_AGENT_LABEL = 'com.pancreator.schedule'
 
 export type ScheduleOutcome =
@@ -110,6 +113,7 @@ function formatter(timeZone?: string): Intl.DateTimeFormat {
     hourCycle: 'h23',
   })
   formatters.set(key, created)
+
   return created
 }
 
@@ -137,7 +141,9 @@ export function mostRecentScheduleOccurrence(
   at: Date,
 ): Date {
   const candidate = new Date(at)
+
   candidate.setUTCSeconds(0, 0)
+
   const weekdays = job.weekdays ? new Set<number>(job.weekdays) : null
 
   for (let scanned = 0; scanned <= MAX_OCCURRENCE_SCAN_MINUTES; scanned += 1) {
@@ -254,5 +260,6 @@ export function recordDecision(
   record: ScheduleDecisionRecord,
 ): ScheduleDecisionRecord {
   appendJsonLine(jobLedgerPath(root, record.job_id), record)
+
   return record
 }

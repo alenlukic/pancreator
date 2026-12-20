@@ -62,6 +62,10 @@ import {
   checkpointStyleArtifacts,
   scanStyleArtifacts,
 } from '../lib/code-style.js'
+import {
+  repairConformArtifacts,
+  repairStyleArtifacts,
+} from '../lib/utility-agent.js'
 import { scanScopedMaintenance } from '../lib/scoped-maintenance.js'
 import { runBenchmarkSession } from '../lib/test-tuning/benchmark.js'
 
@@ -111,35 +115,60 @@ function scopedMaintenanceCommand(
   const range = option(args, '--range')
   const dirty = hasFlag(args, '--dirty')
   const base = option(args, '--base')
+
   const repairOf = option(args, '--repair-of')
-  if (!commit && !range && !dirty && !base && !repairOf) return false
+
+  if (!commit && !range && !dirty && !base && !repairOf) {
+    return false
+  }
+
   if (
     Number(!!commit) + Number(!!range) + Number(dirty) !== 1 ||
     hasFlag(args, '--since') ||
     hasFlag(args, '--all') ||
     !['scan', 'checkpoint'].includes(args[0] ?? '')
-  )
+  ) {
     throw new PanError(
       'Select exactly one explicit commit, range, or dirty scope; do not combine with --since or --all.',
       { code: 'INVALID_ARGUMENT' },
     )
-  const parts = range?.split('..')
-  if (
-    range
-      ? base ||
-        parts?.length !== 2 ||
-        !parts.every((part) => part && !part.startsWith('.'))
-      : !base
-  )
+  }
+
+  const parts = range?.split('..') ?? []
+  const rangeBase = parts[0]
+  const rangeHead = parts[1]
+  const rangeValid =
+    parts.length === 2 &&
+    rangeBase != null &&
+    rangeHead != null &&
+    rangeBase.length > 0 &&
+    rangeHead.length > 0 &&
+    !rangeBase.startsWith('.') &&
+    !rangeHead.startsWith('.')
+
+  if (range ? Boolean(base) || !rangeValid : !base) {
     throw new PanError(
       'Use --commit <ref> --base <ref>, --range <base>..<head>, or --dirty --base <ref>.',
       { code: 'INVALID_ARGUMENT' },
     )
-  const selection = range
-    ? { kind: 'range' as const, base: parts![0]!, head: parts![1]! }
-    : commit
-      ? { kind: 'commit' as const, base: base!, head: commit }
-      : { kind: 'dirty' as const, base: base! }
+  }
+
+  const selection =
+    range && rangeBase && rangeHead
+      ? { kind: 'range' as const, base: rangeBase, head: rangeHead }
+      : commit && base
+        ? { kind: 'commit' as const, base, head: commit }
+        : base
+          ? { kind: 'dirty' as const, base }
+          : null
+
+  if (!selection) {
+    throw new PanError(
+      'Use --commit <ref> --base <ref>, --range <base>..<head>, or --dirty --base <ref>.',
+      { code: 'INVALID_ARGUMENT' },
+    )
+  }
+
   const result = scanScopedMaintenance(
     root,
     workspace,
@@ -166,14 +195,29 @@ function scopedMaintenanceCommand(
         ].join('\n'),
     hasFlag(args, '--json'),
   )
-  if (result.status !== 'passed') process.exitCode = 1
+
+  if (result.status !== 'passed') {
+    process.exitCode = 1
+  }
+
   return true
 }
 
 /** `pan conform`. */
+function onlyIssueFiles<T extends { files: Array<{ issues: unknown[] }> }>(
+  result: T,
+): T {
+  return {
+    ...result,
+    files: result.files.filter((file) => file.issues.length > 0),
+  }
+}
+
 export function conformCommand({ root, args }: CliContext): void {
   const subcommand = requiredArgument(args[0], 'conform subcommand')
   const asJson = hasFlag(args, '--json')
+  const issuesOnly = hasFlag(args, '--issues-only')
+
   const sinceRef = option(args, '--since')
   const all = hasFlag(args, '--all')
 
@@ -182,7 +226,10 @@ export function conformCommand({ root, args }: CliContext): void {
     root,
     worktreeWorkspace?.path ?? configuredWorkspaceRoot(root),
   )
-  if (scopedMaintenanceCommand(root, args, 'conform', workspaceRoot)) return
+
+  if (scopedMaintenanceCommand(root, args, 'conform', workspaceRoot)) {
+    return
+  }
 
   function formatResultFiles(
     files: Array<{
@@ -193,7 +240,9 @@ export function conformCommand({ root, args }: CliContext): void {
     }>,
   ): string {
     if (files.length === 0) {
-      return 'No eligible conform artifacts were selected.'
+      return issuesOnly
+        ? 'No issues.'
+        : 'No eligible conform artifacts were selected.'
     }
 
     const lines = files.map((file) => {
@@ -209,11 +258,12 @@ export function conformCommand({ root, args }: CliContext): void {
   }
 
   if (subcommand === 'scan') {
-    const result = scanConformArtifacts(root, {
+    const scan = scanConformArtifacts(root, {
       workspace_root: workspaceRoot,
       since_ref: sinceRef,
       all,
     })
+    const result = issuesOnly ? onlyIssueFiles(scan) : scan
 
     print(
       asJson
@@ -237,11 +287,12 @@ export function conformCommand({ root, args }: CliContext): void {
   }
 
   if (subcommand === 'checkpoint') {
-    const result = checkpointConformArtifacts(root, {
+    const checkpoint = checkpointConformArtifacts(root, {
       workspace_root: workspaceRoot,
       since_ref: sinceRef,
       all,
     })
+    const result = issuesOnly ? onlyIssueFiles(checkpoint) : checkpoint
 
     print(
       asJson
@@ -264,6 +315,41 @@ export function conformCommand({ root, args }: CliContext): void {
     return
   }
 
+  if (subcommand === 'repair') {
+    const result = repairConformArtifacts(
+      root,
+      { workspace_root: workspaceRoot, since_ref: sinceRef, all },
+      !asJson && process.stdout.isTTY === true,
+    )
+    const checkpoint = onlyIssueFiles(result.checkpoint)
+
+    print(
+      asJson
+        ? {
+            status: result.checkpoint.status,
+            launched_agent: result.launched_agent,
+            checkpoint,
+          }
+        : [
+            `Conform repair: ${result.launched_agent ? 'agent finished' : 'already clean'}`,
+            `Checkpoint: ${result.checkpoint.status}`,
+            `Head: ${result.checkpoint.head}`,
+            `Wrote checkpoint: ${result.checkpoint.wrote_checkpoint ? 'yes' : 'no'}`,
+            '',
+            ...(checkpoint.files.length > 0
+              ? [formatResultFiles(checkpoint.files)]
+              : []),
+          ].join('\n'),
+      asJson,
+    )
+
+    if (result.checkpoint.status !== 'passed') {
+      process.exitCode = 1
+    }
+
+    return
+  }
+
   throw new PanError(`Unknown conform subcommand: ${subcommand}`, {
     code: 'UNKNOWN_COMMAND',
   })
@@ -273,6 +359,8 @@ export function conformCommand({ root, args }: CliContext): void {
 export function styleCommand({ root, args }: CliContext): void {
   const subcommand = requiredArgument(args[0], 'style subcommand')
   const asJson = hasFlag(args, '--json')
+  const issuesOnly = hasFlag(args, '--issues-only')
+
   const sinceRef = option(args, '--since')
   const all = hasFlag(args, '--all')
 
@@ -281,7 +369,10 @@ export function styleCommand({ root, args }: CliContext): void {
     root,
     worktreeWorkspace?.path ?? configuredWorkspaceRoot(root),
   )
-  if (scopedMaintenanceCommand(root, args, 'style', workspaceRoot)) return
+
+  if (scopedMaintenanceCommand(root, args, 'style', workspaceRoot)) {
+    return
+  }
 
   function formatStyleFiles(
     files: Array<{
@@ -292,7 +383,9 @@ export function styleCommand({ root, args }: CliContext): void {
     }>,
   ): string {
     if (files.length === 0) {
-      return 'No eligible style artifacts were selected.'
+      return issuesOnly
+        ? 'No issues.'
+        : 'No eligible style artifacts were selected.'
     }
 
     return files
@@ -308,11 +401,12 @@ export function styleCommand({ root, args }: CliContext): void {
   }
 
   if (subcommand === 'scan') {
-    const result = scanStyleArtifacts(root, {
+    const scan = scanStyleArtifacts(root, {
       workspace_root: workspaceRoot,
       since_ref: sinceRef,
       all,
     })
+    const result = issuesOnly ? onlyIssueFiles(scan) : scan
 
     print(
       asJson
@@ -337,11 +431,12 @@ export function styleCommand({ root, args }: CliContext): void {
   }
 
   if (subcommand === 'checkpoint') {
-    const result = checkpointStyleArtifacts(root, {
+    const checkpoint = checkpointStyleArtifacts(root, {
       workspace_root: workspaceRoot,
       since_ref: sinceRef,
       all,
     })
+    const result = issuesOnly ? onlyIssueFiles(checkpoint) : checkpoint
 
     print(
       asJson
@@ -358,6 +453,57 @@ export function styleCommand({ root, args }: CliContext): void {
     )
 
     if (result.status !== 'passed') {
+      process.exitCode = 1
+    }
+
+    return
+  }
+
+  if (subcommand === 'repair') {
+    const result = repairStyleArtifacts(
+      root,
+      { workspace_root: workspaceRoot, since_ref: sinceRef, all },
+      !asJson && process.stdout.isTTY === true,
+    )
+
+    if (!result.launched_agent) {
+      print(
+        asJson
+          ? {
+              status: 'passed',
+              launched_agent: false,
+              checkpoint: null,
+              checkpoint_head: result.scan.checkpoint_head,
+            }
+          : 'Style repair: no editable issues in the selected scope. No checkpoint written.',
+        asJson,
+      )
+      return
+    }
+
+    const checkpoint = onlyIssueFiles(result.checkpoint)
+
+    print(
+      asJson
+        ? {
+            status: result.checkpoint.status,
+            launched_agent: result.launched_agent,
+            checkpoint,
+          }
+        : [
+            `Style repair: ${checkpoint.status === 'passed' ? 'repaired' : 'issues remain'}`,
+            `Checkpoint: ${result.checkpoint.status}`,
+            `Head: ${result.checkpoint.head}`,
+            `Wrote checkpoint: ${result.checkpoint.wrote_checkpoint ? 'yes' : 'no'}`,
+            '',
+            ...(checkpoint.files.length > 0
+              ? [formatStyleFiles(checkpoint.files)]
+              : []),
+          ].join('\n'),
+      asJson,
+    )
+
+    if (result.checkpoint.status !== 'passed') {
       process.exitCode = 1
     }
 

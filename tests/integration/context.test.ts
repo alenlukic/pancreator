@@ -211,6 +211,7 @@ test('ship context selects effective records and indexes superseded history', ()
     verifyCurrent,
   ]
   const state = stateWith(history)
+
   state.governance_artifact_issues_path =
     'runtime/logs/workflows/run/artifacts/json/governance-artifact-issues.json'
   state.operator_feedback = [
@@ -260,6 +261,7 @@ test('ship context selects effective records and indexes superseded history', ()
     ],
     conditional_stage_outputs: [{ stage: 'remediate', selection: 'latest' }],
   }
+
   const inputs = buildInvocationInputs({
     root,
     state,
@@ -317,12 +319,14 @@ test('ship context selects effective records and indexes superseded history', ()
   const manifest = inputs.references.find(
     (item) => item.retrieval === 'index_only',
   )
+
   assert.ok(manifest)
   assert.equal(existsSync(path.join(root, manifest.path)), true)
 
   const manifestValue = JSON.parse(
     readFileSync(path.join(root, manifest.path), 'utf8'),
   ) as { omitted: Array<{ path: string }> }
+
   assert.equal(
     manifestValue.omitted.some((item) => item.path === planFailed.output_path),
     true,
@@ -367,7 +371,9 @@ test('embedded ship context omits Pancreator self-development release metadata',
 test('missing required stage outputs are explicit instead of triggering broad scans', () => {
   const root = createFixture()
   const state = stateWith([])
+
   state.current_stage = 'verify'
+
   const stage = stageBySlug(loadWorkflow(root, 'delivery'), 'verify')
 
   const inputs = buildInvocationInputs({
@@ -433,6 +439,7 @@ test('verify context carries passed gate evidence with profile, path, and finger
   const root = createFixture()
   const plan = historyItem('plan', 'plan-1', 'success')
   const implement = historyItem('implement', 'implement-1', 'success')
+
   implement.deterministic = [
     {
       id: 'implement.unit_tests',
@@ -467,6 +474,7 @@ test('verify context carries passed gate evidence with profile, path, and finger
   }
 
   const state = stateWith([plan, implement])
+
   state.current_stage = 'verify'
   state.repository_check_baselines = {
     fast: {
@@ -501,6 +509,7 @@ test('verify context carries passed gate evidence with profile, path, and finger
   const fastGate = byPath.get(
     'runtime/logs/workflows/run/evidence/implement-1.fast.log',
   )
+
   assert.ok(fastGate)
   assert.equal(fastGate.retrieval, 'conditional')
   assert.match(fastGate.description, /`fast` repository-check gate evidence/u)
@@ -521,6 +530,7 @@ test('verify context carries passed gate evidence with profile, path, and finger
   const staticBaseline = byPath.get(
     'runtime/logs/workflows/run/evidence/pre-implementation-static.json',
   )
+
   assert.ok(staticBaseline)
   assert.match(staticBaseline.description, /`static`/u)
   assert.match(staticBaseline.description, /`fp-before`/u)
@@ -561,6 +571,7 @@ test('verify context carries passed gate evidence with profile, path, and finger
     invocationId: 'verify-2',
     workspaceFingerprint: 'fp-current',
   })
+
   assert.equal(
     bare.references.some((item) =>
       /repository-check gate evidence/u.test(item.description),
@@ -573,6 +584,7 @@ test('verify context distinguishes clean pass from baseline-relative gate eviden
   const root = createFixture()
   const plan = historyItem('plan', 'plan-1', 'success')
   const implement = historyItem('implement', 'implement-1', 'success')
+
   implement.deterministic = [
     {
       id: 'implement.lint',

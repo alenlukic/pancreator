@@ -133,6 +133,7 @@ export function submitStageOutput(
   assert.ok(invocation)
 
   const output = makeOutput(root, invocation, stage, result)
+
   output.result = result
 
   for (const criterion of output.criteria) {
@@ -306,6 +307,7 @@ export function routePersonas(
   const overrides = JSON.parse(readFileSync(overridesPath, 'utf8')) as {
     defaults?: Record<string, string>
   }
+
   overrides.defaults ??= {}
 
   // A named entry under `configs` overrides `defaults`, so clear the routing
@@ -905,6 +907,7 @@ function buildTemplate(
       const id = (
         variant?.createRun?.(root) ?? family.createRun(root, variant?.run ?? {})
       ).run_id
+
       variant?.afterCreate?.(root, id)
       return id
     })

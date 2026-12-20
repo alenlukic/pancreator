@@ -65,8 +65,10 @@ export function planningViewConflicts(
       .replaceAll(/(?<!\w)(\*\*|__|\*|_)(?=\S)([\s\S]*?\S)\1(?!\w)/gu, '$2')
       .replaceAll(/\s+/gu, ' ')
       .trim()
+
   for (const { id, tag, statement } of acceptanceCriterionStatements(content)) {
     const criterion = criteria.get(id)
+
     if (
       !criterion ||
       seen.has(id) ||
@@ -98,16 +100,31 @@ function planningFactDigest(value: unknown): string {
 }
 
 function registryFacts(collection: unknown): unknown {
-  if (!Array.isArray(collection)) return collection
+  if (!Array.isArray(collection)) {
+    return collection
+  }
+
   return collection.map((entry) => {
     const id = originatingItemId(entry)
-    if (typeof entry === 'string') return { id, text: entry }
-    if (!isRecord(entry)) return entry
+
+    if (typeof entry === 'string') {
+      return { id, text: entry }
+    }
+
+    if (!isRecord(entry)) {
+      return entry
+    }
+
     const textKeys = ['statement', 'description', 'text'].filter(
       (key) => typeof entry[key] === 'string',
     )
-    if (textKeys.length !== 1) return entry
+
+    if (textKeys.length !== 1) {
+      return entry
+    }
+
     const textKey = textKeys[0]
+
     return {
       ...Object.fromEntries(
         Object.entries(entry).filter(
@@ -126,6 +143,7 @@ function preservedPlanningFacts(
 ): Record<string, unknown> {
   const facts = { ...data }
   delete facts.planning_correction
+
   if (isRecord(facts.product_spec)) {
     const spec = facts.product_spec
     facts.product_spec = {
@@ -193,19 +211,23 @@ export function planningCorrectionBundle(
     derived_views: { acceptance_criteria: '' },
     specifications: [],
   })
+
   if (
     !isRecord(invocation) ||
     !isRecord(invocation.stage) ||
     invocation.stage.slug !== 'plan' ||
     !isRecord(invocation.prior_failure)
-  )
+  ) {
     return ordinary('No planning retry preservation evidence.')
+  }
+
   const failure = invocation.prior_failure
   const failures = Array.isArray(failure.validation_errors)
     ? failure.validation_errors.filter(
         (entry): entry is string => typeof entry === 'string',
       )
     : []
+
   if (
     !failures.length ||
     !Array.isArray(failure.validation_errors) ||
@@ -228,9 +250,13 @@ export function planningCorrectionBundle(
     )
   }
   const priorPath = resolveInside(root, failure.output_path)
-  if (!fileExists(priorPath))
+
+  if (!fileExists(priorPath)) {
     return ordinary('Prior output is unavailable.', failures)
+  }
+
   const prior = readJson(priorPath)
+
   if (
     !isRecord(prior) ||
     prior.invocation_id !== failure.invocation_id ||
@@ -267,22 +293,27 @@ export function planningCorrectionBundle(
   }
   const spec = prior.data.product_spec
   const fields = new Set<string>()
+
   for (const diagnostic of failures) {
     const match =
       /^\[plan\.maps_to_unknown\] Criterion (AC-[\w.-]+) maps_to references unknown registry id ((?:C|OOS)-[A-Za-z0-9-]+)$/u.exec(
         diagnostic,
       )
-    if (!match)
+
+    if (!match) {
       return ordinary(
         'Diagnostic does not identify an exact registry field.',
         failures,
       )
+    }
+
     const [, criterionId, id] = match
     const key = id.startsWith('OOS-') ? 'out_of_scope' : 'constraints'
     const entries = spec[key]
     const criterion = prior.data.acceptance_criteria.find(
       (entry) => isRecord(entry) && entry.id === criterionId,
     )
+
     if (
       !Array.isArray(entries) ||
       !entries.some(
@@ -309,13 +340,17 @@ export function planningCorrectionBundle(
       : []),
   ].filter((entry): entry is string => typeof entry === 'string')
   const specifications: PlanningCorrectionBundle['specifications'] = []
+
   for (const specPath of paths) {
     const absolute = resolveInside(root, specPath)
-    if (!fileExists(absolute))
+
+    if (!fileExists(absolute)) {
       return ordinary(
         `Preserved specification is unavailable: ${specPath}`,
         failures,
       )
+    }
+
     const content = readText(absolute)
     specifications.push({
       path: specPath,
@@ -352,28 +387,40 @@ export function planningCorrectionErrors(
   invocation: unknown,
   data: Record<string, unknown>,
 ): string[] {
-  if (!isRecord(data.planning_correction)) return []
-  if (data.planning_correction.mode !== 'mechanical')
+  if (!isRecord(data.planning_correction)) {
+    return []
+  }
+
+  if (data.planning_correction.mode !== 'mechanical') {
     return [
       'Unknown planning correction mode; remove planning_correction for ordinary review.',
     ]
+  }
+
   const expected = planningCorrectionBundle(root, invocation)
+
   if (
     expected.mode !== 'mechanical' ||
     !isRecord(invocation) ||
     !isRecord(invocation.output) ||
     typeof invocation.output.path !== 'string'
-  )
+  ) {
     return [expected.reason]
+  }
+
   const bundlePath = resolveInside(
     root,
     `${invocation.output.path}.planning-correction.json`,
   )
-  if (!fileExists(bundlePath))
+
+  if (!fileExists(bundlePath)) {
     return [
       'Harness-prepared preservation bundle is unavailable; use ordinary review.',
     ]
+  }
+
   const bundle = readJson(bundlePath)
+
   if (
     !isRecord(bundle) ||
     bundle.mode !== 'mechanical' ||
@@ -386,6 +433,7 @@ export function planningCorrectionErrors(
       'Preservation evidence is stale or conflicts with the current feedback; use ordinary review.',
     ]
   }
+
   if (
     planningFactDigest(
       preservedPlanningFacts(data, expected.permitted_fields),
@@ -395,6 +443,7 @@ export function planningCorrectionErrors(
       'Materialized patch changes preserved plan facts; remove mechanical mode and obtain ordinary planning review.',
     ]
   }
+
   if (
     !Array.isArray(bundle.specifications) ||
     planningFactDigest(

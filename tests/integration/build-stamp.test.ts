@@ -105,6 +105,7 @@ test('a fresh build stamp reports fresh and a changed input reports stale', () =
   const fixture = buildFixture()
 
   const built = run(fixture, 'build')
+
   assert.equal(built.status, 0, built.stderr)
   assert.match(readLog(fixture.tscLog), /^tsc/mu)
 
@@ -130,6 +131,7 @@ test('lint skips typecheck on a fresh stamp and runs it on a stale one', () => {
   assert.equal(run(fixture, 'build').status, 0)
 
   const fresh = run(fixture, 'lint')
+
   assert.equal(fresh.status, 0, fresh.stderr)
   assert.match(readLog(fixture.npmLog), /^npm run format:check$/mu)
   assert.doesNotMatch(readLog(fixture.npmLog), /typecheck/u)
@@ -137,6 +139,7 @@ test('lint skips typecheck on a fresh stamp and runs it on a stale one', () => {
   touchForward(path.join(fixture.root, 'src', 'index.ts'))
 
   const stale = run(fixture, 'lint')
+
   assert.equal(stale.status, 0, stale.stderr)
   assert.match(readLog(fixture.npmLog), /^npm run typecheck$/mu)
 })

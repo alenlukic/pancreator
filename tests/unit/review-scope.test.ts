@@ -324,6 +324,7 @@ test('the governance machinery owns the CLI entry points and shared help', () =>
     path.join(process.cwd(), 'src', 'lib', 'pan-command-grammar.ts'),
     'utf8',
   )
+
   const dispatch = blocks.get('src/cli.ts')
   const handler = blocks.get('src/cli/governance.ts')
   const parser = blocks.get('src/cli/args.ts')

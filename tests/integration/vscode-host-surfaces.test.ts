@@ -36,6 +36,7 @@ test('the installer reports target-owned host surfaces and per-host collisions',
 
   const detect = (hosts: string[], firstInstall: boolean): string => {
     writeFileSync(config, JSON.stringify({ hosts }))
+
     const result = spawnSync(
       process.execPath,
       [

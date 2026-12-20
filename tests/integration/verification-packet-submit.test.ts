@@ -28,6 +28,7 @@ test('the real verifier receives one incoming packet, repairs representation, an
     [],
     (output) => {
       const verify = output.data.verify as Record<string, unknown>
+
       for (const citation of (verify.gate_evidence_citations as Record<
         string,
         unknown

@@ -267,6 +267,7 @@ export function repairClonedWorktrees(
     writeFileSync(pointer, `gitdir: ${gitdir}\n`)
     writeFileSync(path.join(gitdir, 'gitdir'), `${pointer}\n`)
   }
+
   if (relativeWorktreePaths.length > 0) {
     execFileSync(
       'git',

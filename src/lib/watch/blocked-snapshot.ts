@@ -295,14 +295,20 @@ function observedPartialPaths(
     const invocation = readJson(
       resolveRunLayout(root, runId).invocation(invocationId, '.json').absolute,
     ) as Invocation
+
     if (
       invocation.run_id !== runId ||
       invocation.invocation_id !== invocationId ||
       invocation.workspace_before.kind !== 'git'
-    )
+    ) {
       return []
+    }
+
     const workspace = path.resolve(root, state.workspace_root || '.')
-    if (path.resolve(root, invocation.workspace_root) !== workspace) return []
+
+    if (path.resolve(root, invocation.workspace_root) !== workspace) {
+      return []
+    }
     const before = invocation.workspace_before
     const after = gitWorkspaceSnapshot(workspace, { commitBase: before.head })
     return after.kind === 'git'

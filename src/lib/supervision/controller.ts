@@ -36,7 +36,11 @@ export function matchesReceipt(
 ): boolean {
   try {
     const bytes = readFileSync(receipt.path)
-    if (sha256(bytes) !== receipt.digest) return false
+
+    if (sha256(bytes) !== receipt.digest) {
+      return false
+    }
+
     const payload: unknown = JSON.parse(bytes.toString('utf8'))
     return isRecord(payload) && sha256(payload) === sha256(expected)
   } catch {
@@ -48,17 +52,27 @@ export function attestedLaunch(
   binding: AttemptBinding,
   launch: LaunchIdentity,
 ): boolean {
-  if (!identity(launch)) return false
+  if (!identity(launch)) {
+    return false
+  }
+
   const packet = binding.delegation
-  if (!packet) return true
+
+  if (!packet) {
+    return true
+  }
+
   const proof = launch.dispatch
+
   if (
     !proof ||
     proof.model !== packet.model ||
     proof.instructionDigest !== binding.instructionDigest ||
     proof.grantDigest !== sha256(packet.grant)
-  )
+  ) {
     return false
+  }
+
   return matchesReceipt(proof.receipt, {
     binding,
     handle: launch.handle,
@@ -115,9 +129,11 @@ async function bounded<T>(
   action: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   invariant(ms > 0, 'Observation deadline exhausted')
+
   const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const start = performance.now()
+
   try {
     const result = await Promise.race([
       new Promise<never>((_, reject) => {
@@ -145,25 +161,41 @@ export type SupervisionState =
 
 /** A product report, watcher wake, quiet process or drained output alone is never a verdict. */
 export function supervisionState(attempt: Attempt): SupervisionState {
-  if (attempt.reconciliation) return 'reconciled'
-  if (attempt.dispatchStartedAt === undefined) return 'not_dispatched'
+  if (attempt.reconciliation) {
+    return 'reconciled'
+  }
+
+  if (attempt.dispatchStartedAt === undefined) {
+    return 'not_dispatched'
+  }
+
   const observation = attempt.observations.at(-1)
   const fact = observation?.fact
+
   if (
     !fact ||
     observation.blocker ||
     !receiptCurrent(fact.receipt) ||
     !attestedLaunch(attempt.binding, fact.launch)
-  )
+  ) {
     return 'uncertain'
-  if (fact.execution === 'running') return 'running'
+  }
+
+  if (fact.execution === 'running') {
+    return 'running'
+  }
+
   if (
     !['exited', 'excluded'].includes(fact.execution) ||
     fact.writers !== 'excluded'
-  )
+  ) {
     return 'uncertain'
-  if (fact.audit !== 'final' || fact.output !== 'drained')
+  }
+
+  if (fact.audit !== 'final' || fact.output !== 'drained') {
     return 'awaiting_audit'
+  }
+
   return 'ready_to_reconcile'
 }
 
@@ -192,11 +224,14 @@ export class SupervisionController {
         this.boundary.authorize(action, binding) === true,
       `Supervision ${action} denied for ${binding.attemptId}`,
     )
-    if (binding.delegation && (action === 'reserve' || action === 'dispatch'))
+
+    if (binding.delegation && (action === 'reserve' || action === 'dispatch')) {
       invariant(
         this.boundary.authorizeDelegation?.(action, binding) === true,
         'Delegation admission boundary required',
       )
+    }
+
     return qualifiedLimits(this.boundary, binding)
   }
   private current(record: SupervisionRecord, attemptId: string) {
@@ -268,6 +303,7 @@ export class SupervisionController {
       const existing = record.attempts.find(
         (item) => item.binding.attemptId === binding.attemptId,
       )
+
       if (existing) {
         invariant(
           sha256(existing.binding) === sha256(binding),
@@ -275,9 +311,14 @@ export class SupervisionController {
         )
         return existing
       }
+
       this.authorize('reserve', binding)
       requireDelegationSlot(record, binding)
-      if (binding.delegation) record.version = 2
+
+      if (binding.delegation) {
+        record.version = 2
+      }
+
       this.verifyInput(binding)
       const attempt: Attempt = {
         binding,
@@ -308,6 +349,7 @@ export class SupervisionController {
     })
     let launch: LaunchIdentity | undefined
     let failure: string | undefined
+
     try {
       launch = await bounded(attempt.limits.launchMs, (signal) =>
         this.boundary.launch(attempt.binding, signal),
@@ -320,6 +362,7 @@ export class SupervisionController {
       failure = String(error)
       launch = undefined
     }
+
     return this.mutate(attemptId, (current) => {
       invariant(
         current.binding.parentId === this.parentId,
@@ -329,8 +372,15 @@ export class SupervisionController {
         !launch || !current.launch || sha256(current.launch) === sha256(launch),
         'Contradictory launch registration; retain reservation',
       )
-      if (launch) current.launch = launch
-      if (failure) current.dispatchError = failure
+
+      if (launch) {
+        current.launch = launch
+      }
+
+      if (failure) {
+        current.dispatchError = failure
+      }
+
       return current
     })
   }
@@ -357,6 +407,7 @@ export class SupervisionController {
         receiptCurrent(fact.receipt),
       'Missing, stale, or mismatched independent observation',
     )
+
     if (fact.usage) {
       const previous = [...attempt.observations]
         .reverse()
@@ -371,9 +422,10 @@ export class SupervisionController {
     }
     invariant(
       fact.execution !== 'exited' ||
-        (Number.isSafeInteger(fact.exitCode) &&
-          fact.exitCode! >= 0 &&
-          fact.exitCode! <= 255) ||
+        (typeof fact.exitCode === 'number' &&
+          Number.isSafeInteger(fact.exitCode) &&
+          fact.exitCode >= 0 &&
+          fact.exitCode <= 255) ||
         text(fact.signal),
       'Exit lacks status or signal evidence',
     )
@@ -400,11 +452,14 @@ export class SupervisionController {
         .reverse()
         .find((o) => o.fact && o.fact.execution !== 'unknown')?.startedAt ??
       attempt.dispatchStartedAt
+
     const startedAt = Date.now()
     const monotonicStart = performance.now()
     const id = randomUUID()
+
     let fact: DirectObservation | undefined
     let blocker: string | undefined
+
     try {
       const remainingGap = gapLimit - (startedAt - previous)
       const budget = Math.min(
@@ -419,23 +474,27 @@ export class SupervisionController {
         this.boundary.probe(attempt.binding, attempt.launch, id, signal),
       )
       this.validateFact(fact, attempt, id)
+
       if (
         fact.execution === 'unknown' ||
         fact.writers === 'unknown' ||
         (fact.execution !== 'running' && fact.writers === 'present')
-      )
+      ) {
         blocker =
           'Independent status or writer custody unresolved; retain assignment'
+      }
     } catch (error) {
       fact = undefined
       blocker = String(error)
     }
+
     const endedAt = Date.now()
     const gapMs = Math.max(
       0,
       endedAt - previous,
       Math.ceil(performance.now() - monotonicStart),
     )
+
     if (startedAt < previous || endedAt < startedAt) {
       fact = undefined
       blocker = 'Observation clock moved backwards; reconcile time and custody'
@@ -459,7 +518,11 @@ export class SupervisionController {
             sha256(current.launch) === sha256(fact.launch)),
         'Observation superseded; reconcile latest observation',
       )
-      if (fact && !current.launch) current.launch = fact.launch
+
+      if (fact && !current.launch) {
+        current.launch = fact.launch
+      }
+
       current.observations.push(observation)
       return observation
     })
@@ -485,24 +548,34 @@ export class SupervisionController {
       'Invalid independent observation schedule',
     )
     const deadline = performance.now() + maxWaitMs
+
     for (;;) {
       const start = performance.now()
       const remaining = Math.floor(deadline - start)
-      if (remaining <= 0) return this.read(attemptId)
+
+      if (remaining <= 0) {
+        return this.read(attemptId)
+      }
+
       const observation = await this.observe(attemptId, remaining)
       const current = this.read(attemptId)
+
       if (
         observation.blocker ||
         observation.overdueMs ||
         !['running', 'awaiting_audit'].includes(supervisionState(current))
-      )
+      ) {
         return current
+      }
+
       const sleepMs = Math.min(
         intervalMs - (performance.now() - start),
         deadline - performance.now(),
       )
-      if (sleepMs > 0)
+
+      if (sleepMs > 0) {
         await new Promise<void>((resolve) => setTimeout(resolve, sleepMs))
+      }
     }
   }
   acknowledge(attemptId: string, observationId: string) {
@@ -512,17 +585,20 @@ export class SupervisionController {
         attempt.observations.some((o) => o.id === observationId),
         'Unknown observation acknowledgment',
       )
+
       if (
         !attempt.acknowledgments.some(
           (a) =>
             a.observationId === observationId && a.parentId === this.parentId,
         )
-      )
+      ) {
         attempt.acknowledgments.push({
           observationId,
           parentId: this.parentId,
           at: Date.now(),
         })
+      }
+
       return attempt
     })
   }
@@ -545,13 +621,16 @@ export class SupervisionController {
         !previous || previous.action === action,
         'Conflicting follow-up replay',
       )
-      if (!previous)
+
+      if (!previous) {
         attempt.followUps.push({
           observationId,
           parentId: this.parentId,
           at: Date.now(),
           action,
         })
+      }
+
       return attempt
     })
   }

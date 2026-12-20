@@ -39,6 +39,7 @@ function workspaceWithHook(): string {
 
 test('the user-level dispatcher runs the named hook from the workspace root holding an installation', () => {
   const root = workspaceWithHook()
+
   const result = dispatch(['pan-hook-stub', 'preToolUse'], {
     hook_event_name: 'preToolUse',
     workspace_roots: ['/nonexistent-workspace', root],

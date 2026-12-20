@@ -90,15 +90,13 @@ test('installer and compiled projection renderers stay byte-identical', () => {
       ),
     )
     assert.match(delegateRule, /--capabilities 'shell'/u)
-    assert.ok(
-      !delegateRule.includes(
-        delegatePolicy.instructions.find((entry) =>
-          entry.text.startsWith(
-            'Shell-capable workers MUST run shell commands inside',
-          ),
-        )!.text,
+    const instruction = delegatePolicy.instructions.find((entry) =>
+      entry.text.startsWith(
+        'Shell-capable workers MUST run shell commands inside',
       ),
     )
+    assert.ok(instruction)
+    assert.ok(!delegateRule.includes(instruction.text))
 
     const commandSource = readFileSync(
       path.join(root, 'library', 'cursor', 'commands', 'pan-status.md'),

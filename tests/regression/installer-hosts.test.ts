@@ -44,6 +44,7 @@ function readJson(file: string): Record<string, unknown> {
 test('the installer projects a host-bound target only for enabled hosts and removes it on disable', () => {
   const source = createFixture()
   const work = createTestTempDirectory('pancreator-installer-hosts-')
+
   const target = path.join(work, 'target')
   const config = path.join(work, 'config.json')
   const marker = path.join(work, 'cursor-manifest.json')
@@ -53,6 +54,7 @@ test('the installer projects a host-bound target only for enabled hosts and remo
     'registries',
     'projection_manifest.json',
   )
+
   const manifest = readJson(manifestPath)
 
   ;(manifest.projections as unknown[]).push({
@@ -200,7 +202,8 @@ test('installer and compiled VS Code renderers stay byte-identical', () => {
       translations,
     ),
   )
-  const delegate = loadPolicyCatalog(source).get('DELEGATE-001')!
+  const delegate = loadPolicyCatalog(source).get('DELEGATE-001')
+  assert.ok(delegate)
   const delegatePath =
     '.github/instructions/pan-subagent-supervision.instructions.md'
   assert.equal(
@@ -311,6 +314,7 @@ test('an update keeps the operator host selection', () => {
     defaults: { coder: 'claude-sonnet-5' },
     configs: { balanced: {} },
   }
+
   const write = () =>
     installSupport([
       'write-project',
@@ -372,10 +376,12 @@ test('write-project seeds embedded active_config and respects target selections'
   const work = createTestTempDirectory('pancreator-installer-active-config-')
   const sourceDir = path.join(work, 'source')
   const destDir = path.join(work, 'dest')
+
   const source = path.join(sourceDir, 'config.json')
   const destination = path.join(destDir, 'config.json')
   mkdirSync(sourceDir, { recursive: true })
   mkdirSync(destDir, { recursive: true })
+
   const shipped = {
     schema_version: 1,
     installation_mode: 'self_development',
@@ -460,10 +466,12 @@ test('write-project seeds embedded executor mappings and preserves target overri
   const work = createTestTempDirectory('pancreator-installer-executor-local-')
   const sourceDir = path.join(work, 'source')
   const destDir = path.join(work, 'dest')
+
   const source = path.join(sourceDir, 'config.json')
   const destination = path.join(destDir, 'config.json')
   mkdirSync(sourceDir, { recursive: true })
   mkdirSync(destDir, { recursive: true })
+
   const shipped = {
     schema_version: 1,
     installation_mode: 'self_development',
@@ -564,6 +572,7 @@ test('write-project migrates local settings and gives existing overrides priorit
   ])
   const config = readJson(destination)
   const local = readJson(overrides)
+
   for (const key of [
     'defaults',
     'away_mode',
@@ -590,6 +599,7 @@ test('write-project migrates local settings and gives existing overrides priorit
 test('detached installer and compiled command/hook projections agree with a spaced WSL path', () => {
   const source = createFixture()
   const work = createTestTempDirectory('pancreator-installer-wsl-')
+
   const target = path.join(work, 'target')
   const config = path.join(work, 'config.json')
   const harness = path.join(work, "User's WSL workspace")
@@ -614,6 +624,7 @@ test('detached installer and compiled command/hook projections agree with a spac
     '--harness-prefix',
     harness,
   ])
+
   for (const [sourcePath, targetPath] of [
     [
       'library/cursor/rules/pancreator-embedded.mdc',

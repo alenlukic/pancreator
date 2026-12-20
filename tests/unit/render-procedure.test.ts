@@ -49,6 +49,7 @@ test('evidence briefs keep profile execution harness-owned for absent, current, 
     retrieval: 'conditional' as const,
     condition: 'Cite this evidence.',
   }
+
   for (const gate of [
     undefined,
     {
@@ -70,6 +71,7 @@ test('evidence briefs keep profile execution harness-owned for absent, current, 
     invocation.inputs.references = gate
       ? [{ ...evidence, gate_evidence: gate }]
       : []
+
     for (const worker of [
       evidenceWorkerFixture(),
       {
@@ -86,7 +88,10 @@ test('evidence briefs keep profile execution harness-owned for absent, current, 
       assert.match(brief, /Cite current gate evidence for profile results/u)
       assert.doesNotMatch(brief, /pan repository-check fast/u)
       assert.doesNotMatch(brief, /already ran `fast`/u)
-      if (gate) assert.ok(brief.includes(evidence.path))
+
+      if (gate) {
+        assert.ok(brief.includes(evidence.path))
+      }
     }
   }
 
@@ -384,6 +389,7 @@ test('a Cursor worker card points at projected always-apply policies and keeps t
     executor: 'cursor',
     mode: 'self_development',
   })
+
   const pointed: Invocation = { ...invocation, policy_delivery: delivery }
   const markdown = renderInvocationMarkdown(pointed)
   const projected = ['PRINCIPLES-001', 'DELEGATE-001', 'COMMS-001']
@@ -477,6 +483,7 @@ test('a pointer whose digest no longer names its policy section fails card valid
       sha256: '0'.repeat(64),
     },
   }
+
   const pointed: Invocation = { ...invocation, policy_delivery: stale }
   const validation = validateInvocationMarkdown(
     pointed,

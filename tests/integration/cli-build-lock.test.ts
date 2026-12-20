@@ -176,6 +176,7 @@ test('AC-06: a fresh stamp skips the lock while a live holder keeps it', () => {
       [fixture.runBuilt, '--', '/usr/bin/true'],
       { cwd: fixture.root, encoding: 'utf8', env: fixture.env },
     )
+
     assert.equal(warm.status, 0, warm.stderr)
 
     writeBuildLock(fixture.root, `${holder.pid}\n${ownerToken(holder.pid)}\n`)
@@ -225,6 +226,7 @@ test('AC-07: a stale stamp wait notice reaches PAN_PROGRESS_FD', () => {
     )
 
     const progress = String(result.output[3] ?? '')
+
     assert.match(
       progress,
       /\[run-built\] waiting for the build lock held by pid/u,

@@ -29,11 +29,13 @@ function findRealPython3(): string | null {
     '/Applications/Xcode.app/Contents/Developer/usr/bin/python3',
     ...(process.platform === 'darwin' ? [] : ['/usr/bin/python3']),
   ]
+
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
       const check = spawnSync(candidate, ['-c', 'print("ok")'], {
         encoding: 'utf8',
       })
+
       if (check.status === 0 && check.stdout.trim() === 'ok') {
         return realpathSync(candidate)
       }
@@ -57,6 +59,7 @@ function createFakePyenvShim(dir: string, name = 'python3'): string {
 
 test('launcher resolver bypasses shims via workspace venv, pyenv version pin, or trusted bindings and fails closed on ambiguity', () => {
   const realPython = findRealPython3()
+
   if (!realPython) {
     return
   }
@@ -127,6 +130,7 @@ test('launcher resolver bypasses shims via workspace venv, pyenv version pin, or
   const ambigWorkspace = createTestTempDirectory('launcher-ambig-')
   const dirA = createTestTempDirectory('launcher-bin-a-')
   const dirB = createTestTempDirectory('launcher-bin-b-')
+
   const copyA = path.join(dirA, 'python3')
   const copyB = path.join(dirB, 'python3')
   copyFileSync('/usr/bin/true', copyA)
@@ -145,6 +149,7 @@ test('launcher resolver bypasses shims via workspace venv, pyenv version pin, or
 
 test('shim launcher failure is separated from application exit and targeted recollection reuses unaffected operations', () => {
   const realPython = findRealPython3()
+
   if (!realPython) {
     return
   }

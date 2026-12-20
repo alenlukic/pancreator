@@ -16,6 +16,7 @@ export function setup(
   identity: DelegationLiveIdentity
 } {
   mkdirSync(root, { recursive: true })
+
   const binary = path.join(root, 'copilot')
   writeFileSync(
     binary,
@@ -96,8 +97,10 @@ if (mode === 'frame-at-limit') {
 }
 `,
   )
+
   // .mjs keeps the test stub independent of the scratch directory package type.
   const script = `${binary}.mjs`
+
   writeFileSync(script, readFileSync(binary))
   writeFileSync(
     binary,

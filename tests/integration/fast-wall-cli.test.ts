@@ -168,6 +168,7 @@ test('the advisory verify criterion exposes an over-ceiling average without bloc
     assert.equal(result.hard, false, workflow)
     assert.equal(result.passed, true, workflow)
     assert.ok(result.evidence_path, workflow)
+
     const evidence = readFileSync(
       path.isAbsolute(result.evidence_path)
         ? result.evidence_path
@@ -194,6 +195,7 @@ test('a breached suite-cost advisory records run state and queues performance tu
   })
 
   writeSeries(root, [{ wall_clock_ms: 200 }])
+
   const submitted = submitStageOutput(
     root,
     runId,
@@ -211,6 +213,7 @@ test('a breached suite-cost advisory records run state and queues performance tu
   )
   assert.ok(advisory)
   assert.match(advisory.message, /Operator action: run \/pan-tune-harness/u)
+
   const intake = path.join(
     root,
     'runtime/inbox/queue',

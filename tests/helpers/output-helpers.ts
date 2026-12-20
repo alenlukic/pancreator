@@ -192,17 +192,14 @@ function artifactBrief(
 
     if (normalized.includes('change')) {
       return 'changes'
-    }
-
-    if (normalized.includes('accept') || normalized.includes('test')) {
+    } else if (normalized.includes('accept') || normalized.includes('test')) {
       return 'validation'
-    }
-
-    if (normalized.includes('defect') || normalized.includes('constraint')) {
+    } else if (
+      normalized.includes('defect') ||
+      normalized.includes('constraint')
+    ) {
       return 'risks'
-    }
-
-    if (normalized.includes('rollback')) {
+    } else if (normalized.includes('rollback')) {
       return 'release'
     }
 
@@ -292,6 +289,7 @@ export function makeOutput(
         briefContract.required_headings,
       ),
     )
+
     renderBrief(root, briefSource, briefHtml)
 
     artifacts = [

@@ -53,6 +53,7 @@ export function validateAssessment(input: HandlerInput): HandlerResult {
         code: 'assessment.criterion_id',
         message: 'Each assessment criterion MUST have an id',
       })
+
       continue
     }
 
@@ -109,16 +110,12 @@ export function validateAssessment(input: HandlerInput): HandlerResult {
       code: 'assessment.verdict_inconsistent',
       message: 'pass verdict inconsistent with failed criterion',
     })
-  }
-
-  if (assessment.verdict === 'fail' && failedCriteria.length === 0) {
+  } else if (assessment.verdict === 'fail' && failedCriteria.length === 0) {
     issues.push({
       code: 'assessment.verdict_inconsistent',
       message: 'fail verdict requires at least one failed criterion',
     })
-  }
-
-  if (assessment.verdict === 'escalate' && failedCriteria.length === 0) {
+  } else if (assessment.verdict === 'escalate' && failedCriteria.length === 0) {
     issues.push({
       code: 'assessment.verdict_inconsistent',
       message: 'escalate verdict requires at least one failed criterion',

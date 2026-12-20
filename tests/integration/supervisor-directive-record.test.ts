@@ -205,6 +205,7 @@ test('a directive is recorded for a workspace that holds no repository', () => {
   const state = readJson(statePath) as RunState
 
   writeFileSync(path.join(workspace, 'placed-input.txt'), 'operator input\n')
+
   state.workspace_root = workspace
   writeJsonAtomic(statePath, state)
 

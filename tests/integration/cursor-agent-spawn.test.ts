@@ -90,6 +90,7 @@ test('every cursor-agent spawn receives the .env credential, not only the probe'
     } else {
       process.env.PANCREATOR_CURSOR_AGENT_BIN = previousBinary
     }
+
     resetCursorAgentCapabilities()
   }
 })
@@ -139,6 +140,7 @@ test('the prompt reaches cursor-agent over stdin and never as an argument', () =
     } else {
       process.env.PANCREATOR_CURSOR_AGENT_BIN = previousBinary
     }
+
     resetCursorAgentCapabilities()
   }
 })
@@ -176,6 +178,7 @@ test('a failed cursor-agent spawn names the cause from its stderr', () => {
     } else {
       process.env.PANCREATOR_CURSOR_AGENT_BIN = previousBinary
     }
+
     resetCursorAgentCapabilities()
   }
 })
@@ -219,6 +222,7 @@ test('a child that exits before consuming stdin is still a completed spawn', () 
     } else {
       process.env.PANCREATOR_CURSOR_AGENT_BIN = previousBinary
     }
+
     resetCursorAgentCapabilities()
   }
 })

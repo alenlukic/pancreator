@@ -122,6 +122,7 @@ test('readAgentShellRecords classifies busy then idle against the previous wake'
         },
       ],
     ])
+
   const ids = new Set(['agent-1'])
   const startMs = Date.now()
   const read = (offsetMs: number, cpu: string): string | undefined =>

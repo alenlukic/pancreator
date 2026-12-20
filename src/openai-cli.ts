@@ -103,18 +103,25 @@ export function parseOpenAiArgs(argv: string[]): ParsedOpenAiArgs {
         break
       case '--model':
         model = next(arg, index)
+
         index += 1
+
         break
       case '--prompt':
         prompt = next(arg, index)
+
         index += 1
+
         break
       case '--instructions':
         instructions = next(arg, index)
+
         index += 1
+
         break
       case '--effort': {
         const value = next(arg, index)
+
         index += 1
 
         if (!REASONING_EFFORTS.includes(value as OpenAiReasoningEffort)) {
@@ -124,15 +131,20 @@ export function parseOpenAiArgs(argv: string[]): ParsedOpenAiArgs {
         }
 
         reasoningEffort = value as OpenAiReasoningEffort
+
         break
       }
       case '--max-output-tokens':
         maxOutputTokens = positiveInteger(next(arg, index), arg)
+
         index += 1
+
         break
       case '--timeout-ms':
         timeoutMs = positiveInteger(next(arg, index), arg)
+
         index += 1
+
         break
       case '--json':
         json = true
@@ -201,11 +213,13 @@ export async function runOpenAiCli(
     args = parseOpenAiArgs(argv)
   } catch (error) {
     writeError(`Error: ${errorMessage(error)}`)
+
     return 1
   }
 
   if (args.help) {
     write(USAGE)
+
     return 0
   }
 
@@ -213,6 +227,7 @@ export async function runOpenAiCli(
     const readiness = openAiAuthenticationReadiness(cwd)
 
     write(JSON.stringify(readiness, null, 2))
+
     return readiness.key_available ? 0 : 1
   }
 
@@ -222,6 +237,7 @@ export async function runOpenAiCli(
     writeError(
       'Error: no prompt given. Pass --prompt or pipe text over stdin. (OPENAI_CLI_BAD_ARGS)',
     )
+
     return 1
   }
 
@@ -260,12 +276,14 @@ export async function runOpenAiCli(
     writeError(
       `Error: ${result.error ?? 'the request failed.'} (${result.code ?? 'OPENAI_UNKNOWN_ERROR'})`,
     )
+
     return 1
   }
 
   write(
     args.json ? JSON.stringify(result.raw, null, 2) : (result.outputText ?? ''),
   )
+
   return 0
 }
 

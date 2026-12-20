@@ -33,7 +33,10 @@ export function retainWorkerHookHealth(
     build_stamp_sha256: string | null
   },
 ): void {
-  if (!row.entry_sha256) return
+  if (!row.entry_sha256) {
+    return
+  }
+
   const witness: WorkerHookHealth = {
     agent_id: agent.agent_id,
     run_id: agent.run_id,
@@ -57,8 +60,12 @@ export function retainWorkerHookHealth(
       witness.build_stamp_sha256,
     ]),
   )
-  const file = path.join(dir, key + '.json')
-  if (existsSync(file)) return
+  const file = path.join(dir, `${key}.json`)
+
+  if (existsSync(file)) {
+    return
+  }
+
   mkdirSync(dir, { recursive: true })
   writeJsonAtomic(file, witness)
 }
@@ -69,7 +76,11 @@ export function readWorkerHookHealth(
   invocation?: { runId: string; invocationId: string },
 ): WorkerHookHealth[] {
   const dir = directory(root, agentId)
-  if (!existsSync(dir)) return []
+
+  if (!existsSync(dir)) {
+    return []
+  }
+
   const ids = invocation
     ? new Set(
         invocationEvidenceIds(root, invocation.runId, invocation.invocationId),

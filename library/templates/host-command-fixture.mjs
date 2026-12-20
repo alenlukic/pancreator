@@ -33,6 +33,7 @@ export function runHostFixture({
   assert.ok(!bin.includes(path.delimiter), 'Fixture PATH must be one directory')
   mkdirSync(bin)
   mkdirSync(work)
+
   for (const name of commands) {
     assert.match(name, /^[a-zA-Z0-9_][a-zA-Z0-9._-]*$/u)
     assert.ok(
@@ -43,7 +44,7 @@ export function runHostFixture({
     )
     writeFileSync(
       path.join(bin, name),
-      '#!/bin/sh\nset -eu\n' + doubles[name] + '\n',
+      `#!/bin/sh\nset -eu\n${doubles[name]}\n`,
       {
         flag: 'wx',
         mode: 0o700,
@@ -58,8 +59,13 @@ export function runHostFixture({
     timeout: 10000,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  if (result.error) throw result.error
+
+  if (result.error) {
+    throw result.error
+  }
+
   assert.equal(result.status, 0, result.stderr)
+
   for (const [file, expected] of Object.entries(outputs)) {
     const actual = realpathSync(path.resolve(work, file))
     assert.ok(actual.startsWith(work + path.sep), 'Output outside fixture')

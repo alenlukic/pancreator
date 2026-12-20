@@ -595,7 +595,9 @@ test('an operator waiver keeps operator authorship and records no away actor', (
 
 test('away waiver names every failed eligible criterion and preserves the complete note', () => {
   const root = createFixture()
-  AWAY_ALL.fixture!(root)
+  const awayFixture = AWAY_ALL.fixture
+  assert.ok(awayFixture)
+  awayFixture(root)
   const stagePath = path.join(
     root,
     'library/workflows/planning/stages/plan.json',
@@ -627,6 +629,7 @@ test('away waiver names every failed eligible criterion and preserves the comple
   )
   assert.equal(submitted.state.status, 'paused')
   const before = getRunState(root, runId)
+
   for (const request of [
     { criterionIds: ['fixture.admin1'], basis: 'administrative' },
     { criterionIds: ['*'], basis: 'administrative' },
@@ -654,10 +657,11 @@ test('away waiver names every failed eligible criterion and preserves the comple
   assert.equal(result.state.status, 'succeeded')
   assert.equal(result.record.reason, note)
   const waiver = result.state.operator_gate_waivers?.at(-1)
-  assert.equal(waiver?.actor, 'away')
-  assert.deepEqual(waiver?.criterion_ids, ['fixture.admin1', 'fixture.admin2'])
+  assert.ok(waiver)
+  assert.equal(waiver.actor, 'away')
+  assert.deepEqual(waiver.criterion_ids, ['fixture.admin1', 'fixture.admin2'])
   assert.ok(
-    readFileSync(path.join(root, waiver!.artifact_path), 'utf8').includes(note),
+    readFileSync(path.join(root, waiver.artifact_path), 'utf8').includes(note),
   )
   assert.equal(readAwayDecisionLedger(root).at(-1)?.reason, note)
 })

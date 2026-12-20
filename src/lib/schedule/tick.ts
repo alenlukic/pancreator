@@ -75,6 +75,7 @@ function alreadyRecorded(
   reason: string,
 ): boolean {
   const at = occurrence.toISOString()
+
   return history.some(
     (entry) =>
       entry.occurrence_at === at &&
@@ -109,6 +110,7 @@ function decideJob(
     const reason = config.enabled
       ? 'The job is disabled.'
       : 'Scheduling is disabled.'
+
     return emit(
       root,
       decision(job, occurrence, 'skipped', reason, now, undefined, damaged),
@@ -123,6 +125,7 @@ function decideJob(
   ) {
     const reason =
       'The job is self_development_only and this is not a self_development installation.'
+
     return emit(
       root,
       decision(job, occurrence, 'skipped', reason, now, undefined, damaged),
@@ -179,6 +182,7 @@ function decideJob(
 
   if (busyRun) {
     const reason = `Run '${busyRun}' already holds the target workspace.`
+
     return emit(
       root,
       decision(job, occurrence, 'deferred', reason, now, undefined, damaged),
@@ -201,6 +205,7 @@ function decideJob(
       ? 'fired'
       : 'caught_up'
     : 'failed'
+
   return emit(
     root,
     decision(job, occurrence, outcome, action.reason, now, action, damaged),
@@ -374,6 +379,7 @@ export function refreshScheduleAlerts(
 
     if (clearedReason === null) {
       next.push(open)
+
       continue
     }
 
@@ -408,6 +414,7 @@ export function refreshScheduleAlerts(
     alerts: next,
   }
   writeJsonAtomic(alertsPath(root), result)
+
   return result
 }
 
@@ -437,6 +444,7 @@ export function scheduleTick(
       )
       const ledger = readScheduleLedger(root, job.id)
       const last = ledger.records.at(-1)
+
       return emit(
         root,
         decision(
@@ -452,6 +460,7 @@ export function scheduleTick(
       )
     }
   })
+
   return { decisions, alerts: refreshScheduleAlerts(root, now) }
 }
 
@@ -469,10 +478,13 @@ export function runScheduledJob(
   const now = runtime.now ?? new Date()
   const config = resolveScheduleConfig(root)
   const job = config.jobs.find((candidate) => candidate.id === jobId)
+
   invariant(job, `Unknown scheduled job: ${jobId}`, {
     code: 'SCHEDULE_JOB_NOT_FOUND',
   })
+
   const result = decideJob(root, config, job, now, runtime, true)
+
   return { decision: result, alerts: refreshScheduleAlerts(root, now) }
 }
 
@@ -498,13 +510,12 @@ export function validateSchedule(root: string): {
 
   for (const job of config.jobs) {
     targetForJob(root, job)
+
     const action = job.action
 
     if (action.kind === 'command') {
       continue
-    }
-
-    if (action.kind === 'session') {
+    } else if (action.kind === 'session') {
       validateSessionTarget(root, job, action)
 
       const queue = parseHorizonQueue(
@@ -519,6 +530,7 @@ export function validateSchedule(root: string): {
         }
 
         const workflow = loadWorkflow(root, task.workflow ?? 'planning')
+
         invariant(
           task.request_path !== undefined &&
             existsSync(resolveInside(root, task.request_path)),
@@ -583,23 +595,28 @@ export function installScheduleAgent(
   } = {},
 ): { status: 'installed'; path: string; portable_command: string } {
   const portableCommand = `${path.join(root, 'bin', 'pan')} schedule tick`
+
   invariant(
     (options.platform ?? process.platform) === 'darwin',
     `install-agent is available only on macOS. Use '${portableCommand}' from any external trigger.`,
     { code: 'SCHEDULE_AGENT_UNSUPPORTED' },
   )
+
   const template = readFileSync(
     resolveInside(root, 'library/templates/launchd-schedule.plist'),
     'utf8',
   )
   const scheduleDirectory = resolveInside(root, SCHEDULE_ROOT)
+
   ensureDir(scheduleDirectory)
+
   const target = path.join(
     options.home ?? homedir(),
     'Library',
     'LaunchAgents',
     `${LAUNCH_AGENT_LABEL}.plist`,
   )
+
   const rendered = template
     .replaceAll('{{LABEL}}', LAUNCH_AGENT_LABEL)
     .replaceAll('{{PROGRAM}}', xmlEscape(path.join(root, 'bin', 'pan')))
@@ -612,12 +629,14 @@ export function installScheduleAgent(
       '{{STDERR_PATH}}',
       xmlEscape(path.join(scheduleDirectory, 'agent.stderr.log')),
     )
+
   writeTextAtomic(target, rendered)
 
   const launchctl =
     options.runLaunchctl ??
     ((args: string[]) => {
       const result = spawnSync('launchctl', args, { encoding: 'utf8' })
+
       return {
         status: result.status,
         ...(result.error ? { error: result.error } : {}),
@@ -629,11 +648,13 @@ export function installScheduleAgent(
     // A rendered plist the operator never asked to keep is partial state on
     // their host, so the failed install removes what it wrote.
     rmSync(target, { force: true })
+
     throw new PanError(
       `launchctl failed to load ${target}. The rendered plist was removed; rerun 'pan schedule install-agent' once the cause is fixed.`,
       { code: 'SCHEDULE_AGENT_INSTALL_FAILED' },
     )
   }
+
   return {
     status: 'installed',
     path: target,
@@ -660,6 +681,7 @@ export function uninstallScheduleAgent(
     `uninstall-agent is available only on macOS.`,
     { code: 'SCHEDULE_AGENT_UNSUPPORTED' },
   )
+
   const target = path.join(
     options.home ?? homedir(),
     'Library',
@@ -672,17 +694,20 @@ export function uninstallScheduleAgent(
       options.runLaunchctl ??
       ((args: string[]) => {
         const result = spawnSync('launchctl', args, { encoding: 'utf8' })
+
         return {
           status: result.status,
           ...(result.error ? { error: result.error } : {}),
         }
       })
     const unloaded = launchctl(['unload', target])
+
     invariant(
       !unloaded.error && unloaded.status === 0,
       `launchctl failed to unload ${target}.`,
       { code: 'SCHEDULE_AGENT_UNINSTALL_FAILED' },
     )
+
     rmSync(target, { force: true })
   }
 

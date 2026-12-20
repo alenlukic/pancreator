@@ -42,7 +42,6 @@ test('delivery workflow runs to completion without a Git repository', () => {
 
   for (const stageSlug of ['implement', 'verify', 'ship']) {
     const prepared = prepareInvocation(root, runId)
-
     const invocation = prepared.invocation
 
     assert.ok(invocation)

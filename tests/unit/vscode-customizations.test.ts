@@ -27,6 +27,8 @@ import {
   checksum,
   fixture,
   noSyntaxCheck,
+  requiredPatch,
+  requiredUserDataDir,
 } from './vscode-customizations-helpers.js'
 
 test('the 1.142.0 native model switch synchronizes registration before selecting a provider model', async () => {
@@ -34,9 +36,7 @@ test('the 1.142.0 native model switch synchronizes registration before selecting
     path.join(process.cwd(), 'library/vscode'),
     '1.142.0',
   )
-  const patch = selected.patches.find(
-    (entry) => entry.id === 'VSC-PICKER-HOST-1',
-  )!
+  const patch = requiredPatch(selected.patches, 'VSC-PICKER-HOST-1')
   assert.equal(patch.find, patch.replace)
   const native = runInNewContext(`({${patch.find}})`) as {
     setModel: (this: unknown, id: string, effort: string) => Promise<void>
@@ -69,9 +69,7 @@ test('1.144.0 model switching preserves native context reset, tracking, and refr
     path.join(process.cwd(), 'library/vscode'),
     '1.144.0',
   )
-  const patch = selected.patches.find(
-    (entry) => entry.id === 'VSC-PICKER-HOST-1',
-  )!
+  const patch = requiredPatch(selected.patches, 'VSC-PICKER-HOST-1')
   assert.equal(patch.find, patch.replace)
   const native = runInNewContext(`({${patch.replace}})`, {
     wo: () => true,
@@ -86,7 +84,10 @@ test('1.144.0 model switching preserves native context reset, tracking, and refr
       sessionId: 'fixture',
       syncByokModels: async () => {
         calls.push('registration')
-        if (failure === 'registration') throw new Error('registration')
+
+        if (failure === 'registration') {
+          throw new Error('registration')
+        }
       },
       _logService: { info: () => {}, warn: () => calls.push('warning') },
       _wrapper: {
@@ -108,7 +109,10 @@ test('1.144.0 model switching preserves native context reset, tracking, and refr
             assert.equal(id, requested.id)
             assert.equal(options.reasoningEffort, 'high')
             assert.equal(options.autoTier, 'tier')
-            if (failure === 'selection') throw new Error('selection')
+
+            if (failure === 'selection') {
+              throw new Error('selection')
+            }
           },
         },
       },
@@ -126,6 +130,7 @@ test('1.144.0 model switching preserves native context reset, tracking, and refr
       'tier',
       requested,
     )
+
     if (failure === 'reset' || failure === 'selection') {
       await assert.rejects(result)
       assert.equal(calls.at(-1), 'refresh')
@@ -159,9 +164,13 @@ test('1.144.0 effort schema appends the model ID without displacing native tier 
     entry.id.startsWith('VSC-LUNA-EFFORT-'),
   )
   const [call, signature, defaults] = patches
+  assert.ok(call)
+  assert.ok(signature)
+  assert.ok(defaults)
+
   const observed: unknown[][] = []
   const invoke = runInNewContext(
-    `(function(r,g,u){return {${call!.replace}}})`,
+    `(function(r,g,u){return {${call.replace}}})`,
     { l0i: () => 'auto-tiers' },
   ) as (
     this: unknown,
@@ -185,7 +194,7 @@ test('1.144.0 effort schema appends the model ID without displacing native tier 
     'model',
   ])
   const convert = runInNewContext(
-    `({${signature!.replace}for(let[r,a]of Object.entries(e.properties)){let l=i,c;${defaults!.replace}}}return n}})`,
+    `({${signature.replace}for(let[r,a]of Object.entries(e.properties)){let l=i,c;${defaults.replace}}}return n}})`,
     {
       s: {
         _reasoningEffortKeys: new Set(['reasoningEffort', 'thinkingLevel']),
@@ -199,6 +208,7 @@ test('1.144.0 effort schema appends the model ID without displacing native tier 
       id: string,
     ) => Record<string, { default: string; enumItemLabels: unknown }>
   }
+
   for (const id of ['openai/OpenAI/gpt-6-luna', 'other/gpt-6-luna']) {
     for (const readOnly of [false, true]) {
       for (const key of ['reasoningEffort', 'thinkingLevel', 'contextTier']) {
@@ -218,7 +228,8 @@ test('1.144.0 effort schema appends the model ID without displacing native tier 
           'native tiers',
           labels,
           id,
-        )[key]!
+        )[key]
+        assert.ok(result)
         assert.equal(
           result.default,
           id === 'openai/OpenAI/gpt-6-luna' &&
@@ -228,7 +239,9 @@ test('1.144.0 effort schema appends the model ID without displacing native tier 
             : 'medium',
         )
         assert.equal(result.enumItemLabels, labels)
-        assert.equal(schema.properties[key]!.default, 'medium')
+        const property = schema.properties[key]
+        assert.ok(property)
+        assert.equal(property.default, 'medium')
       }
     }
   }
@@ -273,11 +286,13 @@ test('version overrides reject unknown, duplicate, mismatched, and escaping reci
       document.base_version = 'other'
     } else {
       const overrides = document.patch_overrides as Record<string, unknown>[]
+      const firstOverride = overrides[0]
+      assert.ok(firstOverride)
 
       if (failure === 'unknown-id') {
-        overrides[0]!.id = 'unknown'
+        firstOverride.id = 'unknown'
       } else {
-        overrides.push(overrides[0]!)
+        overrides.push(firstOverride)
       }
     }
 
@@ -311,10 +326,8 @@ test('captured UI and canonical governance edits all preflight, apply idempotent
   )
   const backup = backupDirectory(work.options)
   assert.equal(statSync(path.join(backup, 'backup.json')).mode & 0o777, 0o600)
-  const settings = readFileSync(
-    path.join(work.options.userDataDir!, 'settings.json'),
-    'utf8',
-  )
+  const userDataDir = requiredUserDataDir(work.options)
+  const settings = readFileSync(path.join(userDataDir, 'settings.json'), 'utf8')
   assert.ok(settings.includes('// preserve comment'))
   assert.ok(settings.includes('"theme": "Custom"'))
   assert.ok(settings.includes('"chat.tools.terminal.idleSilenceTimeoutMs": 0'))
@@ -396,12 +409,10 @@ test('version and commit drift, missing or ambiguous anchors, and checksum misma
       expected,
     )
     assert.equal(readFileSync(file, 'utf8'), source)
+    const userDataDir = requiredUserDataDir(work.options)
     assert.equal(
-      readFileSync(
-        path.join(work.options.userDataDir!, 'settings.json'),
-        'utf8',
-      ),
-      work.original.get(path.join(work.options.userDataDir!, 'settings.json')),
+      readFileSync(path.join(userDataDir, 'settings.json'), 'utf8'),
+      work.original.get(path.join(userDataDir, 'settings.json')),
     )
     assert.equal(
       existsSync(path.join(backupDirectory(work.options), 'backup.json')),
@@ -464,12 +475,13 @@ test('restore protects later app and settings edits and detects corrupt backups 
   for (const failure of ['app', 'settings', 'backup']) {
     const work = fixture()
     applyCustomizations(work.bundle, work.options, noSyntaxCheck)
+    const userDataDir = requiredUserDataDir(work.options)
     const file =
       failure === 'backup'
         ? path.join(backupDirectory(work.options), '0.before')
         : failure === 'app'
           ? path.join(work.options.appRoot, 'out/fixture.js')
-          : path.join(work.options.userDataDir!, 'settings.json')
+          : path.join(userDataDir, 'settings.json')
     writeFileSync(file, 'operator changed this')
     assert.throws(
       () => revertCustomizations(work.bundle, work.options),
@@ -512,15 +524,17 @@ test('path escapes and symlink targets are refused and settings can be skipped',
   const work = fixture()
   const outside = path.join(work.options.appRoot, '../outside.js')
   writeFileSync(outside, 'const value = 1')
+  const firstPatch = work.bundle.patches[0]
+  assert.ok(firstPatch)
   const escaping = {
     ...work.bundle,
-    patches: [{ ...work.bundle.patches[0]!, targets: ['../outside.js'] }],
+    patches: [{ ...firstPatch, targets: ['../outside.js'] }],
   }
   assert.throws(() => planCustomizations(escaping, work.options), /escapes/)
   symlinkSync(outside, path.join(work.options.appRoot, 'out/link.js'))
   const linked = {
     ...work.bundle,
-    patches: [{ ...work.bundle.patches[0]!, targets: ['out/link.js'] }],
+    patches: [{ ...firstPatch, targets: ['out/link.js'] }],
   }
   assert.throws(
     () => planCustomizations(linked, work.options),
@@ -534,9 +548,10 @@ test('path escapes and symlink targets are refused and settings can be skipped',
     ).state,
     'applied',
   )
+  const userDataDir = requiredUserDataDir(work.options)
   assert.equal(
-    readFileSync(path.join(work.options.userDataDir!, 'settings.json'), 'utf8'),
-    work.original.get(path.join(work.options.userDataDir!, 'settings.json')),
+    readFileSync(path.join(userDataDir, 'settings.json'), 'utf8'),
+    work.original.get(path.join(userDataDir, 'settings.json')),
   )
 })
 
@@ -546,9 +561,7 @@ test('short model IDs are unambiguous and preserve exact ID and family precedenc
       path.join(process.cwd(), 'library/vscode'),
       version,
     )
-    const patch = selected.patches.find(
-      (entry) => entry.id === 'VSC-DEFAULT-MODEL',
-    )!
+    const patch = requiredPatch(selected.patches, 'VSC-DEFAULT-MODEL')
     const compare = (left: string, right: string) => left.localeCompare(right)
     const resolve = runInNewContext(`(${patch.replace})`, {
       dcn: 'auto',
@@ -560,6 +573,7 @@ test('short model IDs are unambiguous and preserve exact ID and family precedenc
       lxs: compare,
       XOs: compare,
     }) as (value: string, models: unknown[]) => unknown
+
     const luna = { metadata: { id: 'openai/OpenAI/gpt-6-luna' } }
     const other = { metadata: { id: 'other/gpt-6-luna' } }
     const exact = { metadata: { id: 'gpt-6-luna' } }
@@ -576,9 +590,7 @@ test('short model IDs are unambiguous and preserve exact ID and family precedenc
 
 test('provider sections preserve native model objects, selection callbacks, pinned rows, and update rows', () => {
   for (const target of ['SESSIONS', 'WORKBENCH']) {
-    const patch = bundle.patches.find(
-      (entry) => entry.id === `VSC-PICKER-${target}-8`,
-    )!
+    const patch = requiredPatch(bundle.patches, `VSC-PICKER-${target}-8`)
     const helper = patch.replace.slice(0, -patch.find.length)
     const callbacks = {
       Hre: (_service: unknown, vendor: string) => vendor,
@@ -611,6 +623,7 @@ test('provider sections preserve native model objects, selection callbacks, pinn
       ) => unknown[]
       top: (value: unknown) => void
     }
+
     const model = (id: string, vendor: string) => ({
       identifier: id,
       metadata: {
@@ -620,10 +633,12 @@ test('provider sections preserve native model objects, selection callbacks, pinn
         modelGroup: { id: vendor },
       },
     })
+
     const anthropic = model('claude', 'anthropic')
     const openai = model('gpt', 'openai')
     const update = model('update', 'openai')
     const pinned = model('pinned', 'anthropic')
+
     const other = {
       identifier: 'hosted',
       metadata: { name: 'hosted', vendor: 'copilotcli' },
@@ -631,6 +646,7 @@ test('provider sections preserve native model objects, selection callbacks, pinn
     const service = { lookupLanguageModel: () => undefined }
     const sections: string[] = []
     const groups: unknown[] = []
+
     const remaining = functions.lift(
       { other: [openai, other, anthropic] },
       (label, models) => {
@@ -687,9 +703,7 @@ test('provider sections preserve native model objects, selection callbacks, pinn
 })
 
 test('stale BYOK registration retries exactly once only for a registered model in an idle session', async () => {
-  const patch = bundle.patches.find(
-    (entry) => entry.id === 'VSC-PICKER-HOST-1',
-  )!
+  const patch = requiredPatch(bundle.patches, 'VSC-PICKER-HOST-1')
   const select = runInNewContext(
     `(async function(e,i,t,a,l,p){let s={configurationId:'config'},u=this.session;${patch.replace}})`,
     { n0: () => 'configuration', i0: () => 'options' },
@@ -705,6 +719,7 @@ test('stale BYOK registration retries exactly once only for a registered model i
     let destroyed = 0
     let resumed = 0
     let retried = 0
+
     const failure =
       scenario === 'other-error'
         ? new Error('different failure')
@@ -764,9 +779,7 @@ test('stale BYOK registration retries exactly once only for a registered model i
 })
 
 test('captured Luna effort default preserves other models, unsupported high values, and read-only values', () => {
-  const patch = bundle.patches.find(
-    (entry) => entry.id === 'VSC-LUNA-EFFORT-3',
-  )!
+  const patch = requiredPatch(bundle.patches, 'VSC-LUNA-EFFORT-3')
   const convert = runInNewContext(
     `(o,i,n)=>{let t={},r,s={_reasoningEffortKeys:new Set(['thinkingLevel','reasoningEffort'])};${patch.replace}};return t[i]}`,
     {},

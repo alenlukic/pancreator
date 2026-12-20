@@ -370,6 +370,7 @@ test('cohort-fanout reports serial execution, a breached limit, a wrong workflow
 
 test('cohort-fanout detects partial group proofs and cross-group limit breaches', () => {
   const run = planRun()
+
   try {
     writeCohortSession(run.root, {
       maxParallel: 2,
@@ -383,6 +384,7 @@ test('cohort-fanout detects partial group proofs and cross-group limit breaches'
         { cohortIndex: 2, chunk: 'c' },
       ],
     })
+
     for (const [chunk, cohortIndex, workflow] of [
       ['a', 1, 'one-shot'],
       ['b', 1, 'standard'],

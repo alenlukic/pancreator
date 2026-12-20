@@ -298,6 +298,7 @@ export function validateSharedFieldContract(
           `The ${stageSlug} field contract MUST declare validators and fields`,
         ),
       )
+
       continue
     }
 
@@ -325,6 +326,7 @@ export function validateSharedFieldContract(
             `The ${stageSlug} field contract contains an invalid validator`,
           ),
         )
+
         continue
       }
 

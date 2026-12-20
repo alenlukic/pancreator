@@ -88,8 +88,10 @@ const identity: DelegationLiveIdentity = {
   attempt: 1,
   launch_id: `qa-${started}`,
 }
+
 const save = (name: string, value: unknown) =>
   writeFileSync(path.join(scratch, name), JSON.stringify(value, null, 2) + '\n')
+
 for (const name of ['launch.json', 'shell-record.json', 'exit.json']) {
   save(name, { status: 'not_started' })
 }
@@ -98,8 +100,11 @@ const binary = path.join(scratch, 'controlled-copilot')
 const childScript = `${binary}.mjs`
 const childReceipt = path.join(scratch, 'controlled-child.json')
 const descendantReceipt = path.join(scratch, 'controlled-descendant.json')
+
 for (const receipt of [childReceipt, descendantReceipt]) {
-  if (existsSync(receipt)) unlinkSync(receipt)
+  if (existsSync(receipt)) {
+    unlinkSync(receipt)
+  }
 }
 writeFileSync(
   childScript,
@@ -127,8 +132,12 @@ let shellDirectory: string | null = null
 let descendantIdentity: string | null = null
 let failed: unknown
 async function closeChild(child: ChildProcess): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return true
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return true
+  }
+
   const closed = once(child, 'close').then(() => true)
+
   for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
     let timer: ReturnType<typeof setTimeout> | undefined
     child.kill(signal)
@@ -139,14 +148,20 @@ async function closeChild(child: ChildProcess): Promise<boolean> {
       }),
     ])
     clearTimeout(timer)
-    if (ended) return true
+
+    if (ended) {
+      return true
+    }
   }
+
   return false
 }
+
 try {
   provisionFixtureConfiguration(root, scratch)
+  const parentIdentity = processStartIdentity(process.pid)
   assert.ok(
-    processStartIdentity(process.pid),
+    parentIdentity,
     'Environment cannot establish process start identity; live QA cannot launch safely.',
   )
   const relay = fileURLToPath(
@@ -197,6 +212,7 @@ try {
   )
   // Startup is bounded by observed receipt creation, never by an inferred success.
   const startup = Date.now()
+
   while (
     (!existsSync(childReceipt) ||
       !transport.includes('--shell runtime/logs/shell/')) &&
@@ -308,7 +324,8 @@ try {
     true,
     'Relay did not report a successful result.',
   )
-  const session = entries[0]!
+  const session = entries[0]
+  assert.ok(session)
   assert.equal(session.event, 'session_started')
   assert.equal(session.watcher_pid, watcher.pid)
   assert.equal(session.watcher_process_identity, watcherIdentity)
@@ -334,7 +351,7 @@ try {
     watcher_pid: watcher.pid,
     watcher_process_identity: watcherIdentity,
     parent_pid: process.pid,
-    parent_process_identity: processStartIdentity(process.pid)!,
+    parent_process_identity: parentIdentity,
     started_at: blockingStartedAt,
     ended_at: blockingEndedAt,
     result: 'exited',
@@ -406,6 +423,7 @@ try {
     ? (JSON.parse(readFileSync(descendantReceipt, 'utf8')) as { pid: number })
     : null
   const alive = descendant ? processRunning(descendant.pid) : false
+
   if (
     alive &&
     descendant &&
@@ -415,6 +433,7 @@ try {
     process.kill(descendant.pid, 'SIGKILL')
   }
   const cleanupBound = Date.now() + 2000
+
   while (
     descendant &&
     processRunning(descendant.pid) &&
@@ -423,14 +442,16 @@ try {
     await new Promise<void>((resolve) => setTimeout(resolve, 50))
   }
   const aliveAfterCleanup = descendant ? processRunning(descendant.pid) : false
+
   if (
     shellDirectory &&
     existsSync(path.join(scratch, shellDirectory, 'record.json'))
-  )
+  ) {
     copyFileSync(
       path.join(scratch, shellDirectory, 'record.json'),
       path.join(scratch, 'shell-record.json'),
     )
+  }
   save('observations.json', observations)
   save('cleanup.json', {
     completed_at: new Date().toISOString(),
@@ -451,10 +472,16 @@ try {
       signal: child.signalCode,
     })),
   })
-  if (alive && !failed)
+
+  if (alive && !failed) {
     failed = new Error('Relay left the controlled descendant alive.')
+  }
+
   if (aliveAfterCleanup) {
     failed ??= new Error('Controlled descendant remains alive after cleanup.')
   }
 }
-if (failed) throw failed
+
+if (failed) {
+  throw failed
+}

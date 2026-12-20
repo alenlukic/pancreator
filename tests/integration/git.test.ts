@@ -28,10 +28,15 @@ function git(root: string, args: string[]): string {
 test('workspace fingerprint detects content changes when status labels stay the same', () => {
   const root = createFixture()
   const file = path.join(root, 'src', 'base.js')
+
   writeFileSync(file, "export const base = 'first';\n")
+
   const before = gitWorkspaceSnapshot(root)
+
   writeFileSync(file, "export const base = 'second';\n")
+
   const after = gitWorkspaceSnapshot(root)
+
   assert.equal(before.entries[0].slice(0, 2), after.entries[0].slice(0, 2))
   assert.equal(snapshotChanged(before, after), true)
 })
@@ -89,6 +94,7 @@ test('workspace snapshots exclude protected environments, dependencies, caches, 
 
   for (const relative of protectedFiles) {
     const absolute = path.join(root, relative)
+
     mkdirSync(path.dirname(absolute), { recursive: true })
     writeFileSync(absolute, 'generated\n')
     execFileSync('git', ['add', '-f', relative], { cwd: root })

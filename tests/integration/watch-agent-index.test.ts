@@ -76,8 +76,11 @@ function lastWake(root: string, recordPath: string): WatchRecordEntry {
 
 test('AC-005: a completed agent stop with the output present completes on agent_state', async () => {
   const { root, state, invocationId } = preparedRun()
+
   fillPreparedOutput(root, state)
+
   const agent = registerWorker(root, state.run_id, invocationId)
+
   stopWorker(root, agent, 'completed', true)
 
   const result = await watchInvocation(root, state.run_id, {
@@ -109,6 +112,7 @@ for (const [status, fill, reason] of [
     }
 
     const agent = registerWorker(root, state.run_id, invocationId)
+
     const result = await watchInvocation(root, state.run_id, {
       cadenceSeconds: CADENCE_SECONDS,
       ...fakeClock(),
@@ -124,7 +128,9 @@ for (const [status, fill, reason] of [
 
 test('AC-005: the launch record handle resolves the watched agent', async () => {
   const { root, state } = preparedRun()
+
   fillPreparedOutput(root, state)
+
   // Registered without a task text, so only the handle can find it.
   handleSubagentStart(root, {
     event: 'subagentStart',
@@ -148,6 +154,7 @@ test('AC-005: the launch record handle resolves the watched agent', async () => 
 test('AC-005: an open agent call keeps a quiet worker from a stall verdict', async () => {
   const { root, state, invocationId } = preparedRun()
   const agent = registerWorker(root, state.run_id, invocationId)
+
   handlePreToolUse(root, {
     event: 'preToolUse',
     conversation_id: agent,
@@ -219,6 +226,7 @@ test('a stalled verdict names the open shell call and its linked (but stale) pan
       command: ['npm', 'test'],
     }),
   )
+
   const heartbeatPath = path.join(recordDir, 'heartbeat.json')
 
   writeFileSync(
@@ -230,6 +238,7 @@ test('a stalled verdict names the open shell call and its linked (but stale) pan
       recent_lines: ['still building'],
     }),
   )
+
   // Far older than two cadences (0.2s here), so the link is found but does
   // not suppress the stall: the record is running, but its heartbeat is not
   // fresh evidence of progress.

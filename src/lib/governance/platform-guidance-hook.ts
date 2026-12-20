@@ -232,6 +232,7 @@ function onStop(
         (value): value is string => typeof value === 'string',
       )
     : []
+
   const blocking =
     own.length > 0
       ? own

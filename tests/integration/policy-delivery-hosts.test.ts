@@ -42,7 +42,10 @@ test('unbound and goal cards resolve the same policies on each host', () => {
       assert.equal(policies.includes('GOAL-001'), mode === 'goal')
       return { sha256, policies }
     })
-    for (const card of cards.slice(1)) assert.deepEqual(card, cards[0])
+
+    for (const card of cards.slice(1)) {
+      assert.deepEqual(card, cards[0])
+    }
   }
 })
 

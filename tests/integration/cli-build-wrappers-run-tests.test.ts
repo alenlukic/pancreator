@@ -159,8 +159,10 @@ test('run-built discovers compiled lane files only after building', () => {
   const observed = path.join(fixture.root, 'observed')
   const fake = writeRecordingNode(fixture.root, observed)
   const compiler = path.join(fixture.root, 'tools', 'tsc')
+
   const unit = 'dist/tests/unit/new file.test.js'
   const regression = 'dist/tests/regression/new.test.js'
+
   try {
     // Simulate a cold checkout and a build that creates a fresh test set.
     rmSync(path.join(fixture.root, 'dist'), { recursive: true, force: true })
@@ -361,6 +363,7 @@ test('run-tests ordering cleanup failure preserves execution with an available o
     const fixture = createBuildScriptFixture()
     const observed = path.join(fixture.root, 'observed')
     const scratch = path.join(fixture.root, 'runtime', 'tmp', 'tests.noindex')
+
     try {
       mkdirSync(scratch, { recursive: true })
       writeFileSync(
@@ -371,6 +374,7 @@ test('run-tests ordering cleanup failure preserves execution with an available o
           files: [],
         }),
       )
+
       if (!helperAvailable) {
         rmSync(
           path.join(fixture.root, 'dist', 'src', 'lib', 'test-file-order.js'),
@@ -404,6 +408,7 @@ test('run-tests ordering cleanup failure preserves execution with an available o
 test('run-tests explicitly refuses unavailable isolated scratch without executing the suite', () => {
   const fixture = createBuildScriptFixture()
   const observed = path.join(fixture.root, 'observed')
+
   try {
     const allocator = path.join(fixture.root, 'tools', 'mktemp')
     writeFileSync(allocator, '#!/bin/sh\nexit 13\n')

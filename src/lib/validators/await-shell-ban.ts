@@ -7,9 +7,11 @@ import type { HandlerInput, HandlerResult } from '../requirements/types.js'
 
 const AGENTS_DIR = 'library/cursor/agents'
 const HOOKS_SOURCE = 'library/cursor/hooks.json'
+
 const DENIED_TOOL = 'AwaitShell'
 const DENY_HOOK_COMMAND = 'pan-hook-deny-await-shell'
 const TASK_TOOL = 'Task'
+
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u
 const TOP_LEVEL_KEY_PATTERN = /^([A-Za-z][\w-]*):(?:[ \t]+(.*))?$/u
 
@@ -51,7 +53,9 @@ function readFrontmatter(frontmatter: string): Frontmatter {
 
     if (!match) {
       errors.push(`line ${index + 1} is not a 'key: value' entry`)
+
       current = null
+
       continue
     }
 
@@ -96,6 +100,7 @@ function parseFlowSequence(text: string): string[] | null {
     entries.push(value)
     token = ''
     quoted = false
+
     return true
   }
 
@@ -188,6 +193,7 @@ function agentIssues(relativePath: string, content: string): Issue[] {
       message: `${relativePath}: frontmatter has no disallowedTools key.`,
       pointer: relativePath,
     })
+
     return issues
   }
 

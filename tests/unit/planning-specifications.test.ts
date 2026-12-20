@@ -26,6 +26,7 @@ function fixture() {
   const children = ['alpha', 'beta', 'gamma'].map(
     (id) => `${DIRECTORY}/${id}.md`,
   )
+
   const state: Parameters<typeof finalizePlanningReferences>[1] = {
     run_id: 'planning-test',
     workflow_slug: 'planning',

@@ -84,6 +84,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
     unknown
   >
   const data = isRecord(value.data) ? value.data : {}
+
   const criteria = Array.isArray(data.acceptance_criteria)
     ? data.acceptance_criteria
     : []
@@ -96,6 +97,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
     intakeProductSpecFromRun(input.root, input.targetPath, input.runState) ??
     (isRecord(data.product_spec) ? data.product_spec : null)
   const intakeStories = productSpec ? productSpec.user_stories : null
+
   const storyIds = new Set<string>()
   const relatedTraceIds = new Set<string>()
   const proofTypes = sharedEnum(
@@ -120,6 +122,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
   }
 
   const declaredIds = new Set<string>()
+
   for (const key of [
     'user_stories',
     'constraints',
@@ -133,6 +136,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
       : isRecord(collection)
         ? Object.keys(collection).length
         : 0
+
     if (ids.length !== count) {
       issues.push(
         issue(
@@ -141,6 +145,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
         ),
       )
     }
+
     for (const id of ids) {
       if (declaredIds.has(id)) {
         issues.push(
@@ -155,6 +160,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
   }
 
   const criterionIds = new Set<string>()
+
   for (const [index, item] of criteria.entries()) {
     if (!isRecord(item) || typeof item.id !== 'string' || !item.id.trim()) {
       issues.push(
@@ -198,13 +204,15 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
     }
 
     const boundaryIssue = boundaryError(verification?.boundary, item.proof)
-    if (boundaryIssue)
+
+    if (boundaryIssue) {
       issues.push(
         issue(
           'plan.integration_boundary',
           `Criterion ${item.id}: ${boundaryIssue}`,
         ),
       )
+    }
 
     if (!proofTypes.has(typeof item.proof === 'string' ? item.proof : '')) {
       issues.push(
@@ -230,6 +238,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
     for (const mapped of mapsTo) {
       if (typeof mapped === 'string' && mapped.startsWith('US-')) {
         referencedStories.add(mapped)
+
         if (!storyIds.has(mapped)) {
           issues.push(
             issue(
@@ -386,9 +395,11 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
 
     const caseId =
       typeof testCase.id === 'string' ? testCase.id : `test_plan[${index}]`
+
     if (testCase.execution !== undefined) {
       const execution = isRecord(testCase.execution) ? testCase.execution : null
       const operations = execution?.operations
+
       if (!Array.isArray(operations) || operations.length === 0) {
         issues.push(
           issue(
@@ -409,29 +420,38 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
             ),
           )
         }
+
         for (const operation of operations) {
           const errors = verificationExecutionOperationErrors(
             input.root,
             operation,
             workspaceRoot,
           )
+
           if (isRecord(operation) && typeof operation.id === 'string') {
-            if (operationIds.has(operation.id))
+            if (operationIds.has(operation.id)) {
               errors.push('Duplicate operation id.')
+            }
+
             operationIds.add(operation.id)
-            if (operation.criterion !== testCase.criterion)
+
+            if (operation.criterion !== testCase.criterion) {
               errors.push('Operation criterion must match its case.')
+            }
           }
-          if (errors.length)
+
+          if (errors.length) {
             issues.push(
               issue(
                 'plan.execution_operation',
                 `Case ${caseId}: ${errors.join(' ')}`,
               ),
             )
+          }
         }
       }
     }
+
     const text = ['setup', 'action', 'command', 'steps']
       .map((field) => testCase[field])
       .filter((entry): entry is string => typeof entry === 'string')
@@ -507,6 +527,7 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
     ...openQuestionDispositionIssues(input, data, criteria, productSpec),
   )
   issues.push(...verificationRecommendationIssues(data, 'plan'))
+
   for (const message of planningCorrectionErrors(
     input.root,
     input.invocation,
@@ -521,16 +542,25 @@ export function validatePlanTrace(input: HandlerInput): HandlerResult {
       ? cohort.chunks.filter(isRecord).map((chunk) => chunk.child_spec_path)
       : []),
   ]
+
   for (const viewPath of viewPaths) {
-    if (typeof viewPath !== 'string') continue
+    if (typeof viewPath !== 'string') {
+      continue
+    }
+
     if (!viewPath.trim()) {
       issues.push(
         issue('plan.view_path', 'A planning view path MUST be non-empty.'),
       )
       continue
     }
+
     const absolute = resolveInside(input.root, viewPath)
-    if (!fileExists(absolute)) continue
+
+    if (!fileExists(absolute)) {
+      continue
+    }
+
     for (const id of planningViewConflicts(data, readText(absolute))) {
       issues.push(
         issue(
@@ -599,7 +629,11 @@ function testScenarioIssues(
   criterionIds: Set<string>,
 ): HandlerResult['issues'] {
   const issues: HandlerResult['issues'] = []
-  if (data.test_scenarios === undefined) return issues
+
+  if (data.test_scenarios === undefined) {
+    return issues
+  }
+
   if (!Array.isArray(data.test_scenarios)) {
     return [
       issue('plan.scenario_shape', 'data.test_scenarios MUST be an array.'),
@@ -608,8 +642,10 @@ function testScenarioIssues(
 
   const categories = sharedEnum(root, 'plan', 'data.test_scenarios[].category')
   const seen = new Set<string>()
+
   for (const [index, item] of data.test_scenarios.entries()) {
     const label = `Test scenario ${index + 1}`
+
     if (
       !isRecord(item) ||
       typeof item.id !== 'string' ||
@@ -625,6 +661,7 @@ function testScenarioIssues(
       )
       continue
     }
+
     if (seen.has(item.id)) {
       issues.push(
         issue(
@@ -633,7 +670,9 @@ function testScenarioIssues(
         ),
       )
     }
+
     seen.add(item.id)
+
     if (
       !categories.has(typeof item.category === 'string' ? item.category : '')
     ) {
@@ -645,6 +684,7 @@ function testScenarioIssues(
         ),
       )
     }
+
     if (
       typeof item.criterion !== 'string' ||
       !criterionIds.has(item.criterion)
@@ -900,7 +940,11 @@ function interfaceContractIssues(
     isRecord(output) &&
     isRecord(output.required_data) &&
     Object.hasOwn(output.required_data, 'interface_contract')
-  if (contract === undefined && !required) return []
+
+  if (contract === undefined && !required) {
+    return []
+  }
+
   if (!isRecord(contract) || !Array.isArray(contract.interfaces)) {
     return [
       issue(
@@ -909,6 +953,7 @@ function interfaceContractIssues(
       ),
     ]
   }
+
   const nonempty = (value: unknown): value is string =>
     typeof value === 'string' && value.trim().length > 0
   const strings = (value: unknown): value is string[] =>
@@ -919,9 +964,11 @@ function interfaceContractIssues(
         isRecord(scenario) && nonempty(scenario.id) ? [scenario.id] : [],
     ),
   )
+
   const seen = new Set<string>()
   const covered = new Set<string>()
   const issues: HandlerResult['issues'] = []
+
   for (const entry of contract.interfaces) {
     if (
       !isRecord(entry) ||
@@ -942,6 +989,7 @@ function interfaceContractIssues(
       )
       continue
     }
+
     if (seen.has(entry.id)) {
       issues.push(
         issue(
@@ -950,26 +998,33 @@ function interfaceContractIssues(
         ),
       )
     }
+
     seen.add(entry.id)
+
     for (const id of entry.scenario_ids) {
-      if (!scenarios.has(id))
+      if (!scenarios.has(id)) {
         issues.push(
           issue(
             'plan.interface_contract_mapping',
             `Interface '${entry.id}' names unknown scenario '${id}'.`,
           ),
         )
-      else covered.add(id)
+      } else {
+        covered.add(id)
+      }
     }
   }
+
   for (const id of scenarios) {
-    if (!covered.has(id))
+    if (!covered.has(id)) {
       issues.push(
         issue(
           'plan.interface_contract_mapping',
           `Scenario '${id}' has no shared interface.`,
         ),
       )
+    }
   }
+
   return issues
 }

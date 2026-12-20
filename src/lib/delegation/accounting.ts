@@ -23,6 +23,8 @@ export function delegationUsage(
       const last = a.observations.at(-1)
       const fact = last?.fact
       const usage = fact?.usage
+      const packet = a.binding.delegation
+
       const final =
         !!a.reconciliation &&
         !!last &&
@@ -34,15 +36,16 @@ export function delegationUsage(
         attestedLaunch(a.binding, fact.launch)
       return {
         attemptId: a.binding.attemptId,
-        parentAttemptId: a.binding.delegation?.parentAttemptId ?? null,
-        model: a.binding.delegation!.model,
+        parentAttemptId: packet?.parentAttemptId ?? null,
+        model: packet?.model ?? '',
         final,
-        usage: final
-          ? {
-              inputTokens: usage!.inputTokens,
-              outputTokens: usage!.outputTokens,
-            }
-          : null,
+        usage:
+          final && usage
+            ? {
+                inputTokens: usage.inputTokens,
+                outputTokens: usage.outputTokens,
+              }
+            : null,
       }
     })
   return {

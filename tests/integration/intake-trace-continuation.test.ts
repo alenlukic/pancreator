@@ -30,6 +30,7 @@ for (const [sloc, route, workflow] of [
     const root = createFixture()
     const request =
       '# Original requirement\n\nPreserve the provider adapter interface.\n'
+
     for (const [relative, content] of [
       [REQUEST, request],
       [AUGMENTED, `${request}\nExtra implementation context.\n`],

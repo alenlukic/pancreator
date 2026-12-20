@@ -47,6 +47,7 @@ test('the executing source root is the checkout that compiled the running build'
 
 test('a source tree identity reports the head, branch, and version of that tree', () => {
   const tree = sourceTree('release-lane', '9.9.9')
+
   const identity = sourceTreeIdentity(tree)
 
   assert.equal(identity.root, path.resolve(tree))
@@ -80,6 +81,7 @@ test('build currency is current when the workspace is the tree the build came fr
 
 test('build currency is not current for another tree, and the advisory names both', () => {
   const tree = sourceTree('chunk-lane', '9.9.9')
+
   const record = buildCurrency(tree)
 
   assert.equal(record.current, false)

@@ -106,6 +106,7 @@ test('actual runner coverage and exact dirty inputs bind check evidence; green T
   }
   const resultPath = path.join(root, 'runtime', 'result.json')
   const execute = () => runRepositoryCheck(root, 'fast', { workspace: root })
+
   const before = snap()
   const result = execute()
   assert.equal(result.status, 'passed')
@@ -199,6 +200,7 @@ test('actual runner coverage and exact dirty inputs bind check evidence; green T
   setProfile(['printf "not ok 1 - real failure\\n"'])
   writeFileSync(parent, 'changed parent')
   assert.notEqual(snap().inputs.parent, greenBefore.inputs.parent)
+
   if (process.platform !== 'win32') {
     setProfile(['node -e "setTimeout(() => {}, 500)" &', 'echo unexpected'])
     const pending = runRepositoryCheck(root, 'fast', {

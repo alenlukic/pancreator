@@ -197,6 +197,7 @@ export function generateWorkerProfileReport(
   const now = options.now ?? new Date()
   const endMs = now.getTime()
   const startMs = endMs - days * DAY_MS
+
   const { roots, warnings } = attributionRoots(root)
   const transcripts = readTranscripts(
     roots,
@@ -215,6 +216,7 @@ export function generateWorkerProfileReport(
       roots.flatMap((item) => [item.workspace_root, item.harness_root]),
     ),
   ]
+
   const stages = new Map<string, StageAccumulator>()
   let workersProfiled = 0
   let workersUnattributed = 0
@@ -288,14 +290,17 @@ function stageRow(
   const tools = new Map<string, number>()
   const checks = new Map<string, number>()
   const paperwork = new Map<string, number>()
+
   const reReads = new Map<string, number>()
   const editTurns: number[] = []
   let turns = 0
   let maxTurns = 0
+
   let reads = 0
   let partial = 0
   let reReadCount = 0
   let shell = 0
+
   let browsing = 0
   let python = 0
   let unfiltered = 0

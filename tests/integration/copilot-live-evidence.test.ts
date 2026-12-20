@@ -92,12 +92,16 @@ test(
       socket: String(address.port),
     })
     let socket: import('node:net').Socket | undefined
+
     try {
       socket = (
         await beforeExit(running, connection)
       )[0] as import('node:net').Socket
+      const stderr = running.child.stderr
+      assert.ok(stderr)
+
       while (!running.progress().includes('"toolCallId":"view-1"')) {
-        await beforeExit(running, once(running.child.stderr!, 'data'))
+        await beforeExit(running, once(stderr, 'data'))
       }
       const record = loadDelegationLiveRecord(fixture.root, fixture.identity)
       assert.ok(record)
@@ -201,6 +205,7 @@ test(
           events.map((event) => event.sequence),
           events.map((_, index) => index + 1),
         )
+
         for (const stream of ['stdout', 'stderr'] as const) {
           const streamEvents = events.filter((event) => event.stream === stream)
           assert.deepEqual(
@@ -220,15 +225,18 @@ test(
           /hello ☃ \[REDACTED\]/u,
         )
         assertSinksSafe(fixture, running.progress(), record)
+
         if (role === 'stage') {
           const paths = delegationLivePaths(fixture.root, fixture.identity)
           const originalEvents = readFileSync(paths.events, 'utf8')
           const watcher = watch(path.dirname(paths.record))
+
           try {
             let renewed = loadDelegationLiveRecord(
               fixture.root,
               fixture.identity,
             )
+
             while (!renewed || renewed.heartbeat_at <= record.heartbeat_at) {
               await beforeExit(
                 running,
@@ -331,6 +339,7 @@ test('spawn failure, timeout, missing result and independent output bounds remai
     assert.ok(
       result.argv.includes(`--session-id=${record.requested_session_id}`),
     )
+
     if (mode === 'missing-session' || mode === 'wrong-session') {
       assert.equal(result.exit_code, 0)
       assert.equal(result.parsed?.exit_code, 0)
@@ -396,6 +405,7 @@ test('spawn failure, timeout, missing result and independent output bounds remai
         Buffer.byteLength(result.stdout) + Buffer.byteLength(result.stderr) <
           COPILOT_MAX_OUTPUT_BYTES,
       )
+
       if (mode === 'frame-bound') {
         assert.equal(result.stdout, '')
         assert.ok(
@@ -403,6 +413,7 @@ test('spawn failure, timeout, missing result and independent output bounds remai
         )
         assert.ok(!running.progress().includes('x'.repeat(100)))
       }
+
       if (mode === 'event-bound') {
         assert.ok(100 * Buffer.byteLength('{}\n') < 4096)
         assert.ok(statSync(paths.events).size > 0)
@@ -490,6 +501,7 @@ for (const kind of ['stage', 'evidence'] as const) {
                 'copilot:test-model[provider=openai]',
               )
             }
+
             if (
               execFileSync(
                 'git',
@@ -513,6 +525,7 @@ for (const kind of ['stage', 'evidence'] as const) {
           : run.invocation
       assert.ok(invocation)
       const worker = invocation.evidence_workers?.[0]
+
       if (kind === 'evidence') {
         assert.ok(worker)
         rmSync(path.join(run.root, worker.evidence_path), { force: true })
@@ -538,6 +551,7 @@ for (const kind of ['stage', 'evidence'] as const) {
     `
       const running = launch(fixture, { socket: String(address.port), runner })
       let socket: import('node:net').Socket | undefined
+
       try {
         const [connected] = await beforeExit(
           running,
@@ -566,6 +580,7 @@ for (const kind of ['stage', 'evidence'] as const) {
         assert.equal(record?.session_id, record?.requested_session_id)
         assert.equal(record?.wrapper_record_path, '/wrapper/record')
         const mutex = operationMutexPath(run.root, run.runId)
+
         if (kind === 'stage') {
           assert.doesNotThrow(() => withOperationMutex(mutex, () => undefined))
           const launchMutex = `${mutex}.delegate`
@@ -586,6 +601,7 @@ for (const kind of ['stage', 'evidence'] as const) {
         assert.equal(result.ok, true, result.error ?? '')
         assert.ok(loadDelegationLiveRecord(run.root, identity)?.ended_at)
         assert.equal(existsSync(mutex), false)
+
         if (kind === 'stage') {
           assert.equal(existsSync(`${mutex}.delegate`), false)
         }
@@ -671,6 +687,7 @@ if (pid === process.ppid) { finish() } else {
       const address = server.address()
       assert.ok(address && typeof address !== 'string')
       const connection = once(server, 'connection')
+
       const runner = `
         import {spawn} from 'node:child_process'
         import {readFileSync} from 'node:fs'
@@ -687,6 +704,7 @@ if (pid === process.ppid) { finish() } else {
         identityGate: String(address.port),
         ...(interruption === 'parent' ? { runner, parentSignal: true } : {}),
       })
+
       let socket: import('node:net').Socket | undefined
       let childPid: number | undefined
       let relayPid: number | undefined
@@ -718,6 +736,7 @@ if (pid === process.ppid) { finish() } else {
         assert.ok(record.error)
       } finally {
         socket?.destroy()
+
         // Failed pre-repair assertions must not leave the detached fixture alive.
         for (const pid of [childPid ? -childPid : undefined, relayPid]) {
           if (pid !== undefined) {
@@ -757,6 +776,7 @@ test(
     const address = server.address()
     assert.ok(address && typeof address !== 'string')
     const connection = once(server, 'connection')
+
     const gatedRelay = `
               import {readFileSync} from 'node:fs'
               import net from 'node:net'
@@ -771,6 +791,7 @@ test(
               const result = await runCopilotRelay(raw, process.env, text => process.stderr.write(text))
               process.stdout.write(JSON.stringify(result) + '\\n')
             `
+
     const runner = `
               import {spawn} from 'node:child_process'
               import {readFileSync} from 'node:fs'
@@ -787,6 +808,7 @@ test(
       parentSignal: true,
       identityGate: String(address.port),
     })
+
     let socket: import('node:net').Socket | undefined
     let relayPid: number | undefined
 

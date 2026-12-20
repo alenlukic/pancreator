@@ -78,6 +78,7 @@ test('criterion statements share proof grammar and preserve wrapped and repeated
     '## Acceptance criteria',
     '- `AC-1` [proof: test] A second authored view.',
   ].join('\n')
+
   assert.deepEqual(acceptanceCriterionStatements(content), [
     { id: 'AC-1', tag: 'test', statement: 'Preserve the\n   product facts.' },
     { id: 'AC-2', tag: 'manual', statement: 'Preserve the diagnostic.' },
@@ -155,6 +156,7 @@ test('a change that touches a user-facing surface runs QA without a live criteri
 
 test('declared change paths read the latest plan and implementation outputs', () => {
   const root = createTestTempDirectory('pan-declared-paths-')
+
   const write = (relative: string, data: unknown): string => {
     mkdirSync(path.dirname(path.join(root, relative)), { recursive: true })
     writeFileSync(path.join(root, relative), JSON.stringify({ data }))

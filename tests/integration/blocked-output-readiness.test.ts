@@ -196,7 +196,10 @@ function makeValidSuccessOutput(): Record<string, unknown> {
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
-    if (dir) fs.rmSync(dir, { recursive: true, force: true })
+
+    if (dir) {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 
@@ -211,6 +214,7 @@ describe('HR-005: outcome-aware blocked output readiness and custody', () => {
     )
     assert.equal(blocked.blockedContract, true)
     const blockedKeys = Object.keys(blocked.required)
+
     for (const key of [
       'blocked',
       'blocked.missing_precondition',
@@ -391,6 +395,7 @@ describe('HR-005: outcome-aware blocked output readiness and custody', () => {
       stage.required_data ?? {},
       stage.blocked_required_data,
     )
+
     for (const key of [
       'data.implementation',
       'data.implementation.summary',

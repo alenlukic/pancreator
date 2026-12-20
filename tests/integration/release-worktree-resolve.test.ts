@@ -78,6 +78,7 @@ test('an ancestor record for a different path does not become the release host',
 
   try {
     seedNamedWorktree(root, 'ship-three')
+
     const other = path.join(root, 'elsewhere', 'ship-three')
 
     mkdirSync(other, { recursive: true })

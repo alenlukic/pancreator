@@ -137,11 +137,13 @@ function materializeWorkspace(
   cpSync(fixture, workspace, { recursive: true })
   restoreFixtureInstructionFiles(workspace)
   const fixtureChecks = path.join(workspace, '.pancreator-eval-checks.json')
-  if (!existsSync(fixtureChecks))
+
+  if (!existsSync(fixtureChecks)) {
     throw new PanError(
       'Eval fixture requires an explicit repository-check manifest.',
       { code: 'EVAL_CHECKS_REQUIRED' },
     )
+  }
   renameSync(
     fixtureChecks,
     path.join(path.dirname(workspace), 'repository-checks.json'),

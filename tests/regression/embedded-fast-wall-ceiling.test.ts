@@ -76,6 +76,7 @@ test('an embedded install ships an empty fast-wall ceiling and keeps only a cali
       fast_wall: { ...installed.fast_wall, ceiling_ms: 240_000 },
     }),
   )
+
   assert.equal(
     (writeProject(source, destination) as { ceiling_ms: unknown }).ceiling_ms,
     null,
@@ -95,6 +96,7 @@ test('an embedded install ships an empty fast-wall ceiling and keeps only a cali
       fast_wall: { ...installed.fast_wall, ...calibrated },
     }),
   )
+
   assert.deepEqual(writeProject(source, destination), {
     ...shipped,
     ...calibrated,

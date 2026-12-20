@@ -193,6 +193,7 @@ function feedback(
 // treated the failed read as consent and cleared the gate.
 test('an unreadable stage output fails closed as an open operator question', () => {
   const root = createTestTempDirectory('pan-away-unit-')
+
   const state = awaitingPlanApproval([
     stageOutput(root, 'plan', '2026-09-19T10:00:00.000Z', '{ not json'),
   ])
@@ -212,6 +213,7 @@ test('an unreadable stage output fails closed as an open operator question', () 
 // with none, and only the operator's own decision retires it.
 test('an away decision does not retire an operator question; the operator does', () => {
   const root = createTestTempDirectory('pan-away-unit-')
+
   const state = awaitingPlanApproval([
     stageOutput(
       root,
@@ -251,6 +253,7 @@ test('an away decision does not retire an operator question; the operator does',
 
 test('the supervisor decision ledger rejects a malformed line', () => {
   const root = createTestTempDirectory('pan-away-unit-')
+
   const ledgerPath = awayDecisionLedgerPath(root)
 
   mkdirSync(path.dirname(ledgerPath), { recursive: true })
@@ -277,6 +280,7 @@ test('the supervisor decision ledger rejects a malformed line', () => {
 // out. The supervisor cannot clear it with any action.
 test('pan away decide refuses every action on an operator-only pause', () => {
   const root = createTestTempDirectory('pan-away-unit-')
+
   const actions: AwayModeAction[] = [
     'approve',
     'resume',

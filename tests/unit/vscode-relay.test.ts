@@ -24,6 +24,7 @@ function hostFixture(workspace: string) {
   const listeners = new Map<string, () => void>()
   const log: string[] = []
   const configuration = new Map<string, unknown>()
+
   const disposable = { dispose() {} }
   const host = {
     workspace: {
@@ -128,7 +129,9 @@ test('probable_edge_case: discovery handles source, embedded, detached, ordinary
     await activateRelayExtension(host, { subscriptions: [] }, lifecycle)
   ).deactivate()
   configuration.set('enabled', true)
-  host.workspace.workspaceFolders[0]!.uri.scheme = 'vscode-remote'
+  const folder = host.workspace.workspaceFolders[0]
+  assert.ok(folder)
+  folder.uri.scheme = 'vscode-remote'
   await (
     await activateRelayExtension(host, { subscriptions: [] }, lifecycle)
   ).deactivate()
@@ -141,12 +144,14 @@ test('hidden_edge_case: deactivation waits for an in-flight start before releasi
   const { host, commands } = hostFixture(root)
   let release: (() => void) | undefined
   let entered: (() => void) | undefined
+
   const starting = new Promise<void>((resolve) => {
     entered = resolve
   })
   const blocked = new Promise<void>((resolve) => {
     release = resolve
   })
+
   const calls: string[] = []
   const extension = await activateRelayExtension(
     host,

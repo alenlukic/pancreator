@@ -81,6 +81,7 @@ export function recordEvidenceGateFailure(
     const invocation = readInvocation(root, current.json_path)
     const workflow = loadRunWorkflow(root, state)
     const stage = stageBySlug(workflow, state.current_stage as string)
+
     const outputPath = evidenceGatePath(root, runId, invocationId)
     const summary =
       'Verifier skipped: ' +

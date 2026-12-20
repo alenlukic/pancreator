@@ -244,6 +244,7 @@ export function writeRedlineRecord(
     }
 
     writeJsonAtomic(absolute, record)
+
     persist(root, state, 'platform_guidance_redline_recorded', {
       record_path: relative,
       occasion,

@@ -165,11 +165,13 @@ test('the index digest and command are stable and per trigger', () => {
 
 test('DELEGATE-001 index commands reproduce exact role and capability digests', () => {
   const root = process.cwd()
-  const delegate = loadPolicyCatalog(root).get('DELEGATE-001')!
+  const delegate = loadPolicyCatalog(root).get('DELEGATE-001')
+  assert.ok(delegate)
   const caps = { shell: true, delegation: false }
   const worker = deferredClauseGroups(delegate, 'agent', caps).find(
     (group) => group.trigger === 'tool:shell',
-  )!
+  )
+  assert.ok(worker)
   assert.match(
     renderDeferredIndexLine(worker, undefined, 'inv-1'),
     /--capabilities 'shell' --invocation inv-1/u,
@@ -185,7 +187,8 @@ test('DELEGATE-001 index commands reproduce exact role and capability digests', 
   const supervisor = deferredClauseGroups(delegate, 'supervisor', {
     shell: true,
     delegation: true,
-  }).find((group) => group.trigger === 'event:stall')!
+  }).find((group) => group.trigger === 'event:stall')
+  assert.ok(supervisor)
   assert.match(renderDeferredIndexLine(supervisor), /--audience supervisor/u)
   assert.equal(
     resolveDeferredClause(root, {

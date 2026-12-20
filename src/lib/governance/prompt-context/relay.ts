@@ -211,6 +211,7 @@ export async function startReminderRelay(
   )
   const packets = new ReminderRelayPackets(root)
   const comparisons = new PromptCacheComparisons()
+
   const cacheValidation = {
     comparisons: 0,
     matched: 0,
@@ -357,6 +358,7 @@ export async function startReminderRelay(
         options.cache !== false,
         transformed.foundations,
       )
+
       if (cached.evidence.request_mode === 'implicit') {
         comparison = comparisons.prepare(
           cached.request,
@@ -430,6 +432,7 @@ export async function startReminderRelay(
                 if (comparison && incoming.statusCode === 200) {
                   comparisons.complete(comparison, completedResponseId)
                 }
+
                 if (comparison?.comparison_response_id) {
                   cacheValidation.comparisons++
 

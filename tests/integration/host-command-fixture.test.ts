@@ -20,6 +20,7 @@ test('mocked recovery never reaches a parent executable, even with a missing dou
     { mode: 0o700 },
   )
   const original = process.env.PATH
+
   try {
     // No real service binary exists on either search path, even on regression.
     process.env.PATH = host
@@ -46,8 +47,11 @@ test('mocked recovery never reaches a parent executable, even with a missing dou
     })
     assert.equal(existsSync(escaped), false)
   } finally {
-    if (original === undefined) delete process.env.PATH
-    else process.env.PATH = original
+    if (original === undefined) {
+      delete process.env.PATH
+    } else {
+      process.env.PATH = original
+    }
   }
 })
 

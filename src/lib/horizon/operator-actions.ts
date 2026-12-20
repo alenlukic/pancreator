@@ -102,6 +102,7 @@ export function deferHorizonTask(
       classification,
     )
     state = writeHandoff(root, sessionTerminalState(state), 'deferred', taskId)
+
     return persistHorizonSession(root, state, 'task_deferred', {
       task_id: taskId,
       reason: recordedReason,
@@ -199,6 +200,7 @@ export function reinstateHorizonTask(
         return candidate
       }),
     }
+
     // A dependent whose other dependency is still deferred goes back to
     // `blocked` here, so only the work this reinstatement actually frees
     // becomes eligible.
@@ -232,6 +234,7 @@ export function abandonHorizonSession(
       'abandoned',
       state.active_task_id,
     )
+
     return persistHorizonSession(root, abandoned, 'session_abandoned', {
       reason,
     })

@@ -99,6 +99,7 @@ export function compilePrescribed(
   const stages: StageDefinition[] = []
   const seen = new Set<string>()
   let next = workflow.start_stage
+
   while (next !== 'succeeded') {
     const stage = workflow.stages.find((s) => s.slug === next)
     invariant(
@@ -119,6 +120,7 @@ export function compilePrescribed(
     stages.push(stage)
     next = stage.transitions.success
   }
+
   invariant(
     stages.length > 0 && stages.length === workflow.stages.length,
     'Unsupported prescribed branch',
@@ -133,17 +135,20 @@ export function compilePrescribed(
   const digest = sha256(pinned)
   const obligations: GoalObligation[] = []
   const historical: string[] = []
+
   for (const [index, stage] of stages.entries()) {
+    const predecessor = obligations.at(-1)
     const step: GoalObligation = {
       id: `stage:${stage.slug}`,
       criterionId,
       kind: 'step',
       source: `${workflow.slug}@${digest}`,
       requirement: stage.slug,
-      after: obligations.length ? [obligations.at(-1)!.id] : [],
+      after: predecessor === undefined ? [] : [predecessor.id],
     }
     obligations.push(step)
-    if (stage.gate === 'operator')
+
+    if (stage.gate === 'operator') {
       obligations.push({
         ...step,
         id: `approval:${stage.slug}`,
@@ -151,14 +156,17 @@ export function compilePrescribed(
         requirement: `approve:${stage.slug}`,
         after: [step.id],
       })
+    }
+
     // Only earlier stage/approval proofs are historical. The final stage and
     // final gate still require proof on the actual current snapshot.
-    if (index < stages.length - 1)
+    if (index < stages.length - 1) {
       historical.push(
         ...obligations
           .slice(stage.gate === 'operator' ? -2 : -1)
           .map((o) => o.id),
       )
+    }
   }
   return {
     spec: {
@@ -250,6 +258,7 @@ export class RoutedGoal {
       `direct-${sha256(this.roots.workspace_root)}.lock`,
     )
     mkdirSync(lock)
+
     try {
       assertNoForegroundGoal(this.roots.state_root, this.roots.workspace_root)
       invariant(
@@ -261,7 +270,9 @@ export class RoutedGoal {
       )
       return work()
     } finally {
-      if (this.boundary.exclusive()) rmdirSync(lock)
+      if (this.boundary.exclusive()) {
+        rmdirSync(lock)
+      }
     }
   }
   private snapshot() {
@@ -360,17 +371,23 @@ export class RoutedGoal {
     this.authorize('observe')
     const view = replayGoal(record)
     const snapshot = this.snapshot()
+    const routedPilot = view.routedPilot
+    invariant(routedPilot !== undefined, 'Missing routed pilot')
     const selected = selectChanges(this.roots.workspace_root, {
       kind: 'dirty',
-      base: view.routedPilot!.comparisonBase,
+      base: routedPilot.comparisonBase,
     })
     invariant(
       selected.head === snapshot.revision &&
         selected.fingerprint === snapshot.fingerprint,
       'Change scope moved',
     )
-    const initial = record.events[0]!.change
-    invariant(initial.type === 'create', 'Missing routed admission')
+    const first = record.events[0]
+    invariant(
+      first !== undefined && first.change.type === 'create',
+      'Missing routed admission',
+    )
+    const initial = first.change
     const checkConfigChanged =
       snapshot.inputs.repositoryChecks !==
       initial.snapshot.inputs.repositoryChecks
@@ -404,7 +421,8 @@ export class RoutedGoal {
       obligations,
     }
     const changes: { actor: GoalActor; change: GoalChange }[] = []
-    if (sha256(snapshot) !== sha256(view.snapshot))
+
+    if (sha256(snapshot) !== sha256(view.snapshot)) {
       changes.push({
         actor: this.harness,
         change: {
@@ -413,11 +431,14 @@ export class RoutedGoal {
           reason: 'Reconcile actual selected tree and bound inputs',
         },
       })
-    if (sha256(scope) !== sha256(view.reviewScope ?? null))
+    }
+
+    if (sha256(scope) !== sha256(view.reviewScope ?? null)) {
       changes.push({
         actor: this.harness,
         change: { type: 'review_scope', scope },
       })
+    }
     invariant(
       this.boundary.exclusive() && sha256(this.snapshot()) === sha256(snapshot),
       'Routed scope changed during inspection',
@@ -512,9 +533,10 @@ export class RoutedGoal {
       )
       invariant(
         !supports(view, obligation) &&
-          obligation.after.every((id) =>
-            supports(view, view.obligations.get(id)!),
-          ),
+          obligation.after.every((id) => {
+            const predecessor = view.obligations.get(id)
+            return predecessor !== undefined && supports(view, predecessor)
+          }),
         'Prescribed predecessor proof missing or stage already complete',
       )
       const fact: GoalEvidence = {
@@ -564,14 +586,18 @@ export class RoutedGoal {
           this.boundary.verifyEvidence(evidence, this.binding) === true,
         'Unverified or stale evidence',
       )
-      if (evidence.kind === 'approval')
+
+      if (evidence.kind === 'approval') {
         invariant(
           assessGoal(record, view.snapshot).missingReceipts.length === 0,
           'Historical receipt missing; approval cannot continue',
         )
+      }
+
       // Require live identity of the independent reviewer as well as provenance.
-      if (evidence.kind === 'review')
+      if (evidence.kind === 'review') {
         this.authorize('record', evidence.producer)
+      }
       return this.append(record, [
         { actor, change: { type: 'evidence', evidence } },
       ])
@@ -598,7 +624,8 @@ export class RoutedGoal {
             route,
             name: workflow?.name ?? 'adaptive',
             reason,
-            obligations: route === 'prescribed' ? workflow!.obligations : [],
+            obligations:
+              route === 'prescribed' && workflow ? workflow.obligations : [],
           },
         },
       ])

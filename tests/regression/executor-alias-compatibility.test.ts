@@ -13,6 +13,7 @@ test('moving a persona to openai prunes its projected cursor subagent', () => {
     defaults: Record<string, string>
     configs?: Record<string, Record<string, unknown>>
   }
+
   const overridesPath = path.join(root, 'config_overrides.json')
   const overrides = JSON.parse(readFileSync(overridesPath, 'utf8')) as {
     defaults?: Record<string, string>
@@ -55,6 +56,7 @@ test('moving a persona to cursor-cli prunes its projected cursor subagent', () =
   const config = JSON.parse(readFileSync(configPath, 'utf8')) as {
     configs?: Record<string, Record<string, unknown>>
   }
+
   const overridesPath = path.join(root, 'config_overrides.json')
   const overrides = JSON.parse(readFileSync(overridesPath, 'utf8')) as {
     defaults?: Record<string, string>

@@ -137,6 +137,7 @@ test('shell-logs planning gzips logs older than 7 days and deletes records older
   const root = createTestTempDirectory('cleanup-shell-compact-')
   const compactName = '20260921T120000Z-midlife-aaaaaaaa'
   const deleteName = '20260831T120000Z-expired-aaaaaaaa'
+
   const youngName = '20260928T120000Z-young-aaaaaaaa'
   const compactedName = '20260920T120000Z-already-aaaaaaaa'
 

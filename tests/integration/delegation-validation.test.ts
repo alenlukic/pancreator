@@ -72,6 +72,7 @@ test('submit records mismatched delegation as advisory evidence before ship', ()
     root,
     delegationValidationPath(runId, planInvocation.invocation_id, root),
   )
+
   assert.ok(existsSync(validationPath))
   assert.equal(JSON.parse(readFileSync(validationPath, 'utf8')).status, 'fail')
 })
@@ -97,6 +98,7 @@ test('submit relocates workspace-root delegation artifact before validation', ()
       planInvocation.delegation?.canonical_markdown_path ??
       '',
   )
+
   writeFileSync(misplacedDelegation, readFileSync(deliveredBody, 'utf8'))
 
   const submitted = submitAsSupervisor(root, runId, planInvocation.output.path)
@@ -155,10 +157,12 @@ test('submit reports an unreadable contract reference as blocked', () => {
   )
 
   assert.ok(invocation)
+
   const output = makeOutput(root, invocation, stageBySlug(workflow, 'plan'))
   const manifest = invocation.contract_manifest
 
   assert.ok(manifest)
+
   output.result = 'blocked'
   output.invocation_attestation = {
     invocation_id: invocation.invocation_id,

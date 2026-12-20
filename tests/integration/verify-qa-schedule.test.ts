@@ -123,6 +123,7 @@ test('a live criterion keeps the QA worker and its cases', () => {
   assert.match(brief, /execution-request\.json/u)
   assert.match(brief, /cannot prove a browser verdict/u)
   assert.doesNotMatch(brief, /Run that one validation/u)
+
   for (const persona of ['qa-tester', 'verifier']) {
     const projected = readFileSync(
       path.join(root, `.cursor/agents/pan-${persona}.md`),

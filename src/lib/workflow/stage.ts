@@ -38,6 +38,7 @@ const CHECKPOINTS = new Set<StageCheckpoint>([
   'technical_plan',
   'independent_review',
 ])
+
 const WORKSPACE_POLICIES = new Set<WorkspacePolicy>([
   'source_allowed',
   'release_metadata_only',
@@ -45,6 +46,7 @@ const WORKSPACE_POLICIES = new Set<WorkspacePolicy>([
   'read_only',
 ])
 const CRITERION_TYPES = new Set<CriterionType>(['judgment', 'shell', 'state'])
+
 const CONTEXT_REQUESTS = new Set<StageContextRequest>([
   'required',
   'conditional',
@@ -61,6 +63,7 @@ const JSON_TYPE_NAMES = new Set<JsonTypeName>([
   'number',
   'boolean',
 ])
+
 const RESERVED_EVIDENCE_WORKER_ROLES = new Set(['worker', 'supervisor'])
 const EVIDENCE_WORKER_RUN_CONDITIONS: ReadonlySet<string> =
   new Set<EvidenceWorkerRunCondition>(['live_criteria'])
@@ -363,6 +366,7 @@ export function parseEvidenceWorkers(
     invariant(!roles.has(role), `${source} roles MUST be unique.`, {
       code: 'INVALID_WORKFLOW',
     })
+
     roles.add(role)
 
     invariant(

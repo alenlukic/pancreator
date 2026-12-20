@@ -55,7 +55,11 @@ export function renderEvidenceWorkerSkips(invocation: Invocation): string[] {
 
 export function renderVerificationExecution(invocation: Invocation): string[] {
   const execution = invocation.verification_execution
-  if (!execution) return []
+
+  if (!execution) {
+    return []
+  }
+
   return [
     '### Verification execution',
     '',
@@ -163,6 +167,7 @@ export function renderEvidenceWorkerBrief(
       '',
     ].join('\n')
   }
+
   const lines = [
     `# Evidence brief: ${worker.role} for stage \`${invocation.stage.slug}\``,
     `**Worker role** \`${worker.role}\` · Invocation brief: \`${worker.brief_path}\``,

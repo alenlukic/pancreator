@@ -12,6 +12,7 @@ test('legacy dispatch requires a matching terminal audit with valid chronology',
   const root = createTestTempDirectory('watch-legacy-dispatch-')
   const run = 'run-legacy'
   const invocation = 'inv-legacy'
+
   const now = Date.now()
   const invocationPath = resolveRunLayout(root, run).invocation(
     invocation,
@@ -43,6 +44,7 @@ test('legacy dispatch requires a matching terminal audit with valid chronology',
     exit_code: 0,
     timed_out: false,
   }
+
   for (const fields of [
     { stage: undefined },
     { stage: 'verify' },
@@ -71,6 +73,7 @@ test('legacy dispatch requires a matching terminal audit with valid chronology',
     assert.equal(summary.source, null)
     assert.equal(summary.watch.coverage_ratio, null)
   }
+
   for (const fields of [
     {},
     { delegated_by: undefined },

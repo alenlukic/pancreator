@@ -484,6 +484,7 @@ test('release validator reads metadata from selected workspace', () => {
   const worktreePath = path.join(root, record.path)
 
   writeFileSync(path.join(worktreePath, 'VERSION'), `${proposedVersion}\n`)
+
   const packagePath = path.join(worktreePath, 'package.json')
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8')) as {
     version: string

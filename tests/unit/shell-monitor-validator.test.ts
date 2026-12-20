@@ -234,7 +234,9 @@ test('AC-19: shell-monitor validator pass and fail cases', async (t) => {
       const hooksPath = path.join(root, HOOKS_SOURCE)
       const hooks = JSON.parse(readFileSync(hooksPath, 'utf8'))
       const entry = hooks.hooks.beforeShellExecution[0]
+
       const original = entry.command
+
       for (const command of [
         'true # PANCREATOR_CURSOR_SHELL_POLICY bin/pan-hook-shell-monitor',
         original.replace('"permission":"deny"', '"permission":"allow"'),

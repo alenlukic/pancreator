@@ -51,8 +51,12 @@ export function recordHookHealth(
       ),
       ...metadata,
     }
-    const line = JSON.stringify(row) + '\n'
-    if (Buffer.byteLength(line) > 4096) return
+    const line = `${JSON.stringify(row)}\n`
+
+    if (Buffer.byteLength(line) > 4096) {
+      return
+    }
+
     // Preserve a compact identity-bound deployment witness separately from
     // the noisy rotating log. Watch traffic cannot evict worker evidence.
     if (outcome === 'dispatched' || outcome === 'mirrored') {
@@ -67,21 +71,32 @@ export function recordHookHealth(
                 : [metadata.conversation_id]),
             ]
           : [metadata.conversation_id, metadata.parent_tool_call_id]
+
       for (const candidate of candidates) {
-        if (typeof candidate !== 'string') continue
+        if (typeof candidate !== 'string') {
+          continue
+        }
+
         const canonical = resolveCanonicalId(index, candidate)
         const agent = canonical ? findAgent(index, canonical) : null
-        if (!agent || (!agent.parent_agent_id && !agent.run_id)) continue
+
+        if (!agent || (!agent.parent_agent_id && !agent.run_id)) {
+          continue
+        }
+
         retainWorkerHookHealth(root, agent, row)
         break
       }
     }
+
     withLock(path.join(directory, 'hook-health.lock'), () => {
       if (
         existsSync(file) &&
         statSync(file).size + Buffer.byteLength(line) > MAX_BYTES
-      )
-        renameSync(file, file + '.previous')
+      ) {
+        renameSync(file, `${file}.previous`)
+      }
+
       appendFileSync(file, line)
     })
   } catch {

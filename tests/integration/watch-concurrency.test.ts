@@ -75,6 +75,7 @@ function spawnLongChild(lifetimeMs: number): {
   )
 
   assert.ok(child.pid, 'child process spawned')
+
   return { pid: child.pid, child }
 }
 

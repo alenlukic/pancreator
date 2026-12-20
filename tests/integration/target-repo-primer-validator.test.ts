@@ -40,6 +40,7 @@ function fixtureRoot(options?: ValidateOptions): string {
 
 function validateIn(root: string, content: string) {
   variantCounter += 1
+
   const targetPath = `docs/target-repo-primer-${variantCounter}.md`
 
   writeFileSync(path.join(root, targetPath), content)

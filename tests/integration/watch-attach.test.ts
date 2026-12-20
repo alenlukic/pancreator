@@ -465,6 +465,7 @@ test('AC-007: pan watch --attach', async (t) => {
         sleep: async (ms) => {
           current += ms
           polls += 1
+
           if (polls === 3) {
             appendFileSync(
               ledgerAbs,

@@ -16,6 +16,7 @@ const unknownObservation = {
 
 test('unknown liveness emits no quarantine event', () => {
   const root = createFixture()
+
   const result = tickHypervisor(root, {
     observations: [unknownObservation],
   })
@@ -26,6 +27,7 @@ test('unknown liveness emits no quarantine event', () => {
 
 test('dead agent emits one quarantine event immediately', () => {
   const root = createFixture()
+
   const result = tickHypervisor(root, {
     now: '2026-08-21T10:15:00.000Z',
     observations: [
@@ -59,6 +61,7 @@ test('quiet transcript alone never triggers quarantine', () => {
     now: '2026-08-21T10:30:00.000Z',
     observations: [stalledObs],
   })
+
   const result = tickHypervisor(root, {
     now: '2026-08-21T10:45:00.000Z',
     observations: [stalledObs],
@@ -78,6 +81,7 @@ test('already-quarantined agent emits no second quarantine event', () => {
     now: '2026-08-21T10:15:00.000Z',
     observations: [deadObs],
   })
+
   // Second tick must not re-quarantine.
   const result = tickHypervisor(root, {
     now: '2026-08-21T10:16:00.000Z',

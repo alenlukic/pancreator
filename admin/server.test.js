@@ -38,17 +38,22 @@ async function holdPort(t, stubborn = false) {
 }
 
 test('every command has a runnable example and unique ID', () => {
-  assert.equal(new Set(commands.map((c) => c.id)).size, commands.length)
-  for (const c of commands) {
-    assert.ok(c.description && c.category && c.name)
+  assert.equal(
+    new Set(commands.map((command) => command.id)).size,
+    commands.length,
+  )
+
+  for (const command of commands) {
+    assert.ok(command.description && command.category && command.name)
     const values = Object.fromEntries(
-      (c.fields ?? []).map((f) => [f.key, f.example ?? '']),
+      (command.fields ?? []).map((field) => [field.key, field.example ?? '']),
     )
-    assert.ok(build(c, values).line)
+    assert.ok(build(command, values).line)
   }
+
   for (const id of ['debloat', 'style', 'conform', 'cleanup', 'spend']) {
     assert.ok(
-      commands.some((c) => c.id === id),
+      commands.some((command) => command.id === id),
       id,
     )
   }
@@ -57,14 +62,14 @@ test('every command has a runnable example and unique ID', () => {
       commands.find(({ id }) => id === 'style'),
       {},
     ).argv,
-    ['./bin/pan', 'style', 'scan'],
+    ['./bin/pan', 'style', 'repair'],
   )
   assert.deepEqual(
     build(
       commands.find(({ id }) => id === 'debloat'),
-      { days: '30' },
+      {},
     ).argv,
-    ['./bin/pan', 'debloat', 'scan', '--days', '30'],
+    ['./bin/pan', 'debloat', 'apply'],
   )
 })
 async function fixture(t, extraCommands = []) {
@@ -86,9 +91,9 @@ async function fixture(t, extraCommands = []) {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.shutdown())
-  const host = '127.0.0.1:' + server.address().port
-  return async (id, origin = 'http://' + host, run = {}) => {
-    const ws = new WebSocket('ws://' + host + '/run', { origin })
+  const host = `127.0.0.1:${server.address().port}`
+  return async (id, origin = `http://${host}`, run = {}) => {
+    const ws = new WebSocket(`ws://${host}/run`, { origin })
     await once(ws, 'open')
     const send = (msg) => ws.send(JSON.stringify(msg))
     const stream = createWebSocketStream(ws, { readableObjectMode: true })[
@@ -103,6 +108,7 @@ async function fixture(t, extraCommands = []) {
 test('reject foreign origins, unknown commands and missing confirmation', async (t) => {
   const connect = await fixture(t)
   await assert.rejects(connect('prompt', 'https://example.org'))
+
   for (const id of ['unknown', 'write']) {
     const client = await connect(id)
     assert.equal((await client.read()).type, 'error')
@@ -137,7 +143,8 @@ test('serve the console page and every client script', async (t) => {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.shutdown())
-  const base = 'http://127.0.0.1:' + server.address().port
+  const base = `http://127.0.0.1:${server.address().port}`
+
   for (const asset of [
     '/',
     '/app.js',
@@ -147,7 +154,7 @@ test('serve the console page and every client script', async (t) => {
     '/xterm.js',
     '/fit.js',
   ]) {
-    const response = await fetch(base + asset)
+    const response = await fetch(`${base}${asset}`)
     assert.equal(response.status, 200, asset)
     assert.match(
       response.headers.get('content-type'),
@@ -155,7 +162,7 @@ test('serve the console page and every client script', async (t) => {
     )
     assert.ok((await response.text()).length > 0)
   }
-  const unlisted = await fetch(base + '/server.js')
+  const unlisted = await fetch(`${base}/server.js`)
   assert.equal(unlisted.status, 404)
   const localhost = await new Promise((resolve, reject) => {
     get(
@@ -163,7 +170,7 @@ test('serve the console page and every client script', async (t) => {
         hostname: '127.0.0.1',
         port: server.address().port,
         path: '/',
-        headers: { host: 'localhost:' + server.address().port },
+        headers: { host: `localhost:${server.address().port}` },
       },
       (res) => {
         res.resume()
@@ -185,12 +192,15 @@ test(
     client.send({ type: 'resize', cols: 90, rows: 28 })
     client.send({ type: 'input', data: 'hello\r' })
     let output = ''
+
     while (true) {
       const msg = await client.read()
+
       if (msg.type === 'exit') {
         assert.equal(msg.exitCode, 3)
         break
       }
+
       output += msg.data
     }
     assert.match(output, /Received hello/)
@@ -217,9 +227,9 @@ test(
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     t.after(() => server.shutdown())
-    const host = '127.0.0.1:' + server.address().port
-    const ws = new WebSocket('ws://' + host + '/run', {
-      origin: 'http://' + host,
+    const host = `127.0.0.1:${server.address().port}`
+    const ws = new WebSocket(`ws://${host}/run`, {
+      origin: `http://${host}`,
     })
     await once(ws, 'open')
     const stream = createWebSocketStream(ws, { readableObjectMode: true })[
@@ -236,17 +246,19 @@ test(
     )
     let output = ''
     let started = false
+
     while (true) {
       const msg = JSON.parse((await stream.next()).value)
+
       if (msg.type === 'started') {
         started = true
         continue
-      }
-      if (msg.type === 'exit') {
+      } else if (msg.type === 'exit') {
         assert.equal(msg.exitCode, 0)
         break
+      } else if (msg.type === 'data') {
+        output += msg.data
       }
-      if (msg.type === 'data') output += msg.data
     }
     assert.equal(started, true)
     assert.match(output, /4/)
@@ -324,7 +336,7 @@ test('listenExclusive replaces a previous occupant', async (t) => {
   t.after(() => server.shutdown())
   await listenExclusive(server, port)
   assert.equal(server.address().port, port)
-  const response = await fetch('http://127.0.0.1:' + port + '/')
+  const response = await fetch(`http://127.0.0.1:${port}/`)
   assert.equal(response.status, 200)
 })
 

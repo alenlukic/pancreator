@@ -170,6 +170,7 @@ test('release finalize leaves HEAD and the index unchanged when Prettier fails',
 
   try {
     const configPath = '.prettierrc.json'
+
     writeFileSync(path.join(candidate.worktreePath, configPath), '{\n')
     git(candidate.worktreePath, ['add', configPath])
     git(candidate.worktreePath, [
@@ -742,7 +743,9 @@ test('release finalization names a version collision on pan-dev', () => {
   writeFileSync(path.join(candidate.root, 'VERSION'), `${candidate.version}\n`)
   git(candidate.root, ['add', 'VERSION'])
   git(candidate.root, ['commit', '-qm', `publish ${candidate.version}`])
+
   const collisionCommit = git(candidate.root, ['rev-parse', 'HEAD'])
+
   git(candidate.root, ['checkout', '-q', original])
 
   assert.throws(

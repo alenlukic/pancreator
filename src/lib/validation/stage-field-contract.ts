@@ -177,7 +177,10 @@ export function workflowStageFieldContractErrors(root: string): string[] {
                 const contractLabel = contracts.join(',')
                 const key = `${context}/${stage.workspace_policy}/${operatorArtifacts}/${contractLabel}`
 
-                if (checked.has(key)) continue
+                if (checked.has(key)) {
+                  continue
+                }
+
                 checked.add(key)
 
                 try {
@@ -200,7 +203,10 @@ export function workflowStageFieldContractErrors(root: string): string[] {
                   const message = errorMessage(error)
                   const diagnosticKey = `${context}/${operatorArtifacts}/${message}`
 
-                  if (reported.has(diagnosticKey)) continue
+                  if (reported.has(diagnosticKey)) {
+                    continue
+                  }
+
                   reported.add(diagnosticKey)
                   errors.push(
                     `${context} (${operatorArtifacts} artifacts${contractLabel ? `; contracts: ${contractLabel}` : ''}): ${message}`,

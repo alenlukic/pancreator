@@ -306,9 +306,11 @@ export function validateStageOutput(
     issues.push({ code, message })
   }
   const output = normalizeStageOutput(value, invocation)
+
   try {
-    for (const record of proceduralExceptionRecords(value))
+    for (const record of proceduralExceptionRecords(value)) {
       validateProceduralException(record)
+    }
   } catch (error) {
     addIssue('procedural_exception.invalid', errorMessage(error))
   }

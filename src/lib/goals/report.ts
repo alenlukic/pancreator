@@ -53,6 +53,7 @@ export function decodeGoalAcceptance(report: unknown): ReportCriterion[] {
     { code: 'INVALID_GOAL_REPORT' },
   )
   const result = decode(flat !== undefined ? flat : nested)
+
   if (flat !== undefined && nested !== undefined) {
     const other = decode(nested)
     const normalized = (items: ReportCriterion[]) =>

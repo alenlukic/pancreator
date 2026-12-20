@@ -87,6 +87,7 @@ function parseEntry(value: unknown, index: number): PlatformGuidanceEntry {
 
     return field
   }
+
   const hosts = value.hosts
   const surface = value.surface
   const match = value.match

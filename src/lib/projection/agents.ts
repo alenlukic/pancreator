@@ -35,7 +35,9 @@ export function workerCardHost(
     return null
   }
 
-  if (env.CODEX_THREAD_ID) return 'codex'
+  if (env.CODEX_THREAD_ID) {
+    return 'codex'
+  }
 
   if ((env.CURSOR_CONVERSATION_ID ?? '') !== '') {
     return 'cursor'
@@ -82,15 +84,19 @@ export function nativeAgentTarget(
   readOnly: boolean,
   suffix?: string,
 ): string {
-  if (executor !== 'codex' && executor !== 'vscode')
+  if (executor !== 'codex' && executor !== 'vscode') {
     return cursorAgentTarget(root, persona, suffix)
+  }
+
   const id = executor + (readOnly ? '-readonly-agents' : '-agents')
   const entry = readProjectionManifest(root).projections.find(
     (projection) => projection.id === id,
   )
+
   invariant(entry, 'Missing host projection ' + id, {
     code: 'INVALID_PROJECTION_MANIFEST',
   })
+
   return entry.target.replace('{persona}', persona)
 }
 

@@ -154,6 +154,7 @@ for (const result of ['failure', 'blocked'] as const) {
       assert.equal(submitted.state.stage_history.at(-1)?.outcome, outcome)
       assert.equal(submitted.state.status, 'awaiting_operator')
       assert.equal(submitted.state.pending_action.type, 'operator_approval')
+
       if (scenario !== 'complete') {
         assert.ok(
           submitted.record.evaluation.validation_errors.length > 0 ||
@@ -248,6 +249,7 @@ test('planning validation and submission share finalized full and revised output
   const mirror = validateOutputForSubmission(root, runId, invocation, output)
 
   assert.equal(mirror.passed, true, JSON.stringify(mirror.checks))
+
   for (const registry of [
     'COHORT-PLAN-VALIDATE-001',
     'CHILD-SPEC-VALIDATE-001',
@@ -264,6 +266,7 @@ test('planning validation and submission share finalized full and revised output
       buildContextReference(root, plan.parent_spec_path).content_sha256,
     ),
   )
+
   for (const id of ['c1', 'c2', 'c3']) {
     assert.ok(
       readFileSync(path.join(root, `${specs}/${id}.md`), 'utf8').includes(

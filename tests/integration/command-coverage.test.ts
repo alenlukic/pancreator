@@ -17,7 +17,9 @@ import { createFixture, writeJson } from '../helpers.js'
  */
 function panInvocations(command: string): string[][] {
   return [
-    ...command.matchAll(/`\{\{PANCREATOR_PAN_COMMAND\}\} ([^`]+)`/gu),
+    ...command.matchAll(
+      /`(?:\{\{PANCREATOR_PAN_RUN_COMMAND\}\} --summary -- )?\{\{PANCREATOR_PAN_COMMAND\}\} ([^`]+)`/gu,
+    ),
   ].map((match) =>
     (match[1] as string)
       .replaceAll(
@@ -106,8 +108,12 @@ test('pan-conform is explicitly registered with its conform card', () => {
     )
   }
 
-  assert.match(command, /conform scan --worktree <name> --json/u)
-  assert.match(command, /conform checkpoint --worktree <name> --json/u)
+  assert.match(command, /conform scan --worktree <name> --issues-only --json/u)
+  assert.match(
+    command,
+    /conform checkpoint --worktree <name> --issues-only --json/u,
+  )
+  assert.match(command, /give `pan-librarian` the card and shell log paths/u)
   assert.match(
     command,
     /selected worktree scan covers its tracked instruction surfaces only/u,
@@ -132,6 +138,7 @@ test('pan-conform is explicitly registered with its conform card', () => {
   assert.deepEqual(run(root).errors, [])
 
   assert.ok(conform)
+
   conform.card_mode = 'review'
   writeJson(registryPath, registry)
 
@@ -150,6 +157,13 @@ test('pan-style is registered with its style card and forwards its worktree', ()
     path.join(root, 'library/cursor/commands/pan-style.md'),
     'utf8',
   )
+
+  assert.match(command, /style scan --worktree <name> --issues-only --json/u)
+  assert.match(
+    command,
+    /style checkpoint --worktree <name> --issues-only --json/u,
+  )
+  assert.match(command, /give `pan-librarian` the card and shell log paths/u)
 
   // The mode edits workspace source, so every style invocation must accept the
   // shared worktree option the command forwards.
@@ -184,8 +198,8 @@ test('pan-style is registered with its style card and forwards its worktree', ()
 
   assert.ok(mutating)
   assert.deepEqual(mutating.worktree_forwarding, [
-    'style scan --worktree <name> --json',
-    'style checkpoint --worktree <name> --json',
+    'style scan --worktree <name> --issues-only --json',
+    'style checkpoint --worktree <name> --issues-only --json',
   ])
   assert.deepEqual(run(root).errors, [])
 
@@ -353,6 +367,7 @@ test('pan-trace is registered with its trace card and forwards its worktree', ()
   assert.deepEqual(run(root).errors, [])
 
   assert.ok(trace)
+
   trace.card_mode = 'qa-workflow'
   writeJson(registryPath, registry)
 
@@ -413,6 +428,7 @@ test('pan-research is registered with its research card and validates its docume
   assert.deepEqual(run(root).errors, [])
 
   assert.ok(research)
+
   research.card_mode = 'repair'
   writeJson(registryPath, registry)
 
@@ -452,6 +468,7 @@ test('pan-spend and pan-cost are registered with the spend card and keep raw usa
       false,
     )
   }
+
   assert.deepEqual(run(root).errors, [])
 })
 

@@ -26,6 +26,7 @@ function makeInput(root: string) {
 
 function writeAgentFile(root: string, name: string, frontmatter: string): void {
   const dir = path.join(root, 'library', 'cursor', 'agents')
+
   mkdirSync(dir, { recursive: true })
   writeFileSync(
     path.join(dir, name),
@@ -35,6 +36,7 @@ function writeAgentFile(root: string, name: string, frontmatter: string): void {
 
 function writeJson(root: string, relativePath: string, content: unknown): void {
   const file = path.join(root, relativePath)
+
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify(content, null, 2))
 }
@@ -87,7 +89,9 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
         "description: Coder\nmodel: __MODEL__\ntools: [Bash]\ndisallowedTools: [AwaitShell, 'Bash(git push:*)']",
       )
       writeHooksJson(root, VALID_HOOKS)
+
       const result = validateAwaitShellBan(makeInput(root))
+
       assert.equal(result.status, 'passed')
       assert.equal(result.issues.length, 0)
     },
@@ -108,7 +112,9 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
         "description: Block\ndisallowedTools:\n  - AwaitShell\n  - 'Bash(rm:*)'",
       )
       writeHooksJson(root, VALID_HOOKS)
+
       const result = validateAwaitShellBan(makeInput(root))
+
       assert.deepEqual(result.issues, [])
       assert.equal(result.status, 'passed')
     },
@@ -124,8 +130,11 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
         "description: Broken\ndisallowedTools: [AwaitShell]\n  [\n    'Bash(git push:*)',\n    'Bash(rm:*)',\n  ]\nmaxTurns: 30",
       )
       writeHooksJson(root, VALID_HOOKS)
+
       const result = validateAwaitShellBan(makeInput(root))
+
       assert.equal(result.status, 'failed')
+
       const issue = result.issues.find(
         (i) => i.code === 'await_shell_ban.frontmatter_invalid',
       )
@@ -144,7 +153,9 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
         'description: Runs one session: N runs\ndisallowedTools: [AwaitShell]',
       )
       writeHooksJson(root, VALID_HOOKS)
+
       const result = validateAwaitShellBan(makeInput(root))
+
       assert.equal(result.status, 'failed')
       assert.ok(
         result.issues.some(
@@ -165,7 +176,9 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
       'description: Allowed\ntools: [Bash, AwaitShell]\ndisallowedTools: [AwaitShell]',
     )
     writeHooksJson(root, VALID_HOOKS)
+
     const result = validateAwaitShellBan(makeInput(root))
+
     assert.ok(
       result.issues.some(
         (i) => i.code === 'await_shell_ban.in_tools_allow_list',
@@ -183,8 +196,11 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
         "description: Bad\nmodel: __MODEL__\ndisallowedTools: ['Bash(git push:*)']",
       )
       writeHooksJson(root, VALID_HOOKS)
+
       const result = validateAwaitShellBan(makeInput(root))
+
       assert.equal(result.status, 'failed')
+
       const issue = result.issues.find(
         (i) => i.code === 'await_shell_ban.missing_from_disallowed_tools',
       )
@@ -204,8 +220,11 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
       'description: Empty\nmodel: __MODEL__\ndisallowedTools: []',
     )
     writeHooksJson(root, VALID_HOOKS)
+
     const result = validateAwaitShellBan(makeInput(root))
+
     assert.equal(result.status, 'failed')
+
     const issue = result.issues.find(
       (i) => i.code === 'await_shell_ban.missing_from_disallowed_tools',
     )
@@ -222,8 +241,11 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
         'description: Good\nmodel: __MODEL__\ndisallowedTools: [AwaitShell]',
       )
       writeHooksJson(root, { version: 1, hooks: {} })
+
       const result = validateAwaitShellBan(makeInput(root))
+
       assert.equal(result.status, 'failed')
+
       const issue = result.issues.find(
         (i) => i.code === 'await_shell_ban.pre_tool_use_hook_missing',
       )
@@ -244,7 +266,9 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
     )
     // no hooks.json
     const result = validateAwaitShellBan(makeInput(root))
+
     assert.equal(result.status, 'failed')
+
     const issue = result.issues.find(
       (i) => i.code === 'await_shell_ban.hooks_source_missing',
     )
@@ -254,8 +278,11 @@ test('AC-001/AC-002: validateAwaitShellBan', async (t) => {
   await t.test('fails when agents directory is missing', () => {
     const root = createTestTempDirectory('ban-validator-noagentsdir-')
     writeHooksJson(root, VALID_HOOKS)
+
     const result = validateAwaitShellBan(makeInput(root))
+
     assert.equal(result.status, 'failed')
+
     const issue = result.issues.find(
       (i) => i.code === 'await_shell_ban.agents_dir_missing',
     )
@@ -273,7 +300,9 @@ test('AC-001: the repository carries the ban and repository validation reports a
     "description: Coder\ndisallowedTools: ['Bash(git push:*)']",
   )
   writeHooksJson(root, VALID_HOOKS)
+
   const errors = validateRepositoryAwaitShellBan(root)
+
   assert.equal(errors.length, 1)
   assert.match(
     errors[0] ?? '',
@@ -291,6 +320,7 @@ test('AC-009: DELEGATE-001 binds the ban validator as an authoritative harness g
   const requirement = policy.requirements?.find(
     (entry) => entry.registry_id === 'AWAIT-SHELL-BAN-VALIDATE-001',
   )
+
   assert.ok(requirement, 'DELEGATE-001 names AWAIT-SHELL-BAN-VALIDATE-001')
   assert.equal(requirement.phase, 'gate')
   assert.equal(requirement.executor, 'harness')
@@ -299,6 +329,7 @@ test('AC-009: DELEGATE-001 binds the ban validator as an authoritative harness g
   const root = createTestTempDirectory('ban-validator-gate-')
   writeAgentFile(root, 'coder.md', 'description: Coder\ndisallowedTools: []')
   writeHooksJson(root, VALID_HOOKS)
+
   const result = runRequirement({
     root,
     requirement: {
@@ -312,6 +343,7 @@ test('AC-009: DELEGATE-001 binds the ban validator as an authoritative harness g
     catalog: loadRegistry(REPO_ROOT),
     persist: false,
   })
+
   assert.equal(result.status, 'failed')
   assert.ok(
     result.issues.some(
@@ -343,6 +375,7 @@ test('AC-003: deny matcher must include Task', () => {
     },
   })
   const resultWithout = validateAwaitShellBan(makeInput(root))
+
   assert.equal(resultWithout.status, 'failed')
   const issue = resultWithout.issues.find(
     (i) => i.code === 'await_shell_ban.deny_matcher_missing_task',
@@ -358,7 +391,9 @@ test('AC-003: deny matcher must include Task', () => {
 
   // Matcher with Task should pass
   writeHooksJson(root, VALID_HOOKS)
+
   const resultWith = validateAwaitShellBan(makeInput(root))
+
   assert.equal(resultWith.status, 'passed')
   assert.equal(resultWith.issues.length, 0)
 })
@@ -379,7 +414,9 @@ test('the VS Code hooks and their projection reserve fail-closed behavior for th
       'beforeShellExecution pan-hook-shell-monitor',
     ),
   )
+
   const openSource = validateAwaitShellBan(makeInput(root))
+
   assert.deepEqual(
     openSource.issues.map((issue) => [issue.code, issue.pointer]),
     [
@@ -397,7 +434,9 @@ test('the VS Code hooks and their projection reserve fail-closed behavior for th
     '.github/hooks/pan-hooks.json',
     vscodeHooks('--fail-closed preToolUse pan-hook-deny-await-shell'),
   )
+
   const staleProjection = validateAwaitShellBan(makeInput(root))
+
   assert.deepEqual(
     staleProjection.issues.map((issue) => issue.pointer),
     ['.github/hooks/pan-hooks.json'],

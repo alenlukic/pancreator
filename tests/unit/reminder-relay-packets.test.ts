@@ -108,6 +108,7 @@ test('critical_unhappy_path: missing, summarized, stale, or truncated presence r
     messages(full.replace(body, 'Compacted summary.')),
   )
   assert.equal(damaged.stats.recovered, 1)
+
   for (const cut of [
     full.indexOf('\n') + 1,
     Math.floor(full.length / 2),
@@ -117,6 +118,7 @@ test('critical_unhappy_path: missing, summarized, stale, or truncated presence r
     assert.equal(truncated.stats.recovered, 1)
     assert.deepEqual(truncated.request.messages, messages(full).messages)
   }
+
   for (const unknown of [cue.content, cue.content.slice(0, -20)]) {
     assert.throws(
       () => new ReminderRelayPackets(root).transform(messages(unknown)),
@@ -168,6 +170,7 @@ test('hidden_edge_case: child sessions, roles, and tool schemas cannot supply cr
     tools: [{ description: full }],
     previous_response_id: 'receipt-is-not-presence',
   }
+
   const result = packets.transform(request)
   assert.equal(result.stats.full, 4)
   assert.equal(result.stats.cues, 0)

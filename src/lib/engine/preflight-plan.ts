@@ -22,35 +22,50 @@ export function readPlanHints(root: string, state: RunState): PlanHints {
     candidatePaths.push(state.approved_plan.output_path)
   } else if (state.approved_plan?.run_id) {
     const planStatePath = statePath(root, state.approved_plan.run_id)
+
     if (fileExists(planStatePath)) {
       const planState = loadState(root, state.approved_plan.run_id)
       const latestPlan = [...planState.stage_history]
         .reverse()
         .find((item) => item.stage === 'plan' && item.outcome === 'success')
-      if (latestPlan) candidatePaths.push(latestPlan.output_path)
+
+      if (latestPlan) {
+        candidatePaths.push(latestPlan.output_path)
+      }
     }
   }
 
   const localPlan = [...state.stage_history]
     .reverse()
     .find((item) => item.stage === 'plan' && item.outcome === 'success')
+
   if (localPlan) {
     candidatePaths.push(localPlan.output_path)
   }
 
   for (const relPath of new Set(candidatePaths)) {
     const absolute = resolveInside(root, relPath)
-    if (!fileExists(absolute)) continue
+
+    if (!fileExists(absolute)) {
+      continue
+    }
+
     let parsed: unknown
+
     try {
       parsed = readJson(absolute)
     } catch {
       continue
     }
-    if (!isRecord(parsed) || !isRecord(parsed.data)) continue
+
+    if (!isRecord(parsed) || !isRecord(parsed.data)) {
+      continue
+    }
+
     const engineeringPlan = isRecord(parsed.data.engineering_plan)
       ? parsed.data.engineering_plan
       : null
+
     if (engineeringPlan && Array.isArray(engineeringPlan.files)) {
       for (const file of engineeringPlan.files) {
         if (typeof file === 'string' && file.trim().length > 0) {
@@ -58,11 +73,19 @@ export function readPlanHints(root: string, state: RunState): PlanHints {
         }
       }
     }
+
     if (Array.isArray(parsed.data.test_plan)) {
       for (const item of parsed.data.test_plan) {
-        if (!isRecord(item) || !isRecord(item.execution)) continue
+        if (!isRecord(item) || !isRecord(item.execution)) {
+          continue
+        }
+
         const operations = item.execution.operations
-        if (!Array.isArray(operations)) continue
+
+        if (!Array.isArray(operations)) {
+          continue
+        }
+
         for (const op of operations) {
           if (
             isRecord(op) &&

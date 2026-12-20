@@ -396,6 +396,7 @@ export function watchedAgentActivity(
     if (processActivity?.stop || indexed?.stop) {
       return processActivity
     }
+
     if (!indexed?.open_call && indexed?.transcript?.readable !== true) {
       return processActivity ?? indexed
     }
@@ -544,12 +545,14 @@ export function observeInvocation(
     ? null
     : workspaceChangedFromInvocation(root, invocation)
   const observedMs = nowMs
+
   const agentActivity = watchedAgentActivity(
     root,
     invocation,
     observedMs,
     cadenceSeconds,
   )
+
   // A new agent event counts as progress, so a worker that only reads and
   // thinks between turns is never called stalled.
   const fingerprint = [

@@ -51,9 +51,13 @@ function retained(name: string): RetainedPlan {
       isRecord(value.provenance),
   )
   const specifications: Record<string, string> = {}
+
   for (const [file, content] of Object.entries(value.specifications)) {
     assert.equal(typeof content, 'string')
-    if (typeof content === 'string') specifications[file] = content
+
+    if (typeof content === 'string') {
+      specifications[file] = content
+    }
   }
   return {
     data: value.data,
@@ -67,6 +71,7 @@ function replay(name: string) {
   const fixture = retained(name)
   const root = createTestTempDirectory(`g01-${name}-`)
   const harness = sharedFixture()
+
   for (const directory of ['library', 'governance']) {
     symlinkSync(
       path.join(harness, directory),
@@ -79,6 +84,7 @@ function replay(name: string) {
     path.join(root, 'runtime/repository-checks.json'),
     readFileSync(path.join(harness, 'runtime/repository-checks.json')),
   )
+
   for (const [file, content] of Object.entries(fixture.specifications)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
     writeFileSync(path.join(root, file), content)
@@ -133,12 +139,14 @@ function replay(name: string) {
 for (const name of ['three', 'seven']) {
   test(`G01 retained ${name}-repair plan passes registered handlers without product rewrites`, () => {
     const fixture = replay(name)
+
     for (const productSpec of [
       fixture.data.product_spec,
       fixture.initial_product_spec,
     ]) {
       const data = { ...fixture.data, product_spec: productSpec }
       fixture.write(data)
+
       for (const handler of [
         validatePlanTrace,
         validateCohortPlan,
@@ -154,6 +162,7 @@ for (const name of ['three', 'seven']) {
       assert.deepEqual(readJson(path.join(fixture.root, 'output.json')), {
         data,
       })
+
       for (const [file, content] of Object.entries(fixture.specifications)) {
         const authored = (text: string) =>
           text.replace(
@@ -232,6 +241,7 @@ test('G01 trace and ownership checks reject unknown, missing, duplicate, and uno
     },
     { ...original, user_stories: [{ id: 'US-999', story: 'Unowned story' }] },
   ]
+
   for (const product_spec of mutations) {
     fixture.write({ ...fixture.data, product_spec })
     assert.equal(validatePlanTrace(fixture.input).status, 'failed')
@@ -248,6 +258,7 @@ test('G01 trace and ownership checks reject unknown, missing, duplicate, and uno
     (entry) => entry.code,
   )
   assert.ok(codes.includes('plan.maps_to_unknown'))
+
   for (const invalid of [null, '', 42, 'unknown']) {
     fixture.write({
       ...fixture.data,
@@ -280,6 +291,7 @@ test('G01 new scaffold registries demonstrate explicit identifier objects', () =
     ),
   )
   assert.ok(isRecord(data.product_spec))
+
   for (const collection of Object.values(data.product_spec)) {
     assert.ok(Array.isArray(collection) && isRecord(collection[0]))
     assert.match(String(collection[0].id), /^(?:US|C|OOS|Q)-/u)
@@ -290,8 +302,10 @@ test('G01 registered trace and cohort handlers accept the same object, prefix, a
   const fixture = replay('three')
   assert.ok(isRecord(fixture.data.product_spec))
   const original = fixture.data.product_spec
+
   for (const shape of ['objects', 'keyed', ':', '.', '-', '—', '–', ')']) {
     const product_spec = { ...original }
+
     for (const key of [
       'user_stories',
       'constraints',
@@ -326,6 +340,7 @@ test('G01 registered trace and cohort handlers accept the same object, prefix, a
     const data = { ...fixture.data, product_spec }
     const before = structuredClone(data)
     fixture.write(data)
+
     for (const handler of [validatePlanTrace, validateChildSpecifications]) {
       const result = handler(fixture.input)
       assert.equal(
@@ -348,6 +363,7 @@ test('G01 derived criterion views detect statement, proof, unknown-id, and dupli
   const data = { acceptance_criteria: criteria }
   const view = `## Acceptance criteria\n${planningCriterionView(criteria)}\n## Dependencies\nNone.\n`
   assert.deepEqual(planningViewConflicts(data, view), [])
+
   for (const changed of [
     view.replace('product facts', 'new scope'),
     view.replace('proof: test', 'proof: review'),
@@ -358,8 +374,9 @@ test('G01 derived criterion views detect statement, proof, unknown-id, and dupli
       '## Dependencies',
       `${planningCriterionView(criteria)}\n## Dependencies`,
     ),
-  ])
+  ]) {
     assert.notDeepEqual(planningViewConflicts(data, changed), [])
+  }
   assert.deepEqual(
     planningViewConflicts(
       data,
@@ -467,11 +484,15 @@ test('G01 policy bodies require the matching executor and digest; nonplanning ca
   assert.ok(Buffer.byteLength(copilot) > Buffer.byteLength(valid))
   assert.equal(validateInvocationMarkdown(invocation, copilot).passed, true)
   assert.equal(validateInvocationMarkdown(invocation, valid).passed, false)
-  for (const policy of invocation.policies)
+
+  for (const policy of invocation.policies) {
     assert.ok(copilot.includes(policy.summary))
+  }
+
   invocation.stage.persona_executor = 'cursor'
   const [id, delivery] = pointer
   assert.equal(delivery.mode, 'pointer')
+
   if (delivery.mode === 'pointer') {
     invocation.policy_delivery[id] = { ...delivery, sha256: '0'.repeat(64) }
     assert.equal(invocationPolicyPointers(invocation).has(id), false)

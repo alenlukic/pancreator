@@ -17,6 +17,7 @@ import { validateAudit } from '../lib/test-tuning/audit.js'
 import { finalizePreparedTuneSession } from '../lib/test-tuning/finalize.js'
 import { prepareTuneSession } from '../lib/test-tuning/inventory.js'
 import {
+  applyDebloat,
   computeDebloatImpact,
   recordDebloatAdjudication,
   scanDebloat,
@@ -115,6 +116,7 @@ export function releaseCommand({ root, args }: CliContext): void {
   if (sub === 'land') {
     const bumpArg = option(args, '--bump')
     const bump = bumpArg !== null ? bumpArg : undefined
+
     const waitSecondsArg = option(args, '--wait-seconds')
     const verifyProfileArgs = options(args, '--verify-profile')
     const repairNote = option(args, '--repair')
@@ -293,6 +295,39 @@ export async function debloatCommand({
     // A surviving path or a dangling reference means the removal is not
     // finished, so the exit code has to fail the step that ran it.
     if (result.status !== 'clean') {
+      process.exitCode = 1
+    }
+
+    return
+  }
+
+  if (sub === 'apply') {
+    const result = await applyDebloat(
+      root,
+      requiredArgument(option(args, '--session'), '--session'),
+      {
+        worktreeName: option(args, '--worktree'),
+        liveOutput: !asJson && process.stdout.isTTY === true,
+      },
+    )
+
+    print(
+      asJson
+        ? result
+        : [
+            `Debloat apply: ${result.verification.status}`,
+            `Session: ${result.session_id}`,
+            `Planned removals: ${result.impact.remove_count}`,
+            `Planned edits: ${result.impact.edit_count}`,
+            `Remaining paths: ${result.verification.surviving_path_count}`,
+            `Remaining freed entries: ${result.verification.surviving_freed_count}`,
+            `Dangling references: ${result.verification.dangling_reference_count}`,
+            `Verification: ${result.verification.status}`,
+          ].join('\n'),
+      asJson,
+    )
+
+    if (result.verification.status !== 'clean') {
       process.exitCode = 1
     }
 

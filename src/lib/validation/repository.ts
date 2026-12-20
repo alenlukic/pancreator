@@ -403,6 +403,7 @@ export function validateRepository(root: string): RepositoryValidationResult {
 
           for (const persona of stagePersonaCandidates(stage)) {
             workflowPersonas.add(persona)
+
             const contextKey = `${workflow.slug}/${stage.slug}/${persona}`
 
             if (checkedPersonaContexts.has(contextKey)) {
@@ -601,6 +602,7 @@ function validateOperatorInvolvementProfiles(
     file = loadOperatorInvolvementFile(root)
   } catch (error) {
     errors.push(errorMessage(error))
+
     return
   }
 

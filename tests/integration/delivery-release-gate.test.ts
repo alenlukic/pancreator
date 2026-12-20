@@ -493,6 +493,7 @@ test('a verify visit reads configuration and impacted integration evidence from 
   for (const policyId of ['PRINCIPLES-001', 'DELEGATE-001', 'COMMS-001']) {
     const delivery = invocation.policy_delivery?.[policyId]
     assert.ok(delivery)
+
     if (delivery.mode === 'pointer') {
       assert.equal(delivery.coverage?.status, 'verified')
       assert.equal(delivery.coverage?.invocation_id, invocation.invocation_id)

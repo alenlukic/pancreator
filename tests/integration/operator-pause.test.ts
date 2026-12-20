@@ -331,6 +331,7 @@ test('every note-taking lifecycle command reads its note from a file', () => {
 
     return relative
   }
+
   // `pan pause` is proven above. These are the four call sites that share
   // the same option helper and that no case exercised.
   const decision = checkpoint('planning@plan-awaiting-operator')

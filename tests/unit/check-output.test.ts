@@ -269,6 +269,7 @@ test('a probe failure and a timeout say how the entry ended', () => {
 
 test('writeRepositoryCheckLog keeps every stream of every entry under the log directory', () => {
   const root = createTestTempDirectory('check-output-log-')
+
   const relative = writeRepositoryCheckLog(
     root,
     profileResult('failed', [

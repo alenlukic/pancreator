@@ -129,6 +129,7 @@ test('worker invocation cards point at the supervisor delivery procedure', () =>
   assert.equal(delegation.mode, 'referenced')
   assert.ok(delegation.delivery_prompt_path)
   writeCanonicalDelegation(root, invocation)
+
   assert.equal(
     validateDelegationMarkdown(
       cardText(root, delegation.delivery_prompt_path),
@@ -164,6 +165,7 @@ test('worker invocation cards point at the supervisor delivery procedure', () =>
 // invocation's real dependency graph.
 test('an invocation with evidence workers names them before the consolidator', () => {
   const root = createFixture()
+
   const runId = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',

@@ -468,6 +468,7 @@ export async function governanceCommand({
     const sessionWorker = session
       ? findInvocationWorker(root, session)
       : undefined
+
     const explicitWorker = option(args, '--worker')
     const invocationId = option(args, '--invocation') ?? undefined
     const worker = explicitWorker
@@ -478,6 +479,7 @@ export async function governanceCommand({
       : sessionWorker
         ? session
         : undefined
+
     const resolved = resolveDeferredClause(root, {
       policyId: requiredArgument(option(args, '--policy'), '--policy'),
       trigger: requiredArgument(option(args, '--trigger'), '--trigger'),

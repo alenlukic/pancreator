@@ -116,6 +116,7 @@ export function delegateInvocation(
       )
       const invocationId = invocation.invocation_id
       captureMarshalBaseline(root, invocation)
+
       if (prepareVerificationExecution(root, state, invocation)) {
         scaffoldStageOutput(root, invocation, invocation.output.path)
       }
@@ -417,13 +418,19 @@ export function delegateInvocation(
             remaining -= 1
           ) {
             const outputAbsolute = resolveInside(root, invocation.output.path)
-            if (!result.ok || !fileExists(outputAbsolute)) break
+
+            if (!result.ok || !fileExists(outputAbsolute)) {
+              break
+            }
             const output: unknown = readJson(outputAbsolute)
             const requests =
               isRecord(output) && isRecord(output.data)
                 ? output.data.verification_execution_requests
                 : undefined
-            if (requests === undefined) break
+
+            if (requests === undefined) {
+              break
+            }
             const prepared = withOperationMutex(
               mutationMutex,
               () => {
@@ -438,7 +445,10 @@ export function delegateInvocation(
               },
               { waitForHolderMs: 10_000 },
             )
-            if (!prepared) break
+
+            if (!prepared) {
+              break
+            }
             writeExecutorLogs(`.execution-request-${remaining}`, result)
             scaffoldStageOutput(root, invocation, invocation.output.path)
             result = runExecutor(cardMarkdown)
@@ -528,6 +538,7 @@ export function delegateInvocation(
               'Run changed while its worker was executing; execution evidence was retained.',
               { code: 'INVALID_RUN_ACTION' },
             )
+
             if (result.session_id) {
               const sessionRecord = {
                 executor,

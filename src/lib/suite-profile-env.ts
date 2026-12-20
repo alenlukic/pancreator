@@ -61,9 +61,9 @@ export function fixtureSidecarDirectory(
 
   if (scratch && path.isAbsolute(scratch)) {
     return path.join(scratch, FIXTURE_SIDECAR_DIRECTORY)
+  } else {
+    return path.join(testScratchRoot(process.cwd()), FIXTURE_SIDECAR_DIRECTORY)
   }
-
-  return path.join(testScratchRoot(process.cwd()), FIXTURE_SIDECAR_DIRECTORY)
 }
 
 /** Filename prefix every sidecar of one profile target shares. */

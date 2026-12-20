@@ -94,7 +94,10 @@ export function assessGoal(record: GoalRecord, current: GoalSnapshot) {
   const staleSnapshot = sha256(view.snapshot) !== sha256(current)
   view.snapshot = current
   const missingReceipts: string[] = []
-  for (const [id, { fact }] of view.evidence) {
+
+  for (const [id, entry] of view.evidence) {
+    const { fact } = entry
+
     if (
       !receiptCurrent(fact.receipt) ||
       (fact.supportingReceipts ?? []).some(
@@ -105,7 +108,7 @@ export function assessGoal(record: GoalRecord, current: GoalSnapshot) {
       // Keep the historical fact, but withhold its ability to close proof or
       // supersede another report in this ephemeral assessment.
       view.evidence.set(id, {
-        ...view.evidence.get(id)!,
+        ...entry,
         fact: {
           ...fact,
           result: 'gap',
@@ -115,9 +118,13 @@ export function assessGoal(record: GoalRecord, current: GoalSnapshot) {
       })
     }
   }
+
   for (const [id, { fact }] of view.findings) {
-    if (!receiptCurrent(fact.receipt)) missingReceipts.push(`finding:${id}`)
+    if (!receiptCurrent(fact.receipt)) {
+      missingReceipts.push(`finding:${id}`)
+    }
   }
+
   const result = evaluateGoal(view)
   const accepted =
     !staleSnapshot && missingReceipts.length === 0 && result.accepted
@@ -139,7 +146,13 @@ export function classifyCheckReceipt(
   after: GoalSnapshot | null,
   receipt: GoalReceipt | null,
 ): 'current' | 'uncacheable' | 'workspace_moved' | 'receipt_missing' {
-  if (!before || !after) return 'uncacheable'
-  if (sha256(before) !== sha256(after)) return 'workspace_moved'
+  if (!before || !after) {
+    return 'uncacheable'
+  }
+
+  if (sha256(before) !== sha256(after)) {
+    return 'workspace_moved'
+  }
+
   return receipt && receiptCurrent(receipt) ? 'current' : 'receipt_missing'
 }

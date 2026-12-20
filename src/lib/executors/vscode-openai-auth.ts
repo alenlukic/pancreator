@@ -175,6 +175,7 @@ export function resolveVsCodeOpenAiKey(
         decipher.update(ciphertext.subarray(3)),
         decipher.final(),
       ])
+
       const decoded = plaintext.toString('utf8')
       const secret: unknown = decoded.startsWith('sk-')
         ? decoded

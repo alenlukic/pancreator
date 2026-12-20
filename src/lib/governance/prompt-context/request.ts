@@ -91,6 +91,7 @@ export class ReminderRequestAssembler {
     const marker = `[Pancreator reminder ${this.assemblyId} ${reminder.identity}]`
     const full = `${marker}\n${reminder.content}\n\n${reminder.deferred_content}\n[/Pancreator reminder ${this.assemblyId}]`
     const cue = `Apply the full Pancreator reminder ${reminder.identity} above; its deferred clauses retain their triggers.`
+
     const instructions = request.instructions ?? ''
 
     const identityChanged =
@@ -120,6 +121,7 @@ export class ReminderRequestAssembler {
         : instructions.length > 0
           ? `${instructions}\n\n${addition}`
           : addition
+
     const event: ReminderRequestEvent = {
       schema_version: 1,
       assembled_at: new Date().toISOString(),

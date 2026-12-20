@@ -15,7 +15,11 @@ export function planIntakeRecordRename(
 ) {
   const from = intakeRecordPath(root, source)
   const to = intakeRecordPath(root, target)
-  if (from === to) return null
+
+  if (from === to) {
+    return null
+  }
+
   invariant(
     !existsSync(to),
     `Intake classification target already exists: ${to}`,
@@ -23,7 +27,11 @@ export function planIntakeRecordRename(
       code: 'MIGRATION_COLLISION',
     },
   )
-  if (!existsSync(from)) return null
+
+  if (!existsSync(from)) {
+    return null
+  }
+
   const record = readJson(from) as IntakeRecord
   invariant(
     path.basename(record.request) === path.basename(source),

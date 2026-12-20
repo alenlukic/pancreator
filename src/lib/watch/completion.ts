@@ -86,8 +86,10 @@ export function completionEvidenceForObservation(
     if (
       activity?.open_call &&
       agentActiveWithinCadence(activity, cadenceSeconds)
-    )
+    ) {
       return { strength: 'weak', reason: 'agent_active' }
+    }
+
     return agentStateEvidence && !transcriptOpen
       ? { strength: 'strong', basis: 'agent_state' }
       : { strength: 'weak', reason: 'agent_completion_basis_missing' }

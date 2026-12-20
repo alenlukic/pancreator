@@ -165,6 +165,7 @@ test('a cohort-bound run cannot be advanced past an unsatisfied predecessor', ()
   const unbound = boundRun(2, 'c2')
 
   delete unbound.cohort
+
   assert.doesNotThrow(() => assertCohortRunUnblocked(root, unbound))
   assert.doesNotThrow(() =>
     assertCohortRunUnblocked(

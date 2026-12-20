@@ -180,8 +180,9 @@ export function evaluateScopedReturn(
     return decline(`the remediation changed ${excluded.join(', ')}`)
   }
 
-  if (facts.deletion_scope_unknown)
+  if (facts.deletion_scope_unknown) {
     return decline('Cannot establish complete test deletion scope')
+  }
   const deletedTests = facts.deleted_paths.filter(potentialTestPath)
 
   if (deletedTests.length > 0) {

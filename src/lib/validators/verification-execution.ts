@@ -20,6 +20,7 @@ import type {
 } from '../types/verification-execution.js'
 import { resolveWriteSandbox } from '../executors/write-sandbox.js'
 import { profileCommandInArgv } from './profile-command.js'
+
 const MAX_TIMEOUT_MS = 120_000
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 type ExecutionInvocation = Pick<
@@ -161,13 +162,19 @@ export function verificationExecutionOperationErrors(
     'evidence_paths',
     'required',
   ])
+
   if (Object.keys(value).some((key) => !fields.has(key))) {
     errors.push('Operation contains undeclared fields.')
   }
-  if (value.schema_version !== 1) errors.push('schema_version must be 1.')
+
+  if (value.schema_version !== 1) {
+    errors.push('schema_version must be 1.')
+  }
+
   if (typeof value.id !== 'string' || !ID.test(value.id)) {
     errors.push('id must be a stable operation identifier.')
   }
+
   if (
     ![value.criterion, value.finding].some(
       (item) => typeof item === 'string' && item.trim().length > 0,
@@ -175,6 +182,7 @@ export function verificationExecutionOperationErrors(
   ) {
     errors.push('An operation must name a criterion or finding.')
   }
+
   for (const key of ['criterion', 'finding']) {
     if (
       value[key] !== undefined &&
@@ -183,7 +191,9 @@ export function verificationExecutionOperationErrors(
       errors.push(`${key} must be a non-empty string when supplied.`)
     }
   }
+
   const argv = value.argv
+
   if (
     !Array.isArray(argv) ||
     argv.length === 0 ||
@@ -197,6 +207,7 @@ export function verificationExecutionOperationErrors(
     errors.push('argv must be a non-empty bounded string array.')
   } else {
     const executable = path.basename(String(argv[0]))
+
     if (
       /^(?:ba|da|z|fi|c|k)?sh$|^cmd(?:\.exe)?$|^powershell$|^pwsh$|^eval$/iu.test(
         executable,
@@ -205,14 +216,17 @@ export function verificationExecutionOperationErrors(
     ) {
       errors.push('Shell interpreters are not execution operations.')
     }
+
     if (['npm', 'pnpm', 'yarn', 'bun'].includes(executable)) {
       const script = argv[1] === 'run' ? argv[2] : argv[1]
+
       if (typeof script !== 'string' || script.startsWith('-')) {
         errors.push(
           'Package-manager wrappers must name a direct focused command.',
         )
       }
     }
+
     if (
       profileCommandInArgv(
         root,
@@ -224,7 +238,11 @@ export function verificationExecutionOperationErrors(
       errors.push('Repository-check profiles cannot substitute for a case.')
     }
   }
-  if (!relativePath(value.cwd)) errors.push('cwd must be workspace-relative.')
+
+  if (!relativePath(value.cwd)) {
+    errors.push('cwd must be workspace-relative.')
+  }
+
   if (
     !Number.isInteger(value.timeout_ms) ||
     Number(value.timeout_ms) < 1 ||
@@ -232,18 +250,23 @@ export function verificationExecutionOperationErrors(
   ) {
     errors.push(`timeout_ms must be between 1 and ${MAX_TIMEOUT_MS}.`)
   }
+
   for (const field of ['write_roots', 'evidence_paths']) {
     const values = value[field]
+
     if (!Array.isArray(values) || !values.every(relativePath)) {
       errors.push(`${field} must contain workspace-relative paths.`)
     }
+
     if (Array.isArray(value.write_roots) && value.write_roots.length === 0) {
       errors.push('Declare at least one operation scratch root.')
     }
   }
+
   if (value.required !== undefined && typeof value.required !== 'boolean') {
     errors.push('required must be a boolean.')
   }
+
   return errors
 }
 
@@ -323,11 +346,17 @@ export function loadManifest(
   contract: VerificationExecutionContract,
 ): VerificationExecutionManifest | null {
   const absolute = resolveInside(root, contract.manifest_path)
-  if (!fileExists(absolute)) return null
+
+  if (!fileExists(absolute)) {
+    return null
+  }
+
   const value: unknown = readJson(absolute)
+
   if (!isManifest(value)) {
     throw new Error(`Invalid execution manifest: ${contract.manifest_path}`)
   }
+
   return value
 }
 
@@ -383,15 +412,19 @@ function collectVerificationExecutionIssues(
     return ['Execution requests must select only authorized ids and reasons.']
   }
   const selected = verificationExecutionRequests(requests)
-  if (!isRecord(value) || value.verification_execution === undefined)
+
+  if (!isRecord(value) || value.verification_execution === undefined) {
     return selected.length > 0
       ? ['Execution requests have no declared invocation authority.']
       : []
+  }
+
   const contractValue = value.verification_execution
   const workspace =
     typeof value.workspace_root === 'string'
       ? path.resolve(root, value.workspace_root)
       : root
+
   if (
     typeof value.workspace_root !== 'string' ||
     typeof value.run_id !== 'string' ||
@@ -417,14 +450,22 @@ function collectVerificationExecutionIssues(
   }
   const invocation = value as ExecutionInvocation
   const contract = invocation.verification_execution
-  if (!contract) return []
+
+  if (!contract) {
+    return []
+  }
+
   const manifest = loadManifest(root, contract)
-  if (!manifest)
+
+  if (!manifest) {
     return [`Missing execution manifest: ${contract.manifest_path}`]
+  }
+
   const current = fingerprint(workspace)
   const secrets = [...collectSecrets(root), ...collectSecrets(workspace)]
   const gaps: string[] = []
   const environmental = new Map<string, string>()
+
   for (const request of selected) {
     if (
       !contract.operations.some((entry) => entry.operation.id === request.id) ||
@@ -439,16 +480,22 @@ function collectVerificationExecutionIssues(
     manifest.attempt !== invocation.attempt ||
     (!current && contract.operations.length > 0) ||
     manifest.source_fingerprint !== current
+
   if (manifestMismatch) {
     gaps.push(
       'Execution manifest belongs to a different source, invocation, or attempt.',
     )
   }
+
   for (const entry of contract.operations) {
     const record = manifest.records.find(
       (item) => item.operation_id === entry.operation.id,
     )
-    if (entry.operation.required === false && !record) continue
+
+    if (entry.operation.required === false && !record) {
+      continue
+    }
+
     const sourcePath = resolveInside(root, entry.source.path)
     const sourceCurrent =
       fileExists(sourcePath) &&
@@ -458,6 +505,7 @@ function collectVerificationExecutionIssues(
       { strict: true, denySubprocesses: true },
     )
     const reason = `Write enforcement unavailable: ${sandbox.reason}`
+
     if (
       !manifestMismatch &&
       sourceCurrent &&
@@ -486,15 +534,19 @@ function collectVerificationExecutionIssues(
       unavailable.push(`${entry.operation.id}: ${reason}`)
       continue
     }
+
     if (record && record.status === 'launcher_failed') {
       gaps.push(
         `Executor launcher failure for ${entry.operation.id}: ${record.error ?? 'Direct interpreter launch failed.'}`,
       )
+
       if (!sourceCurrent) {
         gaps.push(`Execution authority source changed: ${entry.source.path}`)
       }
+
       continue
     }
+
     if (
       !record ||
       !currentRecord(record, invocation, entry, current, secrets) ||
@@ -515,14 +567,18 @@ function collectVerificationExecutionIssues(
     ) {
       gaps.push(`Missing current successful observation: ${entry.operation.id}`)
     }
+
     if (!sourceCurrent) {
       gaps.push(`Execution authority source changed: ${entry.source.path}`)
     }
   }
+
   for (const gap of manifest.gaps) {
-    if (environmental.get(gap.id) !== gap.reason)
+    if (environmental.get(gap.id) !== gap.reason) {
       gaps.push(`${gap.id}: ${gap.reason}`)
+    }
   }
+
   return gaps
 }
 

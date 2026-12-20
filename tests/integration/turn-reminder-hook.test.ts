@@ -29,6 +29,7 @@ function principlesReminder(root: string): string {
     .find((part) => part.startsWith('## Mission and operating principles\n'))
 
   assert.ok(section)
+
   return `${PRINCIPLES_PREFIX}\n${section.trim()}`
 }
 
@@ -54,6 +55,7 @@ function invoke(
   )
 
   assert.equal(result.status, 0, result.stderr)
+
   return JSON.parse(result.stdout) as HookResponse
 }
 
@@ -107,6 +109,7 @@ test('prompt and session hooks end with the current operating principles', () =>
   }
 
   const card = path.join(root, 'AGENTS.md')
+
   writeFileSync(
     card,
     readFileSync(card, 'utf8').replace(

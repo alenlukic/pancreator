@@ -57,6 +57,24 @@ test('preflight requires exactly the flags the stage vector always emits', () =>
   )
 })
 
+test('an inherit mapping omits --model so the CLI picks its default', () => {
+  assert.deepEqual(
+    cursorAgentSessionArguments({
+      model: 'inherit',
+      workspaceRoot: '/target/worktree',
+    }),
+    [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--trust',
+      '--force',
+      '--workspace',
+      '/target/worktree',
+    ],
+  )
+})
+
 test('cursor stage arguments append the recorded session on resume', () => {
   assert.deepEqual(
     cursorAgentSessionArguments({

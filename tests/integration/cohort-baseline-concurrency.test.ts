@@ -142,6 +142,7 @@ test('registry registration waits for a live sibling bookkeeping transaction', a
   const root = createFixture()
   const registryDirectory = path.dirname(agentRegistryPath(root))
   const mutex = path.join(registryDirectory, 'registry.lock')
+
   const ready = path.join(root, 'registry-held')
   const release = path.join(root, 'registry-release')
   const holder = launch(
@@ -171,6 +172,7 @@ test('registry registration waits for a live sibling bookkeeping transaction', a
     // A candidate exists only during acquisition; observe the contender while
     // the holder still owns the mutex, rather than relying on launch timing.
     const deadline = Date.now() + 30_000
+
     while (
       !readdirSync(registryDirectory).some(
         (name) =>
@@ -213,6 +215,7 @@ test('three concurrent sibling prepares join one complete baseline collection', 
   ])
   const cohort = initCohortSession(root, { planRunId })
   const started = startCohort(root, cohort.cohort_id)
+
   const profiles = ['configuration', 'fast', 'impacted-integration', 'static']
   const script = path.join(root, 'baseline-command.cjs')
   const release = path.join(root, 'capture-release')
@@ -345,6 +348,7 @@ test('three concurrent sibling prepares join one complete baseline collection', 
       assert.equal(pointer.artifact_path, shared.artifact_path)
       assert.equal(pointer.workspace_fingerprint, shared.workspace_fingerprint)
       assert.equal(pointer.recorded_at, shared.recorded_at)
+
       if (chunk.run_id !== holder.run_id) {
         assert.equal(pointer.captured_by_run_id, holder.run_id)
         assert.equal(pointer.shared_from_cohort, cohort.cohort_id)
@@ -649,6 +653,7 @@ test('capture and publication exceptions and failed environment probes release c
           ) {
             throw new Error('controlled capture exception')
           }
+
           if (
             failure === 'publication' &&
             message.includes("pre-implementation 'static' baseline passed")

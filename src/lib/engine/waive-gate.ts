@@ -349,6 +349,7 @@ export function waiveGate(
       ? failedHardCriteria(stage, record, assessment)
       : []
     const requested = normalizeIdentifiers(options.criterionIds ?? [])
+
     if (options.actor === 'away') {
       invariant(
         requested.length > 0 &&
@@ -375,6 +376,7 @@ export function waiveGate(
         { code: 'AWAY_WAIVER_SCOPE_FORBIDDEN' },
       )
     }
+
     const waivedCriteria =
       requested.length > 0
         ? requested
@@ -513,6 +515,7 @@ export function waiveGate(
         : undefined
     const actor = options.actor ?? 'operator'
     const authorship = actor === 'away' ? 'Away-mode' : 'Operator'
+
     const directiveNote = actor === 'away' ? options.note : options.note.trim()
 
     const body = [

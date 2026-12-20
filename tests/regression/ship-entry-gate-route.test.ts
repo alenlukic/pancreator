@@ -73,6 +73,7 @@ test('a harness-routed entry-gate repair reaches release with no operator comman
     key: 'checks=full-fails-once',
     fixture: writeChecks,
   })
+
   const verifyStage = stageBySlug(workflow, 'verify')
   const remediateStage = stageBySlug(workflow, 'remediate')
 
@@ -104,6 +105,7 @@ test('a harness-routed entry-gate repair reaches release with no operator comman
         paths: ['src/repaired.ts'],
         explanation: 'The remediation the entry gate ordered changed this.',
       }
+
       const implementation = output.data.implementation as Record<
         string,
         unknown
@@ -157,6 +159,7 @@ test('an unsatisfiable repair route is reported rather than taken', () => {
       }
 
       remediate.transitions.success = 'succeeded'
+
       writeJson(stagePath, remediate)
       // The sever edits a tracked file, so it belongs to the baseline commit
       // rather than to any stage of the run.
@@ -167,6 +170,7 @@ test('an unsatisfiable repair route is reported rather than taken', () => {
       })
     },
   }
+
   const { root, runId, workflow } = checkpoint(
     'delivery@verify-prepared',
     severed,

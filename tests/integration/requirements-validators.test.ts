@@ -66,6 +66,7 @@ test('artifact validators resolve only when workflow artifacts are requested', (
 
 test('marshaling validation is confined to standard implementation', () => {
   const root = createFixture()
+
   for (const [workflow, persona, expected] of [
     ['standard', 'coder', true],
     ['delivery', 'coder', false],

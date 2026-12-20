@@ -83,7 +83,9 @@ export function clauseReceiptPath(
 export function parseClauseCapabilities(
   value: string | undefined,
 ): PolicyCapabilities {
-  if (value === undefined) return { ...ALL_CAPABILITIES }
+  if (value === undefined) {
+    return { ...ALL_CAPABILITIES }
+  }
 
   const names = value
     .split(',')
@@ -135,10 +137,13 @@ export function resolveDeferredClause(
     worker?.run_id && requestedId
       ? invocationEvidenceIds(root, worker.run_id, requestedId)[0]
       : requestedId
-  if (worker && worker.invocation_id !== invocationId)
+
+  if (worker && worker.invocation_id !== invocationId) {
     throw new PanError('Worker belongs to another invocation.', {
       code: 'INVALID_ARGUMENT',
     })
+  }
+
   const active = invocationId
     ? listRunStatesWhere(
         root,
@@ -151,15 +156,19 @@ export function resolveDeferredClause(
     : undefined
 
   const invocation = asInvocationContext(snapshot)
+
   if (active && (!invocation || invocation.invocation_id !== active.id)) {
     throw new PanError(`Invalid invocation snapshot: ${active.id}`, {
       code: 'INVALID_ARGUMENT',
     })
   }
-  if (worker && (!invocation || invocation.run_id !== worker.run_id))
+
+  if (worker && (!invocation || invocation.run_id !== worker.run_id)) {
     throw new PanError('Worker has no matching active invocation.', {
       code: 'INVALID_ARGUMENT',
     })
+  }
+
   // A legacy firing with no applicable registered worker still needs a
   // recoverable invocation-wide pull. It can never satisfy a worker scope.
   if (
@@ -175,11 +184,13 @@ export function resolveDeferredClause(
         entry.policy_id === request.policyId &&
         entry.trigger === request.trigger,
     )
-  )
+  ) {
     throw new PanError(
       'Name the receiving worker with --worker <agent-id>; an invocation-wide receipt cannot satisfy an individual worker.',
       { code: 'INVALID_ARGUMENT' },
     )
+  }
+
   const delivery =
     invocation && worker ? workerDelivery(root, invocation, worker) : undefined
   const policy = invocation
@@ -269,7 +280,9 @@ export function readClauseReceipts(
 ): ClauseReceipt[] {
   const file = clauseReceiptPath(root, scope)
 
-  if (!existsSync(file)) return []
+  if (!existsSync(file)) {
+    return []
+  }
 
   return readFileSync(file, 'utf8')
     .split('\n')
@@ -371,7 +384,9 @@ export function readClauseFired(
 ): ClauseFired[] {
   const file = clauseFiredPath(root, scope)
 
-  if (!existsSync(file)) return []
+  if (!existsSync(file)) {
+    return []
+  }
 
   return readFileSync(file, 'utf8')
     .split('\n')
@@ -437,6 +452,7 @@ function undeliveredInvocationClauses(
   invocationId: string,
 ): ClauseFired[] {
   const receipts = readInvocationClauseReceipts(root, runId, invocationId)
+
   return readInvocationClauseFired(root, runId, invocationId).filter(
     (entry) =>
       !hasClauseReceipt(receipts, entry.policy_id, entry.trigger, entry.sha256),

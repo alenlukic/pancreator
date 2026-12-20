@@ -184,13 +184,11 @@ export function selectSpendRecord(
 
   if (inScore !== exScore) {
     return inScore > exScore ? incoming : existing
-  }
-
-  if (incomingSyncedAt !== existingSyncedAt) {
+  } else if (incomingSyncedAt !== existingSyncedAt) {
     return incomingSyncedAt > existingSyncedAt ? incoming : existing
+  } else {
+    return incomingInstanceId <= existingInstanceId ? incoming : existing
   }
-
-  return incomingInstanceId <= existingInstanceId ? incoming : existing
 }
 
 export interface LedgerRecordMeta {

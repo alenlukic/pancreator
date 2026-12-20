@@ -266,6 +266,7 @@ export const cohortFanout: Grader = (context) => {
         : chunk.size_class === 'XS' || chunk.size_class === 'S'
           ? 'one-shot'
           : 'delivery-chunk')
+
     if (chunkRecords.state.workflow_slug !== expectedWorkflow) {
       failures.push(
         `chunk ${chunk.id} ran workflow '${chunkRecords.state.workflow_slug}', expected '${expectedWorkflow}'`,
@@ -292,6 +293,7 @@ export const cohortFanout: Grader = (context) => {
   const sessionPeak = peakConcurrency(
     [...chunkRuns.values()].flatMap(attemptWindows),
   )
+
   if (sessionPeak > maxParallel) {
     failures.push(
       `session peaked at ${sessionPeak} concurrent attempt(s), above the limit ${maxParallel}`,
@@ -311,6 +313,7 @@ export const cohortFanout: Grader = (context) => {
     const peak = peakConcurrency(windows)
     const wanted =
       minConcurrentConfig ?? Math.min(members.length, maxParallel, 2)
+
     const proofs = state.satisfaction.filter(
       (entry) => entry.cohort_index === group.index,
     )

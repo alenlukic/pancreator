@@ -24,13 +24,17 @@ export function prepared(
       output.data.verification_execution_operations = operations
     },
   )
+
   assert.equal(
     implemented.record.outcome,
     'success',
     JSON.stringify(implemented.record.evaluation),
   )
+
   const result = prepareInvocation(clone.root, clone.runId)
+
   assert.ok(result.invocation?.verification_execution)
+
   return { ...clone, state: result.state, invocation: result.invocation }
 }
 

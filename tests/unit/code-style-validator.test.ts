@@ -22,6 +22,7 @@ function scratchRoot(): string {
 
 function writeArtifact(root: string, relative: string, content: string): void {
   const absolute = path.join(root, relative)
+
   mkdirSync(path.dirname(absolute), { recursive: true })
   writeFileSync(absolute, content)
 }
@@ -365,6 +366,7 @@ test('unparsable content is reported without a crash', () => {
 
 test('the validator caps its report and states the elided count', () => {
   const root = scratchRoot()
+
   const lines = Array.from(
     { length: MAX_REPORTED_ISSUES + 5 },
     (_, index) => `const value${index}: any = ${index}`,

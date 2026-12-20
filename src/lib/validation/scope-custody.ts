@@ -47,10 +47,12 @@ export function classifyControllerChanges(
     missing: [],
     invalid: false,
   }
+
   const records: DelegationLiveRecord[] = []
   const pointer = state.current_invocation
   const expectedRoots = stageWriteRoots(root, workspace, stage)
   const directory = resolveRunLayout(root, state.run_id).evidence('').absolute
+
   try {
     if (!pointer) {
       result.missing.push('Legacy invocation has no process custody identity.')
@@ -62,9 +64,11 @@ export function classifyControllerChanges(
       const authorityDirectory = delegationCustodyDirectory(root, identity)
       const preparation = delegationCustodyPreparationPath(root, identity)
       const authorityPath = path.join(authorityDirectory, 'invocation.json')
+
       const deliveredPath = resolveInside(root, pointer.json_path)
       const hasProtectedPreparation =
         fileExists(authorityDirectory) || fileExists(preparation)
+
       if (!fileExists(authorityPath)) {
         const hasPublicLaunches =
           fileExists(directory) &&
@@ -73,26 +77,31 @@ export function classifyControllerChanges(
               name.startsWith(`${pointer.id}.copilot.`) &&
               name.endsWith('.live.json'),
           )
+
         if (hasProtectedPreparation || hasPublicLaunches) {
           throw new Error(
             'Prepared invocation has no protected launch inventory; collect custody in a fresh invocation.',
           )
         }
+
         result.missing.push(
           'Legacy invocation has no protected launch inventory; controller changes remain unverified.',
         )
         result.unverified.push(...controllerPaths)
         return result
       }
+
       if (!fileExists(deliveredPath)) {
         throw new Error(
           'Prepared invocation is missing its delivered identity.',
         )
       }
+
       const delivered = readJson(deliveredPath) as Invocation
       const invocation = readJson(authorityPath) as ReturnType<
         typeof invocationCustodyIdentity
       >
+
       if (
         fileExists(preparation) &&
         stableStringify(readJson(preparation)) !== stableStringify(invocation)
@@ -101,11 +110,13 @@ export function classifyControllerChanges(
           'Invocation custody differs from protected preparation.',
         )
       }
+
       if (!custodyProtectionAvailable()) {
         result.missing.push(
           'Controller custody protection is unavailable on this host.',
         )
       }
+
       if (
         stableStringify(invocation) !==
         stableStringify(invocationCustodyIdentity(delivered))
@@ -115,6 +126,7 @@ export function classifyControllerChanges(
           'Delivered invocation differs from protected scope authority.',
         )
       }
+
       if (
         invocation.run_id !== state.run_id ||
         invocation.invocation_id !== pointer.id ||
@@ -124,6 +136,7 @@ export function classifyControllerChanges(
       ) {
         throw new Error('Invocation custody does not match the active stage.')
       }
+
       const roles = new Map([
         ['stage', invocation.stage.persona_executor],
         ...(invocation.evidence_workers ?? []).map(
@@ -134,6 +147,7 @@ export function classifyControllerChanges(
       const inventory = readdirSync(authorityDirectory)
         .filter((name) => name.endsWith('.live.json'))
         .sort()
+
       for (const name of fileExists(directory) ? readdirSync(directory) : []) {
         if (
           name.startsWith(`${pointer.id}.copilot.`) &&
@@ -146,6 +160,7 @@ export function classifyControllerChanges(
           )
         }
       }
+
       for (const name of inventory) {
         if (
           !name.startsWith(`${pointer.id}.copilot.`) ||
@@ -153,9 +168,11 @@ export function classifyControllerChanges(
         ) {
           continue
         }
+
         const raw = readJson(
           resolveInside(authorityDirectory, name),
         ) as DelegationLiveRecord
+
         if (
           raw.run_id !== state.run_id ||
           raw.invocation_id !== pointer.id ||
@@ -164,7 +181,9 @@ export function classifyControllerChanges(
         ) {
           throw new Error(`Wrong run, role, or attempt in ${name}.`)
         }
+
         const record = loadDelegationLiveRecord(root, raw, true)
+
         if (
           !record ||
           path.basename(
@@ -173,9 +192,11 @@ export function classifyControllerChanges(
         ) {
           throw new Error(`Custody path identity mismatch: ${name}.`)
         }
+
         records.push(record)
         result.evidence.push(path.join(authorityDirectory, name))
         const publicPath = delegationLivePaths(root, record).record
+
         try {
           if (
             !fileExists(publicPath) ||
@@ -189,6 +210,7 @@ export function classifyControllerChanges(
             `Public custody record is missing or differs from controller authority: ${name} (${errorMessage(error)}).`,
           )
         }
+
         if (
           roles.get(record.role) !== record.executor ||
           !record.relay_start_identity?.trim() ||
@@ -202,7 +224,9 @@ export function classifyControllerChanges(
         ) {
           result.missing.push(`Incomplete process custody: ${name}.`)
         }
+
         const boundary = record.write_boundary
+
         if (!boundary || boundary.mode !== 'sandbox-exec') {
           result.missing.push(
             `Write enforcement unavailable: ${boundary?.reason ?? 'no boundary recorded'} (${name}).`,
@@ -222,6 +246,7 @@ export function classifyControllerChanges(
           )
           result.invalid = true
         }
+
         for (const observation of record.write_observations ?? []) {
           if (
             !withinWriteRoots(observation.path, expectedRoots) ||
@@ -233,6 +258,7 @@ export function classifyControllerChanges(
           }
         }
       }
+
       for (const role of roles.keys()) {
         if (!records.some((record) => record.role === role)) {
           result.missing.push(
@@ -245,6 +271,7 @@ export function classifyControllerChanges(
     result.invalid = true
     result.missing.push(`Invalid custody evidence: ${errorMessage(error)}`)
   }
+
   for (const relative of controllerPaths) {
     const target = path.resolve(root, relative)
     const excluded =
@@ -257,11 +284,13 @@ export function classifyControllerChanges(
             record.write_boundary?.effective_write_roots ?? [],
           ),
       )
+
     if (excluded) {
       result.foreign.push(relative)
     } else {
       result.unverified.push(relative)
     }
   }
+
   return result
 }

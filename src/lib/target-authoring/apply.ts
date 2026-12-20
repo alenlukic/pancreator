@@ -89,27 +89,25 @@ export function renderProjection(
 ): string | null {
   if (draft.kind === 'skill') {
     return null
-  }
-
-  if (draft.kind === 'command') {
+  } else if (draft.kind === 'command') {
     return projectCursorContent(
       draft.content,
       `.cursor/commands/${draft.extension_id}.md`,
       installationMode(root),
       harnessPathPrefix(root),
     )
+  } else {
+    const mapping = parsePersonaMapping(
+      draft.model ?? '',
+      `target persona ${draft.extension_id}`,
+    )
+    const model = resolveCursorModelSlug(
+      mapping,
+      `target persona ${draft.extension_id}`,
+    )
+
+    return renderPersonaAgent(root, draft, model)
   }
-
-  const mapping = parsePersonaMapping(
-    draft.model ?? '',
-    `target persona ${draft.extension_id}`,
-  )
-  const model = resolveCursorModelSlug(
-    mapping,
-    `target persona ${draft.extension_id}`,
-  )
-
-  return renderPersonaAgent(root, draft, model)
 }
 
 /**
@@ -288,15 +286,9 @@ function renderExcludeBlock(
   for (const line of lines) {
     if (line === EXCLUDE_BEGIN) {
       skipping = true
-      continue
-    }
-
-    if (line === EXCLUDE_END) {
+    } else if (line === EXCLUDE_END) {
       skipping = false
-      continue
-    }
-
-    if (!skipping) {
+    } else if (!skipping) {
       kept.push(line)
     }
   }
@@ -371,6 +363,7 @@ export function updateTargetExclusions(root: string, workspace?: string): void {
   }
 
   ensureDir(path.dirname(state.path))
+
   writeTextAtomic(state.path, state.desired)
 }
 
@@ -452,6 +445,7 @@ export function applyTargetAuthoringDraft(
       code: 'TARGET_AUTHORING_UNAVAILABLE',
     },
   )
+
   installationMode(root)
 
   const draft = parseDraft(readJson(resolveInside(root, inputPath)), inputPath)
@@ -486,11 +480,13 @@ export function applyTargetAuthoringDraft(
   const extensionRoot = extensionDirectory(root, draft.extension_id)
 
   ensureDir(extensionRoot)
+
   writeTextAtomic(path.join(root, manifest.content_path), draft.content)
 
   if (manifest.agent_path && projection) {
     writeTextAtomic(path.join(root, manifest.agent_path), projection)
   }
+
   writeJsonAtomic(
     path.join(
       root,
@@ -513,6 +509,7 @@ export function applyTargetAuthoringDraft(
     path.join(root, manifestRelativePath(draft.extension_id)),
     manifest,
   )
+
   updateTargetExclusions(root, options.workspace)
 
   return resultFor(manifest, manifestDigest, 'applied')

@@ -162,9 +162,11 @@ export async function watchAgent(
     options.sleep ??
     stopAwareSleep(() => readAgentStop(root, agentId, Date.now()) !== null)
   const now = options.now ?? Date.now
+
   const sessionId = randomUUID()
   const startedMs = now()
   const startedAt = new Date(startedMs).toISOString()
+
   const recordPath = agentWatchLedgerPath(root, agentId)
   const maxStallWakes = Math.max(
     1,
@@ -178,6 +180,7 @@ export async function watchAgent(
   let activity = read()
   let wakes = 0
   let unchangedWakes = 0
+
   // Separate from unchangedWakes: an agent id the index has never seen is
   // not evidence of unchanged state, it is an absence of evidence. Counting
   // it toward the same threshold would make "never registered" and "went

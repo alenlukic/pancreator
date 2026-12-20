@@ -349,9 +349,7 @@ function fastMode(modelSpec: string | null): EventAttribution['fast_mode'] {
 
   if (/\bfast=true\b/u.test(modelSpec)) {
     return 'fast'
-  }
-
-  if (/\bfast=false\b/u.test(modelSpec)) {
+  } else if (/\bfast=false\b/u.test(modelSpec)) {
     return 'non-fast'
   }
 

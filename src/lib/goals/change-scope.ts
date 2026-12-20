@@ -30,7 +30,12 @@ function tree(
       .map((entry) => {
         const tab = entry.indexOf('\t')
         const [mode, , oid] = entry.slice(0, tab).split(' ')
-        return [entry.slice(tab + 1), { mode: mode!, oid: oid! }]
+
+        if (mode === undefined || oid === undefined) {
+          throw new Error(`Malformed ls-tree entry: ${entry}`)
+        }
+
+        return [entry.slice(tab + 1), { mode, oid }]
       }),
   )
 }
@@ -41,12 +46,17 @@ function workingBlob(
 ): { mode: string; oid: string } | undefined {
   const absolute = path.join(root, relative)
   let stat
+
   try {
     stat = lstatSync(absolute)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined
+    }
+
     throw error
   }
+
   // Do not follow a symlink, nested checkout, or an unexpected special file.
   invariant(
     stat.isFile() && realpathSync(absolute) === absolute,
@@ -73,6 +83,7 @@ export function selectChanges(workspace: string, selection: ChangeSelection) {
   )
   const before = tree(root, base)
   const committed = tree(root, head)
+
   const initial = selection.kind === 'dirty' ? gitWorkspaceSnapshot(root) : null
   const indexDigest =
     selection.kind === 'dirty'
@@ -80,11 +91,16 @@ export function selectChanges(workspace: string, selection: ChangeSelection) {
       : null
   const paths = [...new Set([...before.keys(), ...committed.keys()])].sort()
   const changes: SelectedChange[] = []
-  if (selection.kind !== 'dirty')
+
+  if (selection.kind !== 'dirty') {
     for (const relative of paths) {
       const old = before.get(relative)
       const next = committed.get(relative)
-      if (old?.oid === next?.oid && old?.mode === next?.mode) continue
+
+      if (old?.oid === next?.oid && old?.mode === next?.mode) {
+        continue
+      }
+
       changes.push({
         path: relative,
         before: old?.oid ?? null,
@@ -93,7 +109,7 @@ export function selectChanges(workspace: string, selection: ChangeSelection) {
         afterMode: next?.mode ?? null,
       })
     }
-  if (selection.kind === 'dirty') {
+  } else {
     invariant(
       !runGit(root, ['ls-files', '-v', '-z'])
         .stdout.split('\0')
@@ -120,6 +136,7 @@ export function selectChanges(workspace: string, selection: ChangeSelection) {
     ])
       .stdout.split('\0')
       .filter(Boolean)
+
     for (const relative of [...new Set([...changed, ...untracked])].sort()) {
       const old = before.get(relative)
       const current = workingBlob(root, relative)
@@ -133,6 +150,7 @@ export function selectChanges(workspace: string, selection: ChangeSelection) {
         afterMode: current?.mode ?? null,
       })
     }
+
     const final = gitWorkspaceSnapshot(root)
     invariant(
       initial?.head === head &&
@@ -141,6 +159,7 @@ export function selectChanges(workspace: string, selection: ChangeSelection) {
       'Workspace moved during selection',
     )
   }
+
   return {
     root,
     kind: selection.kind,
@@ -165,7 +184,9 @@ export function selectedText(
       ['100644', '100755'].includes(change.afterMode ?? ''),
     'Not a selected ordinary file',
   )
+
   let bytes: Buffer
+
   if (scope.kind === 'dirty') {
     invariant(
       workingBlob(scope.root, change.path)?.oid === change.after,

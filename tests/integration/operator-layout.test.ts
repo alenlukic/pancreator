@@ -81,6 +81,7 @@ test('submit reports the sole operator brief and removes its source', () => {
   const brief = invocation.output.operator_brief
 
   assert.ok(brief)
+
   const output = makeOutput(
     root,
     invocation,
@@ -169,6 +170,7 @@ test('submit reports the sole operator brief and removes its source', () => {
   const nonStateAdditions = added.filter(
     (file) => !stateRevisions.includes(file) && !historyDetails.includes(file),
   )
+
   assert.ok(historyDetails.length <= 1)
 
   assert.ok(stateRevisions.length <= 1)
@@ -323,6 +325,7 @@ test('a submission with validation errors keeps the brief source', () => {
   const brief = invocation.output.operator_brief
 
   assert.ok(brief)
+
   const output = makeOutput(
     root,
     invocation,

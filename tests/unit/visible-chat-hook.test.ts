@@ -166,6 +166,7 @@ test('a subagent payload with a null transcript_path resolves through the agent 
     'subagents',
     'child-conv.jsonl',
   )
+
   const now = new Date().toISOString()
   const payload = JSON.stringify({
     transcript_path: null,

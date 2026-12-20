@@ -64,16 +64,22 @@ export class ForegroundGoal {
   private snapshot(paths: string[]) {
     // Git can omit ignored files even when a criterion explicitly names one.
     const files: Record<string, string> = {}
+
     for (const relative of paths) {
       const file = resolveInside(this.roots.workspace_root, relative)
       const stat = lstatSync(file, { throwIfNoEntry: false })
-      if (!stat) continue
+
+      if (!stat) {
+        continue
+      }
+
       invariant(
         realpathSync(file) === file && stat.isFile(),
         'Foreground scope requires regular workspace files',
       )
       files[`scope:${relative}`] = file
     }
+
     return captureGoalSnapshot(
       this.installation,
       this.roots.workspace_root,
@@ -117,6 +123,7 @@ export class ForegroundGoal {
       ),
       'Workspace reserved by supervised attempt',
     )
+
     for (const runId of listRunIds(this.installation)) {
       const run = loadState(this.installation, runId)
       invariant(
@@ -183,6 +190,7 @@ export class ForegroundGoal {
         this.roots.workspace_root,
       )
       const obligations: GoalObligation[] = []
+
       for (const proof of spec.proof) {
         invariant(
           Array.isArray(proof.profiles) &&
@@ -194,7 +202,8 @@ export class ForegroundGoal {
             ),
           'Unknown or empty repository-check profile',
         )
-        for (const profile of proof.profiles)
+
+        for (const profile of proof.profiles) {
           obligations.push({
             id: `check:${proof.criterionId}:${profile}`,
             criterionId: proof.criterionId,
@@ -203,12 +212,14 @@ export class ForegroundGoal {
             source: 'Foreground goal proof',
             after: [],
           })
+        }
       }
       // Carry the standard repository checks into every direct source task where
       // configured. Target-specific requirements are additionally listed in the
       // operator-approved proof specification; this never waives existing rules.
       const first = spec.criteria[0]
       invariant(first, 'At least one criterion is required')
+
       for (const profile of ['configuration', 'static', 'fast']) {
         if (
           Object.hasOwn(config.profiles, profile) &&
@@ -216,7 +227,7 @@ export class ForegroundGoal {
           !obligations.some(
             (o) => o.criterionId === first.id && o.requirement === profile,
           )
-        )
+        ) {
           obligations.push({
             id: `check:${first.id}:${profile}`,
             criterionId: first.id,
@@ -225,6 +236,7 @@ export class ForegroundGoal {
             source: 'Repository verification',
             after: [],
           })
+        }
       }
       invariant(
         obligations.length > 0,
@@ -259,10 +271,14 @@ export class ForegroundGoal {
   }
   private describe(record: GoalRecord) {
     const view = replayGoal(record)
+    const foreground = view.foreground
+    invariant(foreground, 'Goal is not a foreground goal in this workspace')
+
     // Keep the revision available for recovery even when inputs disappear.
     let assessment
+
     try {
-      assessment = assessGoal(record, this.snapshot(view.foreground!.paths))
+      assessment = assessGoal(record, this.snapshot(foreground.paths))
     } catch (error) {
       assessment = {
         accepted: false,
@@ -278,9 +294,9 @@ export class ForegroundGoal {
       request: view.request,
       constraints: view.constraints,
       workspace: view.snapshot.workspaceRoot,
-      scope: view.foreground!.paths,
+      scope: foreground.paths,
       criteria: view.criteria,
-      proof: view.foreground!.proof,
+      proof: foreground.proof,
       obligations: [...view.obligations.values()],
       assessment,
     }
@@ -294,7 +310,10 @@ export class ForegroundGoal {
       view.foregroundState === 'active',
       'Foreground goal is not active',
     )
-    const snapshot = this.snapshot(view.foreground!.paths)
+
+    const foreground = view.foreground
+    invariant(foreground, 'Goal is not a foreground goal in this workspace')
+    const snapshot = this.snapshot(foreground.paths)
     const original = record.events[0].change
     invariant(original.type === 'create', 'Missing goal creation')
     invariant(
@@ -311,14 +330,15 @@ export class ForegroundGoal {
       'Workspace moved during scope inspection',
     )
     invariant(
-      changes.changes.every((c) => view.foreground!.paths.includes(c.path)),
+      changes.changes.every((c) => foreground.paths.includes(c.path)),
       'Changed path outside foreground goal scope',
     )
     invariant(
       changeReviewObligations(changes, [], view.criteria).length === 0,
       'Existing test/check changes require independent review; use the existing review-capable workflow',
     )
-    if (sha256(snapshot) !== sha256(view.snapshot))
+
+    if (sha256(snapshot) !== sha256(view.snapshot)) {
       return this.append(record, [
         {
           type: 'snapshot',
@@ -326,6 +346,8 @@ export class ForegroundGoal {
           reason: 'Reconcile actual workspace on foreground continuation',
         },
       ])
+    }
+
     return record
   }
   verify(expected: number) {
@@ -337,7 +359,9 @@ export class ForegroundGoal {
       )
       record = this.reconcile(record)
       const view = replayGoal(record)
-      const paths = view.foreground!.paths
+      const foreground = view.foreground
+      invariant(foreground, 'Goal is not a foreground goal in this workspace')
+      const paths = foreground.paths
       const directory = path.join(
         this.roots.state_root,
         'goals',
@@ -345,6 +369,7 @@ export class ForegroundGoal {
         this.id,
       )
       ensureDir(directory)
+
       const changes: GoalChange[] = []
       const priorGaps = (criterionId: string, obligationId?: string) =>
         [...view.evidence.values()]
@@ -357,11 +382,13 @@ export class ForegroundGoal {
               ['gap', 'skip', 'silence'].includes(e.result),
           )
           .map((e) => e.id)
+
       for (const obligation of view.obligations.values()) {
         invariant(
           obligation.kind === 'check',
           'Unsupported foreground obligation',
         )
+
         const before = this.snapshot(paths)
         invariant(
           sha256(before) === sha256(view.snapshot),
@@ -369,6 +396,7 @@ export class ForegroundGoal {
         )
         const attemptId = randomUUID()
         let result: ReturnType<typeof runRepositoryCheck>
+
         try {
           result = runRepositoryCheck(
             this.installation,
@@ -382,12 +410,17 @@ export class ForegroundGoal {
         const unsettled = result.results.some(
           (r) => r.timed_out || r.signal || r.process_group_unsettled,
         )
-        if (unsettled) hold()
+
+        if (unsettled) {
+          hold()
+        }
+
         const receiptPath = path.join(directory, `${attemptId}.json`)
         writeFileSync(receiptPath, JSON.stringify({ ...result, attemptId }), {
           flag: 'wx',
         })
         let after: ReturnType<typeof this.snapshot> | null = null
+
         try {
           after = this.snapshot(paths)
         } catch {
@@ -409,17 +442,28 @@ export class ForegroundGoal {
           receiptPath,
           [],
         )
+
         if (evidence.result === 'pass') {
           const gaps = priorGaps(obligation.criterionId, obligation.id)
-          if (gaps.length) evidence.corrects = gaps
+
+          if (gaps.length) {
+            evidence.corrects = gaps
+          }
         }
+
         record = this.append(record, [{ type: 'evidence', evidence }], harness)
+
         // Preserve the real result before returning on changed inputs or uncertain process status.
-        if (sha256(before) !== sha256(after) || unsettled)
+        if (sha256(before) !== sha256(after) || unsettled) {
           return this.describe(record)
+        }
       }
-      for (const proof of view.foreground!.proof) {
-        if (!proof.file) continue
+
+      for (const proof of foreground.proof) {
+        if (!proof.file) {
+          continue
+        }
+
         const file = path.join(this.roots.workspace_root, proof.file.path)
         invariant(
           realpathSync(file) === file && lstatSync(file).isFile(),
@@ -470,7 +514,11 @@ export class ForegroundGoal {
           },
         })
       }
-      if (changes.length) record = this.append(record, changes, harness)
+
+      if (changes.length) {
+        record = this.append(record, changes, harness)
+      }
+
       return this.describe(record)
     })
   }
@@ -486,7 +534,13 @@ export class ForegroundGoal {
         current.events.length === expected,
         'Workspace changed; verify current inputs before accepting',
       )
-      const snapshot = this.snapshot(replayGoal(current).foreground!.paths)
+      const acceptedView = replayGoal(current)
+      const acceptedForeground = acceptedView.foreground
+      invariant(
+        acceptedForeground,
+        'Goal is not a foreground goal in this workspace',
+      )
+      const snapshot = this.snapshot(acceptedForeground.paths)
       invariant(
         assessGoal(current, snapshot).accepted,
         'Goal proof is incomplete',

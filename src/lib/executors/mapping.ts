@@ -124,6 +124,7 @@ const OPENAI_ENUM_OPTIONS: Record<string, Set<string>> = {
   summary: OPENAI_REASONING_SUMMARIES,
   verbosity: OPENAI_TEXT_VERBOSITIES,
 }
+
 function parseBracketOptions(
   optionsText: string | undefined,
   source: string,

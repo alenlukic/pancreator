@@ -81,8 +81,12 @@ test('integration criteria separate emulation, live prerequisites and authorized
     [true, false, false],
   )
   assert.equal(mixed.errors.length, 2)
-  assert.match(mixed.evidence[1]!.detail, /overridden/u)
-  assert.match(mixed.evidence[2]!.detail, /Connection succeeded.*Password use/u)
+  const second = mixed.evidence[1]
+  const third = mixed.evidence[2]
+  assert.ok(second)
+  assert.ok(third)
+  assert.match(second.detail, /overridden/u)
+  assert.match(third.detail, /Connection succeeded.*Password use/u)
   const clean = assessBoundaries(plan(live, launch), [
     {
       ...pass,
@@ -96,6 +100,7 @@ test('integration criteria separate emulation, live prerequisites and authorized
   ])
   assert.deepEqual(clean.errors, [])
   assert.ok(clean.evidence.every((row) => row.verified))
+
   for (const observed of [
     { mode: 'emulated' },
     { mode: 'live', connected: true },
@@ -169,15 +174,20 @@ for (const { boundary, result, observed, expected, refuses } of [
         proof: string
         verification: Record<string, unknown>
       }[]
-      criteria[0]!.verification.boundary = boundary
+      const criterion = criteria[0]
+      assert.ok(criterion)
+      criterion.verification.boundary = boundary
+
       if (boundary.mode === 'live') {
         const operations = [
           operation('probe', 'console.log(' + JSON.stringify(observed) + ')'),
         ]
-        criteria[0]!.proof = 'live'
+        criterion.proof = 'live'
         const cases = output.data.test_plan as Record<string, unknown>[]
-        cases[0]!.criterion = 'AC-01'
-        cases[0]!.execution = { operations }
+        const firstCase = cases[0]
+        assert.ok(firstCase)
+        firstCase.criterion = 'AC-01'
+        firstCase.execution = { operations }
       }
     })
     assert.equal(
@@ -211,6 +221,7 @@ for (const { boundary, result, observed, expected, refuses } of [
         ]
       },
     )
+
     if (refuses) {
       assert.equal(verified.record.outcome, 'failure')
       assert.match(JSON.stringify(verified.record.evaluation), expected)
@@ -250,15 +261,18 @@ for (const { boundary, result, observed, expected, refuses } of [
       readFileSync(path.join(root, shipped.invocation.output.path), 'utf8'),
     ).data.release
     assert.deepEqual(release.integration_evidence, evidence)
+
     if (boundary.mode !== 'live' || result !== 'pass') {
       assert.match(release.summary, expected)
       assert.match(shipped.record.summary, expected)
     }
     assert.match(String(getRunStatus(root, runId)), expected)
+    const lastImplemented = implemented.state.stage_history.at(-1)
+    assert.ok(lastImplemented)
     assert.deepEqual(
       currentIntegrationEvidence([
         ...shipped.state.stage_history,
-        implemented.state.stage_history.at(-1)!,
+        lastImplemented,
       ]),
       [],
     )

@@ -67,6 +67,7 @@ export function runVerificationExecutionProcess(
       maxBuffer: request.max_bytes * 12 + 65536,
     },
   )
+
   if (result.error || result.status !== 0) {
     return {
       status: null,
@@ -80,6 +81,7 @@ export function runVerificationExecutionProcess(
     }
   }
   const value: unknown = JSON.parse(result.stdout)
+
   if (!isObservation(value)) {
     throw new Error('Malformed bounded execution result.')
   }
@@ -99,12 +101,18 @@ function collect(request: ProcessRequest): void {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
+
   const terminate = () => {
-    if (!child.pid) return
+    if (!child.pid) {
+      return
+    }
+
     try {
       process.kill(-child.pid, 'SIGKILL')
     } catch (error) {
-      if (!isRecord(error) || error.code !== 'ESRCH') throw error
+      if (!isRecord(error) || error.code !== 'ESRCH') {
+        throw error
+      }
     }
   }
   const timeout = setTimeout(() => {
@@ -117,13 +125,19 @@ function collect(request: ProcessRequest): void {
   }
   process.once('SIGTERM', interrupted)
   process.once('SIGINT', interrupted)
+
   for (const stream of ['stdout', 'stderr'] as const) {
     const chunks: Buffer[] = []
     let bytes = 0
     child[stream].on('data', (chunk: Buffer) => {
       const remaining = Math.max(0, request.max_bytes - bytes)
-      if (remaining > 0) chunks.push(chunk.subarray(0, remaining))
+
+      if (remaining > 0) {
+        chunks.push(chunk.subarray(0, remaining))
+      }
+
       bytes += chunk.length
+
       if (bytes > request.max_bytes) {
         observation.error = `${stream} exceeded the output bound.`
         terminate()

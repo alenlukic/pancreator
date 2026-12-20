@@ -39,6 +39,7 @@ export function scanScopedMaintenance(
     nested && !nested.startsWith('..') && !path.isAbsolute(nested)
       ? `${nested}/`
       : null
+
   const files = scope.changes
     .filter(
       ({ path: relative }) =>
@@ -72,6 +73,7 @@ export function scanScopedMaintenance(
         issues,
       }
     })
+
   // Re-resolve by immutable commit IDs rather than a moving branch name.
   const resolved: ChangeSelection =
     scope.kind === 'dirty'
@@ -83,6 +85,7 @@ export function scanScopedMaintenance(
   )
   const scopeDigest = sha256({ kind, scope })
   const scanPath = `runtime/cache/scoped-maintenance/${kind}/scans/${scopeDigest}.json`
+
   if (repairOf !== undefined) {
     invariant(
       checkpoint && scope.kind === 'dirty' && /^[a-f0-9]{64}$/u.test(repairOf),
@@ -127,10 +130,15 @@ export function scanScopedMaintenance(
       prior.scope.changes.map((change) => [change.path, change]),
     )
     const next = new Map(scope.changes.map((change) => [change.path, change]))
+
     for (const relative of new Set([...old.keys(), ...next.keys()])) {
       const before = old.get(relative)
       const after = next.get(relative)
-      if (sha256(before ?? null) === sha256(after ?? null)) continue
+
+      if (sha256(before ?? null) === sha256(after ?? null)) {
+        continue
+      }
+
       invariant(
         permitted.has(relative) &&
           before &&
@@ -156,8 +164,14 @@ export function scanScopedMaintenance(
     wrote_checkpoint: checkpoint && !failed,
     checked_at: new Date().toISOString(),
   }
-  if (!checkpoint) writeJsonAtomic(path.join(installation, scanPath), result)
-  if (result.wrote_checkpoint)
+
+  if (!checkpoint) {
+    writeJsonAtomic(path.join(installation, scanPath), result)
+  }
+
+  if (result.wrote_checkpoint) {
     writeJsonAtomic(path.join(installation, checkpointPath), result)
+  }
+
   return result
 }

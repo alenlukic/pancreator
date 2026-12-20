@@ -46,6 +46,7 @@ function assertLocalFile(target: string): void {
  */
 export function hostCommand({ root, args, json }: CliContext): void {
   const hosts = args.filter((arg) => arg !== '--json')
+
   if (!hosts.length) {
     print(json ? { hosts: enabledHosts(root) } : enabledHosts(root).join(', '))
     return
@@ -80,6 +81,7 @@ export function hostCommand({ root, args, json }: CliContext): void {
           original: fileExists(target) ? readText(target) : null,
         }
       })
+
       try {
         syncCursorProjection(root, { ...options, write: true })
         writeJsonAtomic(config, {
@@ -92,8 +94,9 @@ export function hostCommand({ root, args, json }: CliContext): void {
         })
       } catch (error) {
         for (const { target, original } of originals) {
-          if (original === null) rmSync(target, { force: true })
-          else if (!fileExists(target) || readText(target) !== original) {
+          if (original === null) {
+            rmSync(target, { force: true })
+          } else if (!fileExists(target) || readText(target) !== original) {
             mkdirSync(path.dirname(target), { recursive: true })
             writeFileSync(target, original)
           }

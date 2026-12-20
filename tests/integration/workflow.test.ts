@@ -12,6 +12,7 @@ import {
 test('delivery workflow starts at implement and stages are addressable', () => {
   const root = sharedFixture()
   const workflow = loadWorkflow(root, 'delivery')
+
   assert.equal(workflow.start_stage, 'implement')
   assert.equal(stageBySlug(workflow, 'ship').gate, 'operator')
 
@@ -267,24 +268,28 @@ test('an entry gate must name a shell criterion of its stage and another stage',
     command: 'pan repository-check full',
   })
   ship.entry_gate = { ...original, criterion: 'ship.release_packet' }
+
   assert.throws(
     () => validateWorkflow(root, workflow, 'fixture'),
     /entry_gate on 'ship' MUST name a shell criterion/u,
   )
 
   ship.entry_gate = { ...original, failure: 'ship' }
+
   assert.throws(
     () => validateWorkflow(root, workflow, 'fixture'),
     /entry_gate on 'ship' MUST route failure to another stage/u,
   )
 
   ship.entry_gate = { ...original, failure: 'nowhere' }
+
   assert.throws(
     () => validateWorkflow(root, workflow, 'fixture'),
     /entry_gate on 'ship' MUST route failure to another stage/u,
   )
 
   ship.entry_gate = original
+
   assert.doesNotThrow(() => validateWorkflow(root, workflow, 'fixture'))
 
   // The loader rejects a malformed declaration before validation.
@@ -299,6 +304,7 @@ test('an entry gate must name a shell criterion of its stage and another stage',
 
   stage.entry_gate = { criterion: 'ship.full_suite', failure: 'remediate' }
   writeFileSync(stagePath, `${JSON.stringify(stage)}\n`)
+
   assert.throws(
     () => loadWorkflow(root, 'delivery'),
     /entry_gate\.max_loops MUST be a non-negative integer/u,
@@ -306,6 +312,7 @@ test('an entry gate must name a shell criterion of its stage and another stage',
 
   stage.entry_gate = { criterion: '', failure: 'remediate', max_loops: 2 }
   writeFileSync(stagePath, `${JSON.stringify(stage)}\n`)
+
   assert.throws(
     () => loadWorkflow(root, 'delivery'),
     /entry_gate\.criterion MUST be a non-empty string/u,
@@ -317,6 +324,7 @@ test('loader fails when an indexed stage file is missing', () => {
   rmSync(
     path.join(root, 'library', 'workflows', 'delivery', 'stages', 'ship.json'),
   )
+
   assert.throws(
     () => loadWorkflow(root, 'delivery'),
     /missing stage file stages\/ship\.json/,
@@ -341,7 +349,9 @@ test('loader fails when an indexed stage file is missing', () => {
   assert.throws(() => loadWorkflow(root, 'design'), /context MUST be defined/)
 
   const workflow = loadWorkflow(root, 'prototype')
+
   workflow.stages[0].transitions.success = 'missing'
+
   assert.throws(
     () => validateWorkflow(root, workflow, 'fixture'),
     /unknown 'missing'/,

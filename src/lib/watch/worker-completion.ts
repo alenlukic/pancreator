@@ -12,7 +12,11 @@ export function currentWorkerCompletion(
   activity: AgentActivity | null,
 ): { confirmed: boolean; cadenceSeconds?: number; refusal: string | null } {
   const none = { confirmed: false, refusal: null }
-  if (!activity || activity.stop) return none
+
+  if (!activity || activity.stop) {
+    return none
+  }
+
   const launch = readLaunchRecord(
     root,
     invocation.run_id,
@@ -23,6 +27,7 @@ export function currentWorkerCompletion(
     invocation.run_id,
     invocation.invocation_id,
   ).at(-1)
+
   if (
     last?.event !== 'wake' ||
     last.terminal_state !== 'completed' ||
@@ -32,9 +37,12 @@ export function currentWorkerCompletion(
     !last.observation ||
     !launch ||
     Date.parse(last.recorded_at) < Date.parse(launch.launched_at)
-  )
+  ) {
     return none
+  }
+
   const observed = last.observation.agent_activity
+
   if (
     !observed ||
     observed.agent_id !== activity.agent_id ||
@@ -42,8 +50,10 @@ export function currentWorkerCompletion(
     (launch.worker_handle &&
       launch.worker_handle !== activity.agent_id &&
       !activity.aliases.includes(launch.worker_handle))
-  )
+  ) {
     return none
+  }
+
   if (
     observed.signature !== activity.signature ||
     !lastWakeObservedFinalOutput(root, last)

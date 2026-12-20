@@ -210,9 +210,7 @@ export function compareRepositoryCheckToBaseline(
       delta,
       evidence_gap: evidenceGap,
     }
-  }
-
-  if (!passed) {
+  } else if (!passed) {
     const first = delta.new.find(
       (diagnostic) => !diagnostic.diagnostic.startsWith('<status>'),
     )
@@ -234,9 +232,7 @@ export function compareRepositoryCheckToBaseline(
         : `Repository check '${current.profile}' introduced ${failure}.`,
       delta,
     }
-  }
-
-  if (current.status === 'passed') {
+  } else if (current.status === 'passed') {
     return {
       passed: true,
       explanation:
@@ -246,13 +242,13 @@ export function compareRepositoryCheckToBaseline(
           : `Repository check '${current.profile}' passes.`,
       delta,
     }
-  }
-
-  return {
-    passed: true,
-    explanation:
-      `Repository check '${current.profile}' still reports only failures ` +
-      `captured before implementation (${counts}).`,
-    delta,
+  } else {
+    return {
+      passed: true,
+      explanation:
+        `Repository check '${current.profile}' still reports only failures ` +
+        `captured before implementation (${counts}).`,
+      delta,
+    }
   }
 }

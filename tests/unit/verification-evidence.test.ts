@@ -20,6 +20,12 @@ import type {
 } from '../../src/lib/types.js'
 import { createTestTempDirectory } from '../temp.js'
 
+function at<T>(values: readonly T[], index = 0): T {
+  const value = values[index]
+  assert.ok(value)
+  return value
+}
+
 function fixture() {
   const root = createTestTempDirectory('verification-packet-')
   writeFileSync(
@@ -138,15 +144,13 @@ test('structural normalization retains failures, observations, and every ordered
   assert.equal(repairs.length, 4)
   assert.equal(value.result, 'failure')
   assert.equal(value.data.verify.verdict, 'fail_remedial')
-  assert.equal(value.data.verify.qa_cases[0]!.actual, 'Actual failure')
-  assert.equal(value.data.verify.qa_cases[0]!.result, 'fail')
+  const qaCase = at(value.data.verify.qa_cases)
+  assert.equal(qaCase.actual, 'Actual failure')
+  assert.equal(qaCase.result, 'fail')
   assert.deepEqual(value.data.verify.findings, [
     { severity: 'blocker', statement: 'A real failure' },
   ])
-  assert.equal(
-    value.data.verify.qa_cases[0]!.steps as unknown,
-    'First command\nSecond command',
-  )
+  assert.equal(qaCase.steps as unknown, 'First command\nSecond command')
   assert.deepEqual(value.data.verify.gate_evidence_citations[0], {
     profile: 'fast',
     fingerprint: 'source',
@@ -165,7 +169,7 @@ test('conflicting aliases and unsupported step values are not guessed into valid
     },
   }
   assert.equal(normalizeVerificationEvidence(value).length, 0)
-  assert.deepEqual(value.data.verify.qa_cases[0]!.steps, ['Actual step', 2])
+  assert.deepEqual(at(value.data.verify.qa_cases).steps, ['Actual step', 2])
   assert.deepEqual(value.data.verify.gate_evidence_citations[0], {
     path: 'first',
     log_path: 'second',
@@ -176,9 +180,10 @@ test('verification extends the same packet across attempts and preserves earlier
   const { root, state, invocation } = fixture()
   const first = prepareVerificationEvidence(root, state, invocation)
   assert.equal(first.status, 'pending')
-  assert.equal(first.incoming[0]!.available, true)
-  assert.equal(first.incoming[0]!.required, true)
-  const digest = first.incoming[0]!.sha256
+  const incoming = at(first.incoming)
+  assert.equal(incoming.available, true)
+  assert.equal(incoming.required, true)
+  const digest = incoming.sha256
   const failed = {
     id: 'verify.final_fast',
     type: 'shell',
@@ -202,8 +207,8 @@ test('verification extends the same packet across attempts and preserves earlier
   const next = { ...invocation, invocation_id: '03_verify-2_87654321' }
   const reopened = prepareVerificationEvidence(root, state, next)
   assert.equal(reopened.verifications.length, 1)
-  assert.equal(reopened.checks[0]!.passed, false)
-  assert.equal(reopened.prior_incoming[0]!.sha256, digest)
+  assert.equal(at(reopened.checks).passed, false)
+  assert.equal(at(reopened.prior_incoming).sha256, digest)
   const passed = {
     ...failed,
     passed: true,
@@ -220,10 +225,10 @@ test('verification extends the same packet across attempts and preserves earlier
   )
   assert.equal(final.status, 'passed')
   assert.equal(final.verifications.length, 2)
-  assert.equal(final.verifications[0]!.verdict, 'fail_remedial')
+  assert.equal(at(final.verifications).verdict, 'fail_remedial')
   assert.equal(final.checks.length, 2)
-  assert.equal(final.checks[0]!.passed, false)
-  assert.equal(final.checks[1]!.passed, true)
+  assert.equal(at(final.checks).passed, false)
+  assert.equal(at(final.checks, 1).passed, true)
   assert.equal(
     JSON.parse(
       readFileSync(
@@ -264,8 +269,8 @@ test('target evidence outside a detached harness is resolved only within its dec
       },
     },
   )
-  assert.equal(packet.incoming[0]!.available, true)
-  assert.equal(packet.incoming[1]!.available, false)
+  assert.equal(at(packet.incoming).available, true)
+  assert.equal(at(packet.incoming, 1).available, false)
 })
 
 test('a malformed packet envelope is repaired from actual inputs with its original bytes retained', () => {
@@ -276,10 +281,10 @@ test('a malformed packet envelope is repaired from actual inputs with its origin
   writeFileSync(location.absolute, original)
   const repaired = prepareVerificationEvidence(root, state, invocation)
   assert.equal(repaired.status, 'pending')
-  assert.equal(repaired.incoming[0]!.available, true)
+  assert.equal(at(repaired.incoming).available, true)
   assert.equal(repaired.structural_repairs.length, 1)
   assert.equal(
-    readFileSync(path.join(root, repaired.prior_incoming[0]!.path), 'utf8'),
+    readFileSync(path.join(root, at(repaired.prior_incoming).path), 'utf8'),
     original,
   )
 })

@@ -97,24 +97,39 @@ export function locateIntakeRecord(
   preservedRequest?: string,
 ): { path: string; record: IntakeRecord } | null {
   const direct = intakeRecordPath(root, request)
-  if (fileExists(direct))
+
+  if (fileExists(direct)) {
     return { path: direct, record: readJson(direct) as IntakeRecord }
+  }
+
   const stem = path.basename(request, path.extname(request))
   const temporal = /^\d+_[A-Z][a-z]{2}-\d{2}-\d{4}_(.+)$/u.exec(stem)
   const directory = path.dirname(path.dirname(direct))
-  if (!temporal || !existsSync(directory)) return null
+
+  if (!temporal || !existsSync(directory)) {
+    return null
+  }
+
   const contentPath = resolveInside(root, preservedRequest ?? request)
-  if (!fileExists(contentPath)) return null
+
+  if (!fileExists(contentPath)) {
+    return null
+  }
+
   const digest = sha256(readText(contentPath))
   const matches = readdirSync(directory, { withFileTypes: true }).flatMap(
     (entry) => {
-      if (!entry.isDirectory()) return []
+      if (!entry.isDirectory()) {
+        return []
+      }
+
       const legacySlug = entry.name
         .replace(/^(?:request-)?\d{8}T\d{6}(?:\d{3})?Z-?/u, '')
         .replace(/^\d{4}-\d{2}-\d{2}-?/u, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/gu, '-')
         .replace(/^-+|-+$/gu, '')
+
       if (
         !legacySlug ||
         (temporal[1] !== legacySlug &&
@@ -122,26 +137,45 @@ export function locateIntakeRecord(
             temporal[1].startsWith(`${legacySlug}-`) &&
             /^\d+$/u.test(temporal[1].slice(legacySlug.length + 1))
           ))
-      )
+      ) {
         return []
+      }
+
       const candidate = path.join(directory, entry.name, 'classification.json')
-      if (!fileExists(candidate)) return []
+
+      if (!fileExists(candidate)) {
+        return []
+      }
+
       const record = readJson(candidate) as IntakeRecord
       const recordedStem = path.basename(
         record.request,
         path.extname(record.request),
       )
-      if (recordedStem !== entry.name && recordedStem !== stem) return []
-      if (recordedStem === stem) return [{ path: candidate, record }]
+
+      if (recordedStem !== entry.name && recordedStem !== stem) {
+        return []
+      }
+
+      if (recordedStem === stem) {
+        return [{ path: candidate, record }]
+      }
+
       const oldName = path.basename(record.request)
       const inbox = path.join(root, 'runtime', 'inbox')
+
       if (
         ['', 'queue', 'active', 'complete', 'canceled', 'archive'].some(
           (status) => fileExists(path.join(inbox, status, oldName)),
         )
-      )
+      ) {
         return []
-      if (record.request_sha256 === digest) return [{ path: candidate, record }]
+      }
+
+      if (record.request_sha256 === digest) {
+        return [{ path: candidate, record }]
+      }
+
       return []
     },
   )
@@ -158,7 +192,11 @@ export function readIntakeRecord(
   request: string,
 ): IntakeRecord | null {
   const located = locateIntakeRecord(root, request)
-  if (!located) return null
+
+  if (!located) {
+    return null
+  }
+
   return located.path === intakeRecordPath(root, request)
     ? located.record
     : { ...located.record, request: toRepoRelative(root, request) }

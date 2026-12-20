@@ -151,6 +151,7 @@ test('a card after an operator stage change carries the repair note, not a super
   const verify = prepareInvocation(root, runId).invocation
 
   assert.ok(verify)
+
   writeJson(
     path.join(root, verify.output.path),
     makeOutput(root, verify, stageBySlug(workflow, 'verify'), 'failure'),

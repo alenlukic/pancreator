@@ -77,6 +77,7 @@ test('the routing hook fires only for an approval of a routed planning run', () 
   const legacy: RunState = { ...base, autostart_cohort: true }
 
   delete legacy.autostart_delivery
+
   assert.equal(maybeStartDelivery(root, legacy, decision)?.status, 'failed')
 
   // The older flag's opt-out is honored too.
@@ -420,6 +421,7 @@ test('a retry after a lost handoff record adopts the delivery run it already cre
       .map((run) => run.run_id),
     [first.run_id],
   )
+
   const handoff = loadState(root, planRunId).delivery_handoff
 
   assert.equal(handoff?.kind, 'delivery')

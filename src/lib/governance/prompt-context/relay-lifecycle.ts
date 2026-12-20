@@ -41,6 +41,7 @@ async function runningRelay(root: string): Promise<RelayReceipt | undefined> {
   } catch {
     // Missing, stale, and corrupt discovery all mean no usable relay.
   }
+
   return undefined
 }
 
@@ -109,6 +110,7 @@ export async function reminderRelayLifecycle(
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PANCREATOR_ROOT: root },
     })
     let launchError: Error | undefined
+
     child.once('error', (error) => {
       launchError = error
     })

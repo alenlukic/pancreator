@@ -283,6 +283,7 @@ function decideRunWithActor(
       // Historical pending traces did not record the content identity at submit.
       // Keep their snapshotted lifecycle unchanged; they cannot use the new handoff.
       const history = state.stage_history.at(-1)
+
       if (history?.trace_contract) {
         assertTraceContractCurrent(root, state, history)
       }
@@ -305,6 +306,7 @@ function decideRunWithActor(
         const routedDefinition = workflow.stages.find(
           (candidate) => candidate.slug === routedStage,
         )
+
         if (
           routedDefinition?.executor === 'harness' &&
           routedDefinition.transitions.success &&

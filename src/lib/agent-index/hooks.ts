@@ -57,8 +57,9 @@ import { allHostToolNames, loadHostToolRegistry } from '../host-tools.js'
 // ---------------------------------------------------------------------------
 
 function updateIndex(root: string, body: () => void): void {
-  if (!withLock(lockPath(root), body))
+  if (!withLock(lockPath(root), body)) {
     recordHookHealth(root, 'index_update', 'index_lock_unavailable')
+  }
 }
 
 function launchRole(text: string): string | undefined {
@@ -186,6 +187,7 @@ export function handlePreToolUse(
 
   const nowIso = new Date().toISOString()
   const secrets = collectSecrets(root)
+
   const toolName = nonEmptyString(payload.tool_name) ?? 'unknown'
   const toolUseId = nonEmptyString(payload.tool_use_id) ?? ''
   const summary = summarizeToolInput(toolName, payload.tool_input, secrets)
@@ -235,13 +237,17 @@ export function handlePreToolUse(
     // The child tool payload may be the only event with a transcript path.
     // Do not accept an unrelated parent's transcript as a child stop receipt.
     const childTranscript = childTranscriptPath(entry, rawId, transcript)
-    if (childTranscript) entry.transcript_path = childTranscript
+
+    if (childTranscript) {
+      entry.transcript_path = childTranscript
+    }
 
     if (subagentLaunchTools(root).has(toolName)) {
       const input = parseToolInput(payload.tool_input)
       const prompt = nonEmptyString(input?.prompt) ?? ''
       const parsed = parseRunInvocation(prompt)
       const role = launchRole(prompt)
+
       const launchRoot =
         resolveLaunchHarnessRoot(root, prompt) ??
         findAgentHarnessRoot(root, resumeTarget(input?.resume))
@@ -307,6 +313,7 @@ export function handlePostToolUse(
   const failed = payload.event === 'postToolUseFailure'
   const kind: EventKind = failed ? 'call_failed' : 'call_finished'
   const toolName = nonEmptyString(payload.tool_name) ?? 'unknown'
+
   const toolUseId = nonEmptyString(payload.tool_use_id) ?? ''
   const failureType = failed ? nonEmptyString(payload.failure_type) : null
   const policyContext = policyToolEvidence(
@@ -423,6 +430,7 @@ export function handleSubagentStart(
       : null
   const toolCallId = nonEmptyString(payload.tool_call_id)
   const secrets = collectSecrets(root)
+
   const taskText =
     nonEmptyString(payload.task) ?? nonEmptyString(payload.task_text) ?? ''
   const digest = promptDigest(taskText)
@@ -430,6 +438,7 @@ export function handleSubagentStart(
   const parentTranscriptPath = validatedParentTranscriptPath(
     rawParentTranscript !== null ? redact(rawParentTranscript, secrets) : null,
   )
+
   const nowIso = new Date().toISOString()
 
   ensureAgentsDir(root)
@@ -460,12 +469,14 @@ export function handleSubagentStart(
         ? open.find((pl) => pl.tool_use_id === toolCallId)
         : undefined) ??
       (digest ? open.find((pl) => pl.prompt_digest === digest) : undefined)
+
     const parsed =
       parseRunInvocation(taskText) ??
       (launch?.run_id && launch.invocation_id
         ? { run_id: launch.run_id, invocation_id: launch.invocation_id }
         : null)
     const resumeOf = launch?.resume_of ?? null
+
     // A resumed child keeps its conversation and transcript, so the resume
     // launch joins the entry it resumes rather than starting an empty one.
     const resumed =
@@ -508,8 +519,12 @@ export function handleSubagentStart(
       child.run_id = parsed.run_id
       child.invocation_id = parsed.invocation_id
       const role = launchRole(taskText) ?? launch?.worker_role
-      if (role) child.worker_role = role
-      else if (!sameInvocation) delete child.worker_role
+
+      if (role) {
+        child.worker_role = role
+      } else if (!sameInvocation) {
+        delete child.worker_role
+      }
     }
 
     const externalHarnessRoot =
@@ -589,6 +604,7 @@ function resolveStoppedChild(
   const notParent = (canonical: string | null): string | null =>
     canonical !== null && canonical !== parentCanonical ? canonical : null
   const subagentId = nonEmptyString(payload.subagent_id)
+
   const transcript = transcriptKey(transcriptPath)
   const rawKeys = [subagentId, transcript].filter(
     (key): key is string => key !== null,
@@ -671,6 +687,7 @@ export function handleSubagentStop(
     rawTranscriptPath !== null
       ? redact(rawTranscriptPath, collectSecrets(root))
       : null
+
   const storedTranscriptPath =
     transcriptPath !== null &&
     transcriptPath.length <= MAX_TRANSCRIPT_PATH_CHARS

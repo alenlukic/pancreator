@@ -637,6 +637,7 @@ export function scanConformArtifacts(
   const workspaceRoot = path.resolve(options.workspace_root)
   const checkpoint = loadCheckpoint(harnessRoot, workspaceRoot)
   const selfDevelopment = isSelfDevelopmentInstallation(harnessRoot)
+
   if (
     !selfDevelopment &&
     workspaceRoot !==

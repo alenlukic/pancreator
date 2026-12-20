@@ -101,6 +101,7 @@ export function evaluateStateCriterion(
       operatorAccepted ||
       acceptedEvidenceFingerprint
     passed = Boolean(gatesCurrent && reviewSatisfied && testSatisfied)
+
     const waiverEvidenceBasis = testWaiver
       ? 'The QA waiver is not fingerprint-bound.'
       : fingerprintCurrent
@@ -572,9 +573,7 @@ export function runEntryGateCriterion(
       command: criterion.command,
       workspace_fingerprint: workspace.fingerprint,
     }
-  }
-
-  if (
+  } else if (
     override === undefined &&
     state.verification !== undefined &&
     state.verification.gates[criterion.id] === false &&

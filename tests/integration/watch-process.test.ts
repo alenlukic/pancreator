@@ -155,8 +155,10 @@ test('AC-023: generic watch', async (t) => {
         child.kill()
       })
       let probes = 0
+      const pid = child.pid
+      assert.ok(pid !== undefined)
       const result = await watchProcess(root, {
-        pid: child.pid!,
+        pid,
         label: 'reused-pid',
         cadenceSeconds: 0.05,
         timeoutSeconds: 30,
@@ -472,10 +474,9 @@ test('AC-16: --exit-record reports the exit status of a wrapped command', async 
         await waitFor(() =>
           /--shell (runtime\/logs\/shell\/\S+)\n/u.test(stderr),
         )
-        const shell = resolveShellRecord(
-          root,
-          /--shell (\S+)/u.exec(stderr)![1]!,
-        )
+        const match = /--shell (\S+)/u.exec(stderr)
+        assert.ok(match?.[1])
+        const shell = resolveShellRecord(root, match[1])
         const result = await watchProcess(root, {
           pid: shell.pid,
           label: 'wrapped-exit-3',
@@ -530,8 +531,10 @@ test('AC-16: --exit-record reports the exit status of a wrapped command', async 
       t.after(() => {
         child.kill()
       })
+      const pid = child.pid
+      assert.ok(pid !== undefined)
       const result = await watchProcess(root, {
-        pid: child.pid!,
+        pid,
         label: 'rearm',
         outputPath: 'runtime/logs/shell/x/output.log',
         exitRecordPath: 'runtime/logs/shell/x/record.json',
@@ -586,6 +589,7 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
       assert.deepEqual(resolveShellRecord(root, directory), expected)
       assert.deepEqual(resolveShellRecord(root, `${directory}/`), expected)
       assert.deepEqual(resolveShellRecord(root, name), expected)
+
       for (const alias of [
         'latest',
         'runtime/logs/shell/latest/',
@@ -646,6 +650,7 @@ test('pan watch --shell resolves one pan-run record to its process and paths', a
 
   await t.test('self and enclosing wrapper PIDs cannot become subjects', () => {
     const root = createTestTempDirectory('watch-shell-self-')
+
     for (const record of [
       { pid: process.pid },
       { pid: 424242, wrapper_pid: process.ppid },
@@ -786,6 +791,7 @@ test('HR-002: wrapped alias and ancestor watches fail before creating a ledger',
   }
   const wrapper = path.join(process.cwd(), 'bin', 'pan-run')
   const ledger = 'runtime/logs/watch/refused.jsonl'
+
   for (const selector of ['latest', '$PAN_RUN_RECORD']) {
     const result = spawnSync(
       wrapper,
@@ -843,6 +849,7 @@ test('HR-002: concurrent wrappers cannot redirect a concrete prepare watch', asy
     ],
     { cwd: root, env },
   )
+
   const originalExit = once(original, 'close')
   let progress = ''
   original.stderr.on('data', (chunk) => {
@@ -851,7 +858,9 @@ test('HR-002: concurrent wrappers cannot redirect a concrete prepare watch', asy
   const release = () => writeFileSync(path.join(root, 'release-child'), '')
   t.after(release)
   await waitFor(() => /--shell (\S+)\n/u.test(progress))
-  const directory = /--shell (\S+)/u.exec(progress)![1]!
+  const match = /--shell (\S+)/u.exec(progress)
+  assert.ok(match?.[1])
+  const directory = match[1]
   const shell = resolveShellRecord(root, directory)
   assert.equal(shell.root, root)
   assert.equal(shell.directory, directory)

@@ -91,6 +91,7 @@ test('an infrastructure failure preserves the environment-blocked route', () => 
   )
   const fastBaseline = getRunState(root, state.run_id)
     .repository_check_baselines?.fast
+
   assert.ok(fastBaseline)
 
   writeFileSync(environmentPath, 'current\n')
@@ -126,8 +127,11 @@ test('governance and artifact defects are advisory before ship and never loop to
   const runId = state.run_id
 
   setRunStage(root, runId, 'verify', 'Exercise advisory validation routing.')
+
   const invocation = prepareInvocation(root, runId).invocation
+
   assert.ok(invocation)
+
   const brief = invocation.output.operator_brief
 
   assert.ok(brief)
@@ -175,8 +179,11 @@ test('ship carries the supplied release data to approval without artifact review
   const runId = state.run_id
 
   setRunStage(root, runId, 'ship', 'Exercise ship-stage escalation.')
+
   const invocation = prepareInvocation(root, runId).invocation
+
   assert.ok(invocation)
+
   const output = makeOutput(
     root,
     invocation,

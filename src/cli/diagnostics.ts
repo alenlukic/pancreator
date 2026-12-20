@@ -80,6 +80,7 @@ function helperSessionBridge(session: HelperSession): Bridge {
     request: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const reply = await session.send(request)
+
     if (reply['ok'] === false) {
       throw new PanError(String(reply['error'] ?? 'Helper error'), {
         code: String(reply['code'] ?? 'HANDOFF_HELPER_PROTOCOL'),
@@ -331,6 +332,7 @@ export async function handoffCommand({
   const dryRun = hasFlag(args, '--dry-run')
   const noteInline = option(args, '--note')
   const noteFile = option(args, '--note-file')
+
   const modelFlag = option(args, '--model') ?? undefined
   const effortFlag = option(args, '--effort') ?? undefined
 
@@ -353,6 +355,7 @@ export async function handoffCommand({
   {
     const state = loadRunState(root, runId)
     const eligibility = checkHandoffEligibility(root, state)
+
     if (!eligibility.ok) {
       throw new PanError(eligibility.message ?? 'Handoff refused.', {
         code: eligibility.code ?? 'HANDOFF_RUN_TERMINAL',

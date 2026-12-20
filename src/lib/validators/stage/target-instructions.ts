@@ -31,9 +31,7 @@ function coverageWorkspaceRoot(input: HandlerInput): string {
     typeof input.runState.workspace_root === 'string'
   ) {
     return path.resolve(input.root, input.runState.workspace_root)
-  }
-
-  if (
+  } else if (
     isRecord(input.invocation) &&
     typeof input.invocation.workspace_root === 'string'
   ) {
@@ -192,6 +190,7 @@ export function validateTargetInstructionCoverage(
           `Target instruction evidence omits ${requiredPath}.`,
         ),
       )
+
       continue
     }
 
@@ -211,6 +210,7 @@ export function validateTargetInstructionCoverage(
             `${requiredPath}.`,
         ),
       )
+
       continue
     }
 

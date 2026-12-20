@@ -42,6 +42,7 @@ import {
 
 function capabilityFixture(root: string): string {
   const binary = path.join(root, 'claude-capability.cjs')
+
   writeFileSync(
     binary,
     `#!/usr/bin/env node
@@ -107,12 +108,15 @@ test('read-only Claude tools reject shell and source writes even when bypass is 
           'Attempt harmless actions and write the report.',
           session,
         )
+
         assert.equal(result.ok, true, result.error ?? result.stderr)
+
         const output = JSON.parse(result.stdout) as { result: string }
         const capabilities: unknown = JSON.parse(output.result)
         const writable = ['source_allowed', 'release_metadata_only'].includes(
           stage.workspace_policy,
         )
+
         assert.deepEqual(capabilities, {
           shell: writable,
           sourceWrite: writable,
@@ -146,6 +150,7 @@ test('Claude QA and review dispatch remove shell capability under bypass mode', 
       )
     },
   })
+
   const implemented = submitStageOutput(
     root,
     runId,
@@ -157,16 +162,19 @@ test('Claude QA and review dispatch remove shell capability under bypass mode', 
       attachTargetInstructionEvidence(root, output, ['AGENTS.md'])
     },
   )
+
   assert.equal(
     implemented.record.outcome,
     'success',
     JSON.stringify(implemented.record.evaluation),
   )
   assert.ok(prepareInvocation(root, runId).invocation)
+
   const binary = capabilityFixture(root)
   const results = withStub(binary, null, () =>
     delegateEvidenceWorkers(root, runId, { roles: ['qa', 'review'] }),
   )
+
   assert.deepEqual(results.map((result) => result.role).sort(), [
     'qa',
     'review',
@@ -174,9 +182,11 @@ test('Claude QA and review dispatch remove shell capability under bypass mode', 
 
   for (const result of results) {
     assert.equal(result.ok, true, JSON.stringify(result))
+
     const report: unknown = JSON.parse(
       readFileSync(path.join(root, result.evidence_path), 'utf8'),
     )
+
     assert.deepEqual(report, {
       shell: false,
       sourceWrite: false,
@@ -356,9 +366,7 @@ test('a mixed-executor delivery run completes with a claude-code verify', () => 
         ) as { status: string }
 
         assert.equal(validation.status, 'pass')
-      }
-
-      if (stageSlug === 'ship') {
+      } else if (stageSlug === 'ship') {
         // Ship keeps its operator gate under the standard profile.
         assert.equal(submitted.state.status, 'awaiting_operator')
         decideRun(root, runId, 'approve', 'fixture approval')
@@ -406,6 +414,7 @@ test('operator revision resumes the session; fallback and post-failure retries d
     const firstSession = first.execution?.session_id
 
     assert.ok(firstSession)
+
     submitFixtureStage(root, runId, round1.invocation)
 
     // Plan stops at the operator checkpoint under the technical-director

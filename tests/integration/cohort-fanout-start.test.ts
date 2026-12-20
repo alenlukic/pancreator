@@ -653,6 +653,7 @@ test('classified chunks use their size-selected workflow without per-chunk ship'
   const started = startCohort(root, session.cohort_id)
   assert.equal(started.max_parallel, 3)
   assert.equal(started.chunks.length, 3)
+
   for (const chunk of started.chunks) {
     const run = loadState(root, chunk.run_id)
     const expected = chunk.chunk === 'gamma' ? 'standard' : 'one-shot'

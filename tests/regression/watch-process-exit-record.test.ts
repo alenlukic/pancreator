@@ -30,6 +30,7 @@ test('AC-10: Copilot completion requires a matching final audit with exit and re
     delegationExecutionPath(invocation.run_id, invocation.invocation_id, root),
   )
   mkdirSync(path.dirname(auditPath), { recursive: true })
+
   for (const [fields, status] of [
     [{}, 'completed'],
     [{ exit_code: 7 }, 'error'],
@@ -129,8 +130,10 @@ test('a recorded exit code ends the watch even when the pid now names a live pro
     }),
   )
 
+  const pid = child.pid
+  assert.ok(pid !== undefined)
   const result = await watchProcess(root, {
-    pid: child.pid!,
+    pid,
     label: 'reused-pid',
     exitRecordPath: 'runtime/logs/shell/reused-001/record.json',
     sleep: () =>
@@ -165,8 +168,10 @@ test('an exit code recorded during the watch ends it while the pid stays alive',
   mkdirSync(recordDir, { recursive: true })
   writeFileSync(recordFile, JSON.stringify(record))
 
+  const pid = child.pid
+  assert.ok(pid !== undefined)
   const result = await watchProcess(root, {
-    pid: child.pid!,
+    pid,
     label: 'late-record',
     exitRecordPath: 'runtime/logs/shell/late-001/record.json',
     cadenceSeconds: 60,
@@ -205,9 +210,11 @@ test('a replacement exit record cannot finish the pinned shell launch', async (t
   }
   const file = path.join(directory, 'record.json')
   writeFileSync(file, JSON.stringify(record))
+  const pid = child.pid
+  assert.ok(pid !== undefined)
   await assert.rejects(
     watchProcess(root, {
-      pid: child.pid!,
+      pid,
       label: 'pinned-shell',
       exitRecordPath: 'runtime/logs/shell/pinned/record.json',
       cadenceSeconds: 60,

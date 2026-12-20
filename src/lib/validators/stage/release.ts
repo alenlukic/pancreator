@@ -494,6 +494,7 @@ export function validateReleaseOutput(input: HandlerInput): HandlerResult {
             (entry[field] as string).trim().length === 0,
         ),
     )
+
     issues.push(
       issue(
         'release.change_list_shape',
@@ -686,6 +687,7 @@ export function validateReleaseOutput(input: HandlerInput): HandlerResult {
           `validation[${index}] MUST be an object`,
         ),
       )
+
       continue
     }
 
@@ -743,6 +745,7 @@ export function validateReleaseOutput(input: HandlerInput): HandlerResult {
       issues.push(
         issue('release.follow_up_shape', 'Each follow_up_case MUST have an id'),
       )
+
       continue
     }
 
@@ -796,6 +799,7 @@ export function validateReleaseOutput(input: HandlerInput): HandlerResult {
                 `${JSON.stringify(misdeclared)}`,
         ),
       )
+
       continue
     }
 

@@ -45,17 +45,13 @@ export function resolveRequirementTargetPath(
 ): string | null {
   if (requirement.resolved_target) {
     return requirement.resolved_target
-  }
-
-  if (requirement.target === 'invocation.output.path') {
+  } else if (requirement.target === 'invocation.output.path') {
     const output = isRecord(context?.output) ? context.output : null
 
     return output && typeof output.path === 'string'
       ? output.path
       : fallbackPath
-  }
-
-  if (requirement.target.startsWith('artifact:')) {
+  } else if (requirement.target.startsWith('artifact:')) {
     const selector = requirement.target.slice('artifact:'.length)
     const artifactTargets = isRecord(context?.artifact_targets)
       ? context.artifact_targets
@@ -63,9 +59,7 @@ export function resolveRequirementTargetPath(
 
     if (artifactTargets && typeof artifactTargets[selector] === 'string') {
       return artifactTargets[selector]
-    }
-
-    if (!/^\d+$/u.test(selector)) {
+    } else if (!/^\d+$/u.test(selector)) {
       return null
     }
 
@@ -83,13 +77,14 @@ export function resolveRequirementTargetPath(
     }
 
     return null
-  }
-
-  if (requirement.target === 'repository' || requirement.target === '.') {
+  } else if (
+    requirement.target === 'repository' ||
+    requirement.target === '.'
+  ) {
     return '.'
+  } else {
+    return fallbackPath
   }
-
-  return fallbackPath
 }
 
 /**
@@ -101,51 +96,39 @@ export function resolveRequirementTargetPath(
 export function inferTargetKind(targetPath: string): string {
   if (targetPath === '.' || targetPath === 'repository') {
     return 'repository'
-  }
-
-  if (targetPath.includes('/outputs/') && targetPath.endsWith('.json')) {
+  } else if (targetPath.includes('/outputs/') && targetPath.endsWith('.json')) {
     return 'stage-output-json'
-  }
-
-  if (targetPath.includes('/assessments/') && targetPath.endsWith('.json')) {
+  } else if (
+    targetPath.includes('/assessments/') &&
+    targetPath.endsWith('.json')
+  ) {
     return 'assessment-json'
-  }
-
-  if (
+  } else if (
     targetPath.includes('runtime/tune-harness/records/') &&
     targetPath.endsWith('.json')
   ) {
     return 'tune-record-json'
-  }
-
-  if (
+  } else if (
     targetPath.includes('governance/policies/') &&
     targetPath.endsWith('.json')
   ) {
     return 'policy-json'
-  }
-
-  if (targetPath.includes('.delegation.md')) {
+  } else if (targetPath.includes('.delegation.md')) {
     return 'delegation-markdown'
-  }
-
-  if (targetPath.includes('/invocations/') && targetPath.endsWith('.md')) {
+  } else if (
+    targetPath.includes('/invocations/') &&
+    targetPath.endsWith('.md')
+  ) {
     return 'invocation-markdown'
-  }
-
-  if (targetPath.endsWith('.html')) {
+  } else if (targetPath.endsWith('.html')) {
     return 'html-artifact'
-  }
-
-  if (targetPath.endsWith('.md') || targetPath.endsWith('.mdc')) {
+  } else if (targetPath.endsWith('.md') || targetPath.endsWith('.mdc')) {
     return 'markdown-artifact'
-  }
-
-  if (codeStyleLanguage(targetPath)) {
+  } else if (codeStyleLanguage(targetPath)) {
     return 'source-file'
+  } else {
+    return 'unknown'
   }
-
-  return 'unknown'
 }
 
 /**
@@ -224,9 +207,7 @@ export function runRequirement(
         },
       ],
     })
-  }
-
-  if (!handler) {
+  } else if (!handler) {
     return buildResult(options, startedAt, command, {
       status: 'invalid',
       exit_code: 1,
@@ -239,9 +220,7 @@ export function runRequirement(
         },
       ],
     })
-  }
-
-  if (options.notApplicable) {
+  } else if (options.notApplicable) {
     const result = buildResult(options, startedAt, command, {
       status: 'not_applicable',
       exit_code: 0,
@@ -256,9 +235,7 @@ export function runRequirement(
     })
 
     return persistResult(options, result)
-  }
-
-  if (!fileExists(absoluteTarget) && options.targetPath !== '.') {
+  } else if (!fileExists(absoluteTarget) && options.targetPath !== '.') {
     return buildResult(options, startedAt, command, {
       status: 'failed',
       exit_code: 1,
@@ -359,6 +336,7 @@ function persistResult(
   )
 
   writeJsonAtomic(path.join(options.root, evidencePath), result)
+
   result.evidence_paths = [evidencePath, ...result.evidence_paths]
 
   return result

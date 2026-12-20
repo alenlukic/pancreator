@@ -233,9 +233,7 @@ export function collectMutableDefaults(
         if (character === '(') {
           depth += 1
           continue
-        }
-
-        if (character === ')') {
+        } else if (character === ')') {
           depth -= 1
         }
       }
@@ -475,6 +473,7 @@ export function collectDeclarationGroups(
   for (const [index, line] of source.masked.entries()) {
     if ((source.raw[index] ?? '').trim() === '') {
       group = null
+
       continue
     }
 

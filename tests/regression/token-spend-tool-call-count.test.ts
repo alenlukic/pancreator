@@ -34,6 +34,7 @@ function usageEvent(conversationId: string, timestampMs: number): unknown {
 
 test('bare pan spend counts a conversation tool call once however many usage events the conversation has', async () => {
   const root = createFixture()
+
   const projectsRoot = path.join(root, 'cursor-projects')
   const conversationId = 'conversation-many-events'
   const transcriptPath = path.join(

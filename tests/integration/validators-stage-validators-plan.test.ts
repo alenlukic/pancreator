@@ -765,6 +765,7 @@ test('plan trace validates SCENARIO-001 test scenarios when supplied', () => {
       proof: 'test',
     },
   ]
+
   const scenario = (id: string, category: string, criterion = 'AC-01') => ({
     id,
     criterion,
@@ -816,6 +817,7 @@ test('standard plan requires a minimal shared contract covering every scenario',
     verification: { method: 'unit test', expected: 'passes' },
     proof: 'test',
   }
+
   const scenarios = [
     {
       id: 'TS-01',
@@ -836,7 +838,10 @@ test('standard plan requires a minimal shared contract covering every scenario',
   const codes = (contract?: unknown): string[] => {
     writePlanWithQuestions(root, target, [], [], [criterion], [], scenarios)
     const output = JSON.parse(readFileSync(path.join(root, target), 'utf8'))
-    if (contract !== undefined) output.data.interface_contract = contract
+
+    if (contract !== undefined) {
+      output.data.interface_contract = contract
+    }
     writeJson(path.join(root, target), output)
     return validatePlanTrace({
       root,

@@ -21,6 +21,7 @@ import { createTestTempDirectory } from '../temp.js'
 
 test('detached installer places the harness outside the target tree and refreshes idempotently', () => {
   const project = makeSkeletonProject()
+
   const harness = createTestTempDirectory('pancreator-harness-')
 
   try {

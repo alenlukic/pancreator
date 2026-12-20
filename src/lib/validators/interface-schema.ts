@@ -73,6 +73,7 @@ export function validateInterfaceSchema(input: HandlerInput): HandlerResult {
   const issues: HandlerResult['issues'] = []
   const data = isRecord(value.data) ? value.data : {}
   const workspace = workspaceRootFromInput(input)
+
   const claimed: NamedSignature[] = []
   const names = new Set<string>()
   const sourcePaths = new Set<string>()
@@ -113,9 +114,11 @@ export function validateInterfaceSchema(input: HandlerInput): HandlerResult {
         )
       }
       names.add(entry.name)
+
       try {
-        if (!nonEmptyString(entry.path))
+        if (!nonEmptyString(entry.path)) {
           throw new Error('Missing skeleton path')
+        }
         traceArtifactPath(workspace, entry.path)
         sourcePaths.add(entry.path)
       } catch (error) {
@@ -161,19 +164,23 @@ export function validateInterfaceSchema(input: HandlerInput): HandlerResult {
       }
 
       if (nonEmptyString(entry.id)) {
-        if (ids.has(entry.id))
+        if (ids.has(entry.id)) {
           issues.push(
             issue(
               'schema.trace_test_field',
               `Duplicate trace test id ${entry.id}`,
             ),
           )
+        }
+
         ids.add(entry.id)
       }
+
       if (nonEmptyString(entry.path)) {
         try {
-          if (sourcePaths.has(entry.path))
+          if (sourcePaths.has(entry.path)) {
             throw new Error('Trace test path is also declared as a skeleton')
+          }
           traceArtifactPath(workspace, entry.path)
         } catch (error) {
           issues.push(
@@ -184,6 +191,7 @@ export function validateInterfaceSchema(input: HandlerInput): HandlerResult {
           )
         }
       }
+
       const kind = typeof entry.kind === 'string' ? entry.kind : ''
 
       if (!nonEmptyString(kind)) {
@@ -277,6 +285,7 @@ export function validateInterfaceSchema(input: HandlerInput): HandlerResult {
     )
     return { status: 'failed', issues }
   }
+
   try {
     traceArtifactPath(workspace, relative)
   } catch (error) {

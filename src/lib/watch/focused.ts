@@ -307,6 +307,7 @@ export async function watchInvocation(
       agentStateEvidence,
       null,
     )
+
     // The output signature the confirming wake compares against. Non-null means
     // a finished-looking output is being held for one more observation.
     let heldOutput: string | null = null
@@ -453,6 +454,7 @@ export async function watchInvocation(
       let terminalBasis: WatchRecordEntry['terminal_basis']
       let hold: WeakCompletionReason | undefined
       let unverifiedReason: AgentStopReason | undefined
+
       let stallCause: WatchStallCause | undefined
       const activityNow = observation.agent_activity ?? null
       const evidence = completionEvidenceForObservation(
@@ -514,6 +516,7 @@ export async function watchInvocation(
               observation.output_is_scaffold
             ) {
               terminal = 'unverified'
+
               if (!activityNow && watchedAgentId(root, invocation) !== null) {
                 unverifiedReason = 'agent_index_missing'
               }

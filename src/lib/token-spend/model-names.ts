@@ -30,6 +30,7 @@ export function spendModelName(model: string): string {
     )
   const name: string[] = []
   let effort: string | null = null
+
   let thinking = false
   let fast = false
 

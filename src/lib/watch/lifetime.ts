@@ -80,8 +80,13 @@ export function workerLifetime(
         }
       : unknown('Invalid launch/terminal chronology.')
   }
+
   const launch = readLaunchRecord(root, runId, invocationId)
-  if (!launch) return unknown('No matching worker launch receipt.')
+
+  if (!launch) {
+    return unknown('No matching worker launch receipt.')
+  }
+
   const directory = resolveRunLayout(root, runId).evidence('').absolute
   const records = (fileExists(directory) ? readdirSync(directory) : [])
     .filter(
@@ -91,16 +96,29 @@ export function workerLifetime(
     )
     .flatMap((name) => {
       const match = /\.attempt-(\d+)\.([A-Za-z0-9_-]+)\.live\.json$/u.exec(name)
-      if (!match) return []
+
+      if (!match) {
+        return []
+      }
+
+      const attempt = match[1]
+      const launchId = match[2]
+
+      if (attempt === undefined || launchId === undefined) {
+        return []
+      }
+
       const record = loadDelegationLiveRecord(root, {
         run_id: runId,
         invocation_id: invocationId,
         role: 'stage',
-        attempt: Number(match[1]),
-        launch_id: match[2]!,
+        attempt: Number(attempt),
+        launch_id: launchId,
       })
+
       return record ? [record] : []
     })
+
   const executorLaunch =
     launch.executor_launch_id ??
     (launch.worker_handle?.startsWith('copilot:')
@@ -111,6 +129,7 @@ export function workerLifetime(
     : records
   const live = pinned.length === 1 ? pinned[0] : undefined
   const childEndedAt = live ? liveChildEndedAt(live) : undefined
+
   if (
     executorLaunch &&
     live &&
@@ -120,9 +139,11 @@ export function workerLifetime(
   ) {
     return finish(live.launched_at, childEndedAt, 'worker_exit')
   }
+
   if (executorLaunch && live && !childEndedAt) {
     return unknown('Pinned worker has no child exit receipt.')
   }
+
   if (launch.worker_handle && !launch.worker_handle.startsWith('copilot:')) {
     const handle = launch.worker_handle
     const ids = new Set(invocationEvidenceIds(root, runId, invocationId))
@@ -134,6 +155,7 @@ export function workerLifetime(
         (agent.agent_id === handle || agent.aliases.includes(handle)),
     )
     const agent = agents.length === 1 ? agents[0] : undefined
+
     if (
       agent?.stop &&
       ['completed', 'error', 'aborted'].includes(agent.stop.status)
@@ -141,19 +163,25 @@ export function workerLifetime(
       return finish(launch.launched_at, agent.stop.recorded_at, 'agent_stop')
     }
   }
+
   const foregroundPath = path.resolve(
     root,
     foregroundReturnRecordPath(root, runId, invocationId),
   )
+
   if (fileExists(foregroundPath)) {
     let receipt: unknown
+
     try {
       receipt = readJson(foregroundPath)
     } catch (error) {
-      if (!(error instanceof PanError) || error.code !== 'INVALID_JSON')
+      if (!(error instanceof PanError) || error.code !== 'INVALID_JSON') {
         throw error
+      }
+
       return unknown('Malformed foreground return receipt.')
     }
+
     if (validForegroundReturn(launch, receipt)) {
       return finish(
         launch.launched_at,
@@ -161,8 +189,10 @@ export function workerLifetime(
         'foreground_return',
       )
     }
+
     return unknown('Foreground return receipt does not match the launch.')
   }
+
   return unknown(
     launch.worker_handle
       ? 'No matching worker exit or indexed stop receipt with process identity.'

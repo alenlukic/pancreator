@@ -251,7 +251,10 @@ function cursorChildTranscript(
       )
 
       if (transcript) {
-        if (match) return null
+        if (match) {
+          return null
+        }
+
         match = transcript
       }
     }

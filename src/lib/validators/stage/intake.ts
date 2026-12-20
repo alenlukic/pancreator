@@ -27,6 +27,7 @@ export function validateIntakeOutput(input: HandlerInput): HandlerResult {
 
   if (!spec) {
     issues.push(issue('intake.spec_missing', 'data.product_spec is required'))
+
     return { status: 'failed', issues }
   }
 
@@ -47,6 +48,7 @@ export function validateIntakeOutput(input: HandlerInput): HandlerResult {
           `User story ${index + 1} MUST have a stable id`,
         ),
       )
+
       continue
     }
 
@@ -104,6 +106,7 @@ export function validateIntakeOutput(input: HandlerInput): HandlerResult {
       issues.push(
         issue('intake.artifact_missing', `Artifact missing: ${artifact.path}`),
       )
+
       continue
     }
 

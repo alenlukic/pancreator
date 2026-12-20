@@ -146,9 +146,7 @@ function quotedStringEnd(source: string, start: number): number {
     if (inner === '\\') {
       cursor += 2
       continue
-    }
-
-    if (inner === quote) {
+    } else if (inner === quote) {
       return cursor + 1
     }
 
@@ -172,13 +170,9 @@ function templateEnd(source: string, start: number): number {
     if (inner === '\\') {
       cursor += 2
       continue
-    }
-
-    if (inner === '`') {
+    } else if (inner === '`') {
       return cursor + 1
-    }
-
-    if (inner === '$' && source[cursor + 1] === '{') {
+    } else if (inner === '$' && source[cursor + 1] === '{') {
       cursor = substitutionEnd(source, cursor + 2)
       continue
     }
@@ -199,14 +193,10 @@ function substitutionEnd(source: string, start: number): number {
     if (inner === '`') {
       cursor = templateEnd(source, cursor)
       continue
-    }
-
-    if (inner === '"' || inner === "'") {
+    } else if (inner === '"' || inner === "'") {
       cursor = quotedStringEnd(source, cursor)
       continue
-    }
-
-    if (inner === '{') {
+    } else if (inner === '{') {
       depth += 1
     } else if (inner === '}') {
       if (depth === 0) {
@@ -249,19 +239,17 @@ export function maskScriptNonCode(source: string): string {
 
       masked += blankOut(source.slice(index, stop))
       index = stop
-      continue
-    }
 
-    if (character === '/' && following === '*') {
+      continue
+    } else if (character === '/' && following === '*') {
       const end = source.indexOf('*/', index + 2)
       const stop = end === -1 ? source.length : end + 2
 
       masked += blankOut(source.slice(index, stop))
       index = stop
-      continue
-    }
 
-    if (character === '"' || character === "'" || character === '`') {
+      continue
+    } else if (character === '"' || character === "'" || character === '`') {
       const cursor =
         character === '`'
           ? templateEnd(source, index)
@@ -269,10 +257,9 @@ export function maskScriptNonCode(source: string): string {
 
       masked += character + blankOut(source.slice(index + 1, cursor))
       index = cursor
-      continue
-    }
 
-    if (
+      continue
+    } else if (
       character === '/' &&
       (REGEX_OPENS_AFTER.has(previousToken) ||
         REGEX_OPENS_AFTER_KEYWORD.has(lastWordBefore(index)))
@@ -286,14 +273,10 @@ export function maskScriptNonCode(source: string): string {
 
         if (inner === '\n') {
           break
-        }
-
-        if (inner === '\\') {
+        } else if (inner === '\\') {
           cursor += 2
           continue
-        }
-
-        if (inner === '[') {
+        } else if (inner === '[') {
           inClass = true
         } else if (inner === ']') {
           inClass = false
@@ -310,6 +293,7 @@ export function maskScriptNonCode(source: string): string {
         masked += blankOut(source.slice(index, cursor))
         index = cursor
         previousToken = ''
+
         continue
       }
     }
@@ -339,10 +323,9 @@ export function maskPythonNonCode(source: string): string {
 
       masked += blankOut(source.slice(index, stop))
       index = stop
-      continue
-    }
 
-    if (character === '"' || character === "'") {
+      continue
+    } else if (character === '"' || character === "'") {
       const triple = source.slice(index, index + 3)
       const delimiter =
         triple === character.repeat(3) ? character.repeat(3) : character
@@ -354,14 +337,10 @@ export function maskPythonNonCode(source: string): string {
         if (inner === '\\') {
           cursor += 2
           continue
-        }
-
-        if (source.startsWith(delimiter, cursor)) {
+        } else if (source.startsWith(delimiter, cursor)) {
           cursor += delimiter.length
           break
-        }
-
-        if (delimiter.length === 1 && inner === '\n') {
+        } else if (delimiter.length === 1 && inner === '\n') {
           break
         }
 
@@ -371,6 +350,7 @@ export function maskPythonNonCode(source: string): string {
       masked +=
         delimiter + blankOut(source.slice(index + delimiter.length, cursor))
       index = cursor
+
       continue
     }
 

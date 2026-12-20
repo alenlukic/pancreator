@@ -290,6 +290,7 @@ function execute(
     // observation distinct from the command result. A foreground goal cannot
     // treat an unsettled group as proof or release its workspace reservation.
     let groupUnsettled = !detached
+
     if (detached && result.pid > 0) {
       try {
         process.kill(-result.pid, 0)
@@ -585,8 +586,11 @@ export function runRepositoryCheck(
   options: RepositoryCheckRunOptions = {},
 ): RepositoryCheckResult {
   const workspaceRoot = repositoryCheckWorkspaceRoot(root, options.workspace)
-  if (options.workspace_authority !== 'benchmark')
+
+  if (options.workspace_authority !== 'benchmark') {
     assertRepositoryCheckWorkspace(root, workspaceRoot)
+  }
+
   const config = loadRepositoryChecks(root, workspaceRoot)
   const configPath = repositoryChecksSourcePath(root, workspaceRoot)
   const profile = config.profiles[profileName]
@@ -699,8 +703,11 @@ export async function runRepositoryCheckStreaming(
   options: RepositoryCheckStreamingOptions = {},
 ): Promise<RepositoryCheckResult> {
   const workspaceRoot = repositoryCheckWorkspaceRoot(root, options.workspace)
-  if (options.workspace_authority !== 'benchmark')
+
+  if (options.workspace_authority !== 'benchmark') {
     assertRepositoryCheckWorkspace(root, workspaceRoot)
+  }
+
   const config = loadRepositoryChecks(root, workspaceRoot)
   const configPath = repositoryChecksSourcePath(root, workspaceRoot)
   const profile = config.profiles[profileName]

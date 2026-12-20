@@ -77,6 +77,7 @@ test('pan inbox --json reports the queued item shape', () => {
     '# Oldest\n',
     new Date('2024-01-01T12:00:00.000Z'),
   )
+
   const invalidPath = path.join(root, 'runtime/inbox/active/invalid.bin')
 
   mkdirSync(path.dirname(invalidPath), { recursive: true })

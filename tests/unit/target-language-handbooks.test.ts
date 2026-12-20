@@ -281,6 +281,7 @@ test('generated style load covers the sorted union of detected extensions', () =
 
 test('rejects a generated style policy with missing, incorrect or overridden load', () => {
   const root = createLanguageFixture()
+
   try {
     writeFileSync(path.join(root, 'target', 'tsconfig.json'), '{}\n')
     writeLanguageBundle(root)
@@ -291,6 +292,7 @@ test('rejects a generated style policy with missing, incorrect or overridden loa
       'LANGSTYLE-001.json',
     )
     const valid = JSON.parse(readFileSync(policyPath, 'utf8'))
+
     for (const policy of [
       { ...valid, load: undefined },
       { ...valid, load: 'path:**/*.py' },

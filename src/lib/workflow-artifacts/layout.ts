@@ -61,6 +61,7 @@ export function updateFiles(
     if (isContentAddressedArtifact(filePath)) {
       continue
     }
+
     const content = textFileContent(filePath)
 
     if (content === null) {
@@ -71,6 +72,7 @@ export function updateFiles(
 
     if (updated !== content) {
       writeFileSync(filePath, updated, 'utf8')
+
       updatedFiles.add(filePath)
     }
   }
@@ -115,9 +117,7 @@ function migratedArtifactName(
   for (const [oldInvocationId, newInvocationId] of mappings) {
     if (name === `assessment-${oldInvocationId}.request.json`) {
       return `${newInvocationId}.assessment-request.json`
-    }
-
-    if (name === `assessment-${oldInvocationId}.json`) {
+    } else if (name === `assessment-${oldInvocationId}.json`) {
       return `${newInvocationId}.assessment.json`
     }
   }
@@ -327,6 +327,7 @@ function consolidateArtifactLayout(
     mkdirSync(path.join(runDirectory, 'agent', 'artifacts', 'json'), {
       recursive: true,
     })
+
     mkdirSync(path.join(runDirectory, 'operator'), { recursive: true })
 
     return { changed: 0, mappings: new Map() }
@@ -335,13 +336,17 @@ function consolidateArtifactLayout(
   const artifactRoot = path.join(runDirectory, 'artifacts')
 
   mkdirSync(path.join(artifactRoot, 'json'), { recursive: true })
+
   mkdirSync(path.join(artifactRoot, 'html'), { recursive: true })
+
   mkdirSync(path.join(artifactRoot, 'markdown'), { recursive: true })
 
   const plan = layoutPlan(root, runDirectory)
 
   applyLayoutMoves(plan.moves)
+
   applyLayoutRemovals(plan.removals)
+
   rmSync(path.join(runDirectory, 'records'), { recursive: true, force: true })
 
   for (const entry of readdirSync(artifactRoot, { withFileTypes: true })) {
@@ -437,6 +442,7 @@ export function rewriteWorkflowArtifacts(
         code: 'INVALID_REWRITTEN_STATE',
       },
     )
+
     Object.assign(state, rewritten)
   }
 
@@ -457,6 +463,7 @@ export function rewriteWorkflowArtifacts(
 
   if (state) {
     replaceRunStateObject(state, layout.mappings)
+
     writeJsonAtomic(
       path.join(agentDirectory(runDirectory), 'state.json'),
       projectRunState(agentDirectory(runDirectory), state),

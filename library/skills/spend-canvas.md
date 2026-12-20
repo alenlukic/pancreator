@@ -35,8 +35,8 @@ a number that a model copied, rounded, or summed by hand.
    the drawn brackets and the skipped labels.
 
 3. Confirm the Canvas TypeScript check on each written canvas. The check runs
-   only on an edit through the file tools, so read the rendered file and make
-   one whitespace edit to it, then revert it. Treat any reported error as a
+   only on an edit through the file tools. Read a small range near the final
+   component, make one whitespace edit there, and revert it. Treat any reported error as a
    template defect. Report it with the error text, and do not hand-edit report
    data to silence it.
 4. Open each canvas beside the chat with the `cursor-app-control`
@@ -54,9 +54,11 @@ operator supplies labels such as `athene-demo` or `excessive-fast-mode-usage`;
 the agent resolves each to UTC dates, because the harness cannot reach the
 integrations that date them.
 
-1. Search every connected source that can date the label, and continue past
-   one that is unavailable: meeting notes (Granola), calendar and mail,
-   chat (Slack), the agent transcripts, and the aggregate report itself.
+1. Use a date supplied inline with a label. For an undated label, query the
+   source most likely to record the event in the report window. Read matching
+   evidence only. Try another source when a date is missing or conflicting.
+   Stop when the evidence supports the period or report that the label has no
+   resolved period.
 2. Choose the period by the label's kind:
    - A single event, such as a message or a meeting, is the UTC day it
      happened.

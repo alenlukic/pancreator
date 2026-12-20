@@ -50,6 +50,7 @@ function runQuiet(
     env.PAN_PROGRESS_FD = '3'
     env.PAN_RUN_HEARTBEAT_SECONDS = options.progressSeconds
   }
+
   if (options.drainSeconds !== undefined) {
     env.PAN_RUN_DRAIN_SECONDS = options.drainSeconds
   }

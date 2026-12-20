@@ -39,6 +39,7 @@ test('an operator revision returns the ratified plan to the planner', () => {
   )
 
   const directive = 'Record the retention window as an explicit constraint.'
+
   decideRun(root, runId, 'revise', directive)
 
   const second = prepareInvocation(root, runId).invocation
@@ -121,12 +122,14 @@ test('paused remediation note is attached to the next implement invocation', () 
   } = checkpoint('delivery@implement-prepared')
 
   assert.ok(implementInvocation)
+
   const blockedOutput = makeOutput(
     root,
     implementInvocation,
     stageBySlug(workflow, 'implement'),
     'blocked',
   )
+
   blockedOutput.summary = 'Implementation paused for a remediation restart.'
   blockedOutput.data.blocked = {
     missing_precondition: 'Operator direction is required before restarting.',
@@ -145,6 +148,7 @@ test('paused remediation note is attached to the next implement invocation', () 
     runId,
     implementInvocation.output.path,
   )
+
   assert.equal(implementSubmitted.state.status, 'paused')
   assert.equal(
     implementSubmitted.state.pending_action.type,
@@ -154,16 +158,19 @@ test('paused remediation note is attached to the next implement invocation', () 
   const note =
     'Review the existing implementation carefully and refactor it before proceeding.'
   const resumed = resumeRun(root, runId, 'implement', note)
+
   assert.equal(resumed.status, 'running')
   assert.equal(resumed.pending_action.type, 'prepare_invocation')
   assert.equal(resumed.operator_feedback?.at(-1)?.decision, 'resume')
 
   const reprepared = prepareInvocation(root, runId).invocation
+
   assert.ok(reprepared)
   assert.equal(reprepared.stage.slug, 'implement')
   assert.equal(reprepared.attempt, 2)
 
   const feedback = getRunState(root, runId).operator_feedback?.at(-1)
+
   assert.ok(feedback)
   assert.equal(feedback.to_stage, 'implement')
   assert.ok(
@@ -173,6 +180,7 @@ test('paused remediation note is attached to the next implement invocation', () 
   )
 
   const feedbackBody = readFileSync(path.join(root, feedback.path), 'utf8')
+
   assert.match(feedbackBody, /refactor it before proceeding/u)
 })
 
@@ -212,12 +220,14 @@ test('operator set-stage bypasses transitions and injects repair context', () =>
   assert.equal(repaired.operator_feedback?.at(-1)?.decision, 'set-stage')
 
   const invocation = prepareInvocation(root, runId).invocation
+
   assert.ok(invocation)
   assert.equal(invocation.stage.slug, 'verify')
   assert.equal(invocation.attempt, 1)
   assert.match(invocation.invocation_id, /^98_verify-1_/u)
 
   const feedback = getRunState(root, runId).operator_feedback?.at(-1)
+
   assert.ok(feedback)
   assert.equal(feedback.from_stage, 'implement')
   assert.equal(feedback.to_stage, 'verify')
@@ -230,6 +240,7 @@ test('operator set-stage bypasses transitions and injects repair context', () =>
   )
 
   const feedbackBody = readFileSync(path.join(root, feedback.path), 'utf8')
+
   assert.match(feedbackBody, /independently verifying the current workspace/u)
 
   const eventsPath = resolveRunLayout(root, runId).events.absolute

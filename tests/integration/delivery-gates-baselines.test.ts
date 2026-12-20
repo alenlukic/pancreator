@@ -140,8 +140,10 @@ test('new repository-check diagnostics still block implementation', () => {
 
   assert.ok(invocation)
   writeFileSync(path.join(root, 'src/base.ts'), 'export const base = false\n')
+
   const output = makeOutput(root, invocation, implementStage)
   const implementation = output.data.implementation as Record<string, unknown>
+
   implementation.changed_files = ['src/base.ts']
   // Compliant read evidence keeps every pre-gate validator green, so the gate
   // itself decides this stage; a validator rejection would skip the gates.
@@ -201,6 +203,7 @@ test('a repository-check gate credits an inherited failure the stage fixed', () 
   )
 
   const output = makeOutput(root, first, implementStage)
+
   attachTargetInstructionEvidence(root, output, ['AGENTS.md'])
   writeJson(path.join(root, first.output.path), output)
   writeCanonicalDelegation(root, first)

@@ -133,6 +133,7 @@ export function scanVscodeDebugLog(
   const matchable = entries.filter(
     (entry) => entry.match.literal !== null || entry.match.regex !== undefined,
   )
+
   const matches = new Map<string, DebugLogMatch>()
   const unreadable: string[] = []
   const files = logFiles(absolute)

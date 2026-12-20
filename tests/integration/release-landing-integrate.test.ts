@@ -96,6 +96,7 @@ test('a candidate behind pan-dev integrates metadata changes before allocating',
     index.releases.find((entry) => entry.version === result.version)?.commit,
     result.release_commit,
   )
+
   for (const commit of ['HEAD', 'HEAD~1']) {
     assert.equal(
       git(workspace, ['show', '-s', '--format=%an <%ae>|%cn <%ce>', commit]),
@@ -121,8 +122,11 @@ test('commits use the configured operator and reject attribution trailers', () =
     'GIT_COMMITTER_EMAIL',
   ] as const
   const previous = names.map((name) => process.env[name])
+
   try {
-    for (const name of names) process.env[name] = 'other@example.com'
+    for (const name of names) {
+      process.env[name] = 'other@example.com'
+    }
     writeFileSync(file, 'export const identity = true\n')
     git(root, ['add', 'src/identity-test.ts'])
     const commit = gitCommit(root, 'test: add identity fixture')
@@ -144,8 +148,12 @@ test('commits use the configured operator and reject attribution trailers', () =
   } finally {
     names.forEach((name, index) => {
       const value = previous[index]
-      if (value === undefined) delete process.env[name]
-      else process.env[name] = value
+
+      if (value === undefined) {
+        delete process.env[name]
+      } else {
+        process.env[name] = value
+      }
     })
   }
 })
@@ -231,6 +239,7 @@ test('an existing pair is reused only with the operator identity and no attribut
   )
   assert.notEqual(pair.indexCommit, oldIndex)
   assert.equal(git(workspace, ['rev-parse', 'HEAD~2']), tip)
+
   for (const commit of [pair.releaseCommit, pair.indexCommit]) {
     assert.equal(
       git(workspace, ['show', '-s', '--format=%an <%ae>|%cn <%ce>', commit]),

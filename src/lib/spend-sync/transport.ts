@@ -124,9 +124,7 @@ export async function expectJson(
     invariant(false, `${context}: unauthorized (${response.status}).`, {
       code: 'SPEND_SYNC_UNAUTHORIZED',
     })
-  }
-
-  if (!response.ok) {
+  } else if (!response.ok) {
     invariant(
       false,
       `${context}: request failed with status ${response.status}.`,

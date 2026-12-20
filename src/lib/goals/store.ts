@@ -42,6 +42,7 @@ export function appendGoalEvents(
   const file = goalPath(stateRoot, id)
   ensureDir(path.dirname(file))
   const lock = `${file}.lock`
+
   try {
     mkdirSync(lock)
   } catch (error) {
@@ -50,6 +51,7 @@ export function appendGoalEvents(
       { cause: error },
     )
   }
+
   try {
     const record: GoalRecord = fileExists(file)
       ? readGoal(stateRoot, id)
@@ -69,8 +71,10 @@ export function appendGoalEvents(
           events: [],
         }
     let changed = false
+
     for (const event of events) {
       const existing = record.events.find((e) => e.id === event.id)
+
       if (existing) {
         invariant(
           sha256(existing) === sha256(event),
@@ -79,11 +83,13 @@ export function appendGoalEvents(
         )
         continue
       }
+
       invariant(
         event.expectedRevision === record.events.length,
         `Stale goal revision: expected ${record.events.length}, got ${event.expectedRevision}`,
         { code: 'STALE_GOAL_REVISION' },
       )
+
       if (event.change.type === 'accept') {
         invariant(
           assessGoal(record, event.change.snapshot).accepted,
@@ -91,11 +97,17 @@ export function appendGoalEvents(
           { code: 'GOAL_PROOF_INCOMPLETE' },
         )
       }
+
       record.events.push(event)
       changed = true
     }
+
     replayGoal(record)
-    if (changed) writeJsonAtomic(file, record)
+
+    if (changed) {
+      writeJsonAtomic(file, record)
+    }
+
     return record
   } finally {
     rmdirSync(lock)

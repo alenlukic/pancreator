@@ -9,9 +9,9 @@
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { resolveLaunchHarnessRoot } from './lib/agent-index/launch-root.js'
 import { recordHookHealth } from './lib/agent-index/health.js'
-
 import {
   handlePostToolUse,
   handlePreToolUse,
@@ -33,7 +33,6 @@ import {
   type SubagentStopPayload,
 } from './lib/agent-index/store.js'
 import { findProjectRoot, isPancreatorRoot } from './lib/io.js'
-import { fileURLToPath } from 'node:url'
 
 type EventName =
   | 'preToolUse'
@@ -85,13 +84,13 @@ function captureProbe(
 
   appendFileSync(
     path.join(directory, 'probe-payloads.jsonl'),
-    JSON.stringify({
+    `${JSON.stringify({
       recorded_at: new Date().toISOString(),
       event,
       fields: Object.keys(payload).sort(),
       tool_input_fields: toolInput ? Object.keys(toolInput).sort() : null,
       ids,
-    }) + '\n',
+    })}\n`,
   )
 }
 
@@ -99,6 +98,7 @@ function run(event: EventName, payloadText: string): void {
   const defaultResponse = eventDefaultResponse(event)
 
   let diagnosticRoot = fileURLToPath(new URL('../../', import.meta.url))
+
   try {
     const root = findProjectRoot()
     diagnosticRoot = root
@@ -107,7 +107,7 @@ function run(event: EventName, payloadText: string): void {
 
     if (!isRecord(payload)) {
       recordHookHealth(root, event, 'invalid_payload')
-      process.stdout.write(defaultResponse + '\n')
+      process.stdout.write(`${defaultResponse}\n`)
       return
     }
 
@@ -142,6 +142,7 @@ function run(event: EventName, payloadText: string): void {
           .slice(0, 40),
       },
     )
+
     try {
       captureProbe(root, event, payload)
     } catch {
@@ -163,6 +164,8 @@ function run(event: EventName, payloadText: string): void {
           break
         case 'subagentStop':
           handleSubagentStop(targetRoot, hookPayload as SubagentStopPayload)
+          break
+        default:
           break
       }
     }
@@ -193,15 +196,19 @@ function run(event: EventName, payloadText: string): void {
           ) ||
           typeof payload.tool_name !== 'string' ||
           !subagentLaunchTools(root).has(payload.tool_name)
-        )
+        ) {
           return null
+        }
 
         const input = parseToolInput(payload.tool_input)
         const explicit =
           typeof input?.prompt === 'string'
             ? resolveLaunchHarnessRoot(root, input.prompt)
             : null
-        if (explicit) return explicit
+
+        if (explicit) {
+          return explicit
+        }
 
         const index = readIndex(root)
         const parent =
@@ -222,13 +229,19 @@ function run(event: EventName, payloadText: string): void {
         (event === 'subagentStart'
           ? (resolveLaunchHarnessRoot(root, startTask) ??
             (() => {
-              if (typeof payload.tool_call_id !== 'string') return null
+              if (typeof payload.tool_call_id !== 'string') {
+                return null
+              }
+
               const launches = readIndex(root).pending_launches.filter(
                 (item) =>
                   item.tool_use_id === payload.tool_call_id &&
                   item.harness_root,
               )
-              return launches.length === 1 ? launches[0]!.harness_root : null
+              const [launch] = launches
+              return launches.length === 1
+                ? (launch?.harness_root ?? null)
+                : null
             })() ??
             findAgentHarnessRoot(
               root,
@@ -264,11 +277,12 @@ function run(event: EventName, payloadText: string): void {
       recordHookHealth(root, event, 'mirror_failed')
     }
   } catch {
-    if (isPancreatorRoot(diagnosticRoot))
+    if (isPancreatorRoot(diagnosticRoot)) {
       recordHookHealth(diagnosticRoot, event, 'dispatch_failed')
+    }
   }
 
-  process.stdout.write(defaultResponse + '\n')
+  process.stdout.write(`${defaultResponse}\n`)
 }
 
 const event = process.argv[2] as EventName | undefined
@@ -284,7 +298,7 @@ if (!event || !validEvents.includes(event)) {
   process.stderr.write(
     `agent-index-hook: unknown event '${event ?? '(none)'}'\n`,
   )
-  process.stdout.write(EMPTY_RESPONSE + '\n')
+  process.stdout.write(`${EMPTY_RESPONSE}\n`)
   process.exit(0)
 }
 

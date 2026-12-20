@@ -482,6 +482,7 @@ for (const host of ['codex', 'vscode'] as const) {
       ),
     )
     assert.ok(invocation.evidence_workers?.length)
+
     for (const worker of invocation.evidence_workers) {
       assert.match(worker.agent, /-readonly$/u)
       const agentPath =

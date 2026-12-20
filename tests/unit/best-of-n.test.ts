@@ -37,6 +37,7 @@ test('session paths reject an invalid session id', () => {
 
 test('session state rejects an unknown lifecycle status', () => {
   const root = createTestTempDirectory('pancreator-best-of-n-state-')
+
   const bonId = '63308_Sep-01-0459_sample'
   const statePath = path.join(bestOfNDir(root, bonId), 'state.json')
 
@@ -177,6 +178,7 @@ test('a candidate circuit breaker ends that candidate without operator input', (
   // state. Driving it through a worktree-backed 'ready' checkpoint proved one
   // status per clone; a written state proves every terminal status at once.
   const root = createTestTempDirectory('bon-terminal-status-')
+
   const bonId = '63297_Sep-12-0001_terminal'
   const terminal = ['succeeded', 'failed', 'canceled'] as const
   const candidates = terminal.map((status, index) => ({

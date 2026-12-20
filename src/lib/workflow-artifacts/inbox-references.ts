@@ -101,6 +101,7 @@ export function repairWorkflowInboxReferences(
     // pass. It is recorded and passed by instead.
     if (status === null) {
       skippedRuns.push({ run_id: runId, reason: reason ?? 'unknown' })
+
       continue
     }
 
@@ -148,6 +149,7 @@ export function repairWorkflowInboxReferences(
 
       if (fileAmbiguities.size > 0) {
         ambiguities.push(...fileAmbiguities.values())
+
         continue
       }
 
@@ -155,6 +157,7 @@ export function repairWorkflowInboxReferences(
 
       if (updated !== content) {
         writeFileSync(filePath, updated, 'utf8')
+
         changedPaths.push(
           path.relative(root, filePath).split(path.sep).join('/'),
         )

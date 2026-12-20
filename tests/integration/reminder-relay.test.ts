@@ -58,7 +58,9 @@ async function hook(
     child.stdin?.end(payload)
   })
   const value: unknown = JSON.parse(output)
+
   assert.ok(isRecord(value) && typeof value.additional_context === 'string')
+
   return value.additional_context
 }
 
@@ -70,12 +72,14 @@ test(
     const received: Array<Record<string, unknown>> = []
     const upstream = createServer((request, response) => {
       let body = ''
+
       request.setEncoding('utf8')
       request.on('data', (chunk: string) => {
         body += chunk
       })
       request.on('end', () => {
         const value: unknown = JSON.parse(body)
+
         assert.ok(isRecord(value))
         received.push(value)
         response.writeHead(200, {
@@ -86,22 +90,30 @@ test(
         response.end(SSE.slice(20))
       })
     })
+
     await new Promise<void>((resolve) => {
       upstream.listen(0, '127.0.0.1', resolve)
     })
+
     const address = upstream.address()
+
     assert.ok(address && typeof address !== 'string')
+
     const relay = await startReminderRelay(root, {
       upstream: `http://127.0.0.1:${address.port}`,
     })
 
     try {
       const health = await fetch(`${relay.url}/pan/health`)
+
       assert.equal(health.status, 200)
+
       const first = await hook(root, 'parent', '/pan-pair')
       const again = await hook(root, 'parent')
+
       assert.equal(first, again)
       assert.match(first, /<pancreator-reminder/u)
+
       const send = async (input: unknown[]) => {
         const body = {
           model: 'synthetic-openai',
@@ -119,12 +131,16 @@ test(
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(5000),
         })
+
         assert.equal(response.status, 200)
         assert.equal(response.headers.get('x-request-id'), 'synthetic-request')
         assert.equal(await response.text(), SSE)
+
         return body
       }
+
       await send([{ role: 'developer', content: first }])
+
       const original = await send(
         [first, again, again].map((text) => ({
           role: 'developer',
@@ -132,28 +148,34 @@ test(
         })),
       )
       const forwarded = received[1]
+
       assert.ok(forwarded)
       assert.deepEqual(forwarded.tools, original.tools)
       assert.equal(forwarded.store, false)
       assert.equal(forwarded.stream, true)
+
       const wire = JSON.stringify(forwarded)
       const before = Buffer.byteLength(JSON.stringify(original))
       const after = Buffer.byteLength(wire)
+
       assert.ok(after < before)
       assert.equal(wire.split('kind=\\"full\\"').length - 1, 1)
       assert.equal(wire.split('kind=\\"cue\\"').length - 1, 2)
       t.diagnostic(
         `Wire smoke: ${before} bytes before, ${after} after; ${before - after} bytes saved.`,
       )
-
       assert.ok(Array.isArray(forwarded.input))
+
       const cue = forwarded.input[1]
+
       assert.ok(isRecord(cue))
       await send([cue])
       assert.ok(
         JSON.stringify(received[2]).includes('Pancreator governance reminder'),
       )
+
       const child = await hook(root, 'child', '/pan-pair')
+
       await send(
         [first, child].map((content) => ({ role: 'developer', content })),
       )
@@ -163,6 +185,7 @@ test(
       )
 
       const audit = readText(relay.audit_path)
+
       assert.match(audit, /"cues":2/u)
       assert.equal(audit.includes('synthetic-smoke'), false)
       assert.equal(audit.includes('Pancreator governance reminder'), false)
@@ -183,7 +206,9 @@ test(
       existsSync(path.join(root, 'runtime/reminder-relay.json')),
       false,
     )
+
     const fallback = await hook(root, 'parent')
+
     assert.equal(fallback.includes('<pancreator-reminder'), false)
     assert.ok(fallback.includes('Pancreator governance reminder'))
   },
@@ -198,7 +223,9 @@ test(
         const root = createFixture()
         const configPath = path.join(root, 'config.json')
         const config = readJson(configPath)
+
         assert.ok(isRecord(config))
+
         config.installation_mode = mode
 
         if (mode === 'detached') {
@@ -215,6 +242,7 @@ test(
 
         try {
           const first = await hook(root, 'installed-parent', '/pan-pair')
+
           assert.match(first, /<pancreator-reminder/u)
           assert.equal(await hook(root, 'installed-parent'), first)
         } finally {
@@ -273,7 +301,9 @@ test(
       assert.equal((await fetch(`${url.slice(0, -3)}/pan/health`)).status, 200)
     } finally {
       child.kill('SIGTERM')
+
       const [code] = await exited
+
       assert.equal(code, 0)
     }
 
@@ -298,6 +328,7 @@ test(
       await assert.rejects(startReminderRelay(root), {
         code: 'REMINDER_RELAY_RUNNING',
       })
+
       const post = (
         route: string,
         body: string,
@@ -309,6 +340,7 @@ test(
           body,
           signal: AbortSignal.timeout(5000),
         })
+
       assert.equal((await post('/v1/responses', '{}')).status, 401)
       assert.equal(
         (
@@ -331,6 +363,7 @@ test(
       const unavailable = await post('/v1/responses', '{}', {
         authorization: 'Bearer synthetic',
       })
+
       assert.equal(unavailable.status, 502)
       assert.match(await unavailable.text(), /OPENAI_UPSTREAM_UNAVAILABLE/u)
     } finally {
@@ -338,6 +371,7 @@ test(
     }
 
     writeFileSync(path.join(root, 'runtime/reminder-relay.json'), '{broken')
+
     const fallback = await resolveRelayPromptContext(
       root,
       JSON.stringify({
@@ -346,6 +380,7 @@ test(
         hook_event_name: 'beforeSubmitPrompt',
       }),
     )
+
     assert.ok(
       fallback.additional_context?.includes('Pancreator governance reminder'),
     )

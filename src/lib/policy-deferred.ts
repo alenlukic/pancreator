@@ -155,6 +155,7 @@ export function projectedDeferredClauseGroups(
     deferredClauseGroups(policy, 'agent', capabilities),
   )
   const result: DeferredClauseGroup[] = []
+
   for (const entries of groups) {
     for (const group of entries) {
       if (
@@ -162,8 +163,10 @@ export function projectedDeferredClauseGroups(
           (entry) =>
             entry.trigger === group.trigger && entry.sha256 === group.sha256,
         )
-      )
+      ) {
         continue
+      }
+
       const matching = variants.filter((_, variant) =>
         groups[variant].some(
           (entry) =>
@@ -179,9 +182,11 @@ export function projectedDeferredClauseGroups(
                   `shell ${shell ? 'authorized' : 'absent'}, delegation ${delegation ? 'authorized' : 'absent'}`,
               )
               .join(' or ')
+
       result.push({ ...group, ...(condition ? { condition } : {}) })
     }
   }
+
   return result
 }
 
@@ -220,7 +225,9 @@ export function inlineClauseGroups(
 export function renderInlinedClauses(
   inlined: readonly { group: DeferredClauseGroup; title: string }[],
 ): string {
-  if (inlined.length === 0) return ''
+  if (inlined.length === 0) {
+    return ''
+  }
 
   return [
     '# Deferred policy clauses',

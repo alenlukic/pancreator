@@ -178,6 +178,7 @@ export function latestLandedSession(
   const finalize = stepFields(session, 'finalize')
   const tipAfter = text(forward?.fields.tip_after)
   const tipBefore = text(forward?.fields.tip_before)
+
   const version = text(forward?.fields.version)
 
   if (!forward || !tipAfter || !tipBefore || !version) {
@@ -234,6 +235,7 @@ export function latestFailedSession(
   )
   const finalize = session ? stepFields(session, 'finalize') : undefined
   const releaseCommit = text(finalize?.release_commit)
+
   const indexCommit = text(finalize?.index_commit)
 
   return session && failure && releaseCommit && indexCommit

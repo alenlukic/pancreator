@@ -53,6 +53,7 @@ export function skipBlockedDependents(
         blocking.add(task.id)
         return { ...task, status: 'blocked' }
       }
+
       return task
     })
   }
@@ -100,6 +101,7 @@ export function startWorkflowTask(
   const worktree = task.worktree
     ? resolveOrCreateWorktree(root, task.worktree, task.title)
     : null
+
   return createRun(root, {
     workflowSlug:
       role === 'replan' ? 'planning' : (task.workflow ?? 'planning'),
@@ -177,6 +179,7 @@ export function nextHorizonTask(
     if (selected.kind === 'prompt') {
       const consumed = state.latest_handoff
       const running: HorizonTask = { ...selected, status: 'running' }
+
       state = {
         ...state,
         active_task_id: selected.id,
@@ -200,7 +203,9 @@ export function nextHorizonTask(
         'task_started',
         { task_id: selected.id, handoff_consumed: consumed },
       )
+
       const executed = executePromptTask(root, state, running)
+
       state = {
         ...state,
         active_task_id: null,
@@ -220,7 +225,9 @@ export function nextHorizonTask(
           options,
         )
       }
+
       const settled = state.tasks.find((task) => task.id === selected.id)
+
       state = writeHandoff(
         root,
         sessionTerminalState(state),
@@ -231,6 +238,7 @@ export function nextHorizonTask(
             : 'deferred',
         selected.id,
       )
+
       return {
         session: persistHorizonSession(root, state, 'prompt_task_finished', {
           task_id: selected.id,
@@ -254,6 +262,7 @@ export function nextHorizonTask(
       run_id: run.run_id,
     }
     const consumed = state.latest_handoff
+
     state = {
       ...state,
       active_task_id: selected.id,
@@ -271,6 +280,7 @@ export function nextHorizonTask(
         },
       ],
     }
+
     state = writeHandoff(root, state, 'started', selected.id)
 
     return {

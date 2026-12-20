@@ -332,10 +332,12 @@ export function scaffoldStageOutput(
   if (invocation.stage?.slug === 'plan' && invocation.prior_failure) {
     const bundle = planningCorrectionBundle(root, invocation)
     writeJsonAtomic(resolvePlanningBundlePath(root, outputPath), bundle)
+
     if (bundle.mode === 'mechanical') {
       const prior = readJson(
         resolveInside(root, invocation.prior_failure.output_path),
       )
+
       if (isRecord(prior) && isRecord(prior.data)) {
         scaffold.data = {
           ...prior.data,

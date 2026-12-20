@@ -29,7 +29,10 @@ function running(args: string[], root: string, extra: NodeJS.ProcessEnv = {}) {
   const listeners = new Set<() => void>()
   const collect = (data: Buffer) => {
     output += data.toString()
-    for (const listener of listeners) listener()
+
+    for (const listener of listeners) {
+      listener()
+    }
   }
   child.stdout.on('data', collect)
   child.stderr.on('data', collect)
@@ -67,6 +70,7 @@ test('toy pan-run keeps heartbeat evidence without repeated idle output', async 
     ['--heartbeat-seconds', '1', '--', process.execPath, program],
     root,
   )
+
   try {
     await run.until((text) => /♥ \d\d:\d\d|no output yet/u.test(text))
     const dir = findLatestLogDir(root)
@@ -81,6 +85,7 @@ test('toy pan-run keeps heartbeat evidence without repeated idle output', async 
         const heartbeat = JSON.parse(
           readFileSync(path.join(dir, 'heartbeat.json'), 'utf8'),
         )
+
         if (heartbeat.elapsed_seconds >= 3) {
           clearInterval(poll)
           clearTimeout(deadline)
@@ -109,7 +114,11 @@ test('toy pan-run keeps heartbeat evidence without repeated idle output', async 
     )
   } finally {
     run.child.stdin.end()
-    if (run.child.exitCode === null) run.child.kill('SIGTERM')
+
+    if (run.child.exitCode === null) {
+      run.child.kill('SIGTERM')
+    }
+
     await run.exited
   }
 })
@@ -154,6 +163,7 @@ test('toy pan watch shows subagent chat and tools before completion through a pr
   writeFileSync(path.join(root, '.env'), `MY_TOKEN=${secret}\n`)
   const run = running(['--request', request], root)
   let attached: ReturnType<typeof running> | undefined
+
   try {
     await run.until((text) => text.includes('── Watch'))
     attached = running(
@@ -228,9 +238,14 @@ test('toy pan watch shows subagent chat and tools before completion through a pr
     assert.match(run.output(), /\n\n── Tool ──\n  Read\n\n/u)
     assert.match(run.output(), /── Result ──\n  Completed/u)
   } finally {
-    if (run.child.exitCode === null) run.child.kill('SIGTERM')
-    if (attached && attached.child.exitCode === null)
+    if (run.child.exitCode === null) {
+      run.child.kill('SIGTERM')
+    }
+
+    if (attached && attached.child.exitCode === null) {
       attached.child.kill('SIGTERM')
+    }
+
     await run.exited
     await attached?.exited
   }

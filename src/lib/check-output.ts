@@ -134,6 +134,7 @@ export function parseFailingTests(
   const lines = stripAnsi(output).split(/\r?\n/u)
   const found: FailingTest[] = []
   const seen = new Set<string>()
+
   const add = (name: string, location: string | null): void => {
     const entry = {
       name: name.trim(),

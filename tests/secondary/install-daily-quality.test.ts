@@ -36,6 +36,7 @@ function commitSourceChange(source: string, id: string | null): string {
 
 test('embedded install strips self_development_only jobs from staged config.json', () => {
   const project = makeSkeletonProject()
+
   const result = runInstaller(project)
 
   assert.equal(result.status, 0, `installer failed: ${result.stderr}`)
@@ -64,6 +65,7 @@ test('embedded install strips self_development_only jobs from staged config.json
 
 test('install accepts drift of only marked daily commits and records daily_quality_head', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -89,6 +91,7 @@ test('install accepts drift of only marked daily commits and records daily_quali
 
 test('install refuses drift that holds an unmarked installable commit', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {

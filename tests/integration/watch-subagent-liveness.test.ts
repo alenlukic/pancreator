@@ -169,6 +169,7 @@ test('output plausibility without transcript holds wake 0 as output_unconfirmed'
 
 test('multiplexed watch holds wake 0 as output_unconfirmed without transcript', async () => {
   const { root, targets } = multiplexedTargets(2)
+
   for (const target of targets) {
     launchedLongAgo(root, target.runId, target.invocationId)
     writeTargetOutputPastCadence(root, target)
@@ -178,11 +179,11 @@ test('multiplexed watch holds wake 0 as output_unconfirmed without transcript', 
     targets.map(({ runId, invocationId: id }) => ({ runId, invocationId: id })),
     { cadenceSeconds: CADENCE_SECONDS, ...fakeClock() },
   )
-  const wakes = readWatchRecord(
-    root,
-    targets[0]!.runId,
-    targets[0]!.invocationId,
-  ).filter((entry) => entry.event === 'wake')
+  const first = targets[0]
+  assert.ok(first)
+  const wakes = readWatchRecord(root, first.runId, first.invocationId).filter(
+    (entry) => entry.event === 'wake',
+  )
   assert.equal(wakes[0]?.completion_hold, 'output_unconfirmed')
 })
 
@@ -208,6 +209,7 @@ test('agent_active never completes on a confirming wake', async (t) => {
     sleep: async (ms) => {
       await clock.sleep(ms)
       t.mock.timers.tick(ms)
+
       if (!closed) {
         closed = true
         handlePostToolUse(root, {

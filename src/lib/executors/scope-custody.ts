@@ -91,27 +91,34 @@ export function observeToolWrite(
   observe: (observation: Omit<DelegationWriteObservation, 'evidence'>) => void,
 ): void {
   const event: unknown = JSON.parse(text)
+
   if (!isRecord(event) || !isRecord(event.data)) {
     return
   }
+
   const data = event.data
   const id = typeof data.toolCallId === 'string' ? data.toolCallId : ''
+
   if (event.type === 'tool.execution_start' && isRecord(data.arguments)) {
     const name = data.toolName
+
     if (
       ['edit', 'create', 'apply_patch', 'bash'].includes(String(name)) &&
       !(name === 'bash' && isPlainShellRead(data.arguments.command))
     ) {
       pending.set(id, [])
       const target = data.arguments.path ?? data.arguments.file_path
+
       if (typeof target === 'string') {
         pending.set(id, [path.resolve(cwd, target)])
       }
     }
   }
+
   if (event.type !== 'tool.execution_complete') {
     return
   }
+
   const result = JSON.stringify(data.result ?? data.error ?? '')
   const denied =
     data.success === false &&
@@ -119,6 +126,7 @@ export function observeToolWrite(
       result,
     )
   const targets = pending.get(id)
+
   for (const target of targets?.length
     ? targets
     : denied && targets

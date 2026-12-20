@@ -209,6 +209,7 @@ for (const actor of ['operator', 'away'] as const) {
       assert.ok(
         started.chunks.every((chunk) => chunk.worktree !== worktree.path),
       )
+
       for (const chunk of started.chunks) {
         const child = loadState(root, chunk.run_id)
 

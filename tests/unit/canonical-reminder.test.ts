@@ -36,6 +36,7 @@ function fixture(): string {
 
 test('happy_path: canonical reads preserve complete reminder bytes without delivery state', () => {
   const root = fixture()
+
   const reminder = canonicalReminder(root, OPTIONS)
   const expected = `${renderTurnReminder(root, 'pair').content}\n\n${principlesReminder(root)}`
 
@@ -61,6 +62,7 @@ test('happy_path: canonical reads preserve complete reminder bytes without deliv
 
 test('hidden_edge_case: identities isolate sessions, roles, workspaces, and contracts', () => {
   const root = fixture()
+
   const initial = canonicalReminder(root, OPTIONS)
 
   for (const options of [
@@ -76,9 +78,12 @@ test('hidden_edge_case: identities isolate sessions, roles, workspaces, and cont
   )
 
   writeFileSync(path.join(root, 'pair-card.md'), 'Pair contract one\n')
+
   const options = { ...OPTIONS, card: 'pair-card.md' }
   const contracted = canonicalReminder(root, options)
+
   writeFileSync(path.join(root, 'pair-card.md'), 'Pair contract two\n')
+
   assert.notEqual(
     canonicalReminder(root, options).identity,
     contracted.identity,
@@ -87,6 +92,7 @@ test('hidden_edge_case: identities isolate sessions, roles, workspaces, and cont
 
 test('probable_edge_case: principles and deferred policy edits invalidate the identity', () => {
   const root = fixture()
+
   const initial = canonicalReminder(root, OPTIONS)
   const cardPath = path.join(root, 'AGENTS.md')
 
@@ -97,23 +103,30 @@ test('probable_edge_case: principles and deferred policy edits invalidate the id
       "Correctly accomplish the operator's actual objective. Preserve evidence.",
     ),
   )
+
   const principlesChanged = canonicalReminder(root, OPTIONS)
+
   assert.notEqual(principlesChanged.content, initial.content)
   assert.notEqual(principlesChanged.identity, initial.identity)
 
   const policy = loadPolicyCatalog(root).get('BROWSER-001')
+
   assert.ok(policy)
+
   const instruction = policy.instructions.find(
     (entry) => entry.load !== undefined,
   )
+
   assert.ok(instruction)
   instruction.text += ' Preserve the canonical reminder identity.'
+
   writeJsonAtomic(
     path.join(root, 'governance/policies/BROWSER-001.json'),
     policy,
   )
 
   const policyChanged = canonicalReminder(root, OPTIONS)
+
   assert.equal(policyChanged.content, principlesChanged.content)
   assert.notEqual(
     policyChanged.deferred_content,
@@ -122,13 +135,17 @@ test('probable_edge_case: principles and deferred policy edits invalidate the id
   assert.notEqual(policyChanged.identity, principlesChanged.identity)
 
   const eagerPolicy = loadPolicyCatalog(root).get('ENG-001')
+
   assert.ok(eagerPolicy)
   eagerPolicy.instructions[0].text += ' Preserve this contract identity.'
+
   writeJsonAtomic(
     path.join(root, 'governance/policies/ENG-001.json'),
     eagerPolicy,
   )
+
   const eagerChanged = canonicalReminder(root, OPTIONS)
+
   assert.equal(eagerChanged.content_sha256, policyChanged.content_sha256)
   assert.notEqual(eagerChanged.policy_sha256, policyChanged.policy_sha256)
   assert.notEqual(eagerChanged.identity, policyChanged.identity)
@@ -165,6 +182,7 @@ test('critical_unhappy_path: invalid scope and escaped or unavailable contracts 
     canonicalReminder(root, { ...OPTIONS, card: 'missing-card.md' }),
   )
   writeJsonAtomic(path.join(root, 'invocation.json'), { schema_version: 1 })
+
   assert.throws(
     () =>
       canonicalReminder(root, {
@@ -177,16 +195,21 @@ test('critical_unhappy_path: invalid scope and escaped or unavailable contracts 
 
   const policyPath = path.join(root, 'governance/policies/COMMS-001.json')
   const policy = loadPolicyCatalog(root).get('COMMS-001')
+
   assert.ok(policy)
   policy.instructions[0].text += ' Changed policy.'
+
   writeJsonAtomic(policyPath, policy)
+
   assert.throws(() => canonicalReminder(root, OPTIONS), /stale/u)
 })
 
 test('hidden_edge_case: workers use pinned policies and capabilities, independently of live run state', () => {
   const root = fixture()
+
   const policies = loadPolicyCatalog(root)
   const browser = policies.get('BROWSER-001')
+
   assert.ok(browser)
   browser.instructions.push(
     {
@@ -218,7 +241,9 @@ test('hidden_edge_case: workers use pinned policies and capabilities, independen
     policies: [policies.get('DELEGATE-001'), policies.get('BROWSER-001')],
   }
   const invocationPath = path.join(root, 'invocation.json')
+
   writeJsonAtomic(invocationPath, invocation)
+
   const options = { ...OPTIONS, role: 'worker', invocation: 'invocation.json' }
   const worker = canonicalReminder(root, options)
 
@@ -237,18 +262,23 @@ test('hidden_edge_case: workers use pinned policies and capabilities, independen
       conversations: { 'canonical-session': { role: 'regular-supervisor' } },
     },
   )
+
   const policy = policies.get('BROWSER-001')
+
   assert.ok(policy)
   policy.instructions[0].text += ' Live change outside the invocation.'
+
   writeJsonAtomic(
     path.join(root, 'governance/policies/BROWSER-001.json'),
     policy,
   )
+
   assert.deepEqual(canonicalReminder(root, options), worker)
 
   writeJsonAtomic(invocationPath, {
     ...invocation,
     invocation_id: 'worker-two',
   })
+
   assert.notEqual(canonicalReminder(root, options).identity, worker.identity)
 })

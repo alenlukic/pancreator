@@ -266,6 +266,7 @@ test('Q-HAPPY', () => {
     isShapeOnlyMarshal(source, renamed, 'tests/quote.test.mjs'),
     true,
   )
+
   for (const changed of [
     renamed.replace(
       '  assert.deepEqual(actual, { totalCents: 300 })',
@@ -292,12 +293,14 @@ test('Q-HAPPY', () => {
       'import { newCall as oldCall }',
       'import { newCall as different }',
     ),
-  ])
+  ]) {
     assert.equal(
       isShapeOnlyMarshal(source, changed, 'tests/quote.test.mjs'),
       false,
       changed,
     )
+  }
+
   assert.equal(
     isShapeOnlyMarshal(
       '{"totalCents":300}',
@@ -403,7 +406,7 @@ def test_build_gdp_happy(sample_input):
       'def sample_input(tmp_path, monkeypatch):',
     ),
     // Deleting test function
-    pythonTest.split('\ndef test_build_gdp_happy')[0]!,
+    pythonTest.split('\ndef test_build_gdp_happy')[0] ?? '',
   ]) {
     assert.equal(
       isShapeOnlyMarshal(pythonTest, forbidden, 'tests/test_gdp.py'),

@@ -269,6 +269,7 @@ export function policyDeliveryPlan(
   return Object.fromEntries(
     policies.map((policy): [string, PolicyDelivery] => {
       const target = targets.get(policy.id)
+
       if (options.invocationId) {
         const coverage = options.coverage?.[policy.id]
         const { diagnostic } = resolvePolicyCoverage(policy, coverage, {
@@ -276,6 +277,7 @@ export function policyDeliveryPlan(
           executor: options.executor,
           host,
         })
+
         if (diagnostic || !coverage) {
           return [
             policy.id,
@@ -338,6 +340,7 @@ function renderProjections(
   const manifest = readProjectionManifest(root)
   const mode = installationMode(root)
   const manifestMode = projectionMode(mode)
+
   const harnessPrefix = harnessPathPrefix(root)
   const hosts = options.hosts ?? enabledHosts(root)
 
@@ -456,7 +459,11 @@ function renderProjections(
         const target = projectionTargetPath(root, entry.target)
         const previous = fileExists(target) ? readText(target) : null
         const enabled = hosts.includes('codex')
-        if (!enabled && !previous?.includes('PAN_HOOK_HOST=codex ')) continue
+
+        if (!enabled && !previous?.includes('PAN_HOOK_HOST=codex ')) {
+          continue
+        }
+
         const merge = createRequire(import.meta.url)(
           path.join(root, 'library/codex/merge-hooks.cjs'),
         ) as (
@@ -464,6 +471,7 @@ function renderProjections(
           canonical: string | null,
         ) => string | null
         const merged = merge(previous, enabled ? content : null)
+
         if (merged === null) {
           removals.push({
             id: projection.id,
@@ -480,11 +488,13 @@ function renderProjections(
       }
 
       const codexAgent = projection.transforms.includes('codex-agent')
+
       if (codexAgent || projection.transforms.includes('vscode-agent')) {
         const persona = variableFor(projection.id, entry.variable)
         const readOnly = projection.transforms.includes('readonly-agent')
         const spec = pipeline.config.personas[persona]
         const mapping = spec ? parsePersonaMapping(spec) : null
+
         const model =
           mapping?.executor === projection.host && mapping.model !== 'inherit'
             ? mapping.model

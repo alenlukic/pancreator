@@ -26,19 +26,28 @@ const TRACE_FILE_ENV = 'PANCREATOR_TRACE_TEST_FILE'
 /** A passing file-level Node TAP subtest can mean the file registered no
  * tests. Neither that nor a skipped/todo scenario proves trace behavior. */
 function nodeTraceDidNotRun(transcript: string, file: string): boolean {
-  if (/node:test run\(\) is being called recursively/u.test(transcript))
+  if (/node:test run\(\) is being called recursively/u.test(transcript)) {
     return true
+  }
+
   if (
     !/^TAP version 13$/mu.test(transcript) ||
     !/^# tests \d+$/mu.test(transcript)
-  )
+  ) {
     return false
+  }
+
   const count = (label: string) =>
     Number(transcript.match(new RegExp(`^# ${label} (\\d+)$`, 'mu'))?.[1] ?? 0)
-  const names = [...transcript.matchAll(/^\s*# Subtest: (.+)$/gmu)].map(
-    (match) => match[1]!,
+  const names = [...transcript.matchAll(/^\s*# Subtest: (.+)$/gmu)].flatMap(
+    (match) => {
+      const name = match[1]
+
+      return name === undefined ? [] : [name]
+    },
   )
   const compiled = `dist/${file.replace(/\.ts$/u, '.js')}`
+
   return (
     count('pass') === 0 ||
     count('skipped') > 0 ||
@@ -71,8 +80,10 @@ export function runTraceCheck(
   )
   const results: Array<{ file: string; result: RepositoryCheckResult }> = []
   let error: string | undefined
+
   try {
     const profile = loadRepositoryChecks(root).profiles[TRACE_PROFILE]
+
     if (
       !profile?.commands.some(
         (command) =>
@@ -84,14 +95,22 @@ export function runTraceCheck(
         `Configure repository-check profile '${TRACE_PROFILE}' to execute the file in $${TRACE_FILE_ENV}. A static or unrelated suite pass cannot prove trace tests ran.`,
       )
     }
-    if (!isRecord(output?.data)) throw new Error('Missing trace output data')
+
+    if (!isRecord(output?.data)) {
+      throw new Error('Missing trace output data')
+    }
+
     const files = traceArtifactPaths(output.data, 'trace_tests')
     const before = traceArtifactDigests(workspaceDir, output.data)
     const deadline = Date.now() + (criterion.timeout_ms ?? 300_000)
+
     for (const file of files) {
       const remaining = deadline - Date.now()
-      if (remaining < 1000)
+
+      if (remaining < 1000) {
         throw new Error('Trace test gate exhausted its time budget')
+      }
+
       traceArtifactPath(workspaceDir, file)
       const result = runRepositoryCheck(root, TRACE_PROFILE, {
         workspace: workspaceDir,
@@ -99,6 +118,7 @@ export function runTraceCheck(
         env: { [TRACE_FILE_ENV]: `./${file}` },
       })
       results.push({ file, result })
+
       if (
         result.status !== 'passed' ||
         result.results.some(
@@ -110,6 +130,7 @@ export function runTraceCheck(
         throw new Error(`Trace tests failed, skipped, or did not run: ${file}`)
       }
     }
+
     if (
       sha256(before) !==
         sha256(traceArtifactDigests(workspaceDir, output.data)) ||

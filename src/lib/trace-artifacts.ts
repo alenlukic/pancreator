@@ -22,8 +22,10 @@ export function traceArtifactPath(workspace: string, relative: string): string {
         ),
     `Trace artifact must be a repository-relative path: ${relative}`,
   )
+
   const absolute = resolveInside(workspace, relative)
   const stat = lstatSync(absolute)
+
   invariant(
     stat.isFile() &&
       stat.size > 0 &&
@@ -31,6 +33,7 @@ export function traceArtifactPath(workspace: string, relative: string): string {
         path.resolve(realpathSync(workspace), relative),
     `Trace artifact must be a nonempty regular file: ${relative}`,
   )
+
   return absolute
 }
 
@@ -40,10 +43,12 @@ export function traceArtifactPaths(
   key: 'skeletons' | 'trace_tests',
 ): string[] {
   const entries = data[key]
+
   invariant(
     Array.isArray(entries) && entries.length > 0,
     `Missing trace ${key}`,
   )
+
   return [
     ...new Set(
       entries.map((entry: unknown) => {
@@ -51,6 +56,7 @@ export function traceArtifactPaths(
           isRecord(entry) && typeof entry.path === 'string',
           `Missing ${key} path`,
         )
+
         return entry.path
       }),
     ),
@@ -71,6 +77,7 @@ export function traceArtifactDigests(
         : []),
     ]),
   ].sort()
+
   return paths.map((relative) => ({
     path: relative,
     sha256: sha256(readFileSync(traceArtifactPath(workspace, relative))),

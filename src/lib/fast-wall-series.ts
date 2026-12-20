@@ -21,10 +21,12 @@ import type {
 export type { FastWallStagePoint, FastWallStageSummary } from './types.js'
 
 export const FAST_WALL_SERIES_PATH = 'runtime/fast-wall-series.jsonl'
+
 export const FAST_WALL_SERIES_ROOT_ENV = 'PAN_FAST_WALL_SERIES_ROOT'
 export const FAST_WALL_RUN_ID_ENV = 'PAN_FAST_WALL_RUN_ID'
 export const FAST_WALL_PHASE_ENV = 'PAN_FAST_WALL_PHASE'
 export const FAST_WALL_CALLER_CLASS_ENV = 'PAN_FAST_WALL_CALLER_CLASS'
+
 export const FAST_WALL_CRITERION_ID = 'verify.fast_wall_ceiling'
 
 /** Phase of a run's baseline capture, before the implementation stage. */

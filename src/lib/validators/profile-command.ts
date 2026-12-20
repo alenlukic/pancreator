@@ -117,33 +117,44 @@ export function profileCommandInText(
   strict = false,
 ): { profile: string; command: string } | null {
   let profiles: Record<string, { commands: string[] }>
+
   try {
     profiles = loadRepositoryChecks(root).profiles
   } catch (error) {
-    if (strict) throw error
+    if (strict) {
+      throw error
+    }
+
     return null
   }
+
   const boundary = String.raw`(?:^|[\s\x60'"(;&|])`
   const terminal = String.raw`(?:$|[\s\x60'");&|])`
+
   for (const [profile, definition] of Object.entries(profiles)) {
     for (const command of definition.commands ?? []) {
       const escaped = command.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+
       if (new RegExp(`${boundary}${escaped}${terminal}`, 'u').test(text)) {
         return { profile, command }
       }
     }
+
     const literal = new RegExp(
       `${boundary}(?:\\./bin/)?pan repository-check ${profile}${terminal}`,
       'u',
     )
+
     if (literal.test(text)) {
       return { profile, command: `pan repository-check ${profile}` }
     }
   }
+
   const anyProfile = new RegExp(
     `${boundary}(?:\\./bin/)?pan repository-check ([a-z][a-z0-9_-]*)${terminal}`,
     'u',
   ).exec(text)
+
   if (anyProfile && anyProfile[1] !== 'validate') {
     return {
       profile: anyProfile[1],

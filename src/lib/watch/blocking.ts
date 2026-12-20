@@ -15,7 +15,10 @@ export interface BlockingReceipt {
 }
 
 export function validBlockingReceipt(value: unknown): value is BlockingReceipt {
-  if (!isRecord(value)) return false
+  if (!isRecord(value)) {
+    return false
+  }
+
   return (
     value.schema_version === 1 &&
     [
@@ -41,8 +44,10 @@ export function appendBlockingReceipt(
   absoluteLedger: string,
   receipt: BlockingReceipt,
 ): void {
-  if (!validBlockingReceipt(receipt))
+  if (!validBlockingReceipt(receipt)) {
     throw new Error('Invalid watch blocking receipt.')
+  }
+
   appendJsonLine(`${absoluteLedger}.blocking.jsonl`, receipt)
 }
 
@@ -50,14 +55,21 @@ export function readBlockingReceipts(
   absoluteLedger: string,
 ): BlockingReceipt[] {
   const file = `${absoluteLedger}.blocking.jsonl`
-  if (!fileExists(file)) return []
+
+  if (!fileExists(file)) {
+    return []
+  }
+
   return readText(file)
     .split('\n')
     .filter((line) => line.trim())
     .flatMap((line) => {
       const value: unknown = JSON.parse(line)
-      if (!validBlockingReceipt(value))
+
+      if (!validBlockingReceipt(value)) {
         throw new Error(`Invalid watch blocking receipt: ${file}`)
+      }
+
       return [value]
     })
 }

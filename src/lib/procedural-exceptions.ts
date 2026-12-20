@@ -88,6 +88,7 @@ function readActor(value: unknown): ExceptionActor {
     'Malformed persisted exception actor.',
     { code: 'EXCEPTION_EVENT_CORRUPT' },
   )
+
   return {
     identity: value.identity,
     role: value.role,
@@ -126,6 +127,7 @@ export function validateProceduralException(
     'Procedural exception requires version 1, a client id, affected rule, classification, defect, evidence, workaround, justification, preserved constraints, and an outcome or follow-up. Authority and status mutation fields are forbidden.',
     { code: 'EXCEPTION_INVALID' },
   )
+
   return {
     schema_version: 1,
     client_id: String(value.client_id),
@@ -155,7 +157,9 @@ export function exceptionActor(
   const samePath = (candidate: string): boolean =>
     resolveInside(root, candidate) === absolute
   const layout = resolveRunLayout(root, state.run_id)
+
   const evidenceDirectory = layout.evidence('.').absolute
+
   if (
     path.dirname(absolute) === evidenceDirectory &&
     path.basename(absolute).startsWith('supervisor-exception-') &&
@@ -168,19 +172,28 @@ export function exceptionActor(
       source,
     }
   }
+
   const directory = path.dirname(layout.invocation('', '.json').absolute)
   const candidates = fileExists(directory)
     ? readdirSync(directory)
         .filter((name) => name.endsWith('.json'))
         .map((name) => path.join(directory, name))
     : []
+
   if (state.current_invocation) {
     candidates.unshift(resolveInside(root, state.current_invocation.json_path))
   }
+
   for (const candidate of new Set(candidates)) {
     const invocation: unknown = readJson(candidate)
-    if (!isInvocationContext(invocation) || invocation.run_id !== state.run_id)
+
+    if (
+      !isInvocationContext(invocation) ||
+      invocation.run_id !== state.run_id
+    ) {
       continue
+    }
+
     if (samePath(invocation.output.path)) {
       return {
         identity: invocation.stage.persona,
@@ -189,6 +202,7 @@ export function exceptionActor(
         source,
       }
     }
+
     for (const worker of invocation.evidence_workers ?? []) {
       if (
         [
@@ -205,17 +219,19 @@ export function exceptionActor(
         }
       }
     }
+
     if (
       path.dirname(absolute) === evidenceDirectory &&
       path.basename(absolute).startsWith(`${invocation.invocation_id}-`) &&
       absolute.endsWith('.json')
-    )
+    ) {
       return {
         identity: invocation.stage.persona,
         role: 'worker',
         invocation_id: invocation.invocation_id,
         source,
       }
+    }
   }
   invariant(
     false,
@@ -229,24 +245,33 @@ function eventPayload(
   runId: string,
   event: Record<string, unknown>,
 ): Record<string, unknown> {
-  if (!isRecord(event.payload_ref)) return event
+  if (!isRecord(event.payload_ref)) {
+    return event
+  }
+
   invariant(
     nonempty(event.payload_ref.path) && nonempty(event.payload_ref.sha256),
     'Exception event payload reference is malformed.',
     { code: 'EXCEPTION_EVENT_CORRUPT' },
   )
+
   const payload = readJson(retainedPath(root, runId, event.payload_ref.path))
   invariant(
     isRecord(payload) && sha256(payload) === event.payload_ref.sha256,
     'Exception event payload digest does not match.',
     { code: 'EXCEPTION_EVENT_CORRUPT' },
   )
+
   return payload
 }
 
 function retainedPath(root: string, runId: string, file: string): string {
   const absolute = resolveInside(root, file)
-  if (fileExists(absolute)) return absolute
+
+  if (fileExists(absolute)) {
+    return absolute
+  }
+
   const prefix = `runtime/logs/workflows/${runId}/`
   const relative = path.relative(root, absolute).split(path.sep).join('/')
   return relative.startsWith(prefix)
@@ -272,7 +297,11 @@ export function listProceduralExceptions(
         path.join(archivedRoot, 'agent/events.jsonl'),
         path.join(archivedRoot, 'events.jsonl'),
       ].find(fileExists) ?? active.events.absolute)
-  if (!fileExists(events)) return []
+
+  if (!fileExists(events)) {
+    return []
+  }
+
   for (const line of readText(events)
     .split('\n')
     .filter((item) => item.trim())) {
@@ -280,12 +309,16 @@ export function listProceduralExceptions(
     invariant(isRecord(event), 'Malformed exception event envelope.', {
       code: 'EXCEPTION_EVENT_CORRUPT',
     })
+
     if (
       event.type !== 'procedural_exception_recorded' &&
       event.type !== 'procedural_exception_resolved'
-    )
+    ) {
       continue
+    }
+
     const payload = eventPayload(root, runId, event)
+
     if (event.type === 'procedural_exception_recorded') {
       invariant(
         isRecord(payload.entry) &&
@@ -295,6 +328,7 @@ export function listProceduralExceptions(
         'Malformed exception record.',
         { code: 'EXCEPTION_EVENT_CORRUPT' },
       )
+
       const { id, timestamp, run_id, actor, ...input } = payload.entry
       ledger.set(id, {
         ...validateProceduralException(input),
@@ -305,14 +339,16 @@ export function listProceduralExceptions(
       })
     } else {
       invariant(
-        nonempty(payload.entry_id) &&
-          isRecord(payload.resolution) &&
-          ledger.has(payload.entry_id),
+        nonempty(payload.entry_id) && isRecord(payload.resolution),
         'Exception resolution has no matching record.',
         { code: 'EXCEPTION_EVENT_CORRUPT' },
       )
-      const entry = ledger.get(payload.entry_id)!
+      const entry = ledger.get(payload.entry_id)
+      invariant(entry, 'Exception resolution has no matching record.', {
+        code: 'EXCEPTION_EVENT_CORRUPT',
+      })
       const resolution = payload.resolution
+
       invariant(
         nonempty(resolution.timestamp) &&
           nonempty(resolution.outcome) &&
@@ -320,6 +356,7 @@ export function listProceduralExceptions(
         'Malformed exception resolution.',
         { code: 'EXCEPTION_EVENT_CORRUPT' },
       )
+
       entry.resolution = {
         timestamp: resolution.timestamp,
         actor: readActor(resolution.actor),
@@ -328,6 +365,7 @@ export function listProceduralExceptions(
       }
     }
   }
+
   return [...ledger.values()].filter(
     (entry) =>
       (!options.id || entry.id === options.id) &&
@@ -374,6 +412,7 @@ export function recordProceduralExceptionLocked(
     'Exception actor must match its declared source.',
     { code: 'EXCEPTION_ACTOR_INVALID' },
   )
+
   const input = validateProceduralException(value)
   const previous = listProceduralExceptions(root, state.run_id).find(
     (entry) =>
@@ -382,6 +421,7 @@ export function recordProceduralExceptionLocked(
       entry.actor.identity === actor.identity &&
       entry.actor.evidence_role === actor.evidence_role,
   )
+
   if (previous) {
     const {
       id: _id,
@@ -396,8 +436,10 @@ export function recordProceduralExceptionLocked(
       'Client id was already used for a different exception.',
       { code: 'EXCEPTION_REPLAY_CONFLICT' },
     )
+
     return previous
   }
+
   const entry: ProceduralException = {
     ...input,
     id: randomUUID(),
@@ -405,7 +447,9 @@ export function recordProceduralExceptionLocked(
     run_id: state.run_id,
     actor,
   }
+
   persist(root, state, 'procedural_exception_recorded', { entry })
+
   return entry
 }
 
@@ -418,6 +462,7 @@ export function recordProceduralException(
     operationMutexPath(root, runId),
     () => {
       const state = loadState(root, runId)
+
       return recordProceduralExceptionLocked(
         root,
         state,
@@ -451,16 +496,19 @@ export function resolveProceduralException(
         'Resolution requires only outcome and nonempty evidence.',
         { code: 'EXCEPTION_RESOLUTION_INVALID' },
       )
+
       const entry = listProceduralExceptions(root, runId, { id: entryId })[0]
       invariant(entry, 'Unknown exception entry.', {
         code: 'EXCEPTION_NOT_FOUND',
       })
+
       const resolution = {
         timestamp: new Date().toISOString(),
         actor,
         outcome: value.outcome,
         evidence: value.evidence,
       }
+
       if (entry.resolution) {
         invariant(
           entry.resolution.outcome === resolution.outcome &&
@@ -468,12 +516,15 @@ export function resolveProceduralException(
           'Exception already has a different resolution.',
           { code: 'EXCEPTION_RESOLUTION_CONFLICT' },
         )
+
         return entry
       }
+
       persist(root, state, 'procedural_exception_resolved', {
         entry_id: entryId,
         resolution,
       })
+
       return { ...entry, resolution }
     },
     { waitForHolderMs: 10_000 },
@@ -484,43 +535,74 @@ export function resolveProceduralException(
 export function proceduralExceptionRecords(value: unknown): unknown[] {
   if (typeof value === 'string') {
     const headings = [...value.matchAll(/^## Procedural exceptions\s*$/gmu)]
-    if (headings.length === 0) return []
+
+    if (headings.length === 0) {
+      return []
+    }
+
     invariant(
       headings.length === 1,
       'Report permits one Procedural exceptions section.',
       { code: 'EXCEPTION_REPORT_INVALID' },
     )
-    const start = headings[0]!.index! + headings[0]![0].length
+    const heading = headings[0]
+    invariant(
+      heading?.index !== undefined,
+      'Report permits one Procedural exceptions section.',
+      { code: 'EXCEPTION_REPORT_INVALID' },
+    )
+    const start = heading.index + heading[0].length
     const markers = [
       ...value.matchAll(/^<!-- evidence-(?:verdict:|report:)/gmu),
     ]
+
     invariant(
-      markers.every((marker) => marker.index! > start),
+      markers.every(
+        (marker) => marker.index !== undefined && marker.index > start,
+      ),
       'Procedural exceptions section must precede verdict and completion markers.',
       { code: 'EXCEPTION_REPORT_INVALID' },
     )
     const tail = value.slice(start)
-    const section = tail.split(/^## /mu)[0]!
+    const [section = ''] = tail.split(/^## /mu)
     const blocks = [...section.matchAll(/```json\s*\n([\s\S]*?)\n```/gu)]
+    const fence = blocks[0]
+
+    const json = fence?.[1]
+
     invariant(
-      blocks.length === 1,
+      blocks.length === 1 && json !== undefined,
       'Exception report section requires exactly one JSON fence.',
       { code: 'EXCEPTION_REPORT_INVALID' },
     )
-    return proceduralExceptionRecords(JSON.parse(blocks[0]![1]!))
+
+    return proceduralExceptionRecords(JSON.parse(json))
   }
-  if (!isRecord(value)) return []
+
+  if (!isRecord(value)) {
+    return []
+  }
+
   if (typeof value.revises === 'string' && isRecord(value.patch)) {
     const pending = value.patch.procedural_exceptions
-    if (pending === undefined || pending === null) return []
+
+    if (pending === undefined || pending === null) {
+      return []
+    }
+
     return proceduralExceptionRecords({ procedural_exceptions: pending })
   }
-  if (value.procedural_exceptions === undefined) return []
+
+  if (value.procedural_exceptions === undefined) {
+    return []
+  }
+
   invariant(
     Array.isArray(value.procedural_exceptions),
     'procedural_exceptions MUST be an array.',
     { code: 'EXCEPTION_INVALID' },
   )
+
   return value.procedural_exceptions
 }
 
@@ -535,9 +617,14 @@ export function reconcileProceduralExceptionsLocked(
     value ??
       (absolute.endsWith('.json') ? readJson(absolute) : readText(absolute)),
   )
-  if (records.length === 0) return []
+
+  if (records.length === 0) {
+    return []
+  }
+
   const actor = exceptionActor(root, state, artifact)
   const validated = records.map(validateProceduralException)
+
   return validated.map((record) =>
     recordProceduralExceptionLocked(root, state, actor, record),
   )

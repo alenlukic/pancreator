@@ -53,12 +53,17 @@ export function liveCopilotTranscript(
     entry.run_id,
     entry.invocation_id,
   )
-  if (invocation.stage.persona_executor !== 'copilot') return null
+
+  if (invocation.stage.persona_executor !== 'copilot') {
+    return null
+  }
+
   const launched = Date.parse(
     readLaunchRecord(root, entry.run_id, entry.invocation_id)?.launched_at ??
       invocation.created_at,
   )
   let candidates: { file: string; modified: number }[]
+
   try {
     candidates = readdirSync(copilotSessionsRoot(), { withFileTypes: true })
       .filter(
@@ -67,33 +72,49 @@ export function liveCopilotTranscript(
       )
       .flatMap((item) => {
         const file = copilotSessionTranscript(item.name)
+
         try {
           const modified = statSync(file).mtimeMs
+
           return modified >= launched ? [{ file, modified }] : []
         } catch (error) {
-          if (missingFile(error)) return []
+          if (missingFile(error)) {
+            return []
+          }
+
           throw error
         }
       })
       .sort((a, b) => b.modified - a.modified)
       .slice(0, DISCOVERY_SESSIONS)
   } catch (error) {
-    if (missingFile(error)) return null
+    if (missingFile(error)) {
+      return null
+    }
+
     throw error
   }
+
   const matches: string[] = []
+
   for (const { file } of candidates) {
     let fd: number
+
     try {
       fd = openSync(file, 'r')
     } catch (error) {
-      if (missingFile(error)) continue
+      if (missingFile(error)) {
+        continue
+      }
+
       throw error
     }
+
     try {
       const buffer = Buffer.alloc(READ_BYTES)
       const count = readSync(fd, buffer, 0, buffer.length, 0)
       const steps = transcriptSteps(buffer.subarray(0, count).toString('utf8'))
+
       if (
         steps.some(
           (step) =>
@@ -108,13 +129,19 @@ export function liveCopilotTranscript(
       closeSync(fd)
     }
   }
+
   return matches.length === 1 ? (matches[0] ?? null) : null
 }
 
 function limit(name: string, fallback: number): number {
   const raw = process.env[name]
-  if (raw === undefined) return fallback
+
+  if (raw === undefined) {
+    return fallback
+  }
+
   const value = Number(raw)
+
   if (!Number.isInteger(value) || value < 80 || value > 4096) {
     throw new PanError(`${name} must be an integer from 80 to 4096.`, {
       code: 'INVALID_ARGUMENT',
@@ -134,22 +161,42 @@ export class WatchTranscriptCursor {
 
   private steps(content: string): TranscriptStep[] {
     const steps: TranscriptStep[] = []
+
     for (const line of content.split('\n')) {
-      if (!line.trim()) continue
+      if (!line.trim()) {
+        continue
+      }
+
       let value: unknown
+
       try {
         value = JSON.parse(line)
       } catch {
         continue
       }
-      if (!isRecord(value)) continue
+
+      if (!isRecord(value)) {
+        continue
+      }
+
       const data = isRecord(value.data) ? value.data : {}
+
       if (value.type === 'tool.execution_start') {
         const id = typeof data.toolCallId === 'string' ? data.toolCallId : null
-        if (id && this.toolIds.has(id)) continue
-        if (id) this.toolIds.add(id)
+
+        if (id && this.toolIds.has(id)) {
+          continue
+        }
+
+        if (id) {
+          this.toolIds.add(id)
+        }
+
         const step = transcriptToolStep(value)
-        if (step) steps.push(step)
+
+        if (step) {
+          steps.push(step)
+        }
       } else {
         // Copilot can describe the same tool in the assistant message and its start event.
         if (Array.isArray(data.toolRequests)) {
@@ -158,19 +205,29 @@ export class WatchTranscriptCursor {
             data: {
               ...data,
               toolRequests: data.toolRequests.filter((tool: unknown) => {
-                if (!isRecord(tool) || typeof tool.toolCallId !== 'string')
+                if (!isRecord(tool) || typeof tool.toolCallId !== 'string') {
                   return true
-                if (this.toolIds.has(tool.toolCallId)) return false
+                }
+
+                if (this.toolIds.has(tool.toolCallId)) {
+                  return false
+                }
+
                 this.toolIds.add(tool.toolCallId)
                 return true
               }),
             },
           }
         }
+
         const step = transcriptStep(value)
-        if (step) steps.push(step)
+
+        if (step) {
+          steps.push(step)
+        }
       }
     }
+
     return steps
   }
 
@@ -178,19 +235,26 @@ export class WatchTranscriptCursor {
     file: string | null,
     prime = false,
   ): { steps: TranscriptStep[]; notice: string } {
-    if (!file) return { steps: [], notice: '' }
+    if (!file) {
+      return { steps: [], notice: '' }
+    }
+
     let fd: number
+
     try {
       fd = openSync(file, 'r')
     } catch (error) {
       if (missingFile(error)) {
         return { steps: [], notice: 'transcript unavailable' }
       }
+
       throw error
     }
+
     try {
       const stat = fstatSync(fd)
       const identity = `${stat.dev}:${stat.ino}`
+
       if (
         file !== this.file ||
         identity !== this.identity ||
@@ -203,6 +267,7 @@ export class WatchTranscriptCursor {
         this.discarding = false
         this.toolIds.clear()
       }
+
       if (prime) {
         this.offset = stat.size
         this.pending = Buffer.alloc(0)
@@ -215,6 +280,7 @@ export class WatchTranscriptCursor {
       }
       const steps: TranscriptStep[] = []
       const bytes = Buffer.alloc(Math.min(READ_BYTES, stat.size - this.offset))
+
       // Drain the snapshot even on a terminal wake; no later wake is guaranteed.
       while (this.offset < stat.size) {
         const count = readSync(
@@ -224,15 +290,25 @@ export class WatchTranscriptCursor {
           Math.min(bytes.length, stat.size - this.offset),
           this.offset,
         )
-        if (count === 0) break
+
+        if (count === 0) {
+          break
+        }
+
         this.offset += count
         let content = Buffer.concat([this.pending, bytes.subarray(0, count)])
+
         if (this.discarding) {
           const end = content.indexOf(0x0a)
-          if (end === -1) continue
+
+          if (end === -1) {
+            continue
+          }
+
           content = content.subarray(end + 1)
           this.discarding = false
         }
+
         const end = content.lastIndexOf(0x0a)
         const complete =
           end === -1 ? Buffer.alloc(0) : content.subarray(0, end + 1)
@@ -308,9 +384,11 @@ export class WatchDisplay {
       .flatMap((line) => {
         const points = Array.from(line)
         const lines: string[] = []
+
         for (let index = 0; index < points.length; index += chars) {
           lines.push(points.slice(index, index + chars).join(''))
         }
+
         return lines.length ? lines : ['']
       })
       .join('\n  ')
@@ -318,6 +396,7 @@ export class WatchDisplay {
 
   private state(key: string): DisplayState {
     let state = this.states.get(key)
+
     if (!state) {
       state = {
         cursor: new WatchTranscriptCursor(),
@@ -357,7 +436,10 @@ export class WatchDisplay {
     prime = false,
   ): { steps: TranscriptStep[]; notice: string } {
     try {
-      if (this.inputs) return this.inputs.transcript(entry)
+      if (this.inputs) {
+        return this.inputs.transcript(entry)
+      }
+
       state.transcript =
         executorTranscript(this.root, entry.run_id, entry.invocation_id) ??
         entry.observation?.agent_activity?.transcript?.path ??
@@ -399,34 +481,51 @@ export class WatchDisplay {
   private fragments(steps: TranscriptStep[]): string[] {
     const assistant = steps.filter((step) => step.role === 'assistant')
     const fragments: string[] = []
+
     for (const step of assistant) {
       const text = this.continued(step.text, this.textChars)
-      if (text) fragments.push(`── Message ──\n  ${text}`)
+
+      if (text) {
+        fragments.push(`── Message ──\n  ${text}`)
+      }
+
       const tools: { name: string; count: number }[] = []
+
       for (const tool of step.tools) {
         const last = tools.at(-1)
-        if (last?.name === tool.name) last.count += 1
-        else tools.push({ name: tool.name, count: 1 })
+
+        if (last?.name === tool.name) {
+          last.count += 1
+        } else {
+          tools.push({ name: tool.name, count: 1 })
+        }
       }
+
       const toolText = this.continued(
         tools
           .map(({ name, count }) => `${name}${count > 1 ? ` x${count}` : ''}`)
           .join(', '),
         this.toolChars,
       )
-      if (toolText) fragments.push(`── Tool ──\n  ${toolText}`)
+
+      if (toolText) {
+        fragments.push(`── Tool ──\n  ${toolText}`)
+      }
     }
+
     return fragments
   }
 
   /** Show a shell observer's new output separately from its compact heartbeat. */
   processWake(entry: GenericWatchRecordEntry): string {
     const lines: string[] = []
+
     if ((entry.output?.growth_bytes ?? 0) > 0 && entry.output?.tail?.length) {
       lines.push(
         `── Output ──\n  ${this.continued(entry.output.tail.join('\n'), this.textChars)}\n`,
       )
     }
+
     if (!entry.terminal_state) {
       const elapsed = Math.floor(
         entry.heartbeat?.elapsed_seconds ?? entry.wake * entry.cadence_seconds,
@@ -457,6 +556,7 @@ export class WatchDisplay {
   /** Emit new chat and tools for a standalone agent without idle wake spam. */
   wakeAgent(entry: WatchAgentWakeInfo): string {
     const output = this.agentDelta(entry.subject, entry.agent_activity)
+
     if (entry.terminal_state) {
       this.liveAgents.delete(entry.subject)
       return output
@@ -481,7 +581,11 @@ export class WatchDisplay {
     const notice =
       delta.notice ||
       (!state.transcript ? 'Waiting for the agent transcript.' : '')
-    if (notice && notice !== state.notice) fragments.push(notice)
+
+    if (notice && notice !== state.notice) {
+      fragments.push(notice)
+    }
+
     state.notice = notice
     return fragments.length ? `${fragments.join('\n\n')}\n\n` : ''
   }
@@ -491,28 +595,41 @@ export class WatchDisplay {
     if (
       entry.schema_version !== 1 ||
       typeof entry.watch_session_id !== 'string'
-    )
+    ) {
       return ''
+    }
+
     if (
       typeof entry.run_id === 'string' &&
       typeof entry.invocation_id === 'string'
     ) {
       // These are harness-authored records; the discriminants select the owning watch format.
       const record = entry as unknown as WatchRecordEntry
-      if (entry.event === 'session_started') return this.start(record)
-      if (entry.event === 'wake') return this.wake(record)
+
+      if (entry.event === 'session_started') {
+        return this.start(record)
+      }
+
+      if (entry.event === 'wake') {
+        return this.wake(record)
+      }
     } else if (typeof entry.subject === 'string') {
-      if (entry.event === 'session_started' && 'agent_entry' in entry)
+      if (entry.event === 'session_started' && 'agent_entry' in entry) {
         return this.startAgent(entry as unknown as WatchAgentSessionEntry)
-      if (entry.event === 'wake' && 'agent_activity' in entry)
+      }
+
+      if (entry.event === 'wake' && 'agent_activity' in entry) {
         return this.wakeAgent(entry as unknown as WatchAgentWakeInfo)
+      }
     }
+
     return ''
   }
 
   /** Forward transcript activity between observation wakes without changing their cadence. */
   refresh(): string {
     const output: string[] = []
+
     for (const [subject, cadence] of this.liveAgents) {
       const state = this.state(`agent:${subject}`)
       output.push(
@@ -524,24 +641,36 @@ export class WatchDisplay {
         ),
       )
     }
+
     for (const [key, entry] of this.liveRuns) {
       const state = this.state(key)
       const delta = this.transcriptDelta(entry, state)
       const fragments = this.fragments(delta.steps)
-      if (delta.notice && delta.notice !== state.notice)
+
+      if (delta.notice && delta.notice !== state.notice) {
         fragments.push(delta.notice)
+      }
+
       state.notice = delta.notice
-      if (fragments.length)
+
+      if (fragments.length) {
         output.push(`${this.finish()}${fragments.join('\n\n')}\n\n`)
+      }
     }
+
     return output.join('')
   }
 
   /** Prints new transcript and wrapper fragments; silent wakes stay in the ledger. */
   wake(entry: WatchRecordEntry): string {
     const key = `${entry.run_id}:${entry.invocation_id}`
-    if (entry.terminal_state) this.liveRuns.delete(key)
-    else this.liveRuns.set(key, entry)
+
+    if (entry.terminal_state) {
+      this.liveRuns.delete(key)
+    } else {
+      this.liveRuns.set(key, entry)
+    }
+
     const state = this.state(key)
     const activity = entry.observation?.agent_activity
     const delta = this.transcriptDelta(entry, state)
@@ -550,11 +679,13 @@ export class WatchDisplay {
     const fragments = this.fragments(delta.steps)
     const heartbeat = activity?.open_call?.shell_heartbeat
     let wrapper = ''
+
     if (heartbeat?.log_bytes != null) {
       const previous = state.wrapper === heartbeat.record_path ? state.bytes : 0
       const growth = Math.max(0, heartbeat.log_bytes - previous)
       state.wrapper = heartbeat.record_path
       state.bytes = heartbeat.log_bytes
+
       if (growth > 0) {
         const newest = heartbeat.recent_lines.at(-1)
         wrapper =
@@ -566,8 +697,15 @@ export class WatchDisplay {
       this.states.size > 1
         ? `[pan watch:${[...this.states.values()].indexOf(state) + 1}]`
         : '[pan watch]'
-    if (wrapper) fragments.push(wrapper)
-    if (notice) fragments.push(notice)
+
+    if (wrapper) {
+      fragments.push(wrapper)
+    }
+
+    if (notice) {
+      fragments.push(notice)
+    }
+
     if (
       !entry.changed &&
       fragments.length === 0 &&
@@ -605,7 +743,10 @@ export class WatchDisplay {
 
   /** Ends an in-place idle counter before another diagnostic or verdict. */
   finish(): string {
-    if (this.idleLineWidth === 0) return ''
+    if (this.idleLineWidth === 0) {
+      return ''
+    }
+
     this.idleLineWidth = 0
     return '\n'
   }

@@ -13,19 +13,20 @@ test('G06: Copilot session tool contract independently bounds initial_wait to 30
     registry.terms.shell.bounds['copilot-cli'].ordinary = ordinary
     assert.throws(() => parseHostToolRegistry(registry), /bounds|range/u)
   }
+
   for (const ordinary of [30, 600]) {
     const registry = canonical()
     registry.terms.shell.bounds['copilot-cli'].ordinary = ordinary
-    assert.equal(
-      parseHostToolRegistry(registry).terms.shell.bounds!['copilot-cli']
-        .ordinary,
-      ordinary,
-    )
+    const copilotBounds =
+      parseHostToolRegistry(registry).terms.shell.bounds?.['copilot-cli']
+    assert.ok(copilotBounds)
+    assert.equal(copilotBounds.ordinary, ordinary)
   }
 })
 
 test('G06: unavailable Cursor and VS Code extrema stay unknown; supported ordinary calls stay conservative', () => {
-  const bounds = parseHostToolRegistry(canonical()).terms.shell.bounds!
+  const bounds = parseHostToolRegistry(canonical()).terms.shell.bounds
+  assert.ok(bounds)
   assert.deepEqual(bounds.cursor, {
     argument: 'block_until_ms',
     unit: 'milliseconds',
@@ -42,6 +43,7 @@ test('G06: unavailable Cursor and VS Code extrema stay unknown; supported ordina
     ordinary: 5000,
     watch: 330000,
   })
+
   for (const host of ['cursor', 'vscode']) {
     for (const ordinary of [0, 1, 3600001]) {
       const registry = canonical()
@@ -61,13 +63,16 @@ test('G06: every host rejects argument, unit and watch-bound mutations independe
       ['unit', 'minutes'],
       ['watch', 5],
     ]) {
+      const field = key
+      assert.ok(typeof field === 'string')
       const registry = canonical()
-      registry.terms.shell.bounds[host][key!] = value
+      registry.terms.shell.bounds[host][field] = value
       assert.throws(() => parseHostToolRegistry(registry), /bounds|range/u)
     }
   }
   assert.equal(
-    parseHostToolRegistry(canonical()).terms.shell.bounds!['copilot-cli'].watch,
+    parseHostToolRegistry(canonical()).terms.shell.bounds?.['copilot-cli']
+      ?.watch,
     330,
   )
 })

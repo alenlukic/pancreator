@@ -105,6 +105,7 @@ export function evaluateDeterministicCriteria(
       ? ` Custody evidence: ${boundedPathList(custody.evidence)}.`
       : '',
   ].join('')
+
   if (custody.missing.length > 0) {
     advisories.push(custodyNote.trim())
   }
@@ -327,6 +328,7 @@ export function evaluateDeterministicCriteria(
           onProgress,
           { beforeSnapshot },
         )
+
         if (
           (criterion.id === 'ship.full_suite' ||
             criterion.id === 'verify.final_fast') &&
@@ -338,6 +340,7 @@ export function evaluateDeterministicCriteria(
           // Filesystem runs have no Git release-source proof to issue.
           const profile = repositoryCheckProfileName(checked.command ?? '')
           const fingerprint = releaseSourceFingerprint(workspaceDir)
+
           if (profile && fingerprint && fingerprint === sourceBefore) {
             checked.verified_source = { fingerprint, profile }
           } else {

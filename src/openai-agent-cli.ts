@@ -171,6 +171,7 @@ export async function runOpenAiAgentCli(
 
   if (apiKey.length === 0) {
     writeError('Error: no OPENAI_API_KEY in the executor environment.\n')
+
     return 1
   }
 
@@ -180,6 +181,7 @@ export async function runOpenAiAgentCli(
     request = parseRequest(rawRequest)
   } catch (error) {
     writeError(`Error: ${errorMessage(error)}\n`)
+
     return 1
   }
 
@@ -191,6 +193,7 @@ export async function runOpenAiAgentCli(
     writeError(
       `Error: continuation transcript ${request.resume_transcript_path} is missing or unreadable.\n`,
     )
+
     return 1
   }
 

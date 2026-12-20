@@ -92,6 +92,7 @@ export function checkHandoffEligibility(
 
   // Already pending handoff
   const latest = latestHandoffRecord(state)
+
   if (latest?.status === 'sending' || latest?.status === 'sent') {
     return {
       ok: false,
@@ -389,7 +390,10 @@ export function checkHandoffFence(
   action: 'prepare' | 'submit',
 ): void {
   const latest = latestHandoffRecord(state)
-  if (!latest) return
+
+  if (!latest) {
+    return
+  }
 
   if (latest.status !== 'sending' && latest.status !== 'sent') {
     return
@@ -465,6 +469,7 @@ export function prepareHandoff(
 
     // Write note (required for non-dry-run)
     let notePath: string | null = null
+
     if (!options.dryRun) {
       notePath = writeHandoffNote(root, {
         note: options.note,

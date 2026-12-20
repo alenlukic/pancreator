@@ -127,18 +127,20 @@ for (const [version, commit] of [
   test(`the ${version} picker branch lifts provider rows through native callbacks and filters only upgrade rows`, () => {
     const selected = loadCustomizationBundle(
       path.join(process.cwd(), 'library/vscode'),
-      version!,
+      version,
     )
 
     for (const surface of ['WORKBENCH', 'SESSIONS']) {
       const prefix = `VSC-PICKER-${surface}-`
-      const filter = selected.patches.find(
-        (patch) => patch.id === `${prefix}1`,
-      )!
-      const lift = selected.patches.find((patch) => patch.id === `${prefix}2`)!
+      const filter = selected.patches.find((patch) => patch.id === `${prefix}1`)
+      const lift = selected.patches.find((patch) => patch.id === `${prefix}2`)
       const remaining = selected.patches.find(
         (patch) => patch.id === `${prefix}5`,
-      )!
+      )
+      assert.ok(filter)
+      assert.ok(lift)
+      assert.ok(remaining)
+
       const implementation = runInNewContext(
         `({build(t,i){let r=[];${filter.replace}{if(l)r.push({label:l});for(let h of u)r.push(this._createModelItem(h,i));for(let h of p)r.push({unavailable:this._getUnavailableReason(h,i)})}};a("Pinned",t.pinned);if(${lift.replace}let u;${remaining.replace}}return r}})`,
       ) as {
@@ -164,6 +166,7 @@ for (const [version, commit] of [
         identifier: 'hosted',
         metadata: { name: 'Hosted', vendor: 'copilotcli' },
       })
+
       const context = {
         _languageModelsService: {
           lookupLanguageModel: () => undefined,

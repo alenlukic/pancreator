@@ -617,6 +617,7 @@ test('linkedShellHeartbeat prefers the record whose command matches the call sum
   // (undefined when two record names share one timestamp).
   const earlierAt = callStartedAt
   const laterAt = new Date(Date.parse(callStartedAt) + 5_000).toISOString()
+
   const shellDir = path.join(root, 'runtime/logs/shell')
   const earlierDir = path.join(
     shellDir,

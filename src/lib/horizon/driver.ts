@@ -94,6 +94,7 @@ export function writeDeferral(
   classification: HorizonDeferralClassification,
 ): HorizonSessionState {
   stopRunForDeferral(root, task, reason)
+
   const dependentIds = transitiveHorizonDependents(state, task.id)
   const record = {
     schema_version: 1,
@@ -105,10 +106,12 @@ export function writeDeferral(
     dependents: dependentIds,
     recorded_at: now(),
   }
+
   appendJsonLine(
     path.join(horizonDir(root, state.session_id), 'deferred.jsonl'),
     record,
   )
+
   const inboxPath = path.posix.join(
     'runtime',
     'inbox',

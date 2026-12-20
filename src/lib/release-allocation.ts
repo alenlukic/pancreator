@@ -273,7 +273,9 @@ export function allocateReleaseVersion(
   )
 
   const resolved = resolveReleaseWorktree(root, worktreeName)
+
   root = resolved.root
+
   const worktreePath = path.resolve(root, resolved.record.path)
   const record = resolved.record
   const repositoryRoot = record?.repository_root

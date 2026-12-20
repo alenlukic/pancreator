@@ -26,6 +26,7 @@ export function goalCommand({ root, args }: CliContext): void {
   const trees = options(args, '--worktree')
   invariant(trees.length <= 1, 'Specify exactly one worktree')
   const goal = new ForegroundGoal(root, id, trees[0])
+
   if (action === 'start') {
     const spec = requiredArgument(option(args, '--spec'), '--spec')
     print(
@@ -38,6 +39,7 @@ export function goalCommand({ root, args }: CliContext): void {
     )
     return
   }
+
   if (action === 'status') {
     print(goal.status(), true)
     return
@@ -47,18 +49,26 @@ export function goalCommand({ root, args }: CliContext): void {
     expected !== null && expected > 0,
     '--revision must be the current positive journal revision',
   )
+
   if (action === 'verify') {
     const result = goal.verify(expected)
     print(result, true)
-    if (!result.assessment.accepted) process.exitCode = 1
+
+    if (!result.assessment.accepted) {
+      process.exitCode = 1
+    }
+
     return
   }
+
   const reason = requiredArgument(
     noteOption(root, args),
     '--note or --note-file',
   )
-  if (action === 'accept') print(goal.accept(expected, reason), true)
-  else if (action === 'pause' || action === 'resume' || action === 'cancel')
+
+  if (action === 'accept') {
+    print(goal.accept(expected, reason), true)
+  } else if (action === 'pause' || action === 'resume' || action === 'cancel') {
     print(
       goal.transition(
         expected,
@@ -71,5 +81,7 @@ export function goalCommand({ root, args }: CliContext): void {
       ),
       true,
     )
-  else invariant(false, 'Unknown goal action')
+  } else {
+    invariant(false, 'Unknown goal action')
+  }
 }

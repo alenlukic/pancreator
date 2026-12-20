@@ -187,6 +187,7 @@ function unwrapShellCommand(command: string): {
 
     if (cd) {
       rest = rest.slice(cd[0].length)
+
       continue
     }
 
@@ -195,6 +196,7 @@ function unwrapShellCommand(command: string): {
 
     if (assignment) {
       rest = rest.slice(assignment[0].length)
+
       continue
     }
 
@@ -211,6 +213,7 @@ function unwrapShellCommand(command: string): {
           index += 2
         } else if (word === '--quiet') {
           quiet = true
+
           index += 1
         } else {
           break
@@ -226,6 +229,7 @@ function unwrapShellCommand(command: string): {
       } else {
         rest = rest.slice(words[index - 1]?.end ?? 0).trim()
       }
+
       continue
     }
 
@@ -235,6 +239,7 @@ function unwrapShellCommand(command: string): {
       words[2] !== undefined
     ) {
       rest = (words[2]?.value ?? '').trim()
+
       continue
     }
 
@@ -347,6 +352,7 @@ export function profileWorkerTranscript(
 
         if (readPaths.has(target)) {
           profile.re_reads += 1
+
           increment(profile.re_read_paths, target)
         }
 

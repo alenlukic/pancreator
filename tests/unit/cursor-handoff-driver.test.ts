@@ -218,15 +218,17 @@ test('AC-4: HANDOFF_PRESS_FAILED on New Chat aborts before Send', async () => {
   assert.ok(!pressLog.includes('new-send'))
 })
 
-const without =
-  (ids: string[], fromPhase = 0): FakeBridgeOpts['transform'] =>
-  (nodes, { phase }) =>
+function without(ids: string[], fromPhase = 0): FakeBridgeOpts['transform'] {
+  return (nodes, { phase }) =>
     phase >= fromPhase ? nodes.filter((n) => !ids.includes(n.id)) : nodes
+}
 
-const withExtra =
-  (extra: SnapNode, fromPhase = 0): FakeBridgeOpts['transform'] =>
-  (nodes, { phase }) =>
-    phase >= fromPhase ? [...nodes, extra] : nodes
+function withExtra(
+  extra: SnapNode,
+  fromPhase = 0,
+): FakeBridgeOpts['transform'] {
+  return (nodes, { phase }) => (phase >= fromPhase ? [...nodes, extra] : nodes)
+}
 
 /**
  * One row per UI failure code the driver emits. Each row breaks exactly one
@@ -422,6 +424,7 @@ test('AC-5: dry-run records steps through the Send lookup', async () => {
   })
 
   const stepNames = result.steps.map((s: StepRecord) => s.name)
+
   assert.ok(
     stepNames.includes('find_send'),
     'dry-run must include find_send step',

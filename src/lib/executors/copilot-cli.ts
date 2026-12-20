@@ -492,6 +492,7 @@ export function runCopilotCli(
   const argv = copilotArgv(request)
   const startedAt = Date.now()
   const { environment, ...settings } = request
+
   const spawned = spawnSync(
     process.execPath,
     [fileURLToPath(new URL('./copilot-relay.js', import.meta.url))],
@@ -583,6 +584,7 @@ export function runCopilotCli(
   }
 
   const parsed = parseCopilotJsonl(payload.stdout)
+
   if (payload.ok && parsed === null) {
     return {
       ...base,

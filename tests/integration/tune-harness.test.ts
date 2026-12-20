@@ -40,6 +40,7 @@ function directoryChecksum(directory: string): string {
     for (const entry of entries) {
       const entryPath = path.join(current, entry.name)
       const relative = path.relative(directory, entryPath)
+
       digest.update(`${entry.isDirectory() ? 'd' : 'f'}:${relative}\0`)
 
       if (entry.isDirectory()) {
@@ -59,6 +60,7 @@ function prepareWithoutTestContext(
   root: string,
 ): ReturnType<typeof prepareTuneSession> {
   const testContext = process.env.NODE_TEST_CONTEXT
+
   delete process.env.NODE_TEST_CONTEXT
 
   try {
@@ -296,6 +298,7 @@ test('prepare and finalize preserve the test source tree', () => {
   const root = createFixture()
   const testsDir = path.join(root, 'tests')
   const sourceDir = path.join(testsDir, 'unit')
+
   mkdirSync(sourceDir, { recursive: true })
   writeFileSync(
     path.join(sourceDir, 'sentinel.test.ts'),
@@ -303,6 +306,7 @@ test('prepare and finalize preserve the test source tree', () => {
   )
 
   const compiledDir = path.join(root, 'dist/tests/unit')
+
   mkdirSync(compiledDir, { recursive: true })
   writeFileSync(
     path.join(compiledDir, 'sentinel.test.js'),
@@ -312,6 +316,7 @@ test('prepare and finalize preserve the test source tree', () => {
   )
 
   const reporterDir = path.join(root, 'dist/tests/reporters')
+
   mkdirSync(reporterDir, { recursive: true })
   copyFileSync(
     path.join(process.cwd(), 'dist/tests/reporters/inventory.js'),
@@ -320,6 +325,7 @@ test('prepare and finalize preserve the test source tree', () => {
 
   const before = directoryChecksum(testsDir)
   const prepared = prepareWithoutTestContext(root)
+
   writePreparedSession(
     root,
     prepared.session_id,
@@ -338,6 +344,7 @@ test('finalizePreparedTuneSession uses the prior record for second-run deltas', 
   const beta = identity('tests/unit/b.test.ts', 'beta')
 
   writePreparedSession(root, 'session-one', [alpha], [alpha], 10)
+
   const first = finalizePreparedTuneSession(root, 'session-one')
   const firstRecord = JSON.parse(
     readFileSync(path.join(root, first.record_path), 'utf8'),
@@ -346,6 +353,7 @@ test('finalizePreparedTuneSession uses the prior record for second-run deltas', 
   assert.equal(firstRecord.benchmark.fast_lane_wall_ms, 10)
 
   writePreparedSession(root, 'session-two', [alpha, beta], [alpha], 16)
+
   const second = finalizePreparedTuneSession(root, 'session-two')
   const secondRecord = JSON.parse(
     readFileSync(path.join(root, second.record_path), 'utf8'),

@@ -91,8 +91,13 @@ function readInvocationAliases(
     }
   }
 
-  if (strict && Object.values(aliases).some((to) => Object.hasOwn(aliases, to)))
+  if (
+    strict &&
+    Object.values(aliases).some((to) => Object.hasOwn(aliases, to))
+  ) {
     return invalid()
+  }
+
   return aliases
 }
 
@@ -120,6 +125,7 @@ export function recordInvocationAliases(
         : [],
     ),
   )
+
   const ambiguous = new Set(
     occurrences
       .filter(({ oldInvocationId }) => !mappings.has(oldInvocationId))
@@ -128,7 +134,10 @@ export function recordInvocationAliases(
   const aliases: Record<string, string> = {}
 
   for (const [from, to] of Object.entries(existing)) {
-    if (ambiguous.has(from) || ambiguous.has(to)) continue
+    if (ambiguous.has(from) || ambiguous.has(to)) {
+      continue
+    }
+
     const current = renames.get(to) ?? to
 
     if (from !== current) {
@@ -168,7 +177,10 @@ export function invocationEvidenceIds(
   runId: string,
   invocationId: string,
 ): string[] {
-  if (!runId) return [invocationId]
+  if (!runId) {
+    return [invocationId]
+  }
+
   const active = resolveInside(root, `runtime/logs/workflows/${runId}`)
   const directory = existsSync(active)
     ? active

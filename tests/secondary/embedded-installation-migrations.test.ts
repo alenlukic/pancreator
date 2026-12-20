@@ -124,6 +124,7 @@ test('embedded installer refresh clears superseded legacy state in one pass', ()
     'runtime',
     'repository-checks.json',
   )
+
   const activeConfigName = 'auto'
   const restoredPersona = 'planner'
   const inheritedPersona = 'meta-orchestrator'

@@ -98,7 +98,8 @@ function fixture() {
     },
     stages: ['first', 'last'],
   })
-  for (const slug of ['first', 'last'])
+
+  for (const slug of ['first', 'last']) {
     json(`library/workflows/ordered/stages/${slug}.json`, {
       slug,
       title: slug,
@@ -121,6 +122,8 @@ function fixture() {
         blocked: 'paused',
       },
     })
+  }
+
   git('add', '.')
   git('commit', '-qm', 'base')
   const base = git('rev-parse', 'HEAD')
@@ -154,9 +157,13 @@ test('ordered prescribed proof survives later work, requires exact approval and 
     before = lead.resume().view.snapshot,
     after = before,
   ) {
+    const routedPilot = initial.view.routedPilot
+    assert.ok(routedPilot)
+    const workflow = routedPilot.workflow
+    assert.ok(workflow)
     const proof: StageProof = {
       goalId: 'ordered-goal',
-      workflowDigest: initial.view.routedPilot!.workflow!.digest,
+      workflowDigest: workflow.digest,
       stage: slug,
       assignmentId: `assignment-${slug}`,
       attemptId: `attempt-${++seq}`,
@@ -187,9 +194,11 @@ test('ordered prescribed proof survives later work, requires exact approval and 
     () => lead.recordStage(current.record.events.length, stage('last')),
     /predecessor/u,
   )
-  const first = [...current.view.evidence.values()].find(
+  const firstEvidence = [...current.view.evidence.values()].find(
     ({ fact }) => fact.kind === 'step',
-  )!.fact
+  )
+  assert.ok(firstEvidence)
+  const first = firstEvidence.fact
   const approval: GoalEvidence = {
     ...first,
     id: 'approval',
@@ -217,7 +226,7 @@ test('ordered prescribed proof survives later work, requires exact approval and 
   const after = captureGoalSnapshot(f.root, f.root, previous.workspaceId)
   lead.recordStage(current.record.events.length, stage('last', previous, after))
   current = lead.resume()
-  const review = current.view.obligations.get('review:checks:C1')!
+  const review = current.view.obligations.get('review:checks:C1')
   assert.ok(review)
   assert.equal(current.assessment.accepted, false)
   const evidence: GoalEvidence = {
@@ -281,7 +290,11 @@ test('ordered prescribed proof survives later work, requires exact approval and 
   current = lead.resume()
   assert.equal(current.assessment.accepted, true)
   lead.accept(current.record.events.length)
-  rmSync(first.supportingReceipts![0]!.path)
+  const supportingReceipts = first.supportingReceipts
+  assert.ok(supportingReceipts)
+  const supportingReceipt = supportingReceipts[0]
+  assert.ok(supportingReceipt)
+  rmSync(supportingReceipt.path)
   assert.equal(lead.resume().assessment.accepted, false)
 })
 
@@ -296,11 +309,13 @@ test('installed prototype trace pins actual prompt and criteria; unsupported wor
     spec.obligations.map((o) => o.id),
     ['stage:trace', 'approval:trace'],
   )
-  assert.ok(spec.definition.stages[0]!.prompt!.length > 100)
+  const firstStage = spec.definition.stages[0]
+  assert.ok(firstStage)
+  const prompt = firstStage.prompt
+  assert.ok(prompt)
+  assert.ok(prompt.length > 100)
   assert.ok(
-    spec.definition.stages[0]!.criteria.some(
-      (c) => c.command === 'pan repository-check trace',
-    ),
+    firstStage.criteria.some((c) => c.command === 'pan repository-check trace'),
   )
   assert.throws(
     () => compilePrescribed(root, loadWorkflow(root, 'standard'), 'C1'),
@@ -310,8 +325,10 @@ test('installed prototype trace pins actual prompt and criteria; unsupported wor
 
 test('committed and dirty colocated or discovered test deletions require identical review', () => {
   const f = fixture()
-  for (const file of ['src/quote.test.ts', 'src/contract_cases.ts'])
+
+  for (const file of ['src/quote.test.ts', 'src/contract_cases.ts']) {
     rmSync(path.join(f.root, file))
+  }
   const dirty = selectChanges(f.root, { kind: 'dirty', base: f.base })
   f.git('add', '-u')
   f.git('commit', '-qm', 'remove tests')
@@ -324,13 +341,15 @@ test('committed and dirty colocated or discovered test deletions require identic
     dirty.changes.map((c) => c.path),
     committed.changes.map((c) => c.path),
   )
-  for (const scope of [dirty, committed])
+
+  for (const scope of [dirty, committed]) {
     assert.deepEqual(
       changeReviewObligations(scope, ['src/contract_cases.ts'], criteria).map(
         (o) => o.id,
       ),
       ['review:checks:C1'],
     )
+  }
 })
 
 test('historical maintenance scans immutable contents, dirty checkpoints exclude untouched backlog', () => {
@@ -349,7 +368,9 @@ test('historical maintenance scans immutable contents, dirty checkpoints exclude
   )
   assert.equal(historical.status, 'blocked')
   assert.equal(historical.files.length, 1)
-  assert.equal(historical.files[0]!.editable, false)
+  const historicalFile = historical.files[0]
+  assert.ok(historicalFile)
+  assert.equal(historicalFile.editable, false)
   const range = scanScopedMaintenance(f.root, f.root, 'conform', {
     kind: 'range',
     base: f.base,

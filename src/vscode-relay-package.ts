@@ -21,6 +21,7 @@ function zip(entries: Map<string, Buffer>): Buffer {
   for (const [name, body] of entries) {
     const filename = Buffer.from(name)
     const header = Buffer.alloc(30)
+
     header.writeUInt32LE(0x04034b50, 0)
     header.writeUInt16LE(20, 4)
     header.writeUInt16LE(0x800, 6)
@@ -29,24 +30,30 @@ function zip(entries: Map<string, Buffer>): Buffer {
     header.writeUInt32LE(body.length, 18)
     header.writeUInt32LE(body.length, 22)
     header.writeUInt16LE(filename.length, 26)
+
     files.push(header, filename, body)
 
     const record = Buffer.alloc(46)
+
     record.writeUInt32LE(0x02014b50, 0)
     record.writeUInt16LE(20, 4)
     header.copy(record, 6, 4, 30)
     record.writeUInt32LE(offset, 42)
+
     directory.push(record, filename)
+
     offset += header.length + filename.length + body.length
   }
 
   const central = Buffer.concat(directory)
   const end = Buffer.alloc(22)
+
   end.writeUInt32LE(0x06054b50, 0)
   end.writeUInt16LE(entries.size, 8)
   end.writeUInt16LE(entries.size, 10)
   end.writeUInt32LE(central.length, 12)
   end.writeUInt32LE(offset, 16)
+
   return Buffer.concat([...files, central, end])
 }
 
@@ -114,9 +121,13 @@ export function packageVscodeRelay(root: string): string {
     'runtime/vscode/pancreator-reminder-relay.vsix',
   )
   mkdirSync(path.dirname(output), { recursive: true })
+
   const temporary = `${output}.${randomUUID()}.tmp`
+
   writeFileSync(temporary, zip(entries))
+
   renameSync(temporary, output)
+
   return output
 }
 

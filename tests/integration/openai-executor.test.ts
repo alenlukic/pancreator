@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { withInitialPolicyReminder } from '../../src/lib/policy-delivery.js'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
+import { withInitialPolicyReminder } from '../../src/lib/policy-delivery.js'
 import {
   abortRun,
   decideRun,
@@ -418,7 +418,9 @@ test('a revision resumes the session and a failed resume falls back', async () =
     )
 
     assert.equal(delegated.execution?.delegation_kind, 'fresh')
+
     firstSession = delegated.execution?.session_id
+
     assert.ok(firstSession)
     submitAsSupervisor(root, runId, round1.output.path)
   } finally {

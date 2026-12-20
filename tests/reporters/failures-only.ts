@@ -492,10 +492,12 @@ export default async function* failuresOnly(
   const absoluteProfileTarget =
     profileTarget && path.isAbsolute(profileTarget) ? profileTarget : null
   const collector = new ProfileCollector(absoluteProfileTarget)
+
   const intervalSeconds = readHeartbeatIntervalSeconds()
   const started = Date.now()
   const counts = { passed: 0, failed: 0, filesDone: 0 }
   const outstanding = new Map<string, number>()
+
   let previousBeat: string | undefined
   const iterator = source[Symbol.asyncIterator]()
   let pending: Promise<IteratorResult<TestEvent>> = iterator.next()

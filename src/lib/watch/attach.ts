@@ -152,6 +152,7 @@ function inspectLedger(
     pinnedKey === undefined
       ? starts.at(-1)
       : starts.find((start) => start.key === pinnedKey)
+
   if (
     !selected ||
     starts.filter((start) => start.key === selected.key).length !== 1
@@ -168,20 +169,26 @@ function inspectLedger(
   }
   const sessionId = selected.entry.watch_session_id
   const next = starts.find((start) => start.i > selected.i)
+
   // Historical anonymous ledgers remain readable. Identified sessions accept
   // only exact matches, never a late wake from a sibling or predecessor.
   const sessionEntries = entries
     .slice(selected.i, next?.i)
     .filter((entry) => entry.watch_session_id === sessionId)
+
   let terminalState: string | null = null
   let latestWake: AttachLatestWake | null = null
   let handedOff = next !== undefined
+
   for (const entry of sessionEntries.slice(1)) {
     if (entry.event === 'session_ended') {
       handedOff = true
       break
     }
-    if (entry.event !== 'wake' || typeof entry.wake !== 'number') continue
+
+    if (entry.event !== 'wake' || typeof entry.wake !== 'number') {
+      continue
+    }
     const observation = isRecord(entry.observation)
       ? (entry.observation as { agent_activity?: AgentActivity })
       : undefined
@@ -239,11 +246,13 @@ function inspectLedger(
         : {}),
       liveness: agentLiveness(activity),
     }
+
     if (typeof entry.terminal_state === 'string') {
       terminalState = entry.terminal_state
       break
     }
   }
+
   return {
     watcherPid:
       typeof selected.entry.watcher_pid === 'number'
@@ -354,6 +363,7 @@ export async function watchAttach(
 
   const startedMs = now()
   const startedAt = new Date(startedMs).toISOString()
+
   const timeoutMs = Math.round(timeoutSeconds * 1000)
   const backstopMs = WATCH_PARENT_BACKSTOP_SECONDS * 1000
   const pollMs = Math.max(
@@ -406,6 +416,7 @@ export async function watchAttach(
         sessionKey,
         handedOff,
       } = inspectLedger(abs, pinned.get(session.ledger)?.sessionKey)
+
       if (
         sessionKey === undefined ||
         sessionKey !== pinned.get(session.ledger)?.sessionKey
@@ -419,7 +430,11 @@ export async function watchAttach(
         prior && prior.session === identity && prior.count <= entries.length
           ? prior.count
           : 0
-      for (const entry of entries.slice(offset)) options.onEntry?.(entry)
+
+      for (const entry of entries.slice(offset)) {
+        options.onEntry?.(entry)
+      }
+
       delivered.set(session.ledger, {
         session: identity,
         count: entries.length,
@@ -442,6 +457,7 @@ export async function watchAttach(
         const alive = processRunning(watcherPid)
         const nowMs = now()
         const lastCheckMs = lastIdentityCheckMs.get(session.ledger)
+
         const identityDue =
           lastCheckMs === undefined ||
           nowMs - lastCheckMs >= Math.round(cadenceSeconds * 1000)
@@ -462,9 +478,12 @@ export async function watchAttach(
           // A final write can race process exit. Re-read the same session,
           // never adopt a successor simply because it shares the ledger.
           const final = inspectLedger(abs, sessionKey)
+
           if (final.sessionKey === sessionKey && final.terminalState !== null) {
-            for (const entry of final.entries.slice(entries.length))
+            for (const entry of final.entries.slice(entries.length)) {
               options.onEntry?.(entry)
+            }
+
             session.latest_wake = final.latestWake ?? undefined
             session.state = 'attach_completed'
             session.session_terminal_state = final.terminalState
@@ -548,8 +567,10 @@ export async function watchAttach(
 
   const endedMs = now()
   const parentIdentity = identityProbe(process.pid)
+
   for (const session of sessions) {
     const target = pinned.get(session.ledger)
+
     if (
       target?.watcherPid &&
       target.watcherIdentity &&
@@ -574,6 +595,7 @@ export async function watchAttach(
       })
     }
   }
+
   const exitCode =
     overallState === 'orphaned'
       ? WATCH_ATTACH_EXIT_ORPHANED

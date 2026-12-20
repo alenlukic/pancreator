@@ -223,9 +223,9 @@ test('happy_path: a relocated VSIX carries its runtime and serves a separate Pan
   const archive = readFileSync(packageVscodeRelay(source))
   const destination = createTestTempDirectory('relocated-vscode-relay-')
   const files = extractPackage(archive, destination)
-  const manifest: unknown = JSON.parse(
-    files.get('extension/package.json')!.toString(),
-  )
+  const packageJson = files.get('extension/package.json')
+  assert.ok(packageJson)
+  const manifest: unknown = JSON.parse(packageJson.toString())
   assert.ok(isRecord(manifest))
   assert.deepEqual(manifest.activationEvents, ['onStartupFinished'])
   assert.equal(manifest.version, '1.2.3')

@@ -278,6 +278,7 @@ function scanFile(
   checkpoint: StyleCheckpointFile | null,
   harnessPrefix: string | null,
   relativePath: string,
+  includeUnchanged: boolean,
 ): StyleScanFile {
   const relative = toPosix(relativePath)
   const language = codeStyleLanguage(relative)
@@ -307,6 +308,7 @@ function scanFile(
   }
 
   const current = sha256(readText(absolute))
+  const changed = prior !== current
 
   return {
     relative_path: relative,
@@ -314,10 +316,11 @@ function scanFile(
     absolute_path: absolute,
     editable,
     exists: true,
-    status: prior && prior === current ? 'unchanged' : 'changed',
+    status: changed ? 'changed' : 'unchanged',
     sha256: current,
     checkpoint_sha256: prior,
-    issues: styleIssues(workspaceRoot, relative),
+    issues:
+      changed || includeUnchanged ? styleIssues(workspaceRoot, relative) : [],
   }
 }
 
@@ -342,8 +345,8 @@ function scanSummary(files: StyleScanFile[]): StyleScanSummary {
  * Scan eligible workspace source files for code style issues and return
  * per-file entries with a summary; status is `failed` when any editable file
  * has an issue. Selects files changed since the `runtime/cache/style.json`
- * checkpoint (or since `since_ref`), every eligible tracked file with `all` or
- * when no checkpoint exists, and checkpointed files since deleted. Reads the
+ * checkpoint (or since `since_ref`), every eligible file with `all` or when
+ * no checkpoint exists, and checkpointed files since deleted. Reads the
  * checkpoint but never writes it. Throws `PanError` `INVALID_ARGUMENT` when the
  * workspace is not a Git repository, when `since_ref` and `all` are both set,
  * or when `since_ref` does not resolve to a commit.
@@ -375,49 +378,40 @@ export function scanStyleArtifacts(
       ? resolveSinceBase(workspaceRoot, options.since_ref)
       : (checkpoint?.head ?? head)
 
-  // Without a checkpoint there is no committed baseline to diff against, so a
-  // git-range selection would collapse to the dirty working tree and hide
-  // every committed source file. The first scan therefore inspects the
-  // complete eligible set, exactly as `--all` and `style checkpoint` do.
-  const candidates =
-    options.all || (!options.since_ref && !checkpoint)
-      ? gitTrackedWorkspacePaths(workspaceRoot).filter((relative) =>
-          isEligiblePath(relative, languageSet),
-        )
-      : [
-          ...new Set([
-            ...gitChangedPathsBetween(workspaceRoot, base, head),
-            ...gitStatusPaths(workspaceRoot),
-          ]),
-        ].filter((relative) => isEligiblePath(relative, languageSet))
+  // Checkpoints describe working tree content. Git status can miss a change
+  // when a file repaired without a commit later returns to its HEAD content.
+  const paths = options.since_ref
+    ? gitChangedPathsBetween(workspaceRoot, base, head)
+    : gitTrackedWorkspacePaths(workspaceRoot)
+  const candidates = new Set([...paths, ...gitStatusPaths(workspaceRoot)])
 
-  const scanned: StyleScanFile[] = []
-
-  for (const candidate of candidates) {
-    const entry = scanFile(workspaceRoot, checkpoint, harnessPrefix, candidate)
-
-    if (options.all || entry.status !== 'unchanged') {
-      scanned.push(entry)
-    }
-  }
-
-  if (!options.all && checkpoint) {
+  if (!options.all && !options.since_ref && checkpoint) {
     for (const relative of Object.keys(checkpoint.files)) {
       if (
-        !isEligiblePath(relative, languageSet) ||
-        scanned.some((file) => file.relative_path === relative) ||
-        fileExists(path.join(workspaceRoot, relative))
+        !candidates.has(relative) &&
+        !fileExists(path.join(workspaceRoot, relative))
       ) {
-        continue
+        candidates.add(relative)
       }
-
-      scanned.push(scanFile(workspaceRoot, checkpoint, harnessPrefix, relative))
     }
   }
 
-  const files = scanned.sort((left, right) =>
-    left.relative_path.localeCompare(right.relative_path),
-  )
+  const includeUnchanged = options.all === true || Boolean(options.since_ref)
+  const files = [...candidates]
+    .filter((relative) => isEligiblePath(relative, languageSet))
+    .map((relative) =>
+      scanFile(
+        workspaceRoot,
+        checkpoint,
+        harnessPrefix,
+        relative,
+        includeUnchanged,
+      ),
+    )
+    .filter((file) => includeUnchanged || file.status !== 'unchanged')
+    .sort((left, right) =>
+      left.relative_path.localeCompare(right.relative_path),
+    )
   const summary = scanSummary(files)
 
   return {

@@ -114,18 +114,22 @@ export function authorizeDelegatedEffect(
       !view.acceptance,
     'Goal changed or accepted; reconcile delegated work',
   )
-  const grant = binding.delegation!.grant
+  const packet = binding.delegation
+  invariant(packet, 'Delegation packet required')
+  const grant = packet.grant
   invariant(grant.actions.includes(action), `Delegated ${action} denied`)
-  if (action === 'read' || action === 'write')
+
+  if (action === 'read' || action === 'write') {
     invariant(
       resource && grant.paths.includes(resource),
       'Delegated path denied',
     )
-  if (action === 'check')
+  } else if (action === 'check') {
     invariant(
       resource && grant.profiles.includes(resource),
       'Delegated profile denied',
     )
+  }
 }
 
 function requireRunningAncestors(
@@ -135,6 +139,7 @@ function requireRunningAncestors(
 ) {
   let parentId = binding.delegation?.parentAttemptId
   const now = Date.now()
+
   while (parentId) {
     const parent = history.find((a) => a.binding.attemptId === parentId)
     const observation = parent?.observations.at(-1)
@@ -185,8 +190,9 @@ export class DelegationController extends SupervisionController {
           !binding.delegation?.parentAttemptId ||
           adapter.delegationQualification().ancestorRecovery !== true ||
           adapter.recoverParent?.(actorId, binding) !== true
-        )
+        ) {
           return false
+        }
         const history = readSupervision(
           realpathSync(state),
           realpathSync(root),
@@ -195,6 +201,7 @@ export class DelegationController extends SupervisionController {
           (a) => a.binding.attemptId === binding.delegation?.parentAttemptId,
         )
         const fact = parent?.observations.at(-1)?.fact
+
         // Confirm the immediate parent has exited; a silent live parent is not replaceable.
         if (
           !parent ||
@@ -202,23 +209,35 @@ export class DelegationController extends SupervisionController {
           !['exited', 'excluded'].includes(fact.execution) ||
           !receiptCurrent(fact.receipt) ||
           !attestedLaunch(parent.binding, fact.launch)
-        )
+        ) {
           return false
+        }
+
         let ancestor = parent
+
         while (ancestor) {
-          if (ancestor.binding.parentId === actorId) return true
+          if (ancestor.binding.parentId === actorId) {
+            return true
+          }
+
           const next = history.find(
             (a) =>
               a.binding.attemptId ===
               ancestor.binding.delegation?.parentAttemptId,
           )
-          if (!next) break
+
+          if (!next) {
+            break
+          }
+
           ancestor = next
         }
         return false
       },
       authorizeDelegation: (_action, binding) => {
-        if (!binding.delegation) return false
+        if (!binding.delegation) {
+          return false
+        }
         const policy = adapter.policy()
         requireQualification(adapter, binding)
         invariant(policy, 'No approved delegation policy')

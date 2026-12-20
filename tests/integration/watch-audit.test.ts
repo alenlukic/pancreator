@@ -182,6 +182,7 @@ test('AC-013: historical spans', () => {
     launch_mode: 'background',
     launched_at: '2026-09-20T09:59:00.000Z',
   })
+
   const submission = installation.writeStageRecord('run-a1', 'inv-a1')
 
   // A legacy sub-cadence span: armed, then a completed wake five seconds on.

@@ -41,6 +41,7 @@ test('successful parents cannot leave detached descendants beyond the operation 
     state,
     invocation,
   )
+
   const record = manifest.records[0]
 
   // The attempted child is finite even against the regressed collector.
@@ -50,6 +51,7 @@ test('successful parents cannot leave detached descendants beyond the operation 
     false,
     'detached child outlived the deadline',
   )
+
   if (enforced(root)) {
     assert.equal(record.exit_code, 0, JSON.stringify(record))
     assert.match(record.stdout, /denied|EPERM/u)
@@ -72,10 +74,9 @@ test('legacy records without process containment are nonpassing and recollected 
 
   assert.equal(original.manifest.records[0].status, 'collected')
   delete original.manifest.records[0].enforcement.processes
-  writeJsonAtomic(
-    path.join(root, invocation.verification_execution!.manifest_path),
-    original.manifest,
-  )
+  const contract = invocation.verification_execution
+  assert.ok(contract)
+  writeJsonAtomic(path.join(root, contract.manifest_path), original.manifest)
   assert.ok(verificationExecutionGaps(root, invocation).length > 0)
 
   const refreshed = collectVerificationExecutionEvidence(
@@ -127,12 +128,14 @@ test('the supervisor isolates inherited coverage and preserves command output', 
   const root = sharedFixture()
   const inheritedCoverage = createTestTempDirectory('pan-coverage-inherited-')
   const requestedCoverage = createTestTempDirectory('pan-coverage-requested-')
+
   const originalCoverage = process.env.NODE_V8_COVERAGE
   const diagnostic =
     'EPERM: Failed to write file /tmp/node-coverage-fixture/coverage-1-2-3.json'
   // Reproduce Node's special environment propagation even without --experimental-test-coverage.
   // The caller's allowlist omits coverage; an explicit override must also lose.
   process.env.NODE_V8_COVERAGE = inheritedCoverage
+
   try {
     for (const env of [
       { PATH: process.env.PATH },
@@ -159,8 +162,11 @@ test('the supervisor isolates inherited coverage and preserves command output', 
     assert.deepEqual(readdirSync(inheritedCoverage), [])
     assert.deepEqual(readdirSync(requestedCoverage), [])
   } finally {
-    if (originalCoverage === undefined) delete process.env.NODE_V8_COVERAGE
-    else process.env.NODE_V8_COVERAGE = originalCoverage
+    if (originalCoverage === undefined) {
+      delete process.env.NODE_V8_COVERAGE
+    } else {
+      process.env.NODE_V8_COVERAGE = originalCoverage
+    }
   }
 })
 
@@ -200,6 +206,7 @@ test('nonzero exits, timeouts, absent files, and changed authority cannot become
     state,
     invocation,
   )
+
   if (enforced(root)) {
     assert.equal(manifest.records[0].exit_code, 17)
     assert.equal(manifest.records[0].status, 'failed')
@@ -209,7 +216,8 @@ test('nonzero exits, timeouts, absent files, and changed authority cannot become
     assert.equal(manifest.records[2].status, 'gap')
   }
   assert.ok(verificationExecutionGaps(root, invocation).length >= 3)
-  const contract = invocation.verification_execution!
+  const contract = invocation.verification_execution
+  assert.ok(contract)
   const authority = path.join(root, contract.sources[0].path)
   writeFileSync(authority, `${readFileSync(authority, 'utf8')} `)
   assert.ok(
@@ -229,10 +237,13 @@ test('wrong invocation, missing manifests, malformed records, and profile substi
   const { root, invocation } = prepared([
     operation('identity', "console.log('observation')"),
   ])
-  const manifestPath = invocation.verification_execution!.manifest_path
+  const contract = invocation.verification_execution
+  assert.ok(contract)
+  const manifestPath = contract.manifest_path
   const manifest = readJson(path.join(root, manifestPath))
   assert.ok(isRecord(manifest) && Array.isArray(manifest.records))
   assert.ok(isRecord(manifest.records[0]))
+
   for (const record of [
     null,
     { ...manifest.records[0], attempt: invocation.attempt + 1 },
@@ -269,17 +280,13 @@ test('wrong invocation, missing manifests, malformed records, and profile substi
     () => verificationExecutionGaps(root, invocation),
     /Invalid execution manifest/u,
   )
-  invocation.verification_execution!.manifest_path += '.missing'
+  contract.manifest_path += '.missing'
   assert.ok(
     verificationExecutionGaps(root, invocation).some((gap) =>
       /Missing execution manifest/u.test(gap),
     ),
   )
-  invocation.verification_execution!.operations[0].operation.argv = [
-    'pan',
-    'repository-check',
-    'fast',
-  ]
+  contract.operations[0].operation.argv = ['pan', 'repository-check', 'fast']
   assert.deepEqual(verificationExecutionGaps(root, invocation), [
     'Invalid verification execution invocation authority.',
   ])

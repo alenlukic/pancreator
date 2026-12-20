@@ -1,5 +1,22 @@
 # Changelog
 
+## [11.3.0] - 2026-12-20
+
+### Changed
+
+- Default each admin utility control to its repair, apply, or canvas action ([admin catalog](admin/catalog.js), [d0de98b4](https://github.com/alenlukic/pancreator/commit/d0de98b4)).
+
+### Added
+
+- Add `style repair` and `conform repair` that launch cursor-agent and then checkpoint ([utility-agent](src/lib/utility-agent.ts), [d0de98b4](https://github.com/alenlukic/pancreator/commit/d0de98b4)).
+- Add `debloat apply` to remove the recorded selection and repair its references ([debloat](src/lib/debloat.ts), [d0de98b4](https://github.com/alenlukic/pancreator/commit/d0de98b4)).
+- Add Repair, Apply selection, and Write canvas on the admin console ([admin catalog](admin/catalog.js), [d0de98b4](https://github.com/alenlukic/pancreator/commit/d0de98b4)).
+
+### Fixed
+
+- Leave the last style checkpoint in place when the selected scope has no editable issues ([pan-style](library/cursor/commands/pan-style.md), [14d4d85d](https://github.com/alenlukic/pancreator/commit/14d4d85d)).
+- Record a handbook exception with `// style: allow` on a required default export ([prettier.config.js](prettier.config.js), [66a1ae73](https://github.com/alenlukic/pancreator/commit/66a1ae73)).
+
 ## [11.2.0] - 2026-12-19
 
 ### Added

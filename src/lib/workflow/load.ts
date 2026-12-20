@@ -63,6 +63,7 @@ function parseDesignComposition(
       `${source}.stages MUST be a non-empty array of unique stage slugs.`,
       { code: 'INVALID_WORKFLOW' },
     )
+
     composition.stages = value.stages as string[]
   }
 
@@ -73,6 +74,7 @@ function parseDesignComposition(
       `${source}.start_stage MUST be a stage slug when present.`,
       { code: 'INVALID_WORKFLOW' },
     )
+
     composition.start_stage = value.start_stage
   }
 
@@ -82,6 +84,7 @@ function parseDesignComposition(
       `${source}.limits MUST be a non-empty object when present.`,
       { code: 'INVALID_WORKFLOW' },
     )
+
     const limits: NonNullable<DesignComposition['limits']> = {}
     const limitKeys = new Set([
       'max_total_transitions',
@@ -95,8 +98,10 @@ function parseDesignComposition(
         `${source}.limits.${key} MUST be a supported positive integer.`,
         { code: 'INVALID_WORKFLOW' },
       )
+
       limits[key as keyof typeof limits] = limit as number
     }
+
     composition.limits = limits
   }
 
@@ -161,6 +166,7 @@ function parseDesignComposition(
           : {}),
       }
     }
+
     composition.stage_overrides = overrides
   }
 

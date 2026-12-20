@@ -121,6 +121,7 @@ export const STARTER_OVERRIDE_PATH = 'library/templates/config-overrides.json'
 /** Supply starter defaults for the split configuration before local overrides. */
 export function withStarterOverrides(root: string, tracked: unknown): unknown {
   const starterPath = path.join(root, STARTER_OVERRIDE_PATH)
+
   if (
     isRecord(tracked) &&
     !isRecord(tracked.defaults) &&

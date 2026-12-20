@@ -223,6 +223,7 @@ function moveInboxFileToPath(
       code: 'INBOX_ITEM_NOT_FOUND',
     },
   )
+
   assertInboxMoveTargetFree(root, normalizedSource, normalizedTarget)
 
   const target = resolveInside(root, normalizedTarget)
@@ -563,13 +564,11 @@ function listRunsWithInboxSource(root: string): RunState[] {
 function targetStatusForRun(status: RunState['status']): InboxWorkStatus {
   if (status === 'succeeded') {
     return 'complete'
-  }
-
-  if (status === 'canceled') {
+  } else if (status === 'canceled') {
     return 'canceled'
+  } else {
+    return 'active'
   }
-
-  return 'active'
 }
 
 function findLatestMatchingRun(
@@ -792,6 +791,7 @@ function listInboxStatus(
     .filter((entry) => entry.isFile())
     .map((entry) => {
       const filePath = path.join(directory, entry.name)
+
       let mtimeMs = 0
       let modifiedAt = new Date(0).toISOString()
 

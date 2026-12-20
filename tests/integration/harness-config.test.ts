@@ -122,6 +122,7 @@ test('config_overrides.json overrides project preferences without touching confi
       'utf8',
     ),
   ) as { properties?: Record<string, unknown> }
+
   for (const key of [
     'hosts',
     'test_scratch',

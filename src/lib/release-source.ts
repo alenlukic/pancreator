@@ -10,17 +10,29 @@ export function releaseSourceFingerprint(workspace: string): string | null {
     workspace,
     RELEASE_LANDING_METADATA_PATHS,
   )
-  if (source === null) return null
+
+  if (source === null) {
+    return null
+  }
+
   const manifests: unknown[] = []
+
   for (const name of ['package.json', 'package-lock.json']) {
     const file = path.join(workspace, name)
+
     if (!fileExists(file)) {
       manifests.push(null)
       continue
     }
+
     const value = readJson(file)
-    if (!isRecord(value)) return null
+
+    if (!isRecord(value)) {
+      return null
+    }
+
     delete value.version
+
     if (
       name === 'package-lock.json' &&
       isRecord(value.packages) &&

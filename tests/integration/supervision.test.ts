@@ -80,6 +80,7 @@ function fixture(t: { after: (fn: () => void) => void }) {
     instructionDigest: sha256('Exact fixture program'),
     writePaths: ['product.txt'],
   }
+
   const qualifications = {
     adapterId: binding.adapterId,
     independentObservation: true,
@@ -88,20 +89,25 @@ function fixture(t: { after: (fn: () => void) => void }) {
     rootRecovery: true,
     limits: { maxGapMs: 2000, probeMs: 100, launchMs: 500 },
   }
+
   let child: ChildProcess | undefined
   let launch: LaunchIdentity | undefined
   let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined
   let drained = false
+
   let audit = true
   let failRegistration = false
   let probeMode: 'ok' | 'hang' | 'stale' | 'unknown' = 'ok'
   let dispatchAllowed = true
+
   let launches = 0
   let reconciliationAllowed = true
   let probeDelay = 0
   let observations = 0
   t.after(() => {
-    if (child && !exit) child.kill('SIGKILL')
+    if (child && !exit) {
+      child.kill('SIGKILL')
+    }
   })
   const boundary: SupervisionBoundary = {
     qualification: () => qualifications,
@@ -138,17 +144,30 @@ function fixture(t: { after: (fn: () => void) => void }) {
         handle: `worker:${processHandle.pid}`,
         launchIdentity: `broker:${supplied.attemptId}:${processHandle.pid}`,
       }
+
       // Parent loses the registration response after the worker already ran.
-      if (failRegistration) throw new Error('registration response lost')
+      if (failRegistration) {
+        throw new Error('registration response lost')
+      }
+
       return launch
     },
     probe: async (supplied, registered, challenge) => {
       observations++
-      if (probeMode === 'hang')
+
+      if (probeMode === 'hang') {
         return await new Promise<DirectObservation>(() => {})
-      if (probeDelay) await delay(probeDelay)
+      }
+
+      if (probeDelay) {
+        await delay(probeDelay)
+      }
+
       assert.ok(launch)
-      if (registered) assert.deepEqual(registered, launch)
+
+      if (registered) {
+        assert.deepEqual(registered, launch)
+      }
       const fact: Omit<DirectObservation, 'receipt'> = {
         binding:
           probeMode === 'stale'
@@ -235,7 +254,9 @@ function fixture(t: { after: (fn: () => void) => void }) {
     async finish() {
       assert.ok(child)
       const closed = once(child, 'close')
-      child.stdin!.write('finish')
+      const stdin = child.stdin
+      assert.ok(stdin)
+      stdin.write('finish')
       await closed
     },
   }
@@ -331,7 +352,8 @@ test('independent deadline returns explicit uncertainty, rejects stale identity 
   const started = performance.now()
   const blocked = await parent.wait(f.binding.attemptId, 50, 150)
   assert.ok(performance.now() - started < 1000)
-  const missing = blocked.observations.at(-1)!
+  const missing = blocked.observations.at(-1)
+  assert.ok(missing)
   assert.match(missing.blocker ?? '', /deadline/u)
   assert.equal(missing.owner, 'lead')
   assert.equal(supervisionState(blocked), 'uncertain')

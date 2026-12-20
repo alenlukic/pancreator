@@ -23,6 +23,7 @@ export function resolveGoalObligations(
   prescribed: GoalObligation[] = [],
 ): GoalObligation[] {
   const byId = new Map<string, GoalObligation>()
+
   for (const obligation of [
     ...rules
       .filter(
@@ -84,6 +85,7 @@ export function goalCheckEvidence(
   let profile:
     | ReturnType<typeof loadRepositoryChecks>['profiles'][string]
     | undefined
+
   try {
     profile = loadRepositoryChecks(installationRoot, before.workspaceRoot)
       .profiles[obligation.requirement]
@@ -102,6 +104,7 @@ export function goalCheckEvidence(
     : []
   const actual = result.results.map(({ kind, command }) => ({ kind, command }))
   let configMatches = false
+
   try {
     const config = realpathSync(
       repositoryChecksSourcePath(installationRoot, before.workspaceRoot),

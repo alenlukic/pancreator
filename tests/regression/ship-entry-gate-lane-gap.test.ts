@@ -20,8 +20,11 @@ import {
   submitStageOutput,
 } from '../integration/delivery-helpers.js'
 
-const legacyChecksVariant: typeof checksVariant = (...args) => {
+function legacyChecksVariant(
+  ...args: Parameters<typeof checksVariant>
+): ReturnType<typeof checksVariant> {
   const variant = checksVariant(...args)
+
   return {
     ...variant,
     key: `legacy-entry:${variant.key}`,

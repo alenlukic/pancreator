@@ -20,6 +20,7 @@ const CODE_PERSONAS = [
 const LANGUAGE_POLICIES: Record<string, string[]> = {
   python: ['PY-001'],
 }
+
 /**
  * The bundle splits the same way the durable language policies do. `LANG-001`
  * keeps the target toolchain instructions and references no handbook, and the
@@ -108,6 +109,7 @@ function validateGeneratedPolicy(
         `Generated ${policyId} policy is missing.`,
       ),
     )
+
     return
   }
 
@@ -227,6 +229,7 @@ export function validateTargetLanguageHandbooks(
 
   if (languages.length === 0) {
     validateEmptyBundle(input.root, issues)
+
     return { status: issues.length === 0 ? 'passed' : 'failed', issues }
   }
 
@@ -242,6 +245,7 @@ export function validateTargetLanguageHandbooks(
           `Detected language handbook is missing: ${relative}`,
         ),
       )
+
       continue
     }
 

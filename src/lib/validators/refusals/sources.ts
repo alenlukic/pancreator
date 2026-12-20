@@ -31,17 +31,22 @@ const STAGE_MODULE_DIRECTORY = 'src/lib/validators/stage'
 const FIELD_CONTRACT_MODULE = `${STAGE_MODULE_DIRECTORY}/field-contract.ts`
 const EVIDENCE_MODULE = `${STAGE_MODULE_DIRECTORY}/evidence.ts`
 const TARGET_INSTRUCTIONS_MODULE = `${STAGE_MODULE_DIRECTORY}/target-instructions.ts`
+
 const CLAIMS_MODULE = `${STAGE_MODULE_DIRECTORY}/claims.ts`
 const MARSHAL_MODULE = `${STAGE_MODULE_DIRECTORY}/marshal.ts`
+
 const INTAKE_MODULE = `${STAGE_MODULE_DIRECTORY}/intake.ts`
 const PLAN_TRACE_MODULE = `${STAGE_MODULE_DIRECTORY}/plan-trace.ts`
 const VERIFY_MODULE = `${STAGE_MODULE_DIRECTORY}/verify.ts`
+
 const RELEASE_MODULE = `${STAGE_MODULE_DIRECTORY}/release.ts`
 const RELEASE_OBSERVATIONS_MODULE = `${STAGE_MODULE_DIRECTORY}/release-observations.ts`
+
 const DECOMPOSITION_MODULE = `${STAGE_MODULE_DIRECTORY}/decomposition.ts`
 const HARNESS_REPAIR_MODULE = `${STAGE_MODULE_DIRECTORY}/harness-repair.ts`
 const INVESTIGATION_MODULE = `${STAGE_MODULE_DIRECTORY}/investigation.ts`
 const SPOTFIX_MODULE = `${STAGE_MODULE_DIRECTORY}/spotfix.ts`
+
 const PROTOTYPE_MODULE = 'src/lib/validators/prototype-output.ts'
 const INTERFACE_SCHEMA_MODULE = 'src/lib/validators/interface-schema.ts'
 const PR_DESCRIPTION_MODULE = 'src/lib/validators/pr-description.ts'

@@ -264,6 +264,7 @@ export function workspaceCleanliness(
       workspaceAttributionDisposition(attribution) === 'read-only-input'
     ) {
       exempt.push(dirtyPath)
+
       continue
     }
 
@@ -306,6 +307,7 @@ export function committablePaths(
       workspaceAttributionDisposition(attribution) === 'read-only-input'
     ) {
       withheld.push(relativePath)
+
       continue
     }
 

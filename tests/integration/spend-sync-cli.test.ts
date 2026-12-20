@@ -83,6 +83,7 @@ async function startServer(
   })
 
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+
   const addr = server.address() as { port: number }
 
   origin = `http://127.0.0.1:${addr.port}`
@@ -231,6 +232,7 @@ function syncHandler(options: SyncServerOptions) {
     } else if (request.path === '/api/snapshots/upload') {
       if (options.uploadStatus !== undefined) {
         respondJson(res, options.uploadStatus, { error: 'unauthorized' })
+
         return
       }
 
@@ -349,6 +351,7 @@ function reportHandler(snapshots: Map<string, Buffer>) {
           download_url: `${origin}/blob/get/${instance_id}`,
         })),
       })
+
       return
     }
 
@@ -356,6 +359,7 @@ function reportHandler(snapshots: Map<string, Buffer>) {
 
     if (body === undefined) {
       respondJson(res, 404, { error: 'not found' })
+
       return
     }
 

@@ -194,6 +194,7 @@ function assertScheduleAction(value: unknown, source: string): void {
   })
 
   const kind = value.kind
+
   invariant(
     kind === 'command' ||
       kind === 'workflow' ||
@@ -221,6 +222,7 @@ function assertScheduleAction(value: unknown, source: string): void {
           ? [...shared, 'workflow', 'request_path']
           : [...shared, 'prompt', 'workflow']
   const unsupported = Object.keys(value).filter((key) => !allowed.includes(key))
+
   invariant(
     unsupported.length === 0,
     `${source} contains unsupported fields for '${kind}': ${unsupported.join(', ')}.`,
@@ -231,6 +233,7 @@ function assertScheduleAction(value: unknown, source: string): void {
     invariant(nonEmpty(value.command), `${source}.command MUST be non-empty.`, {
       code: 'INVALID_PROJECT_CONFIG',
     })
+
     return
   }
 
@@ -318,7 +321,9 @@ export function assertInstallationsBlock(value: unknown): void {
     invariant(!ids.has(entry.id), `${source}.id duplicates '${entry.id}'.`, {
       code: 'INVALID_PROJECT_CONFIG',
     })
+
     ids.add(entry.id)
+
     invariant(
       typeof entry.path === 'string' && path.isAbsolute(entry.path),
       `${source}.path MUST be an absolute path.`,
@@ -347,6 +352,7 @@ export function assertScheduleBlock(value: unknown): void {
     `${PROJECT_CONFIG_PATH}.schedule MUST contain enabled as a boolean and jobs as an array.`,
     { code: 'INVALID_PROJECT_CONFIG' },
   )
+
   assertScheduleMinutes(
     value.catch_up_window_minutes,
     `${PROJECT_CONFIG_PATH}.schedule.catch_up_window_minutes`,
@@ -360,6 +366,7 @@ export function assertScheduleBlock(value: unknown): void {
 
   for (const [index, job] of value.jobs.entries()) {
     const source = `${PROJECT_CONFIG_PATH}.schedule.jobs[${index}]`
+
     invariant(isRecord(job), `${source} MUST be an object.`, {
       code: 'INVALID_PROJECT_CONFIG',
     })
@@ -371,7 +378,9 @@ export function assertScheduleBlock(value: unknown): void {
     invariant(!ids.has(job.id), `${source}.id duplicates '${job.id}'.`, {
       code: 'INVALID_PROJECT_CONFIG',
     })
+
     ids.add(job.id)
+
     invariant(
       typeof job.enabled === 'boolean',
       `${source}.enabled MUST be boolean.`,
@@ -418,6 +427,7 @@ export function assertScheduleBlock(value: unknown): void {
         })
       }
     }
+
     assertScheduleMinutes(
       job.catch_up_window_minutes,
       `${source}.catch_up_window_minutes`,
@@ -426,6 +436,7 @@ export function assertScheduleBlock(value: unknown): void {
       job.grace_period_minutes,
       `${source}.grace_period_minutes`,
     )
+
     invariant(
       (nonEmptyScheduleString(job.workspace) ? 1 : 0) +
         (nonEmptyScheduleString(job.worktree) ? 1 : 0) ===
@@ -439,6 +450,7 @@ export function assertScheduleBlock(value: unknown): void {
       `${source}.self_development_only MUST be boolean when present.`,
       { code: 'INVALID_PROJECT_CONFIG' },
     )
+
     assertScheduleAction(job.action, `${source}.action`)
   }
 }
@@ -598,6 +610,7 @@ export function assertSpendBlock(
       `${PROJECT_CONFIG_PATH}.spend.vercel_host MUST be a non-empty string when present.`,
       { code: 'INVALID_PROJECT_CONFIG' },
     )
+
     normalizeSpendSyncHost(value.vercel_host)
   }
 }

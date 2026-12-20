@@ -168,6 +168,7 @@ export function git(root: string, args: string[]): string {
 
 function buildReleaseFixtureTemplate(): string {
   const fixture = createTestTempDirectory('pancreator-release-template-')
+
   const sourceVersion = readFileSync(
     path.join(REPO_ROOT, 'VERSION'),
     'utf8',
@@ -219,6 +220,7 @@ function buildReleaseFixtureTemplate(): string {
     )
 
     delete overrides.hosts
+
     writeFileSync(
       path.join(fixture, 'config_overrides.json'),
       `${JSON.stringify(overrides, null, 2)}\n`,
@@ -233,7 +235,9 @@ function buildReleaseFixtureTemplate(): string {
   if (packageDocument.version !== sourceVersion) {
     throw new Error('release fixture package version does not match VERSION')
   }
+
   packageDocument.version = RELEASE_FIXTURE_VERSION
+
   writeFileSync(packagePath, `${JSON.stringify(packageDocument, null, 2)}\n`)
 
   const lockPath = path.join(fixture, 'package-lock.json')
@@ -249,8 +253,10 @@ function buildReleaseFixtureTemplate(): string {
   ) {
     throw new Error('release fixture lock version does not match VERSION')
   }
+
   lockDocument.version = RELEASE_FIXTURE_VERSION
   rootPackage.version = RELEASE_FIXTURE_VERSION
+
   writeFileSync(lockPath, `${JSON.stringify(lockDocument, null, 2)}\n`)
 
   const documentationPath = path.join(fixture, 'docs/embedded-installation.md')
@@ -264,6 +270,7 @@ function buildReleaseFixtureTemplate(): string {
       ),
     )
   }
+
   writeFileSync(
     path.join(fixture, 'CHANGELOG.md'),
     `# Changelog\n\n## [${RELEASE_FIXTURE_VERSION}] - 2026-09-01\n\n### Changed\n\n- Build the release fixture.\n`,
@@ -311,6 +318,7 @@ export function installedProjectTemplate(): string {
   if (installedTemplate === null) {
     const started = performance.now()
     const project = makeSkeletonProject()
+
     const result = runInstaller(project)
 
     if (result.status !== 0) {
@@ -328,6 +336,7 @@ export function installedProjectTemplate(): string {
 
 export function cloneInstalledProject(): string {
   const template = installedProjectTemplate()
+
   const started = performance.now()
   const project = createTestTempDirectory('pancreator-embed-')
 

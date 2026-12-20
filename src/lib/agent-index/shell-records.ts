@@ -217,7 +217,9 @@ export function classifyShellRecord(
   }
 
   // An unavailable sample is not proof of process exit.
-  if (table === null) return 'unknown'
+  if (table === null) {
+    return 'unknown'
+  }
 
   const wrapperPid = record.wrapper_pid
   const wrapperRow =
@@ -300,6 +302,7 @@ function readHeartbeat(
       readFileSync(heartbeatPath, 'utf8'),
     )
     const heartbeat = isRecord(heartbeatRaw) ? heartbeatRaw : {}
+
     const logBytes =
       typeof heartbeat.log_bytes === 'number' ? heartbeat.log_bytes : null
     const lastOutputAt =
@@ -387,6 +390,7 @@ export function readShellRecord(
     process_state: 'running',
     tree_cpu_seconds: treeCpuSeconds(pid, table),
   }
+
   const prior = priorSamples.get(directory)
   const previous =
     prior && nowMs - prior.sampled_ms >= PRIOR_SAMPLE_MIN_MS

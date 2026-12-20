@@ -30,6 +30,7 @@ const HEARTBEAT_CONTEXTS = [
 
 function texts(policy: Policy | undefined): string[] {
   assert.ok(policy, 'policy MUST exist')
+
   return policy.instructions.map((instruction) => instruction.text)
 }
 
@@ -74,6 +75,7 @@ test('the projected chat rule and Cursor pointer carry the heartbeat instruction
   const policy = catalog.get('COMMS-001')
 
   assert.ok(policy)
+
   const rendered = renderPolicyCursorRule(policy)
 
   assert.match(rendered, /visible operator-facing chat/u)

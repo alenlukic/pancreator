@@ -201,6 +201,7 @@ function standardizeTemporalFileNamesIn(
       ? planIntakeRecordRename(root, absolute, targetAbsolute)
       : null
     renameSync(absolute, targetAbsolute)
+
     if (classification) {
       applyIntakeRecordRename(classification)
       relocateRuntimeMutablePaths(

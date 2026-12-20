@@ -38,9 +38,11 @@ test('watch display observes only appended Copilot chat and tools without changi
   const previous = process.env.PANCREATOR_COPILOT_SESSIONS_DIR
   process.env.PANCREATOR_COPILOT_SESSIONS_DIR = sessions
   t.after(() => {
-    if (previous === undefined)
+    if (previous === undefined) {
       delete process.env.PANCREATOR_COPILOT_SESSIONS_DIR
-    else process.env.PANCREATOR_COPILOT_SESSIONS_DIR = previous
+    } else {
+      process.env.PANCREATOR_COPILOT_SESSIONS_DIR = previous
+    }
   })
   const session = path.join(sessions, 'worker')
   mkdirSync(session)
@@ -65,6 +67,7 @@ test('watch display observes only appended Copilot chat and tools without changi
     sleep: async (milliseconds) => {
       await clock.sleep(milliseconds)
       const wake = lines.length + 1
+
       if (wake <= 2) {
         appendFileSync(
           transcript,
@@ -135,9 +138,11 @@ test('live Copilot discovery requires a unique prompt matching the run and outpu
   const previous = process.env.PANCREATOR_COPILOT_SESSIONS_DIR
   process.env.PANCREATOR_COPILOT_SESSIONS_DIR = sessions
   t.after(() => {
-    if (previous === undefined)
+    if (previous === undefined) {
       delete process.env.PANCREATOR_COPILOT_SESSIONS_DIR
-    else process.env.PANCREATOR_COPILOT_SESSIONS_DIR = previous
+    } else {
+      process.env.PANCREATOR_COPILOT_SESSIONS_DIR = previous
+    }
   })
   const sessionFile = (name: string, prompt: string) => {
     const directory = path.join(sessions, name)
@@ -209,6 +214,7 @@ test('watch transcript cursor preserves every record across large backlogs and g
       type: 'assistant.message',
       data: { content: text, toolRequests: [{ name: 'view' }] },
     })}\n`
+
   const history = record('historical text').repeat(30000)
   const cursor = new WatchTranscriptCursor()
   writeFileSync(file, `${history}${record('current activity')}`)
@@ -266,9 +272,11 @@ test('watch display primes historical activity at arming and displays only subse
   const previous = process.env.PANCREATOR_COPILOT_SESSIONS_DIR
   process.env.PANCREATOR_COPILOT_SESSIONS_DIR = sessions
   t.after(() => {
-    if (previous === undefined)
+    if (previous === undefined) {
       delete process.env.PANCREATOR_COPILOT_SESSIONS_DIR
-    else process.env.PANCREATOR_COPILOT_SESSIONS_DIR = previous
+    } else {
+      process.env.PANCREATOR_COPILOT_SESSIONS_DIR = previous
+    }
   })
   const session = path.join(sessions, 'worker')
   mkdirSync(session)

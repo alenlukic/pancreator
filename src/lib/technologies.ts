@@ -250,7 +250,9 @@ export function targetLanguageStyleLoad(
     ),
   ].sort()
 
-  if (extensions.length === 0) return undefined
+  if (extensions.length === 0) {
+    return undefined
+  }
 
   return `path:**/*.${extensions.length === 1 ? extensions[0] : `{${extensions.join(',')}}`}`
 }

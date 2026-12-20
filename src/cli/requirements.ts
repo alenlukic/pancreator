@@ -318,6 +318,7 @@ export function requirementsCommand({ root, args }: CliContext): void {
     }
 
     const worktreeWorkspace = existingWorktreeWorkspace(root, args)
+
     if (
       worktreeWorkspace &&
       typeof boundRunState?.workspace_root === 'string' &&
@@ -338,6 +339,7 @@ export function requirementsCommand({ root, args }: CliContext): void {
           ? boundRunState.workspace_root
           : configuredWorkspaceRoot(root)),
     )
+
     if (
       worktreeWorkspace &&
       (registryId === 'CODE-STYLE-VALIDATE-001' ||
@@ -345,6 +347,7 @@ export function requirementsCommand({ root, args }: CliContext): void {
     ) {
       const absoluteTarget = path.resolve(workspaceRoot, targetArgument)
       const relativeTarget = path.relative(workspaceRoot, absoluteTarget)
+
       if (
         !relativeTarget ||
         relativeTarget === '..' ||

@@ -276,7 +276,8 @@ test('ordinary historical diagnostics and successful self-criteria are compacted
 
   state.stage_history.push(history)
   persist(root, state, 'stage_recorded')
-  const compact = loadState(root, state.run_id).stage_history[0]!
+  const compact = loadState(root, state.run_id).stage_history[0]
+  assert.ok(compact)
 
   assert.ok(compact.details_ref)
   assert.deepEqual(compact.deterministic[0]?.repository_check_delta?.counts, {
@@ -294,7 +295,8 @@ test('ordinary historical diagnostics and successful self-criteria are compacted
   })
   persist(root, state, 'another_transition')
   assert.deepEqual(state.stage_history[0]?.details_ref, compact.details_ref)
-  writeFileSync(path.join(root, compact.details_ref!.path), '{}')
+  assert.ok(compact.details_ref)
+  writeFileSync(path.join(root, compact.details_ref.path), '{}')
   assert.throws(
     () => readStageHistoryDetails(root, compact),
     /checksum mismatch/u,
@@ -570,6 +572,7 @@ test('100 completed transitions are paged, checksum verified and recoverable', (
     requestPath: 'request.md',
   })
   const previous = readFileSync(statePath(root, state.run_id), 'utf8')
+
   for (let i = 0; i < 100; i++) {
     state.stage_history.push({
       stage: 'implement',

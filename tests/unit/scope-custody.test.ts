@@ -45,6 +45,7 @@ function deniedShellObservations(command: string) {
       },
     },
   ]
+
   for (const event of events) {
     observeToolWrite(JSON.stringify(event), pending, '/workspace', (item) =>
       observations.push(item),

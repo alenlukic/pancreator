@@ -51,6 +51,7 @@ function baselineArtifact(): Record<string, unknown> {
  */
 function rootWithBaseline(body: Record<string, unknown> | string): string {
   const root = createTestTempDirectory('baseline-reuse-')
+
   const directory = path.join(
     root,
     'runtime',
@@ -95,6 +96,7 @@ test('a passing baseline at the same fingerprint and configuration is adoptable'
 
 test('the most recently recorded matching baseline wins', () => {
   const root = rootWithBaseline(baselineArtifact())
+
   const newer = {
     ...baselineArtifact(),
     recorded_at: '2026-09-12T09:00:00.000Z',

@@ -36,6 +36,7 @@ import { createTestTempDirectory } from '../temp.js'
 test('AC-16: helperBinaryRelative produces a path containing the first 16 hex chars', () => {
   const digest = 'abcdef1234567890' + 'x'.repeat(48)
   const rel = helperBinaryRelative(digest)
+
   assert.ok(
     rel.includes('abcdef1234567890'),
     'path must include first 16 hex chars',
@@ -66,6 +67,7 @@ test('AC-16: ensureHelper throws HANDOFF_UNSUPPORTED_PLATFORM on non-macOS', () 
 
 test('AC-16: ensureHelper without a built helper or swiftc refuses with HANDOFF_HELPER_UNAVAILABLE', () => {
   const tmpRoot = createTestTempDirectory('pancreator-helper-avail-')
+
   const srcDir = path.join(tmpRoot, 'src', 'native')
   mkdirSync(srcDir, { recursive: true })
   writeFileSync(path.join(srcDir, 'cursor-handoff.swift'), '// test\n')
@@ -79,6 +81,7 @@ test('AC-16: ensureHelper without a built helper or swiftc refuses with HANDOFF_
 
 test('AC-18: doctor readiness off macOS is advisory and skips the Cursor checks', () => {
   const tmpRoot = createTestTempDirectory('pancreator-readiness-linux-')
+
   const readiness = cursorHandoffReadiness(tmpRoot, { platform: 'linux' })
 
   assert.equal(readiness.platform_supported, false)
@@ -108,6 +111,7 @@ test('AC-15: the Cursor process check matches the bundle executable path', () =>
 
 test('AC-18: helperPreflight returns platform_supported: false on non-macOS', () => {
   const tmpRoot = createTestTempDirectory('pancreator-helper-preflight-linux-')
+
   const result = helperPreflight(tmpRoot, { platform: 'linux' })
 
   assert.equal(result.platform_supported, false)
@@ -144,15 +148,20 @@ test('AC-15: helperPreflight returns binary_built: true when binary exists', () 
   // Write Swift source
   const srcDir = path.join(tmpRoot, 'src', 'native')
   mkdirSync(srcDir, { recursive: true })
+
   const sourceText = '// test source\n'
+
   writeFileSync(path.join(srcDir, 'cursor-handoff.swift'), sourceText)
 
   // Compute the expected digest and create a fake binary
   const digest = createHash('sha256').update(sourceText).digest('hex')
   const cacheDir = path.join(tmpRoot, 'runtime', 'cache', 'native')
+
   mkdirSync(cacheDir, { recursive: true })
+
   const binaryRel = helperBinaryRelative(digest)
   const binaryAbs = path.join(tmpRoot, binaryRel)
+
   writeFileSync(binaryAbs, '#!/bin/sh\n')
 
   const result = helperPreflight(tmpRoot, { platform: 'darwin' })

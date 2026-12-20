@@ -33,6 +33,7 @@ test('every installed workflow prepares its start stage', () => {
           title: variant.label,
           ...(variant.design ? { design: true } : {}),
         })
+
         const prepared = prepareInvocation(root, state.run_id)
         const invocation = prepared.invocation
 
@@ -46,15 +47,18 @@ test('every installed workflow prepares its start stage', () => {
             invocation.policies.some((policy) => policy.id === 'SPOT-001'),
           )
           assert.ok(invocation.delegation)
+
           // Preparation can return an invocation even if its worker card failed.
           const validation = loadValidationArtifact(
             root,
             invocation.delegation.invocation_validation_path,
           )
+
           assert.ok(
             !('state' in validation),
             'Invalid invocation validation artifact',
           )
+
           const isolation = validation.checks.find(
             (check) => check.id === 'delegation.worker_isolation',
           )

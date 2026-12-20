@@ -185,7 +185,9 @@ test('AC-017: projected lifetime', () => {
   const body = projection.split('## Deferred policy index')[0]
 
   for (const instruction of policy.instructions) {
-    if (!policyInstructionAppliesToCard(instruction, 'agent')) continue
+    if (!policyInstructionAppliesToCard(instruction, 'agent')) {
+      continue
+    }
 
     const text =
       typeof instruction === 'string' ? instruction : instruction.text

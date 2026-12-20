@@ -193,6 +193,7 @@ test('workflow-qualified overrides preserve legacy planning and mandatory redesi
     stageBySlug(applyTo('prototype-trace', profiles).workflow, 'trace').gate,
     'operator',
   )
+
   for (const [workflow, stage] of [
     ['standard', 'plan'],
     ['prototype-trace', 'trace'],

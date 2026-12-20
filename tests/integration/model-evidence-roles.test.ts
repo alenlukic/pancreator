@@ -154,6 +154,7 @@ test('pan models evidence records every invocation role and rejects undeclared r
     const result = invoke(role, `launch-${role}`)
 
     assert.equal(result.status, 0, result.stderr)
+
     const evidence = JSON.parse(result.stdout) as {
       role: string
       worker_role?: string
@@ -301,6 +302,7 @@ test('submission refuses evidence that contradicts the run snapshot', () => {
   assert.equal(probed.result, 'recorded')
 
   const state = getRunState(root, run.run_id)
+
   writeJson(statePath(root, run.run_id), {
     ...state,
     model_evidence: (state.model_evidence ?? []).map((item) =>

@@ -13,44 +13,70 @@ export function resolveLaunchHarnessRoot(
   text: string,
 ): string | null {
   const explicit = parseHarnessRoot(text)
-  if (explicit) return explicit
+
+  if (explicit) {
+    return explicit
+  }
+
   const refs = [...text.matchAll(REFERENCE)]
-  if (!refs.length) return null
+
+  if (!refs.length) {
+    return null
+  }
+
   const candidates = new Set<string>([root])
   // Absolute references are authoritative only if they name an existing file
   // beneath an actual harness. Quoted paths may contain spaces.
   const absolute = new Set<string>()
+
   for (const ref of refs) {
     const prefix = text.slice(0, ref.index)
     const match = /(?:^|[\s`'"])(\/[^`'"\n]*?)\/$/u.exec(prefix)
+
     if (match?.[1]) {
       const candidate = path.resolve(match[1])
+
       if (
         isHarnessDirectory(candidate) &&
         existsSync(path.join(candidate, ref[0]))
-      )
+      ) {
         absolute.add(realpathSync(candidate))
+      }
     }
   }
-  if (absolute.size) return absolute.size === 1 ? [...absolute][0]! : null
+
+  if (absolute.size) {
+    const [only] = [...absolute]
+    return absolute.size === 1 ? (only ?? null) : null
+  }
+
   try {
-    for (const item of gitWorktreePaths(root)) candidates.add(item)
+    for (const item of gitWorktreePaths(root)) {
+      candidates.add(item)
+    }
   } catch {
     /* not Git */
   }
+
   try {
-    for (const item of registeredInstallations(root))
+    for (const item of registeredInstallations(root)) {
       candidates.add(path.resolve(root, item.path))
+    }
   } catch {
     /* minimal fixture */
   }
+
   const matched = new Set<string>()
+
   for (const candidate of candidates) {
     if (
       isHarnessDirectory(candidate) &&
       refs.some((ref) => existsSync(path.join(candidate, ref[0])))
-    )
+    ) {
       matched.add(realpathSync(candidate))
+    }
   }
-  return matched.size === 1 ? [...matched][0]! : null
+
+  const [only] = [...matched]
+  return matched.size === 1 ? (only ?? null) : null
 }

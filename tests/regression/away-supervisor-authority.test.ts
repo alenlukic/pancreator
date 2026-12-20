@@ -68,6 +68,7 @@ function withLoggingAgent<T>(
   const binary = path.join(root, 'logging-cursor-agent')
   const log = path.join(root, 'cursor-agent-prompts.log')
   const quote = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`
+
   const arbiterReply = JSON.stringify({
     session_id: 'arbiter-session',
     result: JSON.stringify({

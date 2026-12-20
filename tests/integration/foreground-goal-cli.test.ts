@@ -88,8 +88,12 @@ function fixture() {
       timeout: 15000,
     })
     assert.equal(result.error, undefined)
-    if (success) assert.equal(result.status, 0, result.stderr + result.stdout)
-    else assert.notEqual(result.status, 0, result.stdout)
+
+    if (success) {
+      assert.equal(result.status, 0, result.stderr + result.stdout)
+    } else {
+      assert.notEqual(result.status, 0, result.stdout)
+    }
     return result.stdout ? JSON.parse(result.stdout) : result.stderr
   }
   return { root, write, run, spec, git }
@@ -270,7 +274,9 @@ test('missing checks leave status and cancellation available without proof', () 
 test('ignored file proof becomes stale when its contents change', () => {
   const { write, run, spec } = fixture()
   spec.paths.push('ignored.txt')
-  spec.proof[0]!.file.path = 'ignored.txt'
+  const proofEntry = spec.proof[0]
+  assert.ok(proofEntry)
+  proofEntry.file.path = 'ignored.txt'
   write('runtime/goal.json', JSON.stringify(spec))
   const start = run(['goal', 'start', 'ignored', '--spec', 'runtime/goal.json'])
   write('example.js', 'export const result = 2\n')

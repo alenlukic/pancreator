@@ -42,6 +42,7 @@ test('a same-reason pause fires gate_failure and delivers the SINGLERUN-001 paus
       output.data.verify = failingVerify('VF-JIT-2')
     },
   )
+
   assert.equal(repeated.state.status, 'paused')
   assert.equal(repeated.state.same_reason_failures?.verify?.repeat_count, 2)
 
@@ -125,7 +126,9 @@ test('AskQuestion denies once, delivers the ASK-001 fallback, and allows the ret
 test('a missing question tool has an eager pull instruction and needs no tool hook', () => {
   const { root } = checkpoint('delivery@created')
   const ask = loadPolicyCatalog(root).get('ASK-001')
+
   assert.ok(ask)
+
   const card = renderPolicyBlocks([ask], 3, 'agent').join('\n')
 
   assert.match(
@@ -143,6 +146,7 @@ test('a missing question tool has an eager pull instruction and needs no tool ho
     policyId: 'ASK-001',
     trigger: 'tool:question',
   })
+
   assert.match(resolved.text, /MUST NOT call a host question tool/u)
   // The index command has no invocation argument in a host conversation,
   // so its receipt is written to the shared session scope.
@@ -156,6 +160,7 @@ test('a missing question tool has an eager pull instruction and needs no tool ho
     toolInput: {},
     prompt: '',
   })
+
   assert.deepEqual(preToolDecision(root, 'fallback-conv', fired), {
     permission: 'allow',
   })

@@ -70,6 +70,7 @@ function fileTimes(root: string): Map<string, number> {
 
       if (entry.isDirectory()) {
         pending.push(child)
+
         continue
       }
 
@@ -330,6 +331,7 @@ test('malformed input and unreadable resolver state fail open', () => {
 
   const unreadableRoot = createFixture()
   const statePath = path.join(unreadableRoot, TURN_REMINDER_STATE_PATH)
+
   mkdirSync(path.dirname(statePath), { recursive: true })
   mkdirSync(statePath)
 
@@ -341,6 +343,7 @@ test('malformed input and unreadable resolver state fail open', () => {
   )
 
   const internalErrorRoot = createFixture()
+
   writeFileSync(
     path.join(internalErrorRoot, TURN_REMINDER_REGISTRY_PATH),
     '{ invalid\n',

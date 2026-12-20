@@ -17,6 +17,7 @@ export function git(root: string, args: string[]): string {
 export function errorCode(action: () => unknown): string | null {
   try {
     action()
+
     return null
   } catch (error) {
     return error instanceof Error && 'code' in error ? String(error.code) : null

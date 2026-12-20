@@ -1,8 +1,4 @@
-import {
-  spawnSync,
-  type SpawnSyncOptionsWithStringEncoding,
-  type SpawnSyncReturns,
-} from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import path from 'node:path'
 
 import { isRecord } from '../io.js'
@@ -12,7 +8,10 @@ import type {
 } from '../types.js'
 import { probeEnvironment } from './cursor-auth.js'
 import { custodyAuthorityRoot } from './scope-custody.js'
-import { spawnSyncWithStdinFile } from './spawn-prompt-stdin.js'
+import {
+  spawnSyncWithStdinFile,
+  type SpawnPromptStdinOptions,
+} from './spawn-prompt-stdin.js'
 import {
   resolveWriteSandbox,
   type PreparedLaunch,
@@ -161,8 +160,8 @@ export interface CursorAgentRequest {
   requireTrust?: boolean
   /**
    * Harness installation root the credential search starts from. SECRET-001
-   * resolves `CURSOR_API_KEY` from the installation or its workspace `.env`,
-   * which a worktree `cwd` does not carry, so the two roots stay separate.
+   * resolves `CURSOR_API_KEY` from the installation, its workspace `.env`,
+   * then the Git main checkout a linked worktree belongs to.
    */
   installationRoot: string
   model?: string
@@ -176,6 +175,13 @@ export interface CursorAgentRequest {
   writeRoots?: string[]
   /** Enforced by the registered beforeShellExecution hook. */
   shellPolicy?: 'allow' | 'deny'
+  /**
+   * Inherit stdout and stderr so an admin PTY shows the agent's live
+   * transcript. Piped capture stays the default for daily quality and
+   * JSON probes.
+   */
+  liveOutput?: boolean
+  outputFormat?: 'text' | 'stream-json'
 }
 
 export interface CursorAgentResult {
@@ -301,7 +307,7 @@ function parseStream(stdout: string): {
 
 type CursorArgumentRequest = Pick<
   CursorAgentRequest,
-  'model' | 'sessionId' | 'workspaceRoot' | 'addDirs'
+  'model' | 'sessionId' | 'workspaceRoot' | 'addDirs' | 'outputFormat'
 >
 
 /**
@@ -314,12 +320,17 @@ function cursorAgentArguments(
   leading: string[],
   trailing: string[] = [],
 ): string[] {
+  // `cursor:inherit` is a Pancreator mapping, not a Cursor CLI id. Passing it
+  // as `--model inherit` is the error the CLI prints as "Cannot use this model".
+  const model =
+    request.model && request.model !== 'inherit' ? request.model : undefined
+
   return [
     '-p',
     '--output-format',
-    'stream-json',
+    request.outputFormat ?? 'stream-json',
     ...leading,
-    ...(request.model ? ['--model', request.model] : []),
+    ...(model ? ['--model', model] : []),
     ...(request.sessionId ? ['--resume', request.sessionId] : []),
     ...trailing,
   ]
@@ -356,7 +367,7 @@ export function cursorAgentSessionArguments(
  */
 function spawnUnderSandbox(
   launch: PreparedLaunch,
-  options: SpawnSyncOptionsWithStringEncoding,
+  options: SpawnPromptStdinOptions,
 ): SpawnSyncReturns<string> {
   try {
     return spawnSyncWithStdinFile(launch.binary, launch.argv, options)
@@ -426,11 +437,13 @@ function runCursorAgent(
     maxBuffer: request.requireTrust
       ? MAX_SESSION_OUTPUT_BYTES
       : MAX_OUTPUT_BYTES,
+    inheritOutput: request.liveOutput === true,
   })
 
   const durationMs = Date.now() - startedAt
   const spawnError = spawned.error as NodeJS.ErrnoException | undefined
   const timedOut = spawnError?.code === 'ETIMEDOUT'
+
   const stdout = spawned.stdout ?? ''
   const stderr = spawned.stderr ?? ''
 

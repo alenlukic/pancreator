@@ -151,24 +151,44 @@ export function workerActivityState(
   cadenceSeconds: number,
   nowMs = Date.now(),
 ): 'stopped' | 'active' | 'stale_call' | 'quiet' | 'unknown' {
-  if (!activity) return 'unknown'
-  if (activity.stop) return 'stopped'
-  if (activity.transcript?.readable && !activity.transcript.turn_ended)
+  if (!activity) {
+    return 'unknown'
+  }
+
+  if (activity.stop) {
+    return 'stopped'
+  }
+
+  if (activity.transcript?.readable && !activity.transcript.turn_ended) {
     return 'active'
+  }
+
   if (
     activity.last_event_age_seconds !== null &&
     activity.last_event_age_seconds < cadenceSeconds
-  )
+  ) {
     return 'active'
+  }
+
   const open = activity.open_call
-  if (!open) return 'quiet'
-  if (SHELL_TOOLS.has(open.tool) || open.shell_heartbeat) return 'active'
+
+  if (!open) {
+    return 'quiet'
+  }
+
+  if (SHELL_TOOLS.has(open.tool) || open.shell_heartbeat) {
+    return 'active'
+  }
+
   const started = Date.parse(open.started_at)
+
   if (
     !Number.isFinite(started) ||
     nowMs - started < DEFAULT_STALL_TIMEOUT_SECONDS * 1000
-  )
+  ) {
     return 'active'
+  }
+
   return 'stale_call'
 }
 
@@ -178,13 +198,17 @@ export function workerActivityRefusal(
   cadenceSeconds = 60,
   nowMs = Date.now(),
 ): string | null {
-  if (!activity || activity.stop) return null
+  if (!activity || activity.stop) {
+    return null
+  }
+
   if (activity.transcript?.readable && !activity.transcript.turn_ended) {
     return (
       `Worker ${activity.agent_id} still has an open transcript turn. ` +
       `Rearm pan watch and resume the subagent if its turn was lost.`
     )
   }
+
   if (
     activity.open_call &&
     !(

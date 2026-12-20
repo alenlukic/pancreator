@@ -50,24 +50,22 @@ export function resolveRepositoryCheckInitiator(
 
   if (!declaredHarnessInitiated) {
     return 'agent'
-  }
-
-  if (
+  } else if (
     token !== undefined &&
     token.length > 0 &&
     runId !== null &&
     consumeHarnessLaunch(root, runId, harnessLaunchDigest(token))
   ) {
     return 'harness'
+  } else {
+    throw new PanError(
+      `--harness-initiated names an execution the harness started for itself. ` +
+        `This process carries no harness launch token, so the claim is ` +
+        `refused: an agent execution cannot record a pass the ship release ` +
+        `gate would accept (VERIFY-001).`,
+      { code: 'HARNESS_INITIATION_UNVERIFIED' },
+    )
   }
-
-  throw new PanError(
-    `--harness-initiated names an execution the harness started for itself. ` +
-      `This process carries no harness launch token, so the claim is ` +
-      `refused: an agent execution cannot record a pass the ship release ` +
-      `gate would accept (VERIFY-001).`,
-    { code: 'HARNESS_INITIATION_UNVERIFIED' },
-  )
 }
 
 /**

@@ -265,6 +265,7 @@ export function resolveWorkspacePath(
           code: 'PATH_ESCAPE',
         },
       )
+
       ancestor = parent
     }
 
@@ -304,9 +305,7 @@ export function containsNestedGeneratedDirectory(
 function segmentMatches(patternSegment: string, pathSegment: string): boolean {
   if (patternSegment === '*') {
     return true
-  }
-
-  if (!patternSegment.includes('*')) {
+  } else if (!patternSegment.includes('*')) {
     return patternSegment === pathSegment
   }
 

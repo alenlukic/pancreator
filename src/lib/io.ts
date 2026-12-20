@@ -38,6 +38,7 @@ function resolveCanonicalBoundaryPath(targetPath: string): string {
     invariant(parent !== ancestor, 'Path escapes repository root.', {
       code: 'PATH_ESCAPE',
     })
+
     ancestor = parent
   }
 
@@ -155,6 +156,7 @@ export function writeJsonAtomic(filePath: string, value: unknown): void {
   ensureDir(path.dirname(filePath))
 
   const tempPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`
+
   writeFileSync(tempPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
   renameSync(tempPath, filePath)
 }
@@ -167,6 +169,7 @@ export function writeTextAtomic(filePath: string, value: string): void {
   ensureDir(path.dirname(filePath))
 
   const tempPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`
+
   writeFileSync(tempPath, value.endsWith('\n') ? value : `${value}\n`, 'utf8')
   renameSync(tempPath, filePath)
 }
@@ -174,6 +177,7 @@ export function writeTextAtomic(filePath: string, value: string): void {
 /** Appends one compact JSON line to a file, creating the file and its parent directories when missing. Not atomic across writers. */
 export function appendJsonLine(filePath: string, value: unknown): void {
   ensureDir(path.dirname(filePath))
+
   appendFileSync(filePath, `${JSON.stringify(value)}\n`, 'utf8')
 }
 
@@ -310,6 +314,7 @@ export function processIsAlive(pid: number): boolean {
 
   try {
     process.kill(pid, 0)
+
     return true
   } catch (error) {
     return isNodeError(error) && error.code === 'EPERM'
@@ -339,6 +344,7 @@ export function clearStaleOperationMutex(mutexPath: string): boolean {
   }
 
   rmSync(mutexPath, { force: true })
+
   return true
 }
 
@@ -392,6 +398,7 @@ export function withOperationMutex<T>(
         // A hard link publishes the complete owner record atomically. Another
         // thread can never observe the empty file window from open-then-write.
         linkSync(candidatePath, mutexPath)
+
         acquired = true
       } catch (error) {
         if (!clearedStale && clearStaleOperationMutex(mutexPath)) {

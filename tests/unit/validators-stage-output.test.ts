@@ -129,6 +129,7 @@ test('gate skip reasons retain rejection precedence and permit valid pending cla
     reason([], [], ['invalid criterion']),
     'a blocking artifact or stage-output validator rejected the output',
   )
+
   for (const criterion of output.criteria) {
     if (
       stage.criteria.find((item) => item.id === criterion.id)?.type === 'shell'

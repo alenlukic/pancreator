@@ -163,6 +163,7 @@ function parseProfile(
         `${source}.contracts MUST name supported run contracts.`,
         { code: 'INVALID_OPERATOR_INVOLVEMENT' },
       )
+
       contracts.push(contract as RunContract)
     }
   }

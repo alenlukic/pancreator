@@ -206,8 +206,8 @@ export const WORKTREE_CAPABLE_SURFACES = [
   'submit',
   'author apply|validate',
   'release sync|continue|finalize',
-  'conform scan|checkpoint',
-  'style scan|checkpoint',
+  'conform scan|checkpoint|repair',
+  'style scan|checkpoint|repair',
   'repository-check <profile>',
   'requirements run',
   'tests impacted',
@@ -293,10 +293,13 @@ export function existingWorktreeWorkspace(
   args: string[],
 ): WorktreeRecord | null {
   const names = options(args, '--worktree')
-  if (names.length > 1)
+
+  if (names.length > 1) {
     throw new PanError('Specify exactly one --worktree.', {
       code: 'INVALID_ARGUMENT',
     })
+  }
+
   return names[0] ? resolveExistingWorktree(root, names[0]) : null
 }
 

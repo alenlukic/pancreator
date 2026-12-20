@@ -115,6 +115,7 @@ test('each redline declaration names its host and copies its catalog entries', (
   const catalog = read(catalogPath) as { entries: Array<{ category: string }> }
 
   assert.deepEqual(validatePlatformGuidanceCatalog(root), [])
+
   catalog.entries[0] = { ...catalog.entries[0], category: 'made_up' }
   writeJson(catalogPath, catalog)
   assert.match(

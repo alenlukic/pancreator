@@ -99,12 +99,15 @@ test('release metadata validation requires synchronized version files', () => {
 test('release metadata regeneration consolidates malformed historical groups without losing notes', () => {
   const root = createFixture()
   const version = readFileSync(path.join(root, 'VERSION'), 'utf8').trim()
-  const next = nextSemanticVersion(version, 'patch')!
+  const next = nextSemanticVersion(version, 'patch')
+  assert.ok(next)
   const tip = fixtureGit(['rev-parse', 'HEAD'], {
     cwd: root,
     encoding: 'utf8',
   }).trim()
+
   const changelogPath = path.join(root, 'CHANGELOG.md')
+
   const clean = `## [${version}] - 2026-09-26\n\n### Fixed\n\n- Existing release stays intact.\n\n`
   const malformed = `## [0.0.1] - 2020-01-01\n\nHistorical introduction.\n\n### Added\n\n- First addition.\n  - Nested detail.\n\n### Changed\n\n- Change.\n\n### Added\n\n- Second addition.\n\n`
   const expected = `## [0.0.1] - 2020-01-01\n\nHistorical introduction.\n\n### Changed\n\n- Change.\n\n### Added\n\n- First addition.\n  - Nested detail.\n\n- Second addition.\n\n`

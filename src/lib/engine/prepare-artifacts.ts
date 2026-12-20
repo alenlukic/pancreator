@@ -55,7 +55,9 @@ import { prepareVerificationExecution } from './verification-execution.js'
 export function installationModeOf(
   root: string,
 ): 'self_development' | 'detached' | 'embedded' {
-  if (isSelfDevelopmentInstallation(root)) return 'self_development'
+  if (isSelfDevelopmentInstallation(root)) {
+    return 'self_development'
+  }
   return isDetachedInstallation(root) ? 'detached' : 'embedded'
 }
 
@@ -253,8 +255,9 @@ export function writeInvocationArtifacts(
     !invocation.evidence_worker_skips.some(
       (skip) => skip.run_when === 'in_flight_handle',
     )
-  )
+  ) {
     captureMarshalBaseline(root, invocation)
+  }
   prepareVerificationExecution(root, state, invocation)
 
   if (artifactsRequested) {

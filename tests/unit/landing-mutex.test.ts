@@ -292,6 +292,7 @@ test('a waiter reports the holder on the configured cadence before it times out'
     { worktree: 'cadence-holder', command: 'pan release land' },
     { waitSeconds: 30 },
   )
+
   const waits: Array<{ worktree: string; elapsed: number }> = []
   const stderr: string[] = []
   const originalWrite = process.stderr.write.bind(process.stderr)

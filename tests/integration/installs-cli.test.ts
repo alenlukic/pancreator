@@ -95,6 +95,7 @@ test('pan installs list reports healthy missing and unreadable installations', (
   )
   const broken = installationRoot('broken', false)
   const current = installationRoot('current')
+
   const behind = installationRoot('behind', false)
 
   writeText(path.join(healthy, 'VERSION'), '6.9.0\n')

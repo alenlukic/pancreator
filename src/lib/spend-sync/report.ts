@@ -168,6 +168,7 @@ export function combineSpendSnapshots(
       `Ignored ${uploaded.length - snapshots.length} superseded snapshot(s); each instance contributes only its latest sync.`,
     )
   }
+
   const basePeriod = {
     days: options.days,
     start: new Date(startDateMs).toISOString(),
@@ -234,6 +235,7 @@ export function combineSpendSnapshots(
     const group = selectedByInstance.get(meta.instance_id) ?? []
 
     group.push(meta)
+
     selectedByInstance.set(meta.instance_id, group)
   }
 
@@ -260,6 +262,7 @@ export function combineSpendSnapshots(
     selected.map((meta) => meta.record),
     selectedToolCalls(selected, snapshotsById),
   )
+
   warnings.push(
     'Duplicate events across instances were counted once, using the better attributed record.',
     ...aggregated.warnings,
@@ -352,11 +355,11 @@ export async function reportMultiInstanceSpend(
   } catch (err) {
     if (err instanceof PanError) {
       throw err
+    } else {
+      invariant(false, `GET /api/snapshots failed: ${errorMessage(err)}`, {
+        code: 'SPEND_SYNC_REQUEST_FAILED',
+      })
     }
-
-    invariant(false, `GET /api/snapshots failed: ${errorMessage(err)}`, {
-      code: 'SPEND_SYNC_REQUEST_FAILED',
-    })
   }
 
   invariant(
@@ -375,6 +378,7 @@ export async function reportMultiInstanceSpend(
       typeof entry.download_url !== 'string'
     ) {
       warnings.push('Skipped a snapshot entry with an invalid shape.')
+
       continue
     }
 
@@ -387,6 +391,7 @@ export async function reportMultiInstanceSpend(
       warnings.push(
         `Skipped instance ${instanceId}: download_url is not a secure URL.`,
       )
+
       continue
     }
 
@@ -397,6 +402,7 @@ export async function reportMultiInstanceSpend(
         warnings.push(
           `Skipped instance ${instanceId}: download failed with status ${response.status}.`,
         )
+
         continue
       }
 
@@ -410,6 +416,7 @@ export async function reportMultiInstanceSpend(
         warnings.push(
           `Skipped instance ${instanceId}: snapshot has an invalid schema.`,
         )
+
         continue
       }
 

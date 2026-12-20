@@ -41,8 +41,10 @@ function installEntryPoints(root: string) {
   ]) {
     copyFileSync(path.join(CLI_ROOT, 'bin', name), path.join(root, 'bin', name))
   }
-  if (!existsSync(path.join(root, 'dist')))
+
+  if (!existsSync(path.join(root, 'dist'))) {
     symlinkSync(path.join(CLI_ROOT, 'dist'), path.join(root, 'dist'), 'dir')
+  }
 }
 
 function invoke(
@@ -272,11 +274,15 @@ function longPathCheckpoint() {
   mkdirSync(deep, { recursive: true })
   const previous = process.env.PANCREATOR_TEST_TMP
   process.env.PANCREATOR_TEST_TMP = deep
+
   try {
     return checkpoint('one-shot@implement-prepared')
   } finally {
-    if (previous === undefined) delete process.env.PANCREATOR_TEST_TMP
-    else process.env.PANCREATOR_TEST_TMP = previous
+    if (previous === undefined) {
+      delete process.env.PANCREATOR_TEST_TMP
+    } else {
+      process.env.PANCREATOR_TEST_TMP = previous
+    }
   }
 }
 
@@ -309,14 +315,13 @@ for (const host of ['cursor', 'vscode'] as const) {
       load: 'tool:browser',
     })
     writeJsonAtomic(file, policy)
-    const group = deferredClauseGroups(
-      loadPolicyCatalog(root).get('BROWSER-001')!,
-      'supervisor',
-      {
-        shell: true,
-        delegation: true,
-      },
-    ).find((entry) => entry.trigger === 'tool:browser')!
+    const catalogPolicy = loadPolicyCatalog(root).get('BROWSER-001')
+    assert.ok(catalogPolicy)
+    const group = deferredClauseGroups(catalogPolicy, 'supervisor', {
+      shell: true,
+      delegation: true,
+    }).find((entry) => entry.trigger === 'tool:browser')
+    assert.ok(group)
     const budget = loadTurnReminderRegistry(root).byte_budget
     assert.ok(Buffer.byteLength(LONG) > budget)
     const id = 'budget-' + host
@@ -489,13 +494,18 @@ test('registered worker can retrieve an oversized shell clause without weakening
   const output = executePull(root, command, id, CLI_ROOT)
   const policy = delivery.policies.find(
     (entry) => entry.id === expected.policy_id,
-  )!
+  )
+  assert.ok(policy)
   const group = deferredClauseGroups(
     policy,
     'agent',
     delivery.capabilities,
-  ).find((entry) => entry.trigger === expected.trigger)!
-  for (const text of group.texts) assert.ok(output.includes(text), text)
+  ).find((entry) => entry.trigger === expected.trigger)
+  assert.ok(group)
+
+  for (const text of group.texts) {
+    assert.ok(output.includes(text), text)
+  }
   assert.ok(
     readClauseReceipts(root, delivery.scope).some(
       (receipt) => receipt.route === 'pull' && receipt.sha256 === group.sha256,
@@ -506,6 +516,7 @@ test('registered worker can retrieve an oversized shell clause without weakening
   // the two complete commands consume the budget. A retry may deliver it;
   // if a separate obligation still exists, it must not silently allow.
   const afterPull = shell('node --version')
+
   if (afterPull?.permission === 'deny') {
     assert.match(afterPull.agent_message ?? '', /BROWSER-001/u)
     assert.equal(shell('node --version')?.permission, 'allow')

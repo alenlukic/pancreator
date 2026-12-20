@@ -33,7 +33,9 @@ test('happy_path: canonical reminder CLI smoke supports stable reads and visible
   const first = run()
 
   assert.equal(first.status, 0, first.stderr)
+
   const reminder: unknown = JSON.parse(first.stdout)
+
   assert.ok(isRecord(reminder))
   assert.equal(reminder.schema_version, 1)
   assert.equal(typeof reminder.identity, 'string')
@@ -47,10 +49,12 @@ test('happy_path: canonical reminder CLI smoke supports stable reads and visible
   assert.equal(run().stdout, first.stdout)
 
   const expected = run(['--expect', String(reminder.identity)])
+
   assert.equal(expected.status, 0, expected.stderr)
   assert.equal(expected.stdout, first.stdout)
 
   const stale = run(['--expect', '0'.repeat(64)])
+
   assert.equal(stale.status, 1)
   assert.match(stale.stdout + stale.stderr, /STALE_CANONICAL_REMINDER/u)
   assert.equal(run().stdout, first.stdout)

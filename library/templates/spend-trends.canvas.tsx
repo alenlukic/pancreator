@@ -53,22 +53,49 @@ const KEY_LABELS: Record<string, string> = {
 // before it, so it starts on the window's fourteenth day.
 const SMOOTHING_DAYS = 7
 
-const usd = (cents: number) =>
-  `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-const pct = (part: number, whole: number) =>
-  whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%'
-const share = (part: number, whole: number) => (whole > 0 ? part / whole : 0)
-const n = (v: number) => v.toLocaleString('en-US')
-const dollars = (cents: number) => Number((cents / 100).toFixed(2))
-const percent = (value: number) => Number((value * 100).toFixed(1))
-const stamp = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
-const keyLabel = (key: string) => KEY_LABELS[key] ?? key
-const sum = (values: number[]) => values.reduce((total, v) => total + v, 0)
+function usd(cents: number) {
+  return `$${(cents / 100).toLocaleString('en-US', {
+    maximumFractionDigits: 0,
+  })}`
+}
+
+function pct(part: number, whole: number) {
+  return whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%'
+}
+
+function share(part: number, whole: number) {
+  return whole > 0 ? part / whole : 0
+}
+
+function n(v: number) {
+  return v.toLocaleString('en-US')
+}
+
+function dollars(cents: number) {
+  return Number((cents / 100).toFixed(2))
+}
+
+function percent(value: number) {
+  return Number((value * 100).toFixed(1))
+}
+
+function stamp(iso: string) {
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
+}
+
+function keyLabel(key: string) {
+  return KEY_LABELS[key] ?? key
+}
+
+function sum(values: number[]) {
+  return values.reduce((total, v) => total + v, 0)
+}
 
 const brackets = REPORT.brackets ?? []
 const dimensions = REPORT.trends?.dimensions ?? {}
 const dates = utcDays(REPORT.period.start, REPORT.period.end)
 const dailyByDate = new Map(REPORT.daily.map((point) => [point.date, point]))
+
 const daily = dates.map((date) => {
   const point = dailyByDate.get(date)
 
@@ -83,10 +110,12 @@ const daily = dates.map((date) => {
     includedFee: point?.included_fee_cents ?? 0,
   }
 })
+
 const hasIncluded = daily.some((point) => point.included > 0)
 const hasFee = daily.some((point) => point.fee > 0)
 const total = REPORT.totals.cost_cents
 const windowRate = total / Math.max(dates.length, 1)
+
 const busiest = [...daily].sort((a, b) => b.cost - a.cost)[0]
 // Days above $1,000 read best on $500 gridlines; smaller reports pick their own.
 const dailyTick = (busiest?.cost ?? 0) >= 100_000 ? 500 : undefined
@@ -106,9 +135,11 @@ const buckets = (
     ? `${bracketDay(members[0] ?? '')}${members.length < 7 ? '*' : ''}`
     : bracketDay(members[0] ?? ''),
 }))
+
 const bucketLabels = buckets.map((bucket) => bucket.label)
 const half = Math.floor(dates.length / 2)
 const firstHalf = new Set(dates.slice(0, half))
+
 const firstDays = Math.max(half, 1)
 const secondDays = Math.max(dates.length - half, 1)
 
@@ -190,19 +221,25 @@ const firstCost = sum(daily.slice(0, half).map((point) => point.cost))
 const secondCost = sum(daily.slice(half).map((point) => point.cost))
 const firstRate = firstCost / firstDays
 const secondRate = secondCost / secondDays
+
 const rateChange = firstRate > 0 ? (secondRate / firstRate - 1) * 100 : 0
-const top = (trends: KeyTrend[], side: 'first' | 'second' | 'total') =>
-  [...trends]
+
+function top(trends: KeyTrend[], side: 'first' | 'second' | 'total') {
+  return [...trends]
     .filter((trend) => trend.key !== 'Other')
     .sort((a, b) => b[side] - a[side])[0]
+}
+
 const topModel = top(models, 'total')
 const topModelNow = top(models, 'second')
 const topModelThen = top(models, 'first')
 const fast = fastModes.find((t) => t.key === 'Fast')
+
 const fastShare = share(fast?.total ?? 0, total)
 const fastThen = share(fast?.first ?? 0, firstCost)
 const fastNow = share(fast?.second ?? 0, secondCost)
 const totalIncluded = sum(daily.map((point) => point.included))
+
 const includedThen = share(
   sum(daily.slice(0, half).map((point) => point.included)),
   firstCost,
@@ -219,6 +256,7 @@ const periods = bracketStats(
 const costliestPeriod = [...periods]
   .filter((p) => p.days > 0)
   .sort((a, b) => b.perDay - a.perDay)[0]
+
 const busiestPeriods = brackets
   .filter(
     (b) =>

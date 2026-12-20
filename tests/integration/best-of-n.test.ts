@@ -165,6 +165,7 @@ test('a candidate run keeps workflow-declared gates under a high-touch profile',
   }
 
   config.operator_involvement.active = 'high-touch'
+
   writeJson(configPath, config)
 
   const session = initSession(root)

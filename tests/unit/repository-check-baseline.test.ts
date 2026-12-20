@@ -62,18 +62,39 @@ function passedCheck(): RepositoryCheckResult {
   }
 }
 
+function checkResult(
+  check: RepositoryCheckResult,
+  index = 0,
+): RepositoryCheckResult['results'][number] {
+  const result = check.results[index]
+  assert.ok(result)
+  return result
+}
+
+function carriedAt(
+  comparison: ReturnType<typeof compareRepositoryCheckToBaseline>,
+  index = 0,
+) {
+  const carried = comparison.delta.carried[index]
+  assert.ok(carried)
+  return carried
+}
+
 test('volatile execution identities do not invent regressions while assertion bodies, counts, and failure status retain their signal', () => {
   const first = 'a'.repeat(40)
   const second = 'b'.repeat(40)
   const assertion =
     'not ok - same assertion\nAssertionError: expected 1, actual 2\n'
+
   const baseline = failedCheck(assertion + `  "current_head": "${first}",\n`)
   const repeated = failedCheck(assertion + `  "current_head": "${second}",\n`)
   const comparison = compareRepositoryCheckToBaseline(baseline, repeated)
   assert.equal(comparison.passed, true)
   assert.equal(comparison.delta.new.length, 0)
   assert.equal(repeated.status, 'failed')
-  assert.equal(repeated.results[0]!.exit_code, 1)
+  const firstResult = repeated.results[0]
+  assert.ok(firstResult)
+  assert.equal(firstResult.exit_code, 1)
   assert.equal(
     compareRepositoryCheckToBaseline(
       baseline,
@@ -169,7 +190,7 @@ test('an empty baseline records an evidence gap without crediting current failur
 
 test('a baseline whose only command selected no test cannot credit current failures', () => {
   const probe = {
-    ...passedCheck().results[0]!,
+    ...checkResult(passedCheck()),
     kind: 'probe' as const,
     command: 'node --version',
     stdout: 'v22.0.0\n',
@@ -179,7 +200,7 @@ test('a baseline whose only command selected no test cannot credit current failu
     results: [
       probe,
       {
-        ...passedCheck().results[0]!,
+        ...checkResult(passedCheck()),
         command:
           './bin/pan tests impacted --lane integration --changed pan-dev',
         stdout: 'No changed files. No test selected.\n',
@@ -198,7 +219,7 @@ test('a baseline whose only command selected no test cannot credit current failu
     ...noSelection,
     results: [
       probe,
-      { ...noSelection.results[1]!, stdout: 'ok 1 - selected test\n' },
+      { ...checkResult(noSelection, 1), stdout: 'ok 1 - selected test\n' },
     ],
   }
 
@@ -210,7 +231,8 @@ test('a baseline whose only command selected no test cannot credit current failu
 
 test('probe-only and zero-test baselines cannot grandfather a current failure', () => {
   const current = failedCheck('not ok - current failure\n')
-  const result = passedCheck().results[0]!
+  const result = checkResult(passedCheck())
+
   for (const results of [
     [{ ...result, kind: 'probe' as const, stdout: 'v22.0.0\n' }],
     [{ ...result, stdout: 'TAP version 13\n1..0\n# tests 0\n' }],
@@ -425,6 +447,7 @@ test('TAP assertion substance stays attached to its case and retains literal val
     assert.deepEqual(comparison.delta.new, [identity(normalized(changed))])
     assert.deepEqual(comparison.delta.fixed, [identity(normalized(original))])
   }
+
   for (const [before, after] of [
     ["  expected: '10ms'", "  expected: '20ms'"],
     [
@@ -491,7 +514,7 @@ test('a final runner failure rendering is not a second unnumbered occurrence', (
     failedCheck(record + record),
   )
   assert.deepEqual(duplicate.delta.new, [
-    { ...comparison.delta.carried[0]!, count: 1 },
+    { ...carriedAt(comparison), count: 1 },
   ])
   assert.deepEqual(duplicate.delta.fixed, [])
 })
@@ -551,7 +574,7 @@ test('unsupported and truncated output remains visible and passing commands cont
     },
   ])
   const passed = passedCheck()
-  passed.results[0]!.stdout = 'not ok 99 - ordinary captured application text'
+  checkResult(passed).stdout = 'not ok 99 - ordinary captured application text'
   const comparison = compareRepositoryCheckToBaseline(passedCheck(), passed)
   assert.deepEqual(comparison.delta.new, [])
   assert.deepEqual(comparison.delta.fixed, [])
@@ -560,13 +583,14 @@ test('unsupported and truncated output remains visible and passing commands cont
 test('command, exit, signal and timeout changes retain exact status identities', () => {
   const diagnostic = 'AssertionError: mismatch'
   const baseline = failedCheck(diagnostic)
+
   for (const override of [
     { exit_code: 2 },
     { signal: 'SIGTERM' as const },
     { timed_out: true },
   ]) {
     const current = failedCheck(diagnostic, override)
-    const entry = current.results[0]!
+    const entry = checkResult(current)
     const comparison = compareRepositoryCheckToBaseline(baseline, current)
     assert.deepEqual(comparison.delta.new, [
       {
@@ -696,6 +720,7 @@ for (const field of ['error', 'expected', 'actual']) {
       diagnostic: value,
       count: 1,
     })
+
     const baseline = failedCheck(before)
     const unchanged = compareRepositoryCheckToBaseline(
       baseline,
@@ -772,7 +797,7 @@ test('TAP product assertions cannot establish infrastructure identity', () => {
   const comparisonWith = (diagnostic: string) =>
     compareRepositoryCheckToBaseline(
       baseline,
-      failedCheck(baseline.results[0]!.stderr + diagnostic + '\n'),
+      failedCheck(checkResult(baseline).stderr + diagnostic + '\n'),
     )
 
   for (const phrase of [
@@ -833,7 +858,7 @@ test('independent TAP documents, suite instances and streams retain occurrences'
     const comparison = compareRepositoryCheckToBaseline(baseline, current)
 
     assert.deepEqual(comparison.delta.new, [
-      { ...comparison.delta.carried[0]!, count: 1 },
+      { ...carriedAt(comparison), count: 1 },
     ])
     assert.deepEqual(comparison.delta.fixed, [])
     assert.equal(comparison.delta.carried[0]?.count, 1)

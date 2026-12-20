@@ -37,6 +37,7 @@ export function renderSupervisorProcedureBody(
   // persona's model mapping, and an ad-hoc spawn runs the executor default.
   const namedAgent =
     cursorAgentName(delegation.cursor_agent_path) ?? delegation.persona
+
   const harnessRoot = invocation.harness_root ?? process.cwd()
   const stageLedger = watchRecordPath(
     harnessRoot,

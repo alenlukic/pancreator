@@ -12,7 +12,9 @@ test('materialized state recovers from a newer write-ahead event', () => {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
   })
+
   const recovered = structuredClone(state)
+
   recovered.revision += 1
   recovered.status = 'paused'
   recovered.pause_reason = 'simulated interrupted state write'
@@ -28,7 +30,9 @@ test('materialized state recovers from a newer write-ahead event', () => {
       state_after: recovered,
     })}\n`,
   )
+
   const loaded = getRunState(root, state.run_id)
+
   assert.equal(loaded.status, 'paused')
   assert.equal(loaded.revision, recovered.revision)
 })

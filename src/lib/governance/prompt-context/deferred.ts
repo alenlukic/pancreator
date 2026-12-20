@@ -93,6 +93,7 @@ export function globMatcher(glob: string): RegExp {
     if (char === '*') {
       if (glob[index + 1] === '*') {
         index += 1
+
         if (glob[index + 1] === '/') {
           index += 1
           source += '(?:.*/)?'
@@ -108,7 +109,10 @@ export function globMatcher(glob: string): RegExp {
       braceDepth += 1
       source += '(?:'
     } else if (char === '}') {
-      if (braceDepth > 0) braceDepth -= 1
+      if (braceDepth > 0) {
+        braceDepth -= 1
+      }
+
       source += ')'
     } else if (char === ',') {
       source += braceDepth > 0 ? '|' : ','
@@ -177,15 +181,20 @@ export function deliveryScope(
   parentToolCallId?: string | null,
 ): DeliveryScope {
   const worker = findInvocationWorker(root, conversationId, parentToolCallId)
+
   if (worker) {
     const active = liveRuns(root).find(
       (run) => run.run_id === worker.run_id,
     )?.current_invocation
+
     if (active && active.id === worker.invocation_id) {
       const snapshot = asInvocationContext(
         readJson(path.resolve(root, active.json_path)),
       )
-      if (snapshot) return workerDelivery(root, snapshot, worker)
+
+      if (snapshot) {
+        return workerDelivery(root, snapshot, worker)
+      }
     }
   }
 
@@ -256,6 +265,7 @@ export function pendingDeferredGroups(
   const audience = delivery.audiences.includes('supervisor')
     ? 'supervisor'
     : 'agent'
+
   for (const policy of delivery.policies) {
     for (const group of deferredClauseGroups(
       policy,
@@ -263,6 +273,7 @@ export function pendingDeferredGroups(
       delivery.capabilities,
     )) {
       const key = `${group.policy_id}\u0000${group.trigger}`
+
       if (
         (triggerFires(group.trigger, fired) ||
           outstanding.some(
@@ -320,7 +331,10 @@ const REMINDER_FALLBACK =
 
 /** Never slice a normative reminder or a UTF-8 codepoint to fit the host. */
 export function boundedReminder(text: string, budget: number): string {
-  if (bytes(text) <= budget) return text
+  if (bytes(text) <= budget) {
+    return text
+  }
+
   return bytes(REMINDER_FALLBACK) <= budget ? REMINDER_FALLBACK : ''
 }
 
@@ -363,7 +377,9 @@ function recoveryPlan(
 ): RecoveryPlan | null {
   const command = inlineRecoveryCommand(root, delivery, group)
 
-  if (fitsShellDisplay(command)) return { command }
+  if (fitsShellDisplay(command)) {
+    return { command }
+  }
 
   const value = {
     label: 'deferred-policy-pull',
@@ -389,6 +405,7 @@ function recoveryPlan(
   }
   const digest = sha256(`${JSON.stringify(value, null, 2)}\n`)
   const relative = `${PULL_REQUEST_DIR}/${digest}.json`
+
   // Anchor the request to the wrapper's own checkout, not the host cwd or
   // the common Git directory. This avoids repeating a long absolute path.
   const prepared = `${shellWord(path.resolve(root, 'bin/pan-run'))} --request @harness/${relative}`
@@ -402,7 +419,9 @@ function recoveryPlan(
 }
 
 function requestMatches(plan: RecoveryPlan): boolean {
-  if (!plan.request) return true
+  if (!plan.request) {
+    return true
+  }
 
   try {
     return sha256(readFileSync(plan.request.path)) === plan.request.digest
@@ -412,7 +431,9 @@ function requestMatches(plan: RecoveryPlan): boolean {
 }
 
 function materializeRecovery(plan: RecoveryPlan): boolean {
-  if (!plan.request || requestMatches(plan)) return true
+  if (!plan.request || requestMatches(plan)) {
+    return true
+  }
 
   try {
     writeJsonAtomic(plan.request.path, plan.request.value)
@@ -449,7 +470,10 @@ export function deliverDeferredClauses(
     receiptsFor(root, delivery),
     options.includeOutstanding ? firedFor(root, delivery) : [],
   )
-  if (pending.length === 0) return null
+
+  if (pending.length === 0) {
+    return null
+  }
 
   for (const { group } of pending) {
     recordClauseFired(root, delivery.scope, group, now)
@@ -461,6 +485,7 @@ export function deliverDeferredClauses(
   const pullInstruction = delivery.capabilities.shell
     ? 'Read the complete pull output (or its full pan-run log if the host truncates it).'
     : 'Ask the supervisor to execute the scoped pull and relay the complete text; you have no shell.'
+
   const heading = '# Deferred policy clauses'
   const notice =
     'Pending clauses: retrieve the applicable groups from the active card’s Deferred policy index before proceeding. Unresolved groups remain pending.'
@@ -475,6 +500,7 @@ export function deliverDeferredClauses(
       ...group.texts.map((text) => `- ${text}`),
     ].join('\n'),
   )
+
   if (bytes(compose(full)) <= budget) {
     pending.forEach(({ group }) =>
       recordClauseReceipt(root, delivery.scope, group, 'hook', now),
@@ -490,11 +516,16 @@ export function deliverDeferredClauses(
     const plan = plans[index]
     return `Retrieve ${group.policy_id} (\`${group.trigger}\`):\n${plan ? `\`${plan.command}\`` : unavailable}`
   })
+
   const materialize = (parts: string[]) =>
     parts.map((part) => {
       const index = commands.indexOf(part)
       const plan = plans[index]
-      if (!plan) return part
+
+      if (!plan) {
+        return part
+      }
+
       if (materializeRecovery(plan)) {
         options.onActionable?.()
         return part
@@ -506,17 +537,20 @@ export function deliverDeferredClauses(
         ? failure
         : 'Pull request unavailable.'
     })
+  let parts = [...commands]
 
   // Reserve recovery instructions for *every* group before fitting bodies.
   // If even the commands cannot fit, the compact notice plus as many complete
   // commands as fit provides a recovery path. Future hooks re-offer outstanding
   // groups, including one-off events, rather than forgetting them.
-  let parts = [...commands]
   if (bytes(compose(parts, true)) > budget) {
     // Keep the base unless it prevents even one usable pull command.
-    if (base && bytes(compose([notice, commands[0]], true)) > budget)
+    if (base && bytes(compose([notice, commands[0]], true)) > budget) {
       base = REMINDER_FALLBACK
+    }
+
     parts = [notice]
+
     if (bytes(compose(parts, true)) > budget) {
       // Leave obligations pending when even the notice cannot fit.
       return boundedReminder(
@@ -524,27 +558,37 @@ export function deliverDeferredClauses(
         budget,
       )
     }
+
     for (const command of commands) {
-      if (bytes(compose([...parts, command], true)) <= budget)
+      if (bytes(compose([...parts, command], true)) <= budget) {
         parts.push(command)
+      }
     }
+
     return compose(materialize(parts), true)
   }
 
-  // A small group can be delivered alongside a large group's pull fallback.
   const delivered = []
+
+  // A small group can be delivered alongside a large group's pull fallback.
   for (let index = 0; index < pending.length; index += 1) {
     const candidate = parts.map((part, i) => (i === index ? full[index] : part))
+
     if (bytes(compose(candidate, true)) <= budget) {
       parts = candidate
       delivered.push(pending[index].group)
     }
   }
+
   const text = compose(materialize(parts), true)
   delivered.forEach((group) =>
     recordClauseReceipt(root, delivery.scope, group, 'hook', now),
   )
-  if (delivered.length) options.onActionable?.()
+
+  if (delivered.length) {
+    options.onActionable?.()
+  }
+
   return text
 }
 
@@ -564,10 +608,16 @@ export function isDeferredRecoveryPull(
     fired.classes.length !== 1 ||
     fired.classes[0] !== 'shell' ||
     fired.paths.length
-  )
+  ) {
     return false
+  }
+
   const command = recordInput(input).command
-  if (typeof command !== 'string') return false
+
+  if (typeof command !== 'string') {
+    return false
+  }
+
   return pendingDeferredGroups(
     delivery,
     fired,
@@ -575,7 +625,10 @@ export function isDeferredRecoveryPull(
     firedFor(root, delivery),
   ).some(({ group }) => {
     const plan = recoveryPlan(root, delivery, group)
-    if (plan && command.trim() === plan.command) return requestMatches(plan)
+
+    if (plan && command.trim() === plan.command) {
+      return requestMatches(plan)
+    }
 
     // Accept the exact inline command when a prepared request is preferred.
     const inline = inlineRecoveryCommand(root, delivery, group)
@@ -623,7 +676,11 @@ export function firedContext(
     input.toolOutput,
     failed,
   )
-  if (promptOpens(input.prompt, 'resume')) events.push('resume')
+
+  if (promptOpens(input.prompt, 'resume')) {
+    events.push('resume')
+  }
+
   const watched = listRunStatesWhere(
     root,
     (run) => run.away_mode?.enabled === true || run.status === 'paused',
@@ -635,9 +692,11 @@ export function firedContext(
   ) {
     events.push('pause')
   }
+
   if (watched.some((run) => run.away_mode?.enabled === true)) {
     events.push('away')
   }
+
   if (watched.some(isSameReasonPause)) {
     events.push('gate_failure')
   }
@@ -750,8 +809,14 @@ export function preToolDecision(
     },
   )
 
-  if (text === null) return { permission: 'allow' }
-  if (!actionable) return deferredUnavailable()
+  if (text === null) {
+    return { permission: 'allow' }
+  }
+
+  if (!actionable) {
+    return deferredUnavailable()
+  }
+
   return {
     permission: 'deny',
     user_message:

@@ -30,8 +30,6 @@ import {
   writeCanonicalDelegation,
   writeJson,
 } from '../helpers.js'
-
-const RECORDED_MODEL = 'GPT 5.6 Sol'
 import { submitAsSupervisor } from '../run-helpers.js'
 import { claudeStubPath, checkpoint, withStub } from './delivery-helpers.js'
 import { CADENCE_SECONDS } from './watch-helpers.js'
@@ -41,6 +39,8 @@ import {
   preparedRunCheckpoint,
   withFakeCursorAgent,
 } from './model-evidence-helpers.js'
+
+const RECORDED_MODEL = 'GPT 5.6 Sol'
 
 /**
  * Submit after a completed watch, the observation DELEGATE-001 requires. A
@@ -139,6 +139,7 @@ test('supervisor evidence activates future worker-card enforcement', async () =>
 
   assert.ok(legacyInvocation)
   assert.equal(legacyInvocation.model_evidence_required, undefined)
+
   const legacyStage = stageBySlug(
     loadWorkflow(legacyRoot, 'delivery'),
     legacyInvocation.stage.slug,
@@ -472,10 +473,12 @@ test('bare prepare resolves the projected agent while external prepare explains 
   assert.ok(invocation)
   assert.ok(delegation)
   assert.equal(delegation.skipped, null)
+
   const body = readFileSync(
     path.join(root, invocation.delegation?.delivery_prompt_path ?? ''),
     'utf8',
   )
+
   assert.equal(
     readFileSync(path.join(root, delegation.artifact_path ?? ''), 'utf8'),
     `Agent: pan-coder\n\n${body}`,

@@ -159,6 +159,7 @@ export function observeEvidenceReports(
     (worker): EvidenceRoleObservation => {
       const attempts = evidenceWorkerAttempts(worker)
       const newest = attempts[attempts.length - 1] as (typeof attempts)[number]
+
       const absolute = resolveInside(root, newest.evidence_path)
       const body = readOptional(absolute)
       const report = readEvidenceReportState(body)
@@ -271,6 +272,7 @@ export async function watchEvidenceCompletion(
 ): Promise<EvidenceWatchResult> {
   const invocation = resolveWatchedInvocation(root, runId, options.invocationId)
   const invocationId = invocation.invocation_id
+
   for (const worker of invocation.evidence_workers ?? []) {
     for (const attempt of evidenceWorkerAttempts(worker)) {
       if (
@@ -309,10 +311,12 @@ export async function watchEvidenceCompletion(
 
   const sleep = options.sleep ?? defaultSleep
   const now = options.now ?? Date.now
+
   const recordPath = evidenceWatchRecordPath(root, runId, invocationId)
   const recordAbsolute = resolveInside(root, recordPath)
   const readyPath = evidenceReadyPath(root, runId, invocationId)
   const sessionId = randomUUID()
+
   const startedMs = now()
   const startedAt = new Date(startedMs).toISOString()
   const lock = acquireWatchLock(root, runId, invocationId, sessionId, {
@@ -322,6 +326,7 @@ export async function watchEvidenceCompletion(
   const append = (entry: WatchRecordEntry): void => {
     appendJsonLine(recordAbsolute, entry)
   }
+
   let wakes = 0
   let armings = 0
   const disposeInterruptionHandlers = installInterruptionHandlers((signal) => {
@@ -373,7 +378,10 @@ export async function watchEvidenceCompletion(
 
   const complete = (roles: EvidenceRoleObservation[]): EvidenceWatchResult => {
     const allPass = roles.every((role) => role.passes)
-    if (allPass) captureMarshalBaseline(root, invocation)
+
+    if (allPass) {
+      captureMarshalBaseline(root, invocation)
+    }
     const record: EvidenceReadyRecord = {
       schema_version: 1,
       run_id: runId,
@@ -517,8 +525,11 @@ export async function watchEvidenceCompletion(
       wakes += 1
 
       const readiness = observeEvidenceReports(root, invocation)
+
       for (const role of readiness.roles) {
-        if (role.complete) reconcileProceduralExceptions(root, runId, role.path)
+        if (role.complete) {
+          reconcileProceduralExceptions(root, runId, role.path)
+        }
       }
       const fingerprint = observeInvocation(
         root,
@@ -558,15 +569,19 @@ export async function watchEvidenceCompletion(
       // Do not expose a terminal transport verdict before durable routing.
       // If routing throws, attach must see an unresolved/orphaned session.
       const result = terminal === 'completed' ? complete(readiness.roles) : null
+
       if (result) {
         entry.watch_exit_code = evidenceWatchExitCode(result)
         entry.evidence_gate = result.gate
         entry.evidence_gate_deferred = result.gate_deferred
       }
+
       append(entry)
       options.onWake?.(entry)
 
-      if (result) return result
+      if (result) {
+        return result
+      }
 
       if (terminal) {
         return finish(terminal, readiness.roles)

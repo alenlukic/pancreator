@@ -260,6 +260,7 @@ test('a succeeded unit merges and starts its dependent while a same-group siblin
     { id: 'gamma', cohort_index: 2, depends_on: ['alpha'] },
   ])
   const session = initCohortSession(root, { planRunId })
+
   const started = startCohort(root, session.cohort_id)
   const alpha = started.chunks.find((chunk) => chunk.chunk === 'alpha')
   const beta = started.chunks.find((chunk) => chunk.chunk === 'beta')

@@ -840,9 +840,11 @@ test('full and revision outputs validate the same effective document', () => {
     invocation.invocation_id,
     '.json',
   ).relative
+
   writeJson(path.join(root, invocationPath), invocation)
 
   const fullPath = 'runtime/inbox/full-output.json'
+
   writeJson(path.join(root, fullPath), output)
 
   const revision = {

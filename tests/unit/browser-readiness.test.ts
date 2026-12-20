@@ -14,6 +14,7 @@ function writeBrowser(root: string): string {
   const browser = path.join(root, 'chrome-for-testing')
 
   writeFileSync(browser, '#!/bin/sh\n')
+
   return browser
 }
 
@@ -35,6 +36,7 @@ function chromeDevtoolsConfig(args: string[]): unknown {
 
 test('missing MCP configuration is reported as not ready', () => {
   const root = makeRoot()
+
   const browser = writeBrowser(root)
   const readiness = browserReadiness([root], {
     chrome_for_testing: { path: browser, source: 'test' },
@@ -52,6 +54,7 @@ test('missing MCP configuration is reported as not ready', () => {
 
 test('a missing Chrome for Testing bundle advises a fallback tool', () => {
   const root = makeRoot()
+
   const readiness = browserReadiness([root], {
     chrome_for_testing: { path: null, source: 'test' },
   })
@@ -68,6 +71,7 @@ test('a missing Chrome for Testing bundle advises a fallback tool', () => {
 
 test('a chrome-devtools server without --isolated is advised', () => {
   const root = makeRoot()
+
   const browser = writeBrowser(root)
 
   writeMcp(
@@ -91,6 +95,7 @@ test('a chrome-devtools server without --isolated is advised', () => {
 
 test('partial browser configuration does not satisfy readiness', () => {
   const root = makeRoot()
+
   const browser = writeBrowser(root)
 
   writeMcp(
@@ -129,6 +134,7 @@ test('a target-owned .mcp.json is discovered when .cursor/mcp.json is absent', (
 
 test('a configured Chrome for Testing bundle satisfies readiness', () => {
   const root = makeRoot()
+
   const browser = writeBrowser(root)
 
   writeMcp(
@@ -163,6 +169,7 @@ test('a configured Chrome for Testing bundle satisfies readiness', () => {
 
 test('attaching to the shared loopback instance satisfies readiness', () => {
   const root = makeRoot()
+
   const browser = writeBrowser(root)
 
   writeMcp(
@@ -190,6 +197,7 @@ test('attaching to the shared loopback instance satisfies readiness', () => {
 
 test('a non-loopback --browserUrl or leftover launch flags are advised', () => {
   const root = makeRoot()
+
   const browser = writeBrowser(root)
 
   writeMcp(

@@ -19,6 +19,7 @@ function digest(filePath: string): string {
 
 test('target extensions survive refresh repair and indexed update while clean leaves inert Cursor copies', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -128,6 +129,7 @@ test('target extensions survive refresh repair and indexed update while clean le
       ),
       path.join(project, '.cursor/agents/acme-persona.md'),
     ]
+
     const extensionIds = drafts.map((draft) => draft.extension_id)
     const resolvePolicyIds = (): string[][] =>
       extensionIds.map((extensionId) => {
@@ -193,6 +195,7 @@ test('target extensions survive refresh repair and indexed update while clean le
       version: '0.2.0',
       commit: releaseCommit,
     })
+
     writeFileSync(
       releaseIndexPath,
       `${JSON.stringify(releaseIndex, null, 2)}\n`,

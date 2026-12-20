@@ -65,7 +65,9 @@ test('the recorded hook sequence without a stop completes one cadence after acti
 
 test('a watch armed while the worker still writes never completes on its first wake', async () => {
   const { root, state } = preparedRun()
-  registerChild(root, state.run_id, state.current_invocation!.id)
+  const invocation = state.current_invocation
+  assert.ok(invocation)
+  registerChild(root, state.run_id, invocation.id)
   fillPreparedOutput(root, state)
 
   handlePreToolUse(root, {
@@ -82,12 +84,11 @@ test('a watch armed while the worker still writes never completes on its first w
     timeoutSeconds: CADENCE_SECONDS * 3,
   })
 
-  const wakeEntries = readWatchRecord(
-    root,
-    state.run_id,
-    state.current_invocation!.id,
-  ).filter((entry) => entry.event === 'wake')
+  const wakeEntries = readWatchRecord(root, state.run_id, invocation.id).filter(
+    (entry) => entry.event === 'wake',
+  )
   assert.ok(wakeEntries.length >= 1)
+
   for (const wake of wakeEntries.slice(0, 2)) {
     assert.ok(
       wake.completion_hold === 'agent_active' ||

@@ -342,6 +342,7 @@ export function gitWorkspaceSnapshot(
       toplevel = workspaceDir
     }
   }
+
   const status = runGit(workspaceDir, [
     'status',
     '--porcelain=v1',

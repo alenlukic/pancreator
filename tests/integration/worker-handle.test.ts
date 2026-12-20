@@ -204,7 +204,9 @@ test('ambiguous role is rejected before allocation and repeated registration is 
       recordDelegatedWorker(root, state.run_id, { handle, requireRole: true }),
     /Worker role is ambiguous/u,
   )
-  const role = invocation.evidence_workers![0].role
+  const workers = invocation.evidence_workers
+  assert.ok(workers?.[0])
+  const role = workers[0].role
   const first = recordDelegatedWorker(root, state.run_id, {
     handle,
     role,

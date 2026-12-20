@@ -60,7 +60,10 @@ export function isInvocationContext(value: unknown): value is Invocation {
  * resolves against the active invocation.
  */
 function expandCatalogPolicy(policy: unknown, source: string): unknown {
-  if (!isRecord(policy) || !Array.isArray(policy.instructions)) return policy
+  if (!isRecord(policy) || !Array.isArray(policy.instructions)) {
+    return policy
+  }
+
   return {
     ...policy,
     instructions: normalizePolicyInstructions(
@@ -72,7 +75,10 @@ function expandCatalogPolicy(policy: unknown, source: string): unknown {
 }
 
 export function asInvocationContext(value: unknown): Invocation | undefined {
-  if (!isRecord(value) || !Array.isArray(value.policies)) return undefined
+  if (!isRecord(value) || !Array.isArray(value.policies)) {
+    return undefined
+  }
+
   try {
     const expanded = {
       ...value,
@@ -86,6 +92,7 @@ export function asInvocationContext(value: unknown): Invocation | undefined {
                 if (!isRecord(worker) || !Array.isArray(worker.policies)) {
                   return worker
                 }
+
                 return {
                   ...worker,
                   policies: worker.policies.map(
@@ -101,6 +108,7 @@ export function asInvocationContext(value: unknown): Invocation | undefined {
           }
         : {}),
     }
+
     return isInvocationContext(expanded) ? expanded : undefined
   } catch {
     return undefined
@@ -136,6 +144,7 @@ export function initialPolicyReminder(
         (instruction) => policyInstructionLoad(instruction) === 'invocation',
       )
     : []
+
   const content = [
     '# Initial worker reminder',
     '',
@@ -144,6 +153,7 @@ export function initialPolicyReminder(
     .concat(inlinedText ? ['', inlinedText] : [])
     .join('\n')
   const digest = sha256(content)
+
   return {
     inlined,
     reminder: { source, content, sha256: digest },
@@ -175,11 +185,17 @@ export function withInitialPolicyReminder(
   prompt: string,
 ): string {
   const reminder = invocation.initial_policy_reminder
-  if (!reminder) return prompt
-  if (sha256(reminder.content) !== reminder.sha256)
+
+  if (!reminder) {
+    return prompt
+  }
+
+  if (sha256(reminder.content) !== reminder.sha256) {
     throw new Error(
       'Initial policy reminder digest does not match its snapshot.',
     )
+  }
+
   return `${reminder.content}\n\n${prompt}`
 }
 
@@ -194,35 +210,54 @@ export function resolvePolicyCoverage(
   },
 ): { diagnostic: string | null; covered: string[] } {
   const invalid = (diagnostic: string) => ({ diagnostic, covered: [] })
-  if (!coverage) return invalid('missing_delivery_evidence')
-  if (coverage.invocation_id !== expected.invocationId)
+
+  if (!coverage) {
+    return invalid('missing_delivery_evidence')
+  }
+
+  if (coverage.invocation_id !== expected.invocationId) {
     return invalid('wrong_invocation')
-  if (coverage.role !== 'worker') return invalid('wrong_role')
+  }
+
+  if (coverage.role !== 'worker') {
+    return invalid('wrong_role')
+  }
+
   if (
     coverage.executor !== expected.executor ||
     coverage.host !== expected.host
-  )
+  ) {
     return invalid('misrouted_delivery')
-  if (coverage.status !== 'verified')
+  }
+
+  if (coverage.status !== 'verified') {
     return invalid('unsupported_or_unverified_delivery')
+  }
+
   if (
     !['projection', 'initial_reminder', 'verified_reminder'].includes(
       coverage.route,
     ) ||
     (coverage.route !== 'initial_reminder' &&
       (coverage.executor !== 'cursor' || !coverage.host))
-  )
+  ) {
     return invalid('unsupported_route')
+  }
+
   if (
     !coverage.source.trim() ||
     coverage.content_sha256 !== sha256(coverage.content)
-  )
+  ) {
     return invalid('stale_delivery')
+  }
+
   if (
     new Set(coverage.instruction_sha256).size !==
     coverage.instruction_sha256.length
-  )
+  ) {
     return invalid('duplicate_coverage')
+  }
+
   const covered = coverage.instruction_sha256.filter((digest) =>
     policy.instructions.some(
       (instruction) =>
@@ -230,8 +265,14 @@ export function resolvePolicyCoverage(
         coverage.content.includes(instruction.text),
     ),
   )
-  if (!covered.length) return invalid('empty_coverage')
-  if (covered.length !== coverage.instruction_sha256.length)
+
+  if (!covered.length) {
+    return invalid('empty_coverage')
+  }
+
+  if (covered.length !== coverage.instruction_sha256.length) {
     return invalid('unknown_or_stale_instruction')
+  }
+
   return { diagnostic: null, covered }
 }

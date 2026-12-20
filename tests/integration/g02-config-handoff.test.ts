@@ -39,7 +39,10 @@ function fixture(prior = true) {
   )
   const destination = path.join(receiver, 'config_overrides.json')
   const bytes = Buffer.from(`${JSON.stringify(compatible, null, 2)}\n`)
-  if (prior) fs.writeFileSync(destination, bytes)
+
+  if (prior) {
+    fs.writeFileSync(destination, bytes)
+  }
   return { root, receiver, destination, bytes }
 }
 
@@ -51,6 +54,7 @@ test('G02 rejects a newer override incompatible with the older receiver before r
       path.join(f.receiver, 'config.json'),
       JSON.stringify(older),
     )
+
     if (prior) {
       fs.writeFileSync(
         f.destination,
@@ -68,6 +72,7 @@ test('G02 rejects a newer override incompatible with the older receiver before r
         return true
       },
     )
+
     if (before) {
       assert.deepEqual(fs.readFileSync(f.destination), before)
       assert.equal(loadPipelineConfig(f.receiver).name, 'balanced')
@@ -120,6 +125,7 @@ test('G02 refuses malformed overrides, aliases, mappings and selection conflicts
       field: 'configs.balanced.coder',
     },
   ]
+
   for (const prior of [true, false]) {
     for (const entry of cases) {
       const f = fixture(prior)
@@ -235,6 +241,7 @@ test('G02 respects current and legacy filename precedence', () => {
   for (const sourceLegacy of [true, false]) {
     for (const receiverLegacy of [true, false]) {
       const f = fixture()
+
       if (sourceLegacy) {
         fs.renameSync(
           path.join(f.root, 'config_overrides.json'),
@@ -243,6 +250,7 @@ test('G02 respects current and legacy filename precedence', () => {
       } else {
         fs.writeFileSync(path.join(f.root, 'config.local.json'), '[]')
       }
+
       if (receiverLegacy) {
         fs.renameSync(f.destination, path.join(f.receiver, 'config.local.json'))
         fs.renameSync(
@@ -250,6 +258,7 @@ test('G02 respects current and legacy filename precedence', () => {
           path.join(f.receiver, 'project.json'),
         )
       }
+
       if (sourceLegacy && !receiverLegacy) {
         assert.throws(
           () => handoffSelfDevelopmentLocalConfig(f.root, f.receiver),
@@ -278,22 +287,30 @@ test('G02 preserves bytes or absence through read, creation, partial write, pre-
       const open = fs.openSync
       const write = fs.writeFileSync
       const read = fs.readFileSync
+
       let staged = false
       const fault = () => {
         throw new Error('SENTINEL_IO_ERROR')
       }
+
       if (phase === 'read') {
         t.mock.method(
           fs,
           'readFileSync',
           (...args: Parameters<typeof read>) => {
-            if (args[0] === path.join(f.receiver, 'config.json')) fault()
+            if (args[0] === path.join(f.receiver, 'config.json')) {
+              fault()
+            }
+
             return read(...args)
           },
         )
       } else if (phase === 'create') {
         t.mock.method(fs, 'openSync', (...args: Parameters<typeof open>) => {
-          if (args[1] === 'wx') fault()
+          if (args[1] === 'wx') {
+            fault()
+          }
+
           return open(...args)
         })
       } else if (phase === 'write' || phase === 'corrupt') {
@@ -303,7 +320,11 @@ test('G02 preserves bytes or absence through read, creation, partial write, pre-
           (...args: Parameters<typeof write>) => {
             if (typeof args[0] === 'number') {
               write(args[0], 'partial')
-              if (phase === 'write') fault()
+
+              if (phase === 'write') {
+                fault()
+              }
+
               return
             }
             return write(...args)
@@ -312,17 +333,25 @@ test('G02 preserves bytes or absence through read, creation, partial write, pre-
       } else if (phase === 'pre-rename') {
         t.mock.method(fs, 'openSync', (...args: Parameters<typeof open>) => {
           const fd = open(...args)
-          if (args[1] === 'wx') staged = true
+
+          if (args[1] === 'wx') {
+            staged = true
+          }
+
           return fd
         })
         t.mock.method(fs, 'lstatSync', () => {
-          if (staged) fault()
+          if (staged) {
+            fault()
+          }
+
           return fs.statSync(path.join(f.receiver, 'config.json'))
         })
       } else {
         t.mock.method(fs, 'renameSync', fault)
       }
       syncBuiltinESMExports()
+
       try {
         assert.throws(
           () => handoffSelfDevelopmentLocalConfig(f.root, f.receiver),
@@ -336,6 +365,7 @@ test('G02 preserves bytes or absence through read, creation, partial write, pre-
         t.mock.restoreAll()
         syncBuiltinESMExports()
       }
+
       assertPreserved(f, prior)
     }
   }
@@ -347,13 +377,19 @@ test('G02 refuses concurrent destination deletion or same-byte replacement', (t)
     const open = fs.openSync
     t.mock.method(fs, 'openSync', (...args: Parameters<typeof open>) => {
       const fd = open(...args)
+
       if (args[1] === 'wx') {
         fs.unlinkSync(f.destination)
-        if (replacement) fs.writeFileSync(f.destination, f.bytes)
+
+        if (replacement) {
+          fs.writeFileSync(f.destination, f.bytes)
+        }
       }
+
       return fd
     })
     syncBuiltinESMExports()
+
     try {
       assert.throws(
         () => handoffSelfDevelopmentLocalConfig(f.root, f.receiver),
@@ -393,10 +429,15 @@ test('G02 refuses concurrent receiver or destination edits and leaves the other 
       )
       t.mock.method(fs, 'openSync', (...args: Parameters<typeof open>) => {
         const fd = open(...args)
-        if (args[1] === 'wx') fs.writeFileSync(changedPath, otherBytes)
+
+        if (args[1] === 'wx') {
+          fs.writeFileSync(changedPath, otherBytes)
+        }
+
         return fd
       })
       syncBuiltinESMExports()
+
       try {
         assert.throws(
           () => handoffSelfDevelopmentLocalConfig(f.root, f.receiver),
@@ -407,7 +448,11 @@ test('G02 refuses concurrent receiver or destination edits and leaves the other 
         syncBuiltinESMExports()
       }
       assert.deepEqual(fs.readFileSync(changedPath), otherBytes)
-      if (changed !== 'config_overrides.json') assertPreserved(f, prior)
+
+      if (changed !== 'config_overrides.json') {
+        assertPreserved(f, prior)
+      }
+
       if (prior || changed === 'config_overrides.json') {
         assert.equal(loadPipelineConfig(f.receiver).name, 'balanced')
       }

@@ -31,6 +31,7 @@ test('aborting a run finalizes artifact numbering and layout', () => {
   assert.equal(canceled.status, 'canceled')
   assert.equal(persisted.status, 'canceled')
   assert.equal(persisted.current_invocation, null)
+
   const agentDirectory = path.join(runDirectory, 'agent')
   const operatorDirectory = path.join(runDirectory, 'operator')
   const invocationFiles = readdirSync(path.join(agentDirectory, 'invocations'))
@@ -67,6 +68,7 @@ test('a citation written before the close resolves through pan status', () => {
   const { root, runId, invocation } = checkpoint('planning@plan-prepared')
 
   assert.ok(invocation)
+
   const citation = `runtime/logs/workflows/${runId}/agent/invocations/${invocation.invocation_id}.md`
 
   abortRun(root, runId, 'operator canceled')

@@ -106,7 +106,8 @@ test('stale Read needs a matching completed watch; renewed activity or changed o
   await clock.sleep(1000)
   const launch = record(root, state.run_id, invocationId, 'worker-stale')
   assert.equal(launch.launched_at, early)
-  assert.ok(Date.parse(launch.recorded_at!) > Date.parse(launch.launched_at))
+  assert.ok(launch.recorded_at)
+  assert.ok(Date.parse(launch.recorded_at) > Date.parse(launch.launched_at))
   fillPreparedOutput(root, state)
   const authored = JSON.parse(
     readFileSync(path.join(root, outputPath), 'utf8'),
@@ -296,6 +297,7 @@ test('retry cannot silently replace an unverified prior worker', () => {
 
 test('three workers retain build witnesses after multiple global health rotations', () => {
   const root = createTestTempDirectory('worker-hook-health-')
+
   for (let n = 1; n <= 3; n++) {
     const handle = `worker-${n}`
     register(root, `run-${n}`, '99_implement-1_test', handle)
@@ -311,14 +313,18 @@ test('three workers retain build witnesses after multiple global health rotation
     })
   }
   const dir = path.join(root, 'runtime/logs/agents')
-  for (let n = 0; n < 400; n++)
+
+  for (let n = 0; n < 400; n++) {
     recordHookHealth(root, 'preToolUse', 'arrived', {
       fixture: 'x'.repeat(3000),
     })
+  }
+
   const global =
     readFileSync(path.join(dir, 'hook-health.jsonl'), 'utf8') +
     readFileSync(path.join(dir, 'hook-health.jsonl.previous'), 'utf8')
   assert.ok(!global.includes('worker-1'))
+
   for (let n = 1; n <= 3; n++) {
     const witnesses = readWorkerHookHealth(root, `worker-${n}`)
     assert.equal(witnesses.length, 3)

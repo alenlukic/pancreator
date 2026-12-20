@@ -683,6 +683,7 @@ export function runDailyQuality(root: string): DailyQualityResult {
 
     gitStagePaths(worktreeAbs, changedPaths)
     commitBase = panDevTip
+
     try {
       record.commit = gitCommit(worktreeAbs, commitMessage)
     } catch (error) {
@@ -739,6 +740,7 @@ export function runDailyQuality(root: string): DailyQualityResult {
     if (!finalHead) {
       return fail('Could not read HEAD after landing preparation.')
     }
+
     if (!gitCommitUsesOperator(worktreeAbs, finalHead)) {
       return fail('The prepared commit has unexpected identity or attribution.')
     }

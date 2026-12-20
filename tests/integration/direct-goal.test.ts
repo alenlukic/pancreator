@@ -42,7 +42,10 @@ function fixture(substantive: boolean) {
   )
   writeFileSync(path.join(root, '.gitignore'), 'runtime/\n')
   const files = substantive ? ['docs/a.md', 'docs/b.md'] : ['docs/a.md']
-  for (const file of files) writeFileSync(path.join(root, file), 'A mistkae.\n')
+
+  for (const file of files) {
+    writeFileSync(path.join(root, file), 'A mistkae.\n')
+  }
   writeFileSync(
     path.join(root, 'runtime/repository-checks.json'),
     JSON.stringify({
@@ -68,12 +71,16 @@ function fixture(substantive: boolean) {
     source: 'operator request',
     inferred: false,
   }))
-  const guides = files.map((file, index) => ({
-    path: file,
-    criterionId: criteria[index]!.id,
-    beforeDigest: sha256('A mistkae.\n'),
-    afterDigest: sha256('A mistake.\n'),
-  }))
+  const guides = files.map((file, index) => {
+    const criterion = criteria[index]
+    assert.ok(criterion)
+    return {
+      path: file,
+      criterionId: criterion.id,
+      beforeDigest: sha256('A mistkae.\n'),
+      afterDigest: sha256('A mistake.\n'),
+    }
+  })
   const authority: DirectAuthority = {
     actorId: 'lead',
     goalId: 'pilot',
@@ -95,6 +102,7 @@ function fixture(substantive: boolean) {
     requiresReview: false,
     reservedDecision: false,
   }
+
   let exclusive = true
   let wrongRoot: string | undefined
   let custody: 'reconciled' | 'unknown' = 'reconciled'
@@ -125,6 +133,7 @@ function fixture(substantive: boolean) {
       inspectedErrors: [],
     }),
   }
+
   const open = () => new DirectGoal(root, 'pilot', 'lead', boundary)
   const lead = open()
   lead.create(
@@ -161,6 +170,8 @@ test('direct trivial goal: no tasks, authorized exact edit, current proof and ac
   const f = fixture(false)
   const lead = f.lead
   const initial = lead.resume()
+  const file = f.files[0]
+  assert.ok(file)
   assert.deepEqual(initial.tasks, [])
   assert.equal(initial.discretion, 'adaptive')
   assert.throws(
@@ -168,23 +179,23 @@ test('direct trivial goal: no tasks, authorized exact edit, current proof and ac
     /proof or tasks remain open/u,
   )
   assert.throws(
-    () => lead.edit(initial.revision, f.files[0]!, before, 'different scope'),
+    () => lead.edit(initial.revision, file, before, 'different scope'),
     /authorized guide intent/u,
   )
   f.authority.host = ['read', 'plan']
   assert.throws(
-    () => lead.edit(initial.revision, f.files[0]!, before, after),
+    () => lead.edit(initial.revision, file, before, after),
     /host does not permit/u,
   )
-  assert.equal(readFileSync(path.join(f.root, f.files[0]!), 'utf8'), before)
+  assert.equal(readFileSync(path.join(f.root, file), 'utf8'), before)
   f.authority.host = actions
-  lead.edit(initial.revision, f.files[0]!, before, after)
+  lead.edit(initial.revision, file, before, after)
   let revision = lead.resume().revision
   assert.throws(
-    () => lead.verifyGuide(revision, 'C0', f.files[0]!, before),
+    () => lead.verifyGuide(revision, 'C0', file, before),
     /authorized criterion/u,
   )
-  lead.verifyGuide(revision, 'C0', f.files[0]!, after)
+  lead.verifyGuide(revision, 'C0', file, after)
   revision = lead.resume().revision
   assert.throws(
     () => lead.accept(revision, 'missing check'),
@@ -277,7 +288,9 @@ test('substantive goal survives a new adapter, wrong-root green check, stale vie
   const recovered = lead.check(lead.resume().revision, 'check')
   const facts = [...replayGoal(recovered).evidence.values()].map((x) => x.fact)
   assert.equal(facts.at(-1)?.result, 'pass')
-  assert.ok(facts.at(-1)?.corrects?.includes(facts.at(-2)!.id))
+  const previous = facts.at(-2)
+  assert.ok(previous)
+  assert.ok(facts.at(-1)?.corrects?.includes(previous.id))
   const ready = lead.resume()
   assert.equal(ready.assessment.accepted, true)
   lead.accept(
@@ -307,6 +320,7 @@ test('a v11 supervision reservation excludes the direct pilot until reconciliati
   const f = fixture(false)
   const record = readGoal(path.join(f.root, 'runtime'), 'pilot')
   const view = replayGoal(record)
+
   const state = path.join(f.root, 'runtime')
   const supervision = new SupervisionController(state, f.root, 'lead', {
     qualification: () => ({

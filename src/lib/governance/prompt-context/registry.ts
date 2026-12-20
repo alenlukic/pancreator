@@ -78,10 +78,12 @@ export interface TurnReminderRegistry {
 }
 
 export const ROLE_SET = new Set<string>(TURN_REMINDER_ROLES)
+
 const SHA256_PATTERN = /^[a-f0-9]{64}$/u
 const SELECTOR_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/u
 const POLICY_ID_PATTERN = /^[A-Z][A-Z0-9-]*$/u
 const PROFILE_ID_PATTERN = SELECTOR_ID_PATTERN
+
 const CARD_HEADING_PATTERN = /^#{1,6} /u
 export const CARD_PATH = 'AGENTS.md'
 
@@ -167,6 +169,7 @@ function parseSelector(value: unknown, source: string): TurnReminderSelector {
       ['id', 'type', 'policy_id', 'instruction_sha256'],
       source,
     )
+
     const policyId = nonEmptyString(value.policy_id, `${source}.policy_id`)
     const digest = nonEmptyString(
       value.instruction_sha256,
@@ -201,6 +204,7 @@ function parseSelector(value: unknown, source: string): TurnReminderSelector {
       TURN_REMINDER_CARD_MODES,
       `${source}.sections`,
     )
+
     const sections = {} as Record<TurnReminderCardMode, CardSection>
 
     for (const mode of TURN_REMINDER_CARD_MODES) {
@@ -215,6 +219,7 @@ function parseSelector(value: unknown, source: string): TurnReminderSelector {
         ['heading', 'content_sha256'],
         `${source}.sections.${mode}`,
       )
+
       const heading = nonEmptyString(
         section.heading,
         `${source}.sections.${mode}.heading`,
@@ -346,6 +351,7 @@ export function parseTurnReminderRegistry(
   }
 
   assertOnlyKeys(value.roles, TURN_REMINDER_ROLES, `${source}.roles`)
+
   const roles = {} as Record<TurnReminderRole, string | null>
 
   for (const role of TURN_REMINDER_ROLES) {
@@ -355,6 +361,7 @@ export function parseTurnReminderRegistry(
       if (profile !== null) {
         invalid(`${source}.roles.none MUST be null.`)
       }
+
       roles[role] = null
       continue
     }

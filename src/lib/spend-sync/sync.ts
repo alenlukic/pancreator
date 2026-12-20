@@ -110,15 +110,15 @@ export async function syncSpend(
   } catch (err) {
     if (err instanceof PanError) {
       throw err
+    } else {
+      invariant(
+        false,
+        `POST /api/snapshots/upload failed: ${errorMessage(err)}`,
+        {
+          code: 'SPEND_SYNC_REQUEST_FAILED',
+        },
+      )
     }
-
-    invariant(
-      false,
-      `POST /api/snapshots/upload failed: ${errorMessage(err)}`,
-      {
-        code: 'SPEND_SYNC_REQUEST_FAILED',
-      },
-    )
   }
 
   invariant(
@@ -156,11 +156,11 @@ export async function syncSpend(
   } catch (err) {
     if (err instanceof PanError) {
       throw err
+    } else {
+      invariant(false, `PUT snapshot failed: ${errorMessage(err)}`, {
+        code: 'SPEND_SYNC_REQUEST_FAILED',
+      })
     }
-
-    invariant(false, `PUT snapshot failed: ${errorMessage(err)}`, {
-      code: 'SPEND_SYNC_REQUEST_FAILED',
-    })
   }
 
   return {

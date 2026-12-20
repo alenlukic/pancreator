@@ -147,13 +147,9 @@ export function transcriptStep(record: unknown): TranscriptStep | null {
 
   if (record.role === 'user' || record.role === 'assistant') {
     return cursorStep(record.role, record)
-  }
-
-  if (record.type === 'user.message') {
+  } else if (record.type === 'user.message') {
     return copilotStep('user', record)
-  }
-
-  if (record.type === 'assistant.message') {
+  } else if (record.type === 'assistant.message') {
     return copilotStep('assistant', record)
   }
 

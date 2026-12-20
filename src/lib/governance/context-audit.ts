@@ -7,11 +7,13 @@ import { renderCursorProjectionSources } from '../projection.js'
 
 const DIRECTIVE_PATTERN =
   /[^.\n]*\b(?:MUST(?: NOT)?|SHOULD(?: NOT)?|MAY)\b[^.\n]*(?:\.|$)/gu
+
 const DISPOSITIONS_PATH =
   'governance/registries/context_bloat_dispositions.json'
 const DISPOSITIONS_EXTENSION_DIRECTORY =
   'governance/registries/context_bloat_dispositions.d'
 const EXTENSION_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
+
 const DISPOSITIONS = new Set(['retain', 'absorb', 'generalize', 'remove'])
 const CATEGORIES = new Set(['duplicate', 'monkeypatch'])
 

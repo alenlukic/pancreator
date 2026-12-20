@@ -33,9 +33,10 @@ export function validateMarshalOutput(input: HandlerInput): HandlerResult {
     unknown
   >
   const data = isRecord(value.data) ? value.data : {}
-  const marshaling = data.marshaling
 
+  const marshaling = data.marshaling
   const invocation = input.invocation as unknown as Invocation | undefined
+
   if (
     invocation?.workflow?.slug === 'standard' &&
     invocation.stage.slug === 'implement' &&
@@ -44,6 +45,7 @@ export function validateMarshalOutput(input: HandlerInput): HandlerResult {
     for (const violation of marshalBaselineViolations(input.root, invocation)) {
       issues.push(issue('marshal.assertion_loosened', violation))
     }
+
     if (
       invocation.rubric?.some(
         (criterion) => criterion.id === 'standard.contract_alignment',
@@ -58,6 +60,7 @@ export function validateMarshalOutput(input: HandlerInput): HandlerResult {
       }
     }
   }
+
   if (marshaling === undefined) {
     return { status: issues.length ? 'failed' : 'passed', issues }
   }
@@ -81,6 +84,7 @@ export function validateMarshalOutput(input: HandlerInput): HandlerResult {
               typeof entry === 'string' && entry.trim().length > 0,
           )
         : []
+
     if (
       !isRecord(discrepancy) ||
       typeof discrepancy.path !== 'string' ||

@@ -387,6 +387,7 @@ test('re-scaffolding an untouched output is idempotent, not an error', () => {
 
 test('an unsubmitted invocation does not consume a stage attempt', () => {
   const root = createFixture()
+
   const state = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',
@@ -415,6 +416,7 @@ test('an unsubmitted invocation does not consume a stage attempt', () => {
 
 test('a persona mapping the run never resolves is not pipeline config drift', () => {
   const root = createFixture()
+
   const additive = createRun(root, {
     workflowSlug: 'delivery',
     requestPath: 'request.md',

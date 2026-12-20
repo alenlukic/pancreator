@@ -167,6 +167,7 @@ function placeBrackets(
       Math.max((x1 + x2) / 2, bounds.left + halfLabel),
       bounds.right - halfLabel,
     )
+
     const low = Math.min(x1, labelX - halfLabel)
     const high = Math.max(x2, labelX + halfLabel)
     let lane = laneEnds.findIndex((end) => end + 10 <= low)
@@ -211,16 +212,19 @@ function BracketedDailyChart({
   const [hovered, setHovered] = useState<number | null>(null)
   const red = theme.category.red
   const colors = theme.chart.sequence
+
   const width = 1000
   const left = 56
   const right = 12
   const laneHeight = 22
+
   const band = (width - left - right) / Math.max(dates.length, 1)
   const gap = Math.min(band * 0.2, 6)
   const column = (index: number) => ({
     left: left + index * band + gap / 2,
     right: left + (index + 1) * band - gap / 2,
   })
+
   const placed = placeBrackets(brackets, dates, column, {
     left,
     right: width - right,
@@ -228,12 +232,14 @@ function BracketedDailyChart({
   const lanes = placed.reduce((most, item) => Math.max(most, item.lane + 1), 0)
   const plotTop = lanes * laneHeight + (lanes > 0 ? 12 : 6)
   const plotBottom = plotTop + height
+
   const totalHeight = plotBottom + 24
   const totals = dates.map((_, index) =>
     series.reduce((sum, item) => sum + (item.data[index] ?? 0), 0),
   )
   const step = tickStep ?? niceStep(Math.max(...totals, 1) / 4)
   const top = step * Math.max(1, Math.ceil(Math.max(...totals, 1) / step))
+
   const y = (value: number) => plotBottom - (value / top) * height
   const ticks = Array.from(
     { length: Math.round(top / step) + 1 },
@@ -242,6 +248,7 @@ function BracketedDailyChart({
   const labelEvery = Math.max(1, Math.ceil(52 / band))
   const money = (value: number) =>
     `${valuePrefix}${Math.round(value).toLocaleString('en-US')}`
+
   const inBrackets = (date: string) =>
     brackets
       .filter((bracket) => date >= bracket.start && date <= bracket.end)

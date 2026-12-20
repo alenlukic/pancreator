@@ -262,6 +262,7 @@ function segmentLedger(entries: LedgerEntry[]): Segment[] {
       }
 
       current.entries.push(entry)
+
       continue
     }
 
@@ -270,6 +271,7 @@ function segmentLedger(entries: LedgerEntry[]): Segment[] {
     if (current === null || current.sessionId !== null) {
       current = startNew(null, 'wake_ordinal_reset')
       current.entries.push(entry)
+
       continue
     }
 
@@ -377,6 +379,7 @@ export function runWatchAudit(
         path: auditRoot,
         error: 'root is not accessible',
       })
+
       continue
     }
 
@@ -412,6 +415,7 @@ export function runWatchAudit(
               path: ledgerPath,
               error: error instanceof Error ? error.message : String(error),
             })
+
             continue
           }
 
@@ -450,6 +454,7 @@ export function runWatchAudit(
                 fromMs: Date.parse(entry.gap.from ?? ''),
                 toMs: Date.parse(entry.gap.to ?? ''),
               })
+
               gaps.push({
                 root: auditRoot,
                 run_id: runId,

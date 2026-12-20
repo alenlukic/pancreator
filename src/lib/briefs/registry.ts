@@ -31,6 +31,7 @@ const COMMON_REGISTRY_PATH = 'library/operator-briefs/primitives.json'
 export const BASE_CSS_PATH = 'library/operator-briefs/base.css'
 const PROJECT_REGISTRY_PATH = 'docs/operator-briefs/project.json'
 export const PROJECT_CSS_PATH = 'docs/operator-briefs/project.css'
+
 const PROJECT_REGISTRY_TEMPLATE =
   'library/templates/operator-briefs/project.json'
 const PROJECT_CSS_TEMPLATE = 'library/templates/operator-briefs/project.css'

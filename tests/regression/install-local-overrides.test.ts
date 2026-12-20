@@ -35,10 +35,12 @@ function writeProject(source: string, destination: string): void {
 test('a local embedded install seeds overrides and a refresh keeps target edits', () => {
   const source = createTestTempDirectory('local-override-source-')
   const target = createTestTempDirectory('local-override-target-')
+
   const sourceConfig = path.join(source, 'config.json')
   const sourceOverrides = path.join(source, 'config_overrides.json')
   const targetConfig = path.join(target, 'config.json')
   const targetOverrides = path.join(target, 'config_overrides.json')
+
   const local = {
     installation_mode: 'self_development',
     workspace_root: '/source-only',

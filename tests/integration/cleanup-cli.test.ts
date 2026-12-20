@@ -145,6 +145,7 @@ function ageWorktree(root: string, name: string): void {
   const indexed = index.worktrees.find((entry) => entry.name === name)
 
   assert.ok(indexed)
+
   indexed.created_at = '2020-01-01T00:00:00.000Z'
   writeWorktreeIndex(root, index)
 }
@@ -657,6 +658,7 @@ test('cleanup plans past an entry it cannot stat', () => {
 test('cleanup reports a directory it cannot read', (t) => {
   if (process.getuid?.() === 0) {
     t.skip('root reads a directory whatever its mode')
+
     return
   }
 

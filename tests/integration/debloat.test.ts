@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
 import {
+  applyDebloat,
   computeDebloatImpact,
   recordDebloatAdjudication,
   scanDebloat,
@@ -423,6 +425,76 @@ test('verify fails on a surviving path and on a dangling reference', async () =>
   rmSync(path.join(root, 'docs', 'leftover.md'))
 
   assert.equal((await verifyDebloat(root, SESSION, NOW)).status, 'clean')
+})
+
+test('apply uses the recorded closure and verifies the resulting tree', async () => {
+  const { root, transcripts } = createScannedFixture()
+  const file = 'library/skills/orphan-technique.md'
+  write(path.join(root, file), 'Isolated technique.\n')
+  await scanDebloat(root, {
+    now: NOW,
+    sessionId: SESSION,
+    transcriptsRoot: transcripts,
+  })
+  recordDebloatAdjudication(
+    root,
+    SESSION,
+    'skill:orphan-technique',
+    'remove',
+    'No functional consumer remains.',
+    ['fixture scan'],
+    NOW,
+  )
+  selectDebloatFacilities(root, SESSION, ['skill:orphan-technique'], NOW)
+
+  await assert.rejects(
+    applyDebloat(root, SESSION, { worktreeName: 'wrong-worktree' }),
+    (error: unknown) =>
+      error instanceof PanError && error.code === 'WORKSPACE_MISMATCH',
+  )
+  assert.equal(readText(path.join(root, file)), 'Isolated technique.\n')
+
+  const agent = path.join(root, 'fake-cursor.cjs')
+  writeFileSync(
+    agent,
+    `#!${process.execPath}
+const fs = require('node:fs')
+const prompt = fs.readFileSync(0, 'utf8')
+const manifest = /Read the closure manifest at (.+?)\\. Use its/.exec(prompt)[1]
+const closure = JSON.parse(fs.readFileSync(manifest, 'utf8'))
+if (closure.selected.join() !== 'skill:orphan-technique' || prompt.includes('debloat scan') || prompt.includes('orphan-technique.md')) {
+  process.exit(2)
+}
+fs.rmSync(${JSON.stringify(file)})
+process.stdout.write('Applied closure')
+`,
+    { mode: 0o700 },
+  )
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      path.join(process.cwd(), 'dist/src/cli.js'),
+      'debloat',
+      'apply',
+      '--session',
+      SESSION,
+      '--json',
+    ],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: {
+        ...process.env,
+        PANCREATOR_CURSOR_AGENT_BIN: agent,
+        CURSOR_API_KEY: 'test-key',
+      },
+    },
+  )
+
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(JSON.parse(result.stdout).verification.status, 'clean')
 })
 
 test('a step run out of order names the command that produces its input', async () => {

@@ -21,8 +21,11 @@ function shellDirName(date: Date): string {
 
 test('links an open shell call by conversation id', () => {
   const root = createTestTempDirectory('shell-link-')
+
   writeFileSync(path.join(root, 'package.json'), '{}')
+
   const agentId = 'worker-conv'
+
   handleSubagentStart(root, {
     event: 'subagentStart',
     subagent_id: agentId,
@@ -37,6 +40,7 @@ test('links an open shell call by conversation id', () => {
     'runtime/logs/shell',
     shellDirName(new Date()),
   )
+
   mkdirSync(shellDir, { recursive: true })
   writeFileSync(
     path.join(shellDir, 'record.json'),
@@ -68,6 +72,7 @@ test('links an open shell call by conversation id', () => {
   })
 
   const activity = readAgentActivity(root, agentId, Date.now(), 60)
+
   assert.ok(activity?.open_call)
   assert.equal(activity.open_call.shell_link, 'conversation_id')
   assert.ok(activity.open_call.shell_heartbeat)

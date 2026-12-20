@@ -36,6 +36,7 @@ test('embedded installer clean reinstall removes stale harness payload', () => {
       path: '.cursor/commands/retired.md',
       sha256: createHash('sha256').update(retiredContent).digest('hex'),
     })
+
     writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`)
 
     const result = runInstaller(project, ['--clean'])

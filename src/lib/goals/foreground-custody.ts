@@ -24,12 +24,15 @@ export function withGoalAdmission<T>(
   )
   mkdirSync(lock)
   let held = false
+
   try {
     return work(roots.state_root, () => {
       held = true
     })
   } finally {
-    if (!held) rmdirSync(lock)
+    if (!held) {
+      rmdirSync(lock)
+    }
   }
 }
 
@@ -39,12 +42,24 @@ export function assertNoForegroundGoal(
   except?: string,
 ): void {
   const dir = path.join(stateRoot, 'goals')
-  if (!fileExists(dir)) return
+
+  if (!fileExists(dir)) {
+    return
+  }
+
   const canonical = realpathSync(workspace)
+
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+    if (!entry.isFile() || !entry.name.endsWith('.json')) {
+      continue
+    }
+
     const id = entry.name.slice(0, -5)
-    if (id === except) continue
+
+    if (id === except) {
+      continue
+    }
+
     const view = replayGoal(readGoal(stateRoot, id))
     invariant(
       !(

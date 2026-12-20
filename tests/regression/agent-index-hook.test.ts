@@ -15,10 +15,12 @@ const HOOK = path.join(process.cwd(), 'bin', 'pan-hook-agent-index')
 
 function harnessRoot(): string {
   const root = createTestTempDirectory('agent-index-hook-root-')
+
   writeFileSync(
     path.join(root, 'package.json'),
     JSON.stringify({ name: 'pancreator-v2-prototype' }),
   )
+
   return root
 }
 
@@ -36,6 +38,7 @@ function runHook(
   })
 
   assert.equal(result.status, 0, result.stderr)
+
   return result.stdout
 }
 
@@ -62,6 +65,7 @@ function runHookAsync(
         reject(new Error(`hook exited ${code}`))
       }
     })
+
     child.stdin.end(JSON.stringify(payload))
   })
 }
@@ -76,6 +80,7 @@ function jsonDocuments(stdout: string): unknown[] {
 test('AC-01: alias tool events land in the canonical event file', () => {
   const root = harnessRoot()
   const env = { PANCREATOR_ROOT: root }
+
   runHook(
     'subagentStart',
     {
@@ -103,6 +108,7 @@ test('AC-01: alias tool events land in the canonical event file', () => {
     path.join(root, 'runtime/logs/agents', 'canonical-child.jsonl'),
     'utf8',
   )
+
   assert.match(canonicalLines, /"agent_id":"canonical-child"/u)
   assert.equal(
     existsSync(path.join(root, 'runtime/logs/agents', 'alias-conv.jsonl')),
@@ -114,6 +120,7 @@ test('AC-02: subagentStart accepts task and keeps a valid parent transcript path
   const root = harnessRoot()
   const env = { PANCREATOR_ROOT: root }
   const parentTranscript = path.join(root, 'parent-transcript.jsonl')
+
   writeFileSync(parentTranscript, '{}\n')
 
   runHook(
@@ -139,6 +146,7 @@ test('AC-02: subagentStart accepts task and keeps a valid parent transcript path
     }>
   }
   const entry = index.agents.find((agent) => agent.agent_id === 'task-child')
+
   assert.ok(entry)
   assert.equal(entry.run_id, '63278_Oct-01-0956_chunk-subage')
   assert.equal(entry.invocation_id, '99_implement-1_65919ef7')
@@ -164,6 +172,7 @@ test('AC-004: a hook fired outside the harness writes the index at PANCREATOR_RO
   )
 
   const root = harnessRoot()
+
   const stdout = runHook(
     'subagentStart',
     { subagent_id: 'outside-agent', parent_conversation_id: 'p' },
@@ -305,9 +314,12 @@ test('AC-009: concurrent tool calls and stops keep every event line and a valid 
 test('outer hook mirrors parent launch, child registration, handle and stop into worktree index', () => {
   const outer = harnessRoot()
   const inner = harnessRoot()
+
   writeFileSync(path.join(inner, 'config.json'), '{}\n')
+
   const env = { PANCREATOR_ROOT: outer }
   const prompt = `**Harness root** \`${inner}\`\nRead runtime/logs/workflows/63278_Oct-01-0956_chunk-subage/agent/invocations/99_implement-1_65919ef7.md first.`
+
   runHook(
     'preToolUse',
     {
@@ -344,9 +356,11 @@ test('outer hook mirrors parent launch, child registration, handle and stop into
     { subagent_id: 'child', conversation_id: 'parent', status: 'completed' },
     env,
   )
+
   const index = JSON.parse(
     readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
   )
+
   assert.equal(index.aliases['platform-handle'], 'child')
   assert.equal(
     index.agents.find(
@@ -386,9 +400,11 @@ test('outer hook mirrors parent launch, child registration, handle and stop into
     },
     env,
   )
+
   const resumed = JSON.parse(
     readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
   )
+
   assert.equal(resumed.aliases['new-handle'], 'child')
   assert.equal(
     resumed.agents.find(
@@ -396,6 +412,7 @@ test('outer hook mirrors parent launch, child registration, handle and stop into
     )?.status,
     'running',
   )
+
   runHook(
     'subagentStop',
     {
@@ -405,9 +422,11 @@ test('outer hook mirrors parent launch, child registration, handle and stop into
     },
     env,
   )
+
   const finished = JSON.parse(
     readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
   )
+
   assert.equal(
     finished.agents.find(
       (agent: { agent_id: string }) => agent.agent_id === 'child',
@@ -419,14 +438,19 @@ test('outer hook mirrors parent launch, child registration, handle and stop into
 test('absolute brief reference routes a taskless start, return and stop, with bounded health evidence', () => {
   const outer = harnessRoot()
   const inner = harnessRoot()
+
   writeFileSync(path.join(inner, 'config.json'), '{}\n')
+
   const brief = path.join(
     inner,
     'runtime/logs/workflows/example/agent/invocations/99_implement-1_deadbeef.test-author-brief.md',
   )
+
   mkdirSync(path.dirname(brief), { recursive: true })
   writeFileSync(brief, '# Worker brief\n')
+
   const env = { PANCREATOR_ROOT: outer }
+
   runHook(
     'preToolUse',
     {
@@ -451,16 +475,19 @@ test('absolute brief reference routes a taskless start, return and stop, with bo
     env,
   )
   runHook('subagentStop', { subagent_id: 'child', status: 'completed' }, env)
+
   const index = JSON.parse(
     readFileSync(path.join(inner, 'runtime/logs/agents/index.json'), 'utf8'),
   )
   const child = index.agents.find(
     (entry: { agent_id: string }) => entry.agent_id === 'child',
   )
+
   assert.equal(child.run_id, 'example')
   assert.equal(child.invocation_id, '99_implement-1_deadbeef')
   assert.equal(child.worker_role, 'test-author')
   assert.equal(child.status, 'completed')
+
   const health = readFileSync(
     path.join(inner, 'runtime/logs/agents/hook-health.jsonl'),
     'utf8',

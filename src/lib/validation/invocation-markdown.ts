@@ -232,9 +232,7 @@ export function validateInvocationMarkdown(
           ? `Policy ${policy.id} summary is present`
           : `Markdown MUST include policy ${policy.id} summary text`,
       })
-    }
-
-    if (pointer) {
+    } else {
       // A pointer stands for the policy's inline section. It holds only while
       // its digest still names that section, so a policy edited after the
       // card was prepared fails the card rather than point at other text.

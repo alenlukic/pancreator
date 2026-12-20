@@ -64,6 +64,7 @@ test('harness instruction coverage maps every rule to one declared test', () => 
   )
 
   mkdirSync(path.join(root, 'tests', 'unit'), { recursive: true })
+
   assert.match(
     coverageErrors('The harness MUST cover `tests/unit/mapped.test.ts`.').join(
       '\n',
@@ -130,7 +131,9 @@ test('harness instruction coverage maps every rule to one declared test', () => 
 
 test('repository validation rejects a policy no lookup row delivers', () => {
   const root = createFixture()
+
   prepareValidationFixture(root)
+
   const lookupPath = path.join(
     root,
     'governance',
@@ -169,7 +172,9 @@ test('repository validation rejects a policy no lookup row delivers', () => {
 
 test('repository validation rejects an audience that reaches no card', () => {
   const root = createFixture()
+
   prepareValidationFixture(root)
+
   const policyPath = path.join(root, 'governance', 'policies', 'ORCH-001.json')
   const policy = readJson<{ instructions: unknown[] }>(policyPath)
   const supervisorOnly = [...policy.instructions]
@@ -214,7 +219,9 @@ test('repository validation rejects an audience that reaches no card', () => {
 
 test('repository validation rejects a lookup row that renders no instruction', () => {
   const root = createFixture()
+
   prepareValidationFixture(root)
+
   const policyPath = path.join(root, 'governance', 'policies', 'PAIR-001.json')
   const policy = readJson<{ instructions: Array<{ text: string }> }>(policyPath)
 
@@ -241,7 +248,9 @@ test('repository validation rejects a lookup row that renders no instruction', (
 // the promise in `docs/workflow-authoring.md` rests on this check alone.
 test('repository validation rejects an involvement profile stage no workflow defines', () => {
   const root = createFixture()
+
   prepareValidationFixture(root)
+
   const configPath = path.join(root, 'config.json')
   const config = readJson<{
     operator_involvement: {

@@ -132,6 +132,7 @@ function guidanceSelection(
 
   if (definition.start_heading) {
     startIndex = fullContent.indexOf(definition.start_heading)
+
     invariant(
       startIndex >= 0,
       `${source}.start_heading was not found in ${definition.path}.`,
@@ -141,6 +142,7 @@ function guidanceSelection(
 
   if (definition.end_heading) {
     endIndex = fullContent.indexOf(definition.end_heading, startIndex)
+
     invariant(
       endIndex >= 0,
       `${source}.end_heading was not found in ${definition.path}.`,
@@ -313,11 +315,13 @@ function parsePolicy(
     `${source}: policy summary MUST be a non-empty string.`,
     { code: 'INVALID_POLICY' },
   )
+
   const instructions = normalizePolicyInstructions(
     value.instructions,
     `${source}: policy instructions`,
     { policyId: value.id, defaultLoad: value.load },
   )
+
   invariant(
     value.extension_id === undefined ||
       (typeof value.extension_id === 'string' &&
@@ -379,6 +383,7 @@ function parsePolicy(
         `${source}: requirements[${index}] is invalid.`,
         { code: 'INVALID_POLICY' },
       )
+
       requirements.push(item)
     }
   }
@@ -554,6 +559,7 @@ function loadLookupTable(root: string): PolicyLookupTable {
           `${extensionSource} duplicates extension ${extensionId} from ${String(previousExtension)}.`,
           { code: 'DUPLICATE_POLICY_EXTENSION' },
         )
+
         extensionSources.set(extensionId, extensionSource)
 
         for (const policyId of ownedPolicies) {
@@ -578,6 +584,7 @@ function loadLookupTable(root: string): PolicyLookupTable {
             `${extensionSource} conflicts with ${String(previousOwner?.source)} for policy ${policyId}.`,
             { code: 'CONFLICTING_POLICY_EXTENSION' },
           )
+
           policyOwners.set(policyId, { extensionId, source: extensionSource })
         }
       }
@@ -646,6 +653,7 @@ function loadLookupTable(root: string): PolicyLookupTable {
       `${rowSource} duplicates ${String(previous)}.`,
       { code: 'DUPLICATE_POLICY_LOOKUP_ROW' },
     )
+
     rowIdentities.set(identity, rowSource)
 
     for (const policyId of row.policies) {
@@ -685,6 +693,7 @@ function loadLookupTable(root: string): PolicyLookupTable {
           `${rowSource} duplicates policy binding from ${String(previousBinding)}.`,
           { code: 'DUPLICATE_POLICY_EXTENSION_BINDING' },
         )
+
         policyBindingIdentities.set(bindingIdentity, rowSource)
       }
     }

@@ -304,6 +304,7 @@ test('named pipeline configs map test-author beside coder', () => {
   assert.match(starter.defaults.coder ?? '', modelMapping)
   assert.match(starter.defaults['join-coder'] ?? '', modelMapping)
   assert.match(starter.defaults['test-author'] ?? '', modelMapping)
+
   for (const [name, entries] of Object.entries(config.configs)) {
     const coder = entries.coder || starter.defaults.coder
     const joinCoder = entries['join-coder'] || starter.defaults['join-coder']
@@ -316,6 +317,7 @@ test('named pipeline configs map test-author beside coder', () => {
 
 test('a trace route refuses a missing continuation workflow before recording intake', () => {
   const root = fixture(['prototype-trace'])
+
   for (const sloc of [400, 1500]) {
     assert.throws(
       () =>
@@ -398,6 +400,7 @@ test('legacy renamed intake is resolved only by a matching name and digest witho
     rationale: 'Classify.',
   }
   const before = recordIntakeClassification(options)
+
   const old = intakeRecordPath(root, REQUEST)
   const original = readFileSync(old)
   const next = 'runtime/inbox/queue/63218_Nov-30-0115_1-request.md'

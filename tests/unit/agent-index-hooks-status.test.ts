@@ -88,6 +88,7 @@ test('agentIndexHooksStatus reports every event missing when the projected file 
 
 test('agentIndexHooksStatus names a stale VS Code projection when the vscode host is enabled', () => {
   const root = createTestTempDirectory('agent-index-hooks-')
+
   const vscodeSource = (events: string[]): unknown => ({
     version: 1,
     hooks: Object.fromEntries(

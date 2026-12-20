@@ -437,6 +437,7 @@ export function refreshGovernanceDigests(
   const registryPath = path.join(root, TURN_REMINDER_REGISTRY_PATH)
   const raw = readJson(registryPath)
   const registry = parseTurnReminderRegistry(raw)
+
   const files = policyFiles(root)
   const currentTexts = new Map<string, string[] | null>()
   const history = new Map<

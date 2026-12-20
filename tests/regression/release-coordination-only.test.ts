@@ -72,13 +72,14 @@ test('a standalone release lands without workflow evidence, test execution, or a
     index.releases.find((entry) => entry.version === result.version)?.commit,
     result.release_commit,
   )
+  assert.ok(result.index_commit)
   assert.equal(
     git(workspace, [
       'diff-tree',
       '--no-commit-id',
       '--name-only',
       '-r',
-      result.index_commit!,
+      result.index_commit,
     ]),
     'release/index.json',
   )
@@ -93,6 +94,7 @@ test('a release lands when the override active_config differs from config.json',
     'Add the guarded capability.\n\n### Added\n\n- Ship the guarded capability.',
   )
   const overridePath = path.join(workspace, 'config_overrides.json')
+
   const override = JSON.parse(readFileSync(overridePath, 'utf8')) as Record<
     string,
     unknown
@@ -131,6 +133,7 @@ test('release reconciles a newer integration tip under the allocation and landin
     'Add a compatible capability.\n\n### Added\n\n- Preserve both branches.',
   )
   const tipVersion = advanceTip(root, { sourceChange: true })
+
   const tip = git(root, ['rev-parse', 'pan-dev'])
   const result = landRelease(root, { worktree: name, bump: 'minor' })
   assert.equal(result.status, 'landed')

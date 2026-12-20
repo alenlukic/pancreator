@@ -234,8 +234,10 @@ function addWorktree(
     label: `worktree '${name}'`,
     code: 'WORKTREE_SETUP_FAILED',
   })
-  if (isSelfDevelopmentInstallation(root))
+
+  if (isSelfDevelopmentInstallation(root)) {
     syncSelfDevelopmentWorktreeProjection(worktreePath)
+  }
 
   return { ...record, carried_paths: carriedPaths }
 }
@@ -310,6 +312,7 @@ export function listWorktrees(root: string): ListedWorktree[] {
 /** Workspace path a command targeting the named worktree should use. */
 export function resolveWorktreeWorkspace(root: string, name: string): string {
   const host = worktreeIndexHost(root, name)
+
   if (host !== path.resolve(root)) {
     const relative = resolveWorktreeWorkspace(host, name)
     return path.relative(root, path.resolve(host, relative)) || '.'
@@ -369,8 +372,9 @@ export function resolveWorktreeWorkspace(root: string, name: string): string {
   // name. The refresh therefore follows every resolution rather than only a
   // branch switch: it is a render and a compare that writes nothing when the
   // projection already matches.
-  if (isSelfDevelopmentInstallation(root))
+  if (isSelfDevelopmentInstallation(root)) {
     syncSelfDevelopmentWorktreeProjection(worktreePath)
+  }
 
   return record.path
 }
@@ -438,7 +442,11 @@ function indexedSibling(
     const source = readWorktreeIndex(host).worktrees.find((record) =>
       worktreePathMatches(host, record, candidate),
     )
-    if (!source) return false
+
+    if (!source) {
+      return false
+    }
+
     const repository = recordRepositoryRoot(host, source)
     const targetPath = absoluteWorktreePath(host, target)
     const registered = registeredWorktreePaths(repository)
@@ -462,6 +470,7 @@ function indexedSibling(
  */
 export function worktreeIndexHost(root: string, name: string): string {
   const start = path.resolve(root)
+
   if (indexedWorktree(start, name)) {
     return start
   }
@@ -552,7 +561,11 @@ export function resolveWorkspacePathOrWorktree(
   const record = readWorktreeIndex(host).worktrees.find(
     (entry) => entry.name === value,
   )
-  if (!record) return value
+
+  if (!record) {
+    return value
+  }
+
   const selected = resolveExistingWorktree(root, value).path
   invariant(
     !fileExists(path.resolve(root, value)) ||

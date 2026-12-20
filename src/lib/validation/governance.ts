@@ -133,6 +133,7 @@ function validateHandbookPolicyCoverage(
 
   if (!fileExists(handbookAbsolute)) {
     errors.push(`missing required file: ${requirement.handbook_path}`)
+
     return new Set<string>()
   }
 
@@ -147,6 +148,7 @@ function validateHandbookPolicyCoverage(
     errors.push(
       `${requirement.handbook_path} MUST be delivered by at least one policy`,
     )
+
     return policyIds
   }
 
@@ -250,6 +252,7 @@ function validateStandaloneHandbookCoverage(
       `${requirement.handbook_path} names unknown standalone mode ` +
         `'${requirement.standalone_mode}'`,
     )
+
     return
   }
 
@@ -283,6 +286,7 @@ const HARNESS_INSTRUCTION_TEST_PATH_PATTERN = /\btests\/[A-Za-z0-9._/:-]+/gu
 
 function tokenBoundaryPattern(token: string): RegExp {
   const escaped = token.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+
   return new RegExp(`(^|[^A-Za-z0-9_-])${escaped}($|[^A-Za-z0-9_-])`, 'u')
 }
 
@@ -349,6 +353,7 @@ export function validateHarnessInstructionCoverage(
             : `${label} MUST reference a same-policy requirement id or a ` +
                 '`tests/<path>::<test name>` citation',
         )
+
         continue
       }
 
@@ -363,6 +368,7 @@ export function validateHarnessInstructionCoverage(
             `${label} repeats the coverage citation ${token}, which instruction ` +
               `${duplicate} already claims; one test MUST NOT stand in for two rules`,
           )
+
           continue
         }
 
@@ -379,6 +385,7 @@ export function validateHarnessInstructionCoverage(
 
         if (content === null) {
           errors.push(`${label} cites ${testPath}, which is not a test file`)
+
           continue
         }
 
@@ -525,6 +532,7 @@ export function validatePolicyAudienceDelivery(
           `${policy.id} carries audience '${audience}', which no card producer ` +
             'renders, so those instructions reach no agent',
         )
+
         continue
       }
 

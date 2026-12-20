@@ -40,7 +40,8 @@ import {
 
 function processFixture(count = 1) {
   const { root, targets } = multiplexedTargets(count)
-  const target = targets[0]!
+  const target = targets[0]
+  assert.ok(target)
   const invocationPath = target.layout.invocation(
     target.invocationId,
     '.json',
@@ -169,7 +170,9 @@ test('G06: silent healthy sibling survives handoff, detached continuation and at
       args: string[],
       options: childProcess.SpawnSyncOptions,
     ) => {
-      if (command !== 'ps') return originalSpawn(command, args, options)
+      if (command !== 'ps') {
+        return originalSpawn(command, args, options)
+      }
       const stdout = args.includes('-A')
         ? `${process.pid} 1 S 0:00.00 ${start}\n`
         : args.includes('stat=')
@@ -191,7 +194,8 @@ test('G06: silent healthy sibling survives handoff, detached continuation and at
     syncBuiltinESMExports()
   })
   const fixture = processFixture(2)
-  const moved = fixture.targets[1]!
+  const moved = fixture.targets[1]
+  assert.ok(moved)
   handleSubagentStart(fixture.root, {
     event: 'subagentStart',
     subagent_id: 'moved-worker',
@@ -208,6 +212,7 @@ test('G06: silent healthy sibling survives handoff, detached continuation and at
       untilTerminal: true,
       sleep: async (ms) => {
         await fixture.sleep(ms)
+
         if (quietWakes === 2) {
           writeTargetOutputPastCadence(fixture.root, moved)
           handleSubagentStop(fixture.root, {
@@ -218,11 +223,17 @@ test('G06: silent healthy sibling survives handoff, detached continuation and at
         }
       },
       onWake: (entry) => {
-        if (entry.run_id !== fixture.invocation.run_id) return
+        if (entry.run_id !== fixture.invocation.run_id) {
+          return
+        }
+
         quietWakes += 1
         assert.equal(entry.terminal_state, undefined)
         assert.equal(entry.observation?.agent_activity?.stall_suppressed, true)
-        if (quietWakes > 1) assert.equal(entry.changed, false)
+
+        if (quietWakes > 1) {
+          assert.equal(entry.changed, false)
+        }
       },
     },
   )
@@ -259,10 +270,13 @@ test('G06: silent healthy sibling survives handoff, detached continuation and at
     timeoutSeconds: 480,
     sleep: async (ms) => {
       await fixture.sleep(ms)
-      if (release === undefined)
+
+      if (release === undefined) {
         await new Promise<void>((resolve) => {
           release = resolve
         })
+      }
+
       if (resumedWakes >= 5) {
         fixture.output()
         fixture.audit()
@@ -270,8 +284,10 @@ test('G06: silent healthy sibling survives handoff, detached continuation and at
     },
     onWake: (entry) => {
       resumedWakes += 1
-      if (!entry.terminal_state)
+
+      if (!entry.terminal_state) {
         assert.equal(entry.observation?.agent_activity?.stall_suppressed, true)
+      }
     },
   })
   const attached = await watchAttach(root, {
@@ -313,6 +329,7 @@ for (const multiplexed of [false, true]) {
       now: fixture.now,
       sleep: async (ms: number) => {
         await fixture.sleep(ms)
+
         if (wakes.length === 7) {
           fixture.output()
           fixture.audit()
@@ -320,6 +337,7 @@ for (const multiplexed of [false, true]) {
       },
       onWake: (entry: Parameters<typeof formatWakeLine>[0]) => {
         wakes.push(entry.wake)
+
         if (entry.wake <= 7) {
           assert.equal(entry.terminal_state, undefined)
           assert.equal(
@@ -327,10 +345,14 @@ for (const multiplexed of [false, true]) {
             true,
           )
           assert.match(formatWakeLine(entry), /basis:process/u)
-          if (entry.wake > 1) assert.equal(entry.changed, false)
+
+          if (entry.wake > 1) {
+            assert.equal(entry.changed, false)
+          }
         }
       },
     }
+
     const result = multiplexed
       ? await watchInvocations(
           root,
@@ -488,6 +510,7 @@ for (const multiplexed of [false, true]) {
         assert.equal(entry.observation?.agent_activity?.stop ?? null, null)
       },
     }
+
     if (multiplexed) {
       await watchInvocations(
         fixture.root,
@@ -555,7 +578,11 @@ for (const multiplexed of [false, true]) {
   ] as const) {
     test(`AC-10: ${multiplexed ? 'multiplexed' : 'focused'} ${name} uses the final audit over a fresh heartbeat`, async () => {
       const fixture = processFixture()
-      if (name !== 'missing stage output') fixture.output()
+
+      if (name !== 'missing stage output') {
+        fixture.output()
+      }
+
       fixture.audit(fields)
       assert.doesNotThrow(() =>
         assertWorkerNotStillActive(
@@ -565,6 +592,7 @@ for (const multiplexed of [false, true]) {
           { persona: 'coder' } as StageDefinition,
         ),
       )
+
       if (multiplexed) {
         await watchInvocations(
           fixture.root,
@@ -599,6 +627,7 @@ for (const multiplexed of [false, true]) {
       assert.equal(last?.observation?.agent_activity?.stop?.source, 'process')
     })
   }
+
   for (const fault of ['shell_dead', 'shell_heartbeat_stale'] as const) {
     test(`AC-10: ${multiplexed ? 'multiplexed' : 'focused'} ${fault} requires two matching fault wakes`, async () => {
       const fixture = processFixture()
@@ -608,13 +637,16 @@ for (const multiplexed of [false, true]) {
         now: fixture.now,
         sleep: async (ms: number) => {
           await fixture.sleep(ms)
+
           if (fault === 'shell_dead') {
             fixture.live.relay_start_identity = 'reused-pid'
             fixture.refresh()
           } else {
+            const wrapperRecordPath = fixture.live.wrapper_record_path
+            assert.ok(wrapperRecordPath)
             const heartbeatPath = path.join(
               fixture.root,
-              fixture.live.wrapper_record_path!,
+              wrapperRecordPath,
               'heartbeat.json',
             )
             const stale = new Date(fixture.now() - 121_000)
@@ -622,6 +654,7 @@ for (const multiplexed of [false, true]) {
           }
         },
       }
+
       if (multiplexed) {
         await watchInvocations(
           fixture.root,

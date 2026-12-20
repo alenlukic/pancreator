@@ -46,6 +46,7 @@ export const STALE_LOCK_DIRECTORY = path.join(
   'release',
   'stale-locks',
 )
+
 const DEFAULT_WAIT_SECONDS = 7200
 const DEFAULT_REPORT_EVERY_SECONDS = 60
 const POLL_INTERVAL_MS = 1_000
@@ -232,6 +233,7 @@ export function acquireLandingMutex(
   const tryAcquire = (): boolean => {
     try {
       linkSync(candidatePath, lp)
+
       return true
     } catch {
       return false
@@ -252,11 +254,13 @@ export function acquireLandingMutex(
 
       if (!acquired && Date.now() >= deadline) {
         rmSync(candidatePath, { force: true })
+
         appendEvent(root, {
           event: 'timeout',
           waited_seconds: waitSeconds,
           holder: null,
         })
+
         throw new PanError(
           `Landing mutex timed out after ${waitSeconds} seconds. The lock at ` +
             `${lp} holds no readable holder record.`,
@@ -278,6 +282,7 @@ export function acquireLandingMutex(
 
     if (isLockStale(existing)) {
       reclaimStaleLock(root, lp, existing)
+
       acquired = tryAcquire()
 
       if (acquired) {
@@ -287,6 +292,7 @@ export function acquireLandingMutex(
 
     if (Date.now() >= deadline) {
       rmSync(candidatePath, { force: true })
+
       appendEvent(root, {
         event: 'timeout',
         waited_seconds: waitSeconds,
@@ -298,6 +304,7 @@ export function acquireLandingMutex(
           token: existing.token,
         },
       })
+
       throw new PanError(
         `Landing mutex timed out after ${waitSeconds} seconds. ` +
           `Holder pid ${existing.pid} worktree '${existing.worktree}' ` +
@@ -321,6 +328,7 @@ export function acquireLandingMutex(
 
     if (now - lastReportAt >= reportEverySeconds * 1_000) {
       lastReportAt = now
+
       const msg =
         `pan release land: waiting for landing mutex held by ` +
         `pid ${existing.pid} worktree '${existing.worktree}' ` +
@@ -342,6 +350,7 @@ export function acquireLandingMutex(
 
     // Sleep 1 second before next poll.
     const sleepSignal = new Int32Array(new SharedArrayBuffer(4))
+
     Atomics.wait(sleepSignal, 0, 0, POLL_INTERVAL_MS)
 
     // Try after waiting.
@@ -373,6 +382,7 @@ export function acquireLandingMutex(
 
       if (current?.token === token) {
         rmSync(lp, { force: true })
+
         appendEvent(root, { event: 'released', token })
       }
     } catch (error) {

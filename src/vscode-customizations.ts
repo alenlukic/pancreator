@@ -37,13 +37,18 @@ function main(): void {
     homedir(),
     'Library/Application Support/Code/User',
   )
+
   let stateDir = path.join(
     homedir(),
     '.local/state/pancreator/vscode-customizations',
   )
 
   for (let index = 2; index < process.argv.length; index++) {
-    const argument = process.argv[index]!
+    const argument = process.argv[index]
+
+    if (argument === undefined) {
+      continue
+    }
 
     if (argument === '--help' || argument === '-h') {
       console.log(help)

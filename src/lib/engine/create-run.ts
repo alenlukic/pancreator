@@ -512,6 +512,7 @@ function createRunUnderAdmission(
   }
 
   const workspaceRoot = normalizeWorkspaceRoot(root, options.workspace)
+
   if (workflowNeedsProvisionedWorkspace(workflow)) {
     assertRepositoryCheckWorkspace(root, path.resolve(root, workspaceRoot))
   }

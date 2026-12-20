@@ -135,6 +135,7 @@ export function checkpointHorizonSession(
         task.id,
       )
     }
+
     return {
       session: persistHorizonSession(root, state, 'task_checkpointed', {
         task_id: task.id,

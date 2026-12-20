@@ -108,6 +108,7 @@ function loadPacket(
     )
   ) {
     const saved = `${target.absolute}.${sha256(original).slice(0, 12)}.original.json`
+
     if (!fileExists(saved)) {
       writeFileSync(saved, original, { flag: 'wx', mode: 0o600 })
     }
@@ -237,6 +238,7 @@ export function prepareVerificationEvidence(
       path.resolve(root, state.workspace_root || '.'),
     ),
   )
+
   const current = new Set(
     incoming.map(
       (reference) => `${reference.path}:${reference.sha256 ?? 'missing'}`,
@@ -288,7 +290,12 @@ function renameField(
     return
   }
 
-  const alias = present[0]!
+  const alias = present[0]
+
+  if (alias === undefined) {
+    return
+  }
+
   record[canonical] = record[alias]
   delete record[alias]
   repairs.push({

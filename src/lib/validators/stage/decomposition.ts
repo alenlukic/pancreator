@@ -132,9 +132,7 @@ export function validateDecompositionArtifact(
         ),
       )
     }
-  }
-
-  if (normalizedDecision === 'decompose') {
+  } else if (normalizedDecision === 'decompose') {
     for (const heading of ['dependency graph', 'execution order']) {
       if (!hasHeading(parsed, heading)) {
         issues.push(

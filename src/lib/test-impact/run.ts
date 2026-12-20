@@ -428,6 +428,7 @@ export async function runTestsImpacted(
   let status: ImpactResult['status']
   let exitCode = 0
   const outputMode = resolveOutputMode(args, options)
+
   let log: { absolute: string; relative: string } | null = null
   let output = ''
 

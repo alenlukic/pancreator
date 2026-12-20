@@ -129,6 +129,7 @@ function guidanceAttestationChecks(
           `'${entry.policy_id}', source '${entry.source_path}', and digest ` +
           `'${entry.content_sha256}'`,
       })
+
       continue
     }
 

@@ -192,7 +192,10 @@ function makePassingVerifyOutput(options: {
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
-    if (dir) fs.rmSync(dir, { recursive: true, force: true })
+
+    if (dir) {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 
@@ -549,18 +552,20 @@ describe('HR-004: evidence-gap closure, worker PY-001 policy relay, and stale re
       'src/app/service.py',
     ])
     assert.equal(gaps.length, 1)
+    const gap = gaps[0]
+    assert.ok(gap)
     assert.ok(
       supervisorEvidenceActions(root, invocation).some((line) =>
-        line.includes(gaps[0]!.relay_command),
+        line.includes(gap.relay_command),
       ),
     )
-    assert.equal(gaps[0].policy_id, 'PY-001')
+    assert.equal(gap.policy_id, 'PY-001')
     assert.ok(
-      gaps[0].relay_command.includes(
+      gap.relay_command.includes(
         "pan governance clause --policy PY-001 --trigger 'path:**/*.py' --invocation 004-verify-1",
       ),
     )
-    assert.ok(gaps[0].relay_command.includes("--capabilities ''"))
+    assert.ok(gap.relay_command.includes("--capabilities ''"))
 
     const actionBefore = evaluateEvidenceGapAction({
       policy_relay_gaps: gaps,
@@ -717,5 +722,7 @@ it('requests only an impacted rerun and preserves a current fast receipt', () =>
   })
   const actions = supervisorEvidenceActions(root, invocation)
   assert.equal(actions.length, 1)
-  assert.match(actions[0]!, /repository-check impacted --run run-hr004/u)
+  const action = actions[0]
+  assert.ok(action)
+  assert.match(action, /repository-check impacted --run run-hr004/u)
 })

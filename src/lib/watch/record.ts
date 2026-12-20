@@ -266,6 +266,7 @@ export function formatStallEvidenceLine(
   const beatAge = Math.floor(heartbeat.age_seconds)
   const label = heartbeat.label ?? 'cmd'
   const pid = heartbeat.pid ?? '?'
+
   const elapsed = heartbeat.elapsed_seconds ?? '?'
   const last = heartbeat.recent_lines.at(-1)
 
@@ -408,17 +409,23 @@ function watchSessionSpans(
       endMs >= startMs
     ) {
       const session = group[0]
+
       for (const receipt of receipts) {
         if (
           receipt.ledger !== ledger ||
           receipt.watch_session_id !== session?.watch_session_id ||
           receipt.watcher_pid !== session.watcher_pid ||
           receipt.watcher_process_identity !== session.watcher_process_identity
-        )
+        ) {
           continue
+        }
+
         const start = Math.max(startMs, Date.parse(receipt.started_at))
         const end = Math.min(endMs, Date.parse(receipt.ended_at))
-        if (end >= start) spans.push({ startMs: start, endMs: end })
+
+        if (end >= start) {
+          spans.push({ startMs: start, endMs: end })
+        }
       }
     }
   }
@@ -431,13 +438,24 @@ function subtractDisclosedGaps(
   entries: WatchRecordEntry[],
 ): Array<{ startMs: number; endMs: number }> {
   let remaining = spans
+
   for (const entry of entries) {
-    if (entry.event !== 'gap' || !entry.gap) continue
+    if (entry.event !== 'gap' || !entry.gap) {
+      continue
+    }
+
     const from = Date.parse(entry.gap.from)
     const to = Date.parse(entry.gap.to)
-    if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) continue
+
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) {
+      continue
+    }
+
     remaining = remaining.flatMap((span) => {
-      if (to <= span.startMs || from >= span.endMs) return [span]
+      if (to <= span.startMs || from >= span.endMs) {
+        return [span]
+      }
+
       return [
         ...(from > span.startMs
           ? [{ startMs: span.startMs, endMs: from }]
@@ -565,27 +583,33 @@ export function summarizeDelegationWatch(
             1000,
         )
       : null
+
   const ledger = watchRecordPath(root, runId, invocationId)
   const receipts = readBlockingReceipts(resolveInside(root, ledger))
   const lifetime = workerLifetime(root, runId, invocationId)
   const foreground = readForegroundReturn(root, runId, invocationId)
+
   const launch = readLaunchRecord(root, runId, invocationId)
   const spans = watchSessionSpans(entries, receipts, ledger)
+
   if (validForegroundReturn(launch, foreground)) {
     spans.push({
       startMs: Date.parse(foreground.launched_at),
       endMs: Date.parse(foreground.returned_at),
     })
   }
+  const startedMs = lifetime.started_ms
+  const endedMs = lifetime.ended_ms
   const clippedSpans =
-    lifetime.started_ms !== null && lifetime.ended_ms !== null
+    startedMs !== null && endedMs !== null
       ? spans
           .map((span) => ({
-            startMs: Math.max(span.startMs, lifetime.started_ms!),
-            endMs: Math.min(span.endMs, lifetime.ended_ms!),
+            startMs: Math.max(span.startMs, startedMs),
+            endMs: Math.min(span.endMs, endedMs),
           }))
           .filter((span) => span.endMs >= span.startMs)
       : spans
+
   const observedSpans = subtractDisclosedGaps(
     unionWatchSpans(clippedSpans),
     entries,
@@ -695,7 +719,11 @@ function validLegacyExecutionRecord(
     invocationId,
     '.json',
   ).absolute
-  if (!fileExists(invocationPath)) return false
+
+  if (!fileExists(invocationPath)) {
+    return false
+  }
+
   const invocation = readJson(invocationPath)
   const recordedMs =
     typeof record.recorded_at === 'string'
@@ -762,6 +790,7 @@ export function summarizeDelegationObservation(
     executionRecord !== null &&
     executionRecord.run_id === runId &&
     executionRecord.invocation_id === invocationId
+
   // The harness pins a process-backed launch from its own live record while
   // it judges activity. That pin is not supervisor observation.
   const launch = readLaunchRecord(root, runId, invocationId)
@@ -771,6 +800,7 @@ export function summarizeDelegationObservation(
       : fileExists(
           resolveInside(root, launchRecordPath(root, runId, invocationId)),
         )
+
   const source: DelegationObservationSource | null =
     executionRecordMatches &&
     (watch.await_status === 'observed' ||

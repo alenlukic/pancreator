@@ -68,17 +68,25 @@ function resolvedInstallationMode(
 ): ProjectConfig['installation_mode'] | null {
   const mode = value.installation_mode
   const workspace = value.workspace_root ?? '.'
-  if (typeof workspace !== 'string' || !workspace) return null
+
+  if (typeof workspace !== 'string' || !workspace) {
+    return null
+  }
+
   const colocated = path.resolve(root, workspace) === path.resolve(root)
+
   if (mode === undefined) {
     return colocated && path.basename(root) !== EMBEDDED_HARNESS_PREFIX
       ? 'self_development'
       : null
-  }
-  if (mode === 'self_development') return colocated ? mode : null
-  if (mode === 'embedded') return mode
-  if (mode === 'detached')
+  } else if (mode === 'self_development') {
+    return colocated ? mode : null
+  } else if (mode === 'embedded') {
+    return mode
+  } else if (mode === 'detached') {
     return path.isAbsolute(workspace) && !colocated ? mode : null
+  }
+
   return null
 }
 

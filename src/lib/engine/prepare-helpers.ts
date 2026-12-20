@@ -551,6 +551,7 @@ export function scheduleEvidenceWorkers(
         runDeclaredChangePaths(root, record),
       )
     : null
+
   const skips: EvidenceWorkerSkip[] = []
   const workers = stage.evidence_workers.filter((worker) => {
     if (worker.run_when !== 'live_criteria' || decision?.run !== false) {

@@ -114,7 +114,9 @@ export function assertDeferredClausesDelivered(
 ): void {
   const undelivered = missingDeferredDelivery(root, invocation)
 
-  if (undelivered.length === 0) return
+  if (undelivered.length === 0) {
+    return
+  }
 
   const pan = ((): string => {
     try {

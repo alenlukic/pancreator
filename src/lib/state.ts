@@ -564,7 +564,9 @@ function compactStageHistory(root: string, state: RunState): void {
   const layout = resolveRunLayout(root, state.run_id)
 
   state.stage_history = state.stage_history.map((history) => {
-    if (history.details_ref) return history
+    if (history.details_ref) {
+      return history
+    }
 
     const details = JSON.parse(
       JSON.stringify({
@@ -589,6 +591,7 @@ function compactStageHistory(root: string, state: RunState): void {
       details_ref: { sha256: digest, path: artifact.relative },
       deterministic: history.deterministic.map((result) => {
         const { failure_classifications: _classifications, ...summary } = result
+
         if (
           summary.passed &&
           !summary.skipped &&

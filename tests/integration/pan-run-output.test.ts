@@ -46,6 +46,7 @@ test('AC-11, AC-13, AC-14: synthetic interpreter output is bounded and spool red
     `# ${'python body '.repeat(400)}\n` +
     `test '${secret}' = "$MY_TOKEN" || exit 9\n` +
     `printf '  JavaScript:  ${minified}\\nPython:   ${'print(1);'.repeat(200)}\\n${secret}\\n'\n`
+
   const result = runPanRun(['--label', `fixture-${secret}`, '-c', body], {
     root,
     env: { MY_TOKEN: secret, PAN_RUN_LINE_WIDTH: '120' },
@@ -55,10 +56,12 @@ test('AC-11, AC-13, AC-14: synthetic interpreter output is bounded and spool red
   assert.match(result.stdout, /JavaScript: .* \[truncated; original=\d+\]/u)
   assert.match(result.stdout, /Python: .* \[truncated; original=\d+\]/u)
   assert.match(result.stdout, /\[REDACTED:MY_TOKEN\]/u)
+
   for (const line of `${result.stdout}${result.stderr}`.split('\n')) {
     assert.ok(line.length <= 120, `line exceeds width: ${line}`)
   }
-  const dir = findLatestLogDir(root)!
+  const dir = findLatestLogDir(root)
+  assert.ok(dir)
 
   for (const name of readdirSync(dir)) {
     assert.ok(
@@ -114,8 +117,10 @@ test('policy pull preserves Unicode across redaction holdback and idle flush', (
   )
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stdout, body + '\n')
+  const unicodeLogDir = findLatestLogDir(root)
+  assert.ok(unicodeLogDir)
   assert.equal(
-    readFileSync(path.join(findLatestLogDir(root)!, 'output.log'), 'utf8'),
+    readFileSync(path.join(unicodeLogDir, 'output.log'), 'utf8'),
     body + '\n',
   )
 })
@@ -125,6 +130,7 @@ test('policy pull retries short and interrupted writes without dropping bytes or
   const cli = path.join(root, 'cli.js')
   const preload = path.join(root, 'short-writes.cjs')
   const secret = 'zzzzzzzzz'
+
   const body =
     '界🙂 normative  text. '.repeat(700) + secret + '\nEND-OF-CLAUSE.\n'
   const expected = body.replace(secret, '[REDACTED:MY_TOKEN]')
@@ -166,8 +172,10 @@ if (process.argv[1]?.endsWith('/.pan-run.cjs') && process.argv[2] === 'filter') 
   )
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stdout, expected)
+  const shortWriteLogDir = findLatestLogDir(root)
+  assert.ok(shortWriteLogDir)
   assert.equal(
-    readFileSync(path.join(findLatestLogDir(root)!, 'output.log'), 'utf8'),
+    readFileSync(path.join(shortWriteLogDir, 'output.log'), 'utf8'),
     expected,
   )
   assert.doesNotMatch(result.stdout, /\[truncated; original=/u)

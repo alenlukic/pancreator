@@ -94,6 +94,7 @@ test('prepared read-only scope reports missing launches without changing the cle
   const workflowSlug = writeInspectionWorkflow(root)
   const workflow = loadWorkflow(root, workflowSlug)
   const stage = stageBySlug(workflow, 'inspect')
+
   const run = createRun(root, { workflowSlug, requestPath: 'request.md' })
   const invocation = prepareInvocation(root, run.run_id).invocation
   assert.ok(invocation)

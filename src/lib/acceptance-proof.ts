@@ -56,8 +56,8 @@ export function observationWindowMs(window: string): number | null {
   }
 
   const amount = Number(match[1])
-  const unit =
-    MILLISECONDS_PER_WINDOW_UNIT[(match[2] as string)[0]!.toLowerCase()]
+  const unitKey = match[2]?.[0]?.toLowerCase()
+  const unit = unitKey ? MILLISECONDS_PER_WINDOW_UNIT[unitKey] : undefined
 
   return unit === undefined || amount <= 0 ? null : amount * unit
 }
@@ -104,18 +104,29 @@ const PROOF_TAG = /\[proof:\s*([A-Za-z_-]+)\s*\]/iu
 function acceptanceSections(content: string): string[] {
   const sections: string[] = []
   let body: string[] | null = null
+
   for (const line of content.split('\n')) {
     if (/^#{1,6}\s+Acceptance criteria\s*$/iu.test(line.trim())) {
-      if (body !== null) sections.push(body.join('\n'))
+      if (body !== null) {
+        sections.push(body.join('\n'))
+      }
+
       body = []
     } else if (/^#{1,6}\s+\S/u.test(line.trim())) {
-      if (body !== null) sections.push(body.join('\n'))
+      if (body !== null) {
+        sections.push(body.join('\n'))
+      }
+
       body = null
     } else {
       body?.push(line)
     }
   }
-  if (body !== null) sections.push(body.join('\n'))
+
+  if (body !== null) {
+    sections.push(body.join('\n'))
+  }
+
   return sections
 }
 
@@ -125,8 +136,10 @@ export interface AcceptanceCriterionStatement extends AcceptanceCriterionLine {
 
 function criterionStatements(section: string): AcceptanceCriterionStatement[] {
   const criteria: AcceptanceCriterionStatement[] = []
+
   for (const line of section.split('\n')) {
     const match = CRITERION_LINE.exec(line)
+
     if (match) {
       criteria.push({
         id: match[1],
@@ -135,9 +148,13 @@ function criterionStatements(section: string): AcceptanceCriterionStatement[] {
       })
     } else {
       const previous = criteria.at(-1)
-      if (previous) previous.statement += `\n${line}`
+
+      if (previous) {
+        previous.statement += `\n${line}`
+      }
     }
   }
+
   return criteria
 }
 
@@ -219,7 +236,10 @@ function latestPlanData(
   root: string,
   state: Record<string, unknown> | undefined,
 ): unknown {
-  if (!state) return null
+  if (!state) {
+    return null
+  }
+
   const history = Array.isArray(state.stage_history) ? state.stage_history : []
   const plan = [...history]
     .reverse()
@@ -244,18 +264,33 @@ export function integrationPlanData(
   state: Record<string, unknown> | undefined,
 ): unknown {
   const own = latestPlanData(root, state)
-  if (own || !isRecord(state?.approved_plan)) return own
+
+  if (own || !isRecord(state?.approved_plan)) {
+    return own
+  }
+
   const parent = state.approved_plan
-  if (typeof parent.output_path !== 'string') return null
+
+  if (typeof parent.output_path !== 'string') {
+    return null
+  }
+
   const content = readRelativeText(root, parent.output_path)
-  if (!content || sha256(content) !== parent.sha256) return null
+
+  if (!content || sha256(content) !== parent.sha256) {
+    return null
+  }
+
   const value: unknown = JSON.parse(content)
+
   if (
     !isRecord(value) ||
     !isRecord(value.data) ||
     !Array.isArray(value.data.acceptance_criteria)
-  )
+  ) {
     return null
+  }
+
   const scope = runAcceptanceProofs(root, state)
   return {
     acceptance_criteria: value.data.acceptance_criteria.filter(
@@ -283,7 +318,10 @@ export function runAcceptanceProofs(
   }
 
   const proofs = acceptanceProofsFromPlanData(latestPlanData(root, state))
-  if (proofs.size > 0) return proofs
+
+  if (proofs.size > 0) {
+    return proofs
+  }
 
   const cohort = isRecord(state.cohort) ? state.cohort : null
 

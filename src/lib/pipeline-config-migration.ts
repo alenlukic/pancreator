@@ -189,7 +189,9 @@ export function migratePipelineOverrides(options: {
   const overrides = structuredClone(
     isRecord(options.overrides) ? options.overrides : {},
   )
+
   normalizeLegacyOverrides(overrides)
+
   const previousMerged = mergeConfigValues(options.previous, overrides)
   const preserved: PreservedPersonaMapping[] = []
   const missing: string[] = []
@@ -224,6 +226,7 @@ export function migratePipelineOverrides(options: {
         if (!inheritsDefault(nextMerged, location, persona)) {
           missing.push(`${location}.${persona}`)
         }
+
         continue
       }
 

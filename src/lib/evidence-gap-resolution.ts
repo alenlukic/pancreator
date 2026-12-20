@@ -94,6 +94,7 @@ function workerHasPolicyReceipt(
   } catch {
     registered = []
   }
+
   const workerId = registered[0]?.agent_id ?? workerRole
 
   if (overrideReceipts) {
@@ -267,7 +268,13 @@ export function evaluateEvidenceGapAction(
         relay_gaps: [],
         targeted_criteria: runnable.map((entry) => entry.criterion_id),
         targeted_commands: [
-          ...new Set(runnable.map((entry) => entry.targeted_command!.trim())),
+          ...new Set(
+            runnable.flatMap((entry) =>
+              typeof entry.targeted_command === 'string'
+                ? [entry.targeted_command.trim()]
+                : [],
+            ),
+          ),
         ],
         narrowed_unverified_criteria: unrunnable.map(
           (entry) => entry.criterion_id,
@@ -310,7 +317,10 @@ export function supervisorEvidenceActions(
   root: string,
   invocation: Invocation,
 ): string[] {
-  if (invocation.stage.slug !== 'verify') return []
+  if (invocation.stage.slug !== 'verify') {
+    return []
+  }
+
   const changed = (invocation.workspace_before?.entries ?? []).map((entry) =>
     entry.slice(3),
   )
@@ -330,7 +340,11 @@ export function supervisorEvidenceActions(
   )
 
   const fingerprint = invocation.workspace_before?.fingerprint
-  if (!fingerprint) return instructions
+
+  if (!fingerprint) {
+    return instructions
+  }
+
   const gates = (invocation.inputs?.references ?? []).flatMap((ref) =>
     ref.gate_evidence ? [ref.gate_evidence] : [],
   )
@@ -342,7 +356,11 @@ export function supervisorEvidenceActions(
   const stale = gates.filter(
     (g) => !current.has(g.profile) && g.fingerprint !== fingerprint,
   )
-  if (!stale.length) return instructions
+
+  if (!stale.length) {
+    return instructions
+  }
+
   const decision = evaluateEvidenceGapAction({
     policy_relay_gaps: [],
     passing_criteria: [...current],
@@ -357,7 +375,8 @@ export function supervisorEvidenceActions(
         invocation.run_id,
     })),
   })
-  for (const command of decision.targeted_commands)
+
+  for (const command of decision.targeted_commands) {
     instructions.push(
       'For stale impacted evidence, run ' +
         command +
@@ -365,11 +384,15 @@ export function supervisorEvidenceActions(
         fingerprint +
         ' before grading. Use the new receipt only at that fingerprint.',
     )
-  for (const profile of new Set(decision.narrowed_unverified_criteria))
+  }
+
+  for (const profile of new Set(decision.narrowed_unverified_criteria)) {
     instructions.push(
       'The ' +
         profile +
         ' receipt is stale. Mark claims relying solely on it evidence_unavailable unless refreshed by an authorized check. Preserve unrelated results.',
     )
+  }
+
   return instructions
 }

@@ -159,6 +159,7 @@ export function archiveWorkflowDirectories(
   const logRoot = path.join(root, 'runtime', 'logs', 'workflows')
   const stateRoot = path.join(root, 'runtime', 'workflows')
   const holdsObservation = unresolvedObservationHold(root)
+
   const observationHeldRunIds: string[] = []
   const runIds = [
     ...new Set([

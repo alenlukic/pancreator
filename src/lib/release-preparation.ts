@@ -242,6 +242,7 @@ export function assertReleaseWorkspaceAvailable(
         `Run '${state.run_id}' does not own release preparation for '${name}'.`,
         { code: 'RELEASE_RUN_WORKTREE_MISMATCH' },
       )
+
       continue
     }
 
@@ -294,21 +295,15 @@ function unsafeReleasePath(relativePath: string): string | null {
 
   if (normalized === 'release/index.json') {
     return 'release index'
-  }
-
-  if (
+  } else if (
     normalized.startsWith('runtime/') ||
     normalized === '.pancreator' ||
     normalized.startsWith('.pancreator/')
   ) {
     return 'generated state'
-  }
-
-  if (isProtectedWorkspacePath(normalized)) {
+  } else if (isProtectedWorkspacePath(normalized)) {
     return 'dependency or generated output'
-  }
-
-  if (SECRET_PATH_PATTERN.test(normalized)) {
+  } else if (SECRET_PATH_PATTERN.test(normalized)) {
     return 'secret-like path'
   }
 
@@ -443,6 +438,7 @@ export function syncLocalRelease(
 
   if (committable.length > 0) {
     gitStagePaths(resolved.absolute, committable)
+
     checkpointCommit = gitCommit(resolved.absolute, message.trim())
   }
 
@@ -890,6 +886,7 @@ export function finalizeLocalRelease(
     invariant(currentHead, 'Recovered release commit is unreadable.', {
       code: 'RELEASE_COMMIT_RECOVERY_INVALID',
     })
+
     releaseCommit = currentHead
 
     if (existing) {
@@ -905,6 +902,7 @@ export function finalizeLocalRelease(
       'Release index does not identify the current release commit.',
       { code: 'RELEASE_INDEX_RECOVERY_INVALID' },
     )
+
     releaseCommit = currentHead
   } else {
     invariant(releasePaths.length > 0, 'No release metadata changes exist.', {
@@ -925,6 +923,7 @@ export function finalizeLocalRelease(
     }
 
     gitStagePaths(resolved.absolute, releasePaths)
+
     releaseCommit = gitCommit(resolved.absolute, `release: prepare v${version}`)
 
     if (existing) {

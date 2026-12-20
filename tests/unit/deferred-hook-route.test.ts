@@ -272,7 +272,8 @@ test('two scopes keep separate receipts', () => {
 
 test('DELEGATE-001 delivers supervisor-only recovery clauses and rejects an agent-only receipt', () => {
   withTempRoot((root) => {
-    const policy = loadPolicyCatalog(process.cwd()).get('DELEGATE-001')!
+    const policy = loadPolicyCatalog(process.cwd()).get('DELEGATE-001')
+    assert.ok(policy)
     const delivery = {
       ...DELIVERY,
       policies: [policy],
@@ -286,12 +287,15 @@ test('DELEGATE-001 delivers supervisor-only recovery clauses and rejects an agen
       policy,
       'agent',
       scope.capabilities,
-    ).find((group) => group.trigger === 'event:stall')!
+    ).find((group) => group.trigger === 'event:stall')
+    assert.ok(agent)
+
     const supervisor = deferredClauseGroups(
       policy,
       'supervisor',
       scope.capabilities,
-    ).find((group) => group.trigger === 'event:stall')!
+    ).find((group) => group.trigger === 'event:stall')
+    assert.ok(supervisor)
     recordClauseReceipt(root, scope.scope, agent, 'pull')
     const text = deliverDeferredClauses(
       root,
@@ -333,7 +337,8 @@ test('native shell and delegation tools deliver before first use, including head
     ['shell', 'delegation'],
   )
   withTempRoot((root) => {
-    const policy = loadPolicyCatalog(process.cwd()).get('DELEGATE-001')!
+    const policy = loadPolicyCatalog(process.cwd()).get('DELEGATE-001')
+    assert.ok(policy)
     const scope: DeliveryScope = {
       ...DELIVERY,
       policies: [policy],
@@ -365,6 +370,7 @@ test('watch recovery verdicts fire the recovery event without treating unrelated
       toolInput: { command: './bin/pan watch run-1' },
       prompt: '',
     }
+
     for (const output of [
       'watch stalled: invocation inv-1',
       'watch unverified: invocation inv-1',
@@ -501,6 +507,7 @@ test('all six migrated policies deliver for matching paths and stay quiet otherw
         workspaceRoots: [root],
         prompt: '',
       })
+
     for (const [file, expected] of [
       ['README.md', []],
       ['example.tsx', ['LANGSTYLE-001', 'TS-001', 'TSTYLE-001']],
@@ -587,6 +594,7 @@ test('budget fitting delivers only whole groups, reserves the base and re-offers
         },
       ],
     }
+
     const base = 'Complete eager reminder.'
     // Leave room for a complete pull command plus the small inlined group.
     const budget = 2000

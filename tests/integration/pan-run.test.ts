@@ -47,7 +47,9 @@ async function waitFor(check: () => boolean, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
 
   while (!check()) {
-    if (Date.now() > deadline) throw new Error('waitFor deadline passed')
+    if (Date.now() > deadline) {
+      throw new Error('waitFor deadline passed')
+    }
     await new Promise((resolve) => setTimeout(resolve, 25))
   }
 }
@@ -456,9 +458,9 @@ test('AC-14: heartbeat updates heartbeat.json and clamps cadence above 60', asyn
       assert.ok(!result.stderr.includes('\n  start\n'))
       assert.equal(result.stdout, 'start\n')
 
-      const hb = readJsonFile(
-        path.join(findLatestLogDir(root)!, 'heartbeat.json'),
-      )
+      const logDir = findLatestLogDir(root)
+      assert.ok(logDir)
+      const hb = readJsonFile(path.join(logDir, 'heartbeat.json'))
 
       assert.ok(isRecord(hb), 'heartbeat.json must be a JSON object')
       assert.ok(
@@ -524,7 +526,8 @@ test('AC-15: secrets are redacted in output.log, heartbeat.json, record.json, an
 
     assert.equal(result.status, 0)
 
-    const logDir = findLatestLogDir(root)!
+    const logDir = findLatestLogDir(root)
+    assert.ok(logDir)
     const surfaces = {
       stdout: result.stdout,
       stderr: result.stderr,
@@ -569,8 +572,10 @@ test('AC-15: secrets are redacted in output.log, heartbeat.json, record.json, an
       { root, env: { MY_TOKEN: secretValue } },
     )
 
+    const logDir = findLatestLogDir(root)
+    assert.ok(logDir)
     assert.equal(
-      readFileSync(path.join(findLatestLogDir(root)!, 'output.log'), 'utf8'),
+      readFileSync(path.join(logDir, 'output.log'), 'utf8'),
       'aaaa[REDACTED:MY_TOKEN]bb one\n0123456789012345678901234[REDACTED:MY_TOKEN] two\n',
     )
   })
@@ -613,17 +618,23 @@ test('AC-15: secrets are redacted in output.log, heartbeat.json, record.json, an
       }
 
       assert.ok(!entryPath.includes(secretValue), `${entryPath} leaks`)
-      if (!entry.isFile()) continue
+
+      if (!entry.isFile()) {
+        continue
+      }
+
       assert.ok(
         !readFileSync(entryPath, 'utf8').includes(secretValue),
         `${entryPath} content leaks`,
       )
+
       if (entry.name === 'record.json') {
         labels.push((readJsonFile(entryPath) as Record<string, unknown>).label)
       }
     }
 
     assert.deepEqual(labels.sort(), ['true', 'x[REDACTED:MY_TOKEN]'])
+
     for (const output of [assigned.stderr, explicit.stderr]) {
       assert.ok(!output.includes(secretValue), 'the banner leaks')
     }

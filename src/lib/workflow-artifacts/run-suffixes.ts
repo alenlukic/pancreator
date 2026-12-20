@@ -191,6 +191,7 @@ export function migrateRunSuffixes(
 
         if (!suffix) {
           skipped.push(`${parentRelative}/${entry.name}`)
+
           continue
         }
 
@@ -200,6 +201,7 @@ export function migrateRunSuffixes(
             existsSync(path.join(runtimeRoot, 'worktrees', entry.name)))
         ) {
           skipped.push(`${parentRelative}/${entry.name}`)
+
           continue
         }
 
@@ -207,6 +209,7 @@ export function migrateRunSuffixes(
 
         if (!target) {
           skipped.push(`${parentRelative}/${entry.name}`)
+
           continue
         }
 
@@ -215,6 +218,7 @@ export function migrateRunSuffixes(
         }
 
         mappings.set(entry.name, target)
+
         moves.push({ parent, source: entry.name, target })
 
         const twinRelative = group.twins[parentIndex]

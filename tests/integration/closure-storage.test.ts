@@ -11,13 +11,16 @@ import { worktreeCheckpoint } from './worktree-helpers.js'
 
 test('pinned policy scopes hydrate exactly; corrupt content fails closed', () => {
   const { root, state, invocation } = checkpoint('standard@implement-prepared')
+
   assert.ok(invocation && state.current_invocation)
+
   const file = path.join(root, state.current_invocation.json_path)
   const expected = sha256(invocation)
   const raw = readJsonRaw(file) as {
     policy_snapshot_format: number
     policies: { policy_snapshot_sha256: string }[]
   }
+
   assert.equal(raw.policy_snapshot_format, 1)
   assert.equal(sha256(readJson(file)), expected)
   assert.ok(
@@ -26,6 +29,7 @@ test('pinned policy scopes hydrate exactly; corrupt content fails closed', () =>
   )
   const directory = path.join(path.dirname(file), 'policy-snapshots')
   const count = readdirSync(directory).length
+
   writeInvocationSnapshot(file, invocation)
   assert.equal(readdirSync(directory).length, count)
   assert.equal(sha256(readJson(file)), expected)
@@ -43,6 +47,7 @@ test('managed worktree attachment is idempotent from self and sibling checkouts'
   const { root, worktrees } = worktreeCheckpoint('two-sources')
   const first = path.resolve(root, worktrees['source-one'].path)
   const second = path.resolve(root, worktrees['source-two'].path)
+
   assert.equal(
     resolveOrCreateWorktree(first, 'source-one', 'existing').path,
     '.',

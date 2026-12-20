@@ -61,6 +61,12 @@ function parts(value: Record<string, unknown>) {
   })
 }
 
+function item<T>(values: T[], index: number): T {
+  const value = values[index]
+  assert.ok(value)
+  return value
+}
+
 test('happy_path: final Responses body has a stable 12h foundation and a 30m history boundary', () => {
   const original = request()
   const before = structuredClone(original)
@@ -72,15 +78,18 @@ test('happy_path: final Responses body has a stable 12h foundation and a 30m his
     ttl: '30m',
   })
   assert.equal(result.evidence.request_mode, 'implicit')
-  assert.deepEqual(parts(input[0]!)[0]!.prompt_cache_breakpoint, {
+  assert.deepEqual(item(parts(item(input, 0)), 0).prompt_cache_breakpoint, {
     mode: 'explicit',
     ttl: '12h',
   })
-  assert.deepEqual(parts(input[1]!)[0]!.prompt_cache_breakpoint, {
+  assert.deepEqual(item(parts(item(input, 1)), 0).prompt_cache_breakpoint, {
     mode: 'explicit',
     ttl: '30m',
   })
-  assert.equal(parts(input[2]!)[0]!.prompt_cache_breakpoint, undefined)
+  assert.equal(
+    item(parts(item(input, 2)), 0).prompt_cache_breakpoint,
+    undefined,
+  )
   assert.deepEqual(result.request.tools, original.tools)
   assert.equal(result.request.instructions, original.instructions)
   assert.equal(
@@ -92,7 +101,7 @@ test('happy_path: final Responses body has a stable 12h foundation and a 30m his
   assert.equal(result.evidence.status, 'configured')
 
   const next = request()
-  next.input[2]!.content[0]!.text = 'A changed current question.'
+  item(item(next.input, 2).content, 0).text = 'A changed current question.'
   assert.equal(
     applyReminderCache(next, '/v1/responses').evidence.prefix_sha256,
     result.evidence.prefix_sha256,
@@ -103,10 +112,10 @@ test('happy_path: final Responses body has a stable 12h foundation and a 30m his
       value.tools.reverse()
     },
     (value: ReturnType<typeof request>) => {
-      value.tools[0]!.parameters.type = 'string'
+      item(value.tools, 0).parameters.type = 'string'
     },
     (value: ReturnType<typeof request>) => {
-      value.input[0]!.content[0]!.text = 'New governance.'
+      item(item(value.input, 0).content, 0).text = 'New governance.'
     },
     (value: ReturnType<typeof request>) => {
       value.model = 'gpt-6-luna'
@@ -167,16 +176,16 @@ test('hidden_edge_case: tool continuations retain roles, boundaries and the comp
     true,
     [framed],
   )
-  const content = parts(messages(split.request)[0]!)
+  const content = parts(item(messages(split.request), 0))
   assert.equal(
     content.map((part) => part.text).join(''),
     `${framed}\nLive clock.`,
   )
-  assert.deepEqual(content[0]!.prompt_cache_breakpoint, {
+  assert.deepEqual(item(content, 0).prompt_cache_breakpoint, {
     mode: 'explicit',
     ttl: '12h',
   })
-  assert.equal(content[1]!.prompt_cache_breakpoint, undefined)
+  assert.equal(item(content, 1).prompt_cache_breakpoint, undefined)
   assert.equal(split.evidence.history_ttl, undefined)
 })
 
@@ -255,7 +264,7 @@ test('critical_unhappy_path: invalid lifetimes fail before forwarding, including
   }
 
   const invalid = request()
-  const part = invalid.input[0]!.content[0]!
+  const part = item(item(invalid.input, 0).content, 0)
 
   for (const breakpoint of [
     { mode: 'explicit', ttl: '1d' },

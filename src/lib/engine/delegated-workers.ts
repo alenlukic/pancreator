@@ -161,6 +161,7 @@ export function recordDelegatedWorker(
       index,
       resolveCanonicalId(index, handle) ?? handle,
     )
+
     const scoped =
       observed?.run_id === runId && observed.invocation_id === invocationId
     const observedRole = scoped
@@ -197,6 +198,7 @@ export function recordDelegatedWorker(
     )
     const role =
       explicitRole ?? observedRole ?? duplicate?.role ?? STAGE_WORKER_ROLE
+
     if (duplicate) {
       invariant(
         duplicate.role === role,
@@ -206,11 +208,13 @@ export function recordDelegatedWorker(
       const evidenceAttempt = invocation.evidence_workers
         ?.find((worker) => worker.role === role)
         ?.attempts?.find((item) => item.attempt === duplicate.attempt)
-      if (!options.newAttempt)
+
+      if (!options.newAttempt) {
         return {
           record: duplicate,
           ...(evidenceAttempt ? { evidence_attempt: evidenceAttempt } : {}),
         }
+      }
     }
     const recordedForRole = (state.delegated_workers ?? []).filter(
       (item) => item.invocation_id === invocationId && item.role === role,
@@ -220,7 +224,9 @@ export function recordDelegatedWorker(
     // evidence role while a healthy prior handle for that role is still running.
     if (role !== STAGE_WORKER_ROLE && recordedForRole.length > 0) {
       const activeHandle = recordedForRole.find((item) => {
-        if (item.handle === handle) return false
+        if (item.handle === handle) {
+          return false
+        }
         const canonical = resolveCanonicalId(index, item.handle) ?? item.handle
         const agent = findAgent(index, canonical)
         return agent !== null && agent.status === 'running' && !agent.stop

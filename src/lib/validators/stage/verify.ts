@@ -359,6 +359,7 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
     input.root,
     input.invocation,
   )
+
   const invocationRecord = isRecord(input.invocation) ? input.invocation : null
   const workspaceBefore =
     invocationRecord && isRecord(invocationRecord.workspace_before)
@@ -444,6 +445,7 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
     const changedPaths = [
       ...new Set([...workspaceEntries, ...outputChangedPaths]),
     ]
+
     const relayGaps = detectMissingWorkerPolicyRelays(
       input.root,
       invocationRecord as unknown as import('../../types/invocation.js').Invocation,
@@ -455,6 +457,7 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
       stale_criteria: [],
       passing_criteria: [],
     })
+
     for (const gap of recovery.relay_gaps) {
       issues.push(
         issue(
@@ -483,8 +486,10 @@ export function validateVerifyOutput(input: HandlerInput): HandlerResult {
     integrationPlanData(input.root, input.runState),
     acceptanceResults,
   )
-  for (const message of assessment.errors)
+
+  for (const message of assessment.errors) {
     issues.push(issue('verify.integration_boundary', message))
+  }
 
   const reportedIds = new Set<string>()
   // An `observe` result defers the criterion to a signal after ship, so it is

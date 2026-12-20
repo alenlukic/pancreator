@@ -9,6 +9,7 @@ import { createTestTempDirectory } from '../temp.js'
 
 const BIN = path.join(process.cwd(), 'bin')
 const AUTHORITY_ROOT = createTestTempDirectory('hook-adapter-authority-')
+
 mkdirSync(path.join(AUTHORITY_ROOT, 'runtime/logs/agents'), { recursive: true })
 writeIndex(AUTHORITY_ROOT, readIndex(AUTHORITY_ROOT), new Date().toISOString())
 
@@ -55,19 +56,23 @@ function assertDenied(result: HookResult): void {
   })
 }
 
-const copilotShell = (command: string) => ({
-  sessionId: 'session-1',
-  toolName: 'bash',
-  toolArgs: { command, description: 'probe' },
-})
+function copilotShell(command: string) {
+  return {
+    sessionId: 'session-1',
+    toolName: 'bash',
+    toolArgs: { command, description: 'probe' },
+  }
+}
 
-const vscodeTool = (toolName: string, toolInput: unknown = {}) => ({
-  hook_event_name: 'PreToolUse',
-  session_id: 'session-2',
-  tool_name: toolName,
-  tool_input: toolInput,
-  tool_use_id: 'call-1',
-})
+function vscodeTool(toolName: string, toolInput: unknown = {}) {
+  return {
+    hook_event_name: 'PreToolUse',
+    session_id: 'session-2',
+    tool_name: toolName,
+    tool_input: toolInput,
+    tool_use_id: 'call-1',
+  }
+}
 
 /** A bin directory holding the adapter and one stub hook that prints `response`. */
 function stubBin(response: string): string {
@@ -97,6 +102,7 @@ test('the shell guard returns a structured denial for both hosts and prints noth
 
   await t.test('Copilot CLI bash, unwrapped', () => {
     const result = runAdapter(guard, copilotShell('npm test'))
+
     assertDenied(result)
     assert.match(result.stderr, /bin\/pan-run/u)
   })
@@ -106,6 +112,7 @@ test('the shell guard returns a structured denial for both hosts and prints noth
       guard,
       vscodeTool('run_in_terminal', { command: 'npm test' }),
     )
+
     assertDenied(result)
     assert.match(result.stderr, /bin\/pan-run/u)
   })
@@ -123,6 +130,7 @@ test('the shell guard returns a structured denial for both hosts and prints noth
   ] as const) {
     await t.test(`${label} allows with no output`, () => {
       const result = runAdapter(guard, payload)
+
       assert.equal(result.status, 0, result.stderr)
       assert.equal(result.stdout, '')
     })
@@ -139,12 +147,14 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
 
   await t.test('VS Code runSubagent', () => {
     const result = runAdapter(guard, vscodeTool('runSubagent', { prompt: 'x' }))
+
     assertDenied(result)
     assert.match(result.stderr, /pan delegate <run-id> --headless/u)
   })
 
   await t.test('Copilot task in sync mode', () => {
     const result = runAdapter(guard, copilotTool('task', { mode: 'sync' }))
+
     assertDenied(result)
     assert.match(result.stderr, /mode: "background"/u)
   })
@@ -154,6 +164,7 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
       guard,
       copilotTool('task', { prompt: 'x', mode: 'background' }),
     )
+
     assert.equal(result.status, 0, result.stderr)
     assert.equal(result.stdout, '')
   })
@@ -163,12 +174,14 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
       guard,
       copilotTool('read_bash', { shellId: '2', delay: 30 }),
     )
+
     assertDenied(result)
     assert.match(result.stderr, /platform await/u)
   })
 
   await t.test('Copilot read_bash without a delay allows', () => {
     const result = runAdapter(guard, copilotTool('read_bash', { shellId: '2' }))
+
     assert.equal(result.status, 0, result.stderr)
   })
 
@@ -177,6 +190,7 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
       guard,
       copilotTool('read_agent', { agent_id: 'a', wait: true, timeout: 120 }),
     )
+
     assertDenied(result)
     assert.match(result.stderr, /platform await/u)
   })
@@ -186,12 +200,14 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
       guard,
       copilotTool('read_agent', { agent_id: 'a', wait: false }),
     )
+
     assert.equal(result.status, 0, result.stderr)
   })
 
   for (const toolName of ['create_session', 'send_message']) {
     await t.test(`Agent Host ${toolName}`, () => {
       const result = runAdapter(guard, copilotTool(toolName, {}))
+
       assertDenied(result)
       assert.match(result.stderr, /cannot observe/u)
     })
@@ -199,6 +215,7 @@ test('the deny hook refuses foreground subagents, waits, and agent session tools
 
   await t.test('another tool allows with no output', () => {
     const result = runAdapter(guard, vscodeTool('read_file'))
+
     assert.equal(result.status, 0, result.stderr)
     assert.equal(result.stdout, '')
   })
@@ -224,6 +241,7 @@ test('a crashing guard denies only when registered fail-closed', () => {
       bin,
     ),
   )
+
   assert.equal(
     runAdapter(['preToolUse', 'pan-hook-stub'], vscodeTool('x'), bin).status,
     0,
@@ -241,6 +259,7 @@ test('Cursor context and stop responses print both host shapes in one object', a
 
     for (const payload of [vscodeTool('x'), copilotShell('ls')]) {
       const result = runAdapter(['postToolUse', 'pan-hook-stub'], payload, bin)
+
       assert.equal(result.status, 0, result.stderr)
       assert.deepEqual(
         JSON.parse(result.stdout),
@@ -279,6 +298,7 @@ test('Cursor context and stop responses print both host shapes in one object', a
         payload,
         bin,
       )
+
       assert.deepEqual(
         JSON.parse(result.stdout),
         contextOutput('UserPromptSubmit', 'card'),
@@ -294,6 +314,7 @@ test('Cursor context and stop responses print both host shapes in one object', a
       { sessionId: 's', source: 'new', initialPrompt: '/pan-start x' },
     ]) {
       const result = runAdapter(['sessionStart', 'pan-hook-stub'], payload, bin)
+
       assert.deepEqual(
         JSON.parse(result.stdout),
         contextOutput('SessionStart', 'card'),
@@ -315,6 +336,7 @@ test('Cursor context and stop responses print both host shapes in one object', a
         payload,
         bin,
       )
+
       assert.deepEqual(
         JSON.parse(result.stdout),
         contextOutput('UserPromptSubmit', 'card'),
@@ -335,6 +357,7 @@ test('Cursor context and stop responses print both host shapes in one object', a
       },
     ]) {
       const result = runAdapter(['stop', 'pan-hook-stub'], payload, bin)
+
       assert.deepEqual(JSON.parse(result.stdout), {
         decision: 'block',
         reason: 'report now',
@@ -358,6 +381,7 @@ test('Cursor context and stop responses print both host shapes in one object', a
         vscodeTool('x'),
         stubBin(response),
       )
+
       assert.equal(result.status, 0)
       assert.equal(result.stdout, '')
     }
@@ -379,6 +403,7 @@ test('a payload larger than the environment limit still reaches a fail-closed ho
     vscodeTool('create_file', { filePath: 'big.txt', content }),
     bin,
   )
+
   const context = (
     JSON.parse(result.stdout) as {
       hookSpecificOutput: { additionalContext: string }
@@ -411,11 +436,13 @@ test('the adapter hands the script a Cursor payload with the host dialect', () =
     },
     bin,
   )
+
   const context = (
     JSON.parse(result.stdout) as {
       hookSpecificOutput: { additionalContext: string }
     }
   ).hookSpecificOutput.additionalContext
+
   const [host, payloadText] = context.split(/\|(.*)/su)
 
   assert.equal(host, 'vscode')
@@ -435,6 +462,7 @@ test('the adapter hands the script a Cursor payload with the host dialect', () =
 test('both hosts feed the agent index a launch, a linked child, and its stop', async (t) => {
   const indexRoot = (): string => {
     const root = createTestTempDirectory('hook-adapter-index-')
+
     mkdirSync(path.join(root, 'governance/registries'), { recursive: true })
     copyFileSync(
       path.join(process.cwd(), 'governance/registries/host_tools.json'),
@@ -444,6 +472,7 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
       path.join(root, 'package.json'),
       JSON.stringify({ name: 'pancreator-v2-prototype' }),
     )
+
     return root
   }
   const feed = (
@@ -462,6 +491,7 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
         env: { ...process.env, PANCREATOR_ROOT: root, PAN_HOOK_HOST: host },
       },
     )
+
     assert.equal(result.status, 0, result.stderr)
     assert.equal(result.stdout, '')
   }
@@ -483,6 +513,7 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
 
     const index = readIndex(root)
     const child = index.agents.find((agent) => agent.agent_id === 'child-v')
+
     assert.equal(index.pending_launches.length, 1)
     assert.equal(child?.parent_agent_id, 'session-2')
     assert.equal(child?.subagent_type, 'Explore')
@@ -494,8 +525,10 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
     // Host on 2026-10-07: both events carry the parent's transcript, and only
     // the stop names the child.
     const root = indexRoot()
+
     const parentTranscript =
       '/home/u/.copilot/session-state/parent-c/events.jsonl'
+
     feed(root, 'preToolUse', {
       sessionId: 'parent-c',
       toolName: 'task',
@@ -522,6 +555,7 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
 
     const index = readIndex(root)
     const child = index.agents.find((agent) => agent.agent_id === 'child-c')
+
     assert.equal(child?.parent_agent_id, 'parent-c')
     assert.equal(child?.stop?.status, 'completed')
     assert.equal(child?.transcript_path ?? null, null)
@@ -535,11 +569,13 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
 
   await t.test('a Copilot start registers nothing', () => {
     const root = indexRoot()
+
     feed(root, 'subagentStart', {
       sessionId: 'parent-c',
       transcriptPath: '/home/u/.copilot/session-state/parent-c/events.jsonl',
       agentName: 'x',
     })
+
     assert.deepEqual(readIndex(root).agents, [])
   })
 
@@ -547,23 +583,29 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
     'a Codex stop records the child transcript under its launch id',
     () => {
       const root = indexRoot()
+
       const payload = {
         session_id: 'parent-codex',
         transcript_path: '/transcripts/parent.jsonl',
         agent_id: 'codex-child',
         agent_type: 'pan-coder',
       }
+
       feed(root, 'subagentStart', payload, 'codex')
+
       const transcript = '/transcripts/child.jsonl'
+
       feed(
         root,
         'subagentStop',
         { ...payload, agent_transcript_path: transcript },
         'codex',
       )
+
       const child = readIndex(root).agents.find(
         (agent) => agent.agent_id === payload.agent_id,
       )
+
       assert.equal(child?.parent_agent_id, payload.session_id)
       assert.equal(child?.stop?.status, 'completed')
       assert.equal(child?.transcript_path, transcript)

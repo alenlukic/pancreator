@@ -76,6 +76,7 @@ export async function driveSequence(
   {
     const s = Date.now()
     let preflight: BridgePreflight
+
     try {
       preflight = await bridge.preflight()
     } catch (err) {
@@ -104,6 +105,7 @@ export async function driveSequence(
         'The process lacks the Accessibility permission.',
       )
     }
+
     if (preflight.cursor_pid === null) {
       steps.push(
         step(
@@ -116,6 +118,7 @@ export async function driveSequence(
       )
       return abort('HANDOFF_CURSOR_NOT_RUNNING', 'No Cursor process found.')
     }
+
     if (!preflight.agents_window_present) {
       steps.push(
         step(
@@ -140,6 +143,7 @@ export async function driveSequence(
   {
     const s = Date.now()
     let snapshot: BridgeSnapshot
+
     try {
       snapshot = await bridge.snapshot()
     } catch (err) {
@@ -171,6 +175,7 @@ export async function driveSequence(
 
   // 3. Find New Chat button
   const newChat = findNewChat(nodes)
+
   if (!newChat) {
     steps.push(
       step(
@@ -190,6 +195,7 @@ export async function driveSequence(
   // 4. Press New Chat
   {
     const s = Date.now()
+
     try {
       await bridge.press(newChat.id)
       steps.push(step('press_new_chat', s, true))
@@ -214,6 +220,7 @@ export async function driveSequence(
     while (Date.now() < deadline) {
       checkDeadline()
       let fresh: BridgeSnapshot
+
       try {
         fresh = await bridge.snapshot()
       } catch {
@@ -309,6 +316,7 @@ export async function driveSequence(
 
       const verifyStart = Date.now()
       let fresh: BridgeSnapshot
+
       try {
         fresh = await bridge.snapshot()
       } catch (err) {
@@ -324,6 +332,7 @@ export async function driveSequence(
       const reComposers = findComposers(nodes).filter(
         (c) => !knownComposerIds.has(c.id),
       )
+
       if (reComposers.length !== 1) {
         steps.push(
           step(
@@ -425,6 +434,7 @@ export async function driveSequence(
     // Re-snapshot to find menu items
     const snap2Start = Date.now()
     let fresh2: BridgeSnapshot
+
     try {
       fresh2 = await bridge.snapshot()
     } catch (err) {
@@ -450,6 +460,7 @@ export async function driveSequence(
     const reComposers2 = findComposers(nodes).filter(
       (n) => !knownComposerIds.has(n.id),
     )
+
     if (reComposers2.length !== 1) {
       steps.push(
         step(
@@ -472,6 +483,7 @@ export async function driveSequence(
       composer.id,
       PICKER_ANCESTOR_LIMIT,
     )
+
     if (!rePicker) {
       steps.push(
         step(
@@ -532,6 +544,7 @@ export async function driveSequence(
 
     // Press the model option
     const pressOptionStart = Date.now()
+
     try {
       await bridge.press(modelOption.id)
       steps.push(step('select_model_option', pressOptionStart, true))
@@ -553,6 +566,7 @@ export async function driveSequence(
   {
     const s = Date.now()
     let fresh3: BridgeSnapshot
+
     try {
       fresh3 = await bridge.snapshot()
     } catch (err) {
@@ -569,6 +583,7 @@ export async function driveSequence(
     const reComposers3 = findComposers(nodes).filter(
       (n) => !knownComposerIds.has(n.id),
     )
+
     if (reComposers3.length !== 1) {
       steps.push(
         step(
@@ -591,6 +606,7 @@ export async function driveSequence(
       composer.id,
       PICKER_ANCESTOR_LIMIT,
     )
+
     if (!rePicker3) {
       steps.push(
         step(
@@ -610,6 +626,7 @@ export async function driveSequence(
 
     // Open picker again for effort
     const openEffortStart = Date.now()
+
     try {
       await bridge.press(pickerResult.picker.id)
       steps.push(step('open_picker_for_effort', openEffortStart, true))
@@ -635,6 +652,7 @@ export async function driveSequence(
     // Snapshot for effort items
     const snap4Start = Date.now()
     let fresh4: BridgeSnapshot
+
     try {
       fresh4 = await bridge.snapshot()
     } catch (err) {
@@ -659,6 +677,7 @@ export async function driveSequence(
     const reComposers4 = findComposers(nodes).filter(
       (n) => !knownComposerIds.has(n.id),
     )
+
     if (reComposers4.length !== 1) {
       steps.push(
         step(
@@ -681,6 +700,7 @@ export async function driveSequence(
       composer.id,
       PICKER_ANCESTOR_LIMIT,
     )
+
     if (!rePicker4) {
       steps.push(
         step(
@@ -741,6 +761,7 @@ export async function driveSequence(
     steps.push(step('find_effort_option', s, true))
 
     const pressEffortStart = Date.now()
+
     try {
       await bridge.press(effortOption.id)
       steps.push(step('select_effort_option', pressEffortStart, true))
@@ -770,6 +791,7 @@ export async function driveSequence(
   {
     const s = Date.now()
     let fresh5: BridgeSnapshot
+
     try {
       fresh5 = await bridge.snapshot()
     } catch (err) {
@@ -787,6 +809,7 @@ export async function driveSequence(
     const reComposers5 = findComposers(nodes).filter(
       (n) => !knownComposerIds.has(n.id),
     )
+
     if (reComposers5.length !== 1) {
       steps.push(
         step(
@@ -828,6 +851,7 @@ export async function driveSequence(
       composer.id,
       PICKER_ANCESTOR_LIMIT,
     )
+
     if (!rePicker5) {
       steps.push(
         step(
@@ -866,6 +890,7 @@ export async function driveSequence(
 
     // Find Send button
     sendNode = findSend(pickerResult.scope) ?? null
+
     if (!sendNode) {
       steps.push(
         step(
@@ -887,6 +912,7 @@ export async function driveSequence(
   {
     const s = Date.now()
     let currentFrontmost: number | null
+
     try {
       currentFrontmost = await bridge.frontmost()
     } catch {
@@ -924,6 +950,7 @@ export async function driveSequence(
     const outcome = await preSendCallback({
       verifiedLabel: verifiedLabel ?? expectedLabel,
     })
+
     if (!outcome.ok) {
       steps.push(step('pre_send', s, false, outcome.message, outcome.code))
       return abort(outcome.code, outcome.message)
@@ -954,8 +981,14 @@ export async function driveSequence(
   // 14. Press Send
   {
     const s = Date.now()
+    const send = sendNode
+
+    if (!send) {
+      return abort('HANDOFF_SEND_MISSING', 'No Send message button found.')
+    }
+
     try {
-      await bridge.press(sendNode!.id)
+      await bridge.press(send.id)
       steps.push(step('press_send', s, true))
     } catch (err) {
       const e = err as { code?: string; message?: string }

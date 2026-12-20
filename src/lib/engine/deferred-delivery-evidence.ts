@@ -34,7 +34,9 @@ export interface MissingWorkerClause extends ClauseFired {
 
 /** Historical tool events kept the tool name and a redacted input summary. */
 function eventContext(event: AgentEvent): FiredContext {
-  if (event.policy_context) return event.policy_context
+  if (event.policy_context) {
+    return event.policy_context
+  }
   const summary = event.summary ?? ''
   return policyToolEvidence(
     event.tool_name ?? null,
@@ -53,6 +55,7 @@ function workerEvidence(
   const events = new Set<string>()
   const paths = new Set<string>()
   const workspace = path.resolve(root, invocation.workspace_root ?? '.')
+
   const ids = new Set([agent.agent_id, ...agent.aliases])
   // A background worker can start before its launch record or subagentStart
   // arrives. The prepared invocation, not the registration timestamp, is
@@ -68,21 +71,26 @@ function workerEvidence(
       paths.add(value),
     )
   }
+
   for (const event of loadEventsForEntry(root, agent)) {
     if (
       !ids.has(event.agent_id) ||
       Date.parse(event.timestamp) < since ||
       (event.invocation_id && !invocationIds.has(event.invocation_id)) ||
       (event.run_id && event.run_id !== invocation.run_id)
-    )
+    ) {
       continue
+    }
+
     if (
       event.kind === 'call_started' ||
       event.kind === 'call_finished' ||
       event.kind === 'call_failed'
-    )
+    ) {
       add(eventContext(event))
+    }
   }
+
   // A pan-run record can prove shell use even if neither tool hook ran. Do not
   // attribute unbound or supervisor commands, or a previous invocation's calls.
   if (Number.isFinite(since)) {
@@ -93,9 +101,13 @@ function workerEvidence(
       Date.now(),
       null,
     )) {
-      if (!record.started_at || Date.parse(record.started_at) < since) continue
+      if (!record.started_at || Date.parse(record.started_at) < since) {
+        continue
+      }
+
       classes.add('shell')
       const raw = readJson(resolveInside(root, record.record_path))
+
       if (isRecord(raw) && Array.isArray(raw.command)) {
         add(
           policyToolEvidence(
@@ -125,8 +137,10 @@ export function missingDeferredDelivery(
     context.run_id,
     context.invocation_id,
   )
+
   const mapped = new Set<ClauseFired>()
   const missing: MissingWorkerClause[] = []
+
   for (const worker of workers) {
     const delivery = workerDelivery(root, context, worker)
     const receipts = readInvocationClauseReceipts(
@@ -135,6 +149,7 @@ export function missingDeferredDelivery(
       context.invocation_id,
       worker.agent_id,
     )
+
     if (workerHasInlineDelivery(root, context, worker)) {
       receipts.push(
         ...readInvocationClauseReceipts(
@@ -151,6 +166,7 @@ export function missingDeferredDelivery(
       receipts,
     )
     const byClause = new Map<string, MissingWorkerClause>()
+
     // An old invocation-wide firing cannot identify which sibling used a
     // tool. Conservatively require each applicable worker's pinned group.
     // A stage-wide receipt, even if already present, is not worker delivery.
@@ -163,12 +179,18 @@ export function missingDeferredDelivery(
         deferredClauseGroups(policy, 'agent', delivery.capabilities).find(
           (item) => item.trigger === entry.trigger,
         )
-      if (!group) continue
+
+      if (!group) {
+        continue
+      }
+
       mapped.add(entry)
+
       if (
         hasClauseReceipt(receipts, group.policy_id, group.trigger, group.sha256)
-      )
+      ) {
         continue
+      }
       byClause.set(`${group.policy_id}:${group.trigger}:${group.sha256}`, {
         ...entry,
         scope: delivery.scope,
@@ -176,6 +198,7 @@ export function missingDeferredDelivery(
         worker_id: worker.agent_id,
       })
     }
+
     for (const entry of readInvocationClauseFired(
       root,
       context.run_id,
@@ -184,13 +207,15 @@ export function missingDeferredDelivery(
     )) {
       if (
         hasClauseReceipt(receipts, entry.policy_id, entry.trigger, entry.sha256)
-      )
+      ) {
         continue
+      }
       byClause.set(`${entry.policy_id}:${entry.trigger}:${entry.sha256}`, {
         ...entry,
         worker_id: worker.agent_id,
       })
     }
+
     for (const { group } of pending) {
       byClause.set(`${group.policy_id}:${group.trigger}:${group.sha256}`, {
         scope: delivery.scope,

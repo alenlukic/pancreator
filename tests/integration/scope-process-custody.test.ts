@@ -82,6 +82,7 @@ function setup(
   writeJsonAtomic(path.join(root, pointer.json_path), invocation)
   state.workspace_root = workspace
   state.current_invocation = pointer
+
   if (!legacy) {
     initializeDelegationCustody(root, invocation)
   }
@@ -201,6 +202,7 @@ for (const corruption of [
       fixture.root,
       fixture.invocation,
     )
+
     if (corruption === 'missing-directory') {
       rmSync(directory, { recursive: true })
     } else if (corruption === 'missing-invocation') {
@@ -265,6 +267,7 @@ for (const slug of ['verify', 'ship']) {
       const fixture = setup(slug)
       writeFileSync(path.join(fixture.root, 'src/base.ts'), 'foreign actor\n')
       writeFileSync(path.join(fixture.root, 'foreign.txt'), 'untracked actor\n')
+
       if (committed) {
         fixtureGit(['add', '-A'], { cwd: fixture.root, encoding: 'utf8' })
         fixtureGit(['commit', '-qm', 'foreign controller change'], {
@@ -273,6 +276,7 @@ for (const slug of ['verify', 'ship']) {
         })
       }
       const result = fixture.evaluate()
+
       if (custodyProtectionAvailable()) {
         assert.equal(result.passed, true, result.explanation)
         assert.match(result.explanation, /External controller observations/u)
@@ -419,6 +423,7 @@ for (const persona of ['remediator-severe', 'reviewer']) {
       persona === 'remediator-severe',
       result.explanation,
     )
+
     if (persona !== 'remediator-severe') {
       assert.match(
         result.explanation,
@@ -525,6 +530,7 @@ test('foreign evidence leaves isolated workspace mutation detection intact', () 
   writeFileSync(path.join(fixture.workspace, 'src/base.ts'), 'own actor\n')
   const result = fixture.evaluate()
   assert.equal(result.passed, false)
+
   if (custodyProtectionAvailable()) {
     assert.match(result.explanation, /Workspace contamination/u)
   } else {
@@ -629,6 +635,7 @@ console.log(JSON.stringify({type:'result',exitCode:0}))
     chmodSync(binary, 0o755)
     const previousSandbox = process.env.PANCREATOR_WRITE_SANDBOX
     process.env.PANCREATOR_WRITE_SANDBOX = '0'
+
     try {
       const sandbox = resolveWriteSandbox(
         stageWriteRoots(fixture.root, fixture.workspace, fixture.stage),
@@ -649,6 +656,7 @@ console.log(JSON.stringify({type:'result',exitCode:0}))
         result.explanation,
         /External controller observations/u,
       )
+
       if (['erased-denial', 'malformed-denial'].includes(tampering)) {
         assert.match(result.explanation, /prior denial/u)
       }
@@ -701,14 +709,20 @@ console.log(JSON.stringify(outcomes))
 `,
     )
     const previous = process.env.PANCREATOR_WRITE_SANDBOX
-    if (disabled) process.env.PANCREATOR_WRITE_SANDBOX = '0'
-    else delete process.env.PANCREATOR_WRITE_SANDBOX
+
+    if (disabled) {
+      process.env.PANCREATOR_WRITE_SANDBOX = '0'
+    } else {
+      delete process.env.PANCREATOR_WRITE_SANDBOX
+    }
+
     try {
       const sandbox = resolveWriteSandbox(
         stageWriteRoots(fixture.root, fixture.workspace, fixture.stage),
         [authority],
       )
       const launch = sandbox.wrap(process.execPath, [script])
+
       try {
         const child = spawnSync(launch.binary, launch.argv, {
           cwd: fixture.workspace,
@@ -722,6 +736,7 @@ console.log(JSON.stringify(outcomes))
           code?: string
         }>
         assert.equal(outcomes.length, 6)
+
         if (custodyProtectionAvailable()) {
           assert.ok(
             outcomes.every(({ denied }) => denied),
@@ -741,8 +756,11 @@ console.log(JSON.stringify(outcomes))
         launch.cleanup()
       }
     } finally {
-      if (previous === undefined) delete process.env.PANCREATOR_WRITE_SANDBOX
-      else process.env.PANCREATOR_WRITE_SANDBOX = previous
+      if (previous === undefined) {
+        delete process.env.PANCREATOR_WRITE_SANDBOX
+      } else {
+        process.env.PANCREATOR_WRITE_SANDBOX = previous
+      }
     }
   })
 
@@ -776,11 +794,13 @@ emit({type:'result',sessionId:session,exitCode:0})
     const previousBinary = process.env.PANCREATOR_COPILOT_BIN
     const previousSandbox = process.env.PANCREATOR_WRITE_SANDBOX
     process.env.PANCREATOR_COPILOT_BIN = binary
+
     if (disabled) {
       process.env.PANCREATOR_WRITE_SANDBOX = '0'
     } else {
       delete process.env.PANCREATOR_WRITE_SANDBOX
     }
+
     try {
       const result = runCopilotCli({
         prompt: 'fixture write',
@@ -812,6 +832,7 @@ emit({type:'result',sessionId:session,exitCode:0})
         result.write_boundary.write_roots,
         stageWriteRoots(fixture.root, fixture.workspace, fixture.stage),
       )
+
       if (!custodyProtectionAvailable()) {
         assert.equal(result.write_boundary.mode, 'none')
         assert.match(result.write_boundary.reason, /sandbox-exec/u)
@@ -829,12 +850,17 @@ emit({type:'result',sessionId:session,exitCode:0})
         result.write_boundary.mode === 'sandbox-exec' ? /denied/u : /written/u,
       )
     } finally {
-      if (previousBinary === undefined)
+      if (previousBinary === undefined) {
         delete process.env.PANCREATOR_COPILOT_BIN
-      else process.env.PANCREATOR_COPILOT_BIN = previousBinary
-      if (previousSandbox === undefined)
+      } else {
+        process.env.PANCREATOR_COPILOT_BIN = previousBinary
+      }
+
+      if (previousSandbox === undefined) {
         delete process.env.PANCREATOR_WRITE_SANDBOX
-      else process.env.PANCREATOR_WRITE_SANDBOX = previousSandbox
+      } else {
+        process.env.PANCREATOR_WRITE_SANDBOX = previousSandbox
+      }
     }
   })
 }
@@ -877,6 +903,7 @@ for (const target of ${JSON.stringify([path.join(root, 'forbidden.txt'), path.jo
 assert.throws(() => fs.unlinkSync(${JSON.stringify(protectedRecord)}), error => ['EPERM', 'EACCES'].includes(error.code))
 `,
     ])
+
     try {
       const result = spawnSync(launch.binary, launch.argv, {
         encoding: 'utf8',
@@ -928,6 +955,7 @@ test(
     const previousSandbox = process.env[WRITE_SANDBOX_ENV]
     process.env.TMPDIR = root
     delete process.env[WRITE_SANDBOX_ENV]
+
     try {
       const sandbox = resolveWriteSandbox([granted], {
         containmentRoots: [workspace],
@@ -945,6 +973,7 @@ test(
         outside,
         protectedFile,
       ])
+
       try {
         const result = spawnSync(launch.binary, launch.argv, {
           encoding: 'utf8',
@@ -958,10 +987,17 @@ test(
         launch.cleanup()
       }
     } finally {
-      if (previousTmpdir === undefined) delete process.env.TMPDIR
-      else process.env.TMPDIR = previousTmpdir
-      if (previousSandbox === undefined) delete process.env[WRITE_SANDBOX_ENV]
-      else process.env[WRITE_SANDBOX_ENV] = previousSandbox
+      if (previousTmpdir === undefined) {
+        delete process.env.TMPDIR
+      } else {
+        process.env.TMPDIR = previousTmpdir
+      }
+
+      if (previousSandbox === undefined) {
+        delete process.env[WRITE_SANDBOX_ENV]
+      } else {
+        process.env[WRITE_SANDBOX_ENV] = previousSandbox
+      }
     }
   },
 )

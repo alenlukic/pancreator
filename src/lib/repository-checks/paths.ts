@@ -57,7 +57,11 @@ export function repositoryChecksSourcePath(
   workspace?: string,
 ): string {
   const evalPath = workspace && evalRepositoryChecksPath(root, workspace)
-  if (evalPath) return evalPath
+
+  if (evalPath) {
+    return evalPath
+  }
+
   const runtimePath = repositoryChecksPath(root)
 
   if (fileExists(runtimePath)) {
@@ -99,7 +103,10 @@ export function sameWorkspaceRepository(
   try {
     const expected = realpathSync(configured)
     const actual = realpathSync(candidate)
-    if (expected === actual) return true
+
+    if (expected === actual) {
+      return true
+    }
     return (
       realpathSync(gitToplevel(expected)) === expected &&
       realpathSync(gitToplevel(actual)) === actual &&
@@ -118,19 +125,25 @@ function evalRepositoryChecksPath(
 ): string | null {
   const evals = path.join(root, 'runtime/logs/evals')
   const absolute = path.resolve(root, workspace)
+
   if (
     !/^[^/]+\/workspace$/u.test(
       path.relative(evals, absolute).split(path.sep).join('/'),
     )
-  )
+  ) {
     return null
+  }
+
   const manifest = path.join(path.dirname(absolute), 'repository-checks.json')
+
   try {
     if (
       realpathSync(absolute) !== absolute ||
       realpathSync(manifest) !== manifest
-    )
+    ) {
       return null
+    }
+
     return fileExists(manifest) ? manifest : null
   } catch {
     return null

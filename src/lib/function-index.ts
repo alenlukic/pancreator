@@ -490,6 +490,7 @@ function modulePages(module: IndexModule): Map<string, string> {
           '',
         ]
       : []
+
   const header = [GENERATED_NOTICE, '', title, '', summary, '', ...facade]
   const order: IndexEntryKind[] = [
     'function',
@@ -506,6 +507,7 @@ function modulePages(module: IndexModule): Map<string, string> {
       .map((entry) => entryLines(module, entry)),
   )
   const pages = paginate(header, blocks)
+
   const result = new Map<string, string>()
 
   pages.forEach((lines, index) => {
@@ -585,6 +587,7 @@ function symbolPages(modules: IndexModule[]): Map<string, string> {
         left.entry.name.localeCompare(right.entry.name) ||
         left.module.file.localeCompare(right.module.file),
     )
+
   const header = [
     GENERATED_NOTICE,
     '',
@@ -597,6 +600,7 @@ function symbolPages(modules: IndexModule[]): Map<string, string> {
     `- \`${entry.name}\` · ${entry.kind} · [\`${module.file}\`](${pagePath(module.file).slice(FUNCTION_INDEX_DIRECTORY.length + 1)}#${anchor(entry.name)})`,
   ])
   const pages = paginate(header, rows)
+
   const result = new Map<string, string>()
 
   pages.forEach((lines, index) => {

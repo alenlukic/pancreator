@@ -137,29 +137,21 @@ function readableName(value: string): string {
 function readableValue(value: unknown): string {
   if (value === null || value === undefined) {
     return 'No value was recorded.'
-  }
-
-  if (typeof value === 'string') {
+  } else if (typeof value === 'string') {
     return value
-  }
-
-  if (
+  } else if (
     typeof value === 'number' ||
     typeof value === 'boolean' ||
     typeof value === 'bigint'
   ) {
     return String(value)
-  }
-
-  if (Array.isArray(value)) {
+  } else if (Array.isArray(value)) {
     if (value.length === 0) {
       return 'No entries were recorded.'
     }
 
     return value.map((item) => readableValue(item)).join('\n')
-  }
-
-  if (typeof value === 'object') {
+  } else if (typeof value === 'object') {
     const entries = Object.entries(value)
 
     if (entries.length === 0) {
@@ -169,9 +161,9 @@ function readableValue(value: unknown): string {
     return entries
       .map(([key, item]) => `${readableName(key)}: ${readableValue(item)}`)
       .join('\n')
+  } else {
+    return String(value)
   }
-
-  return String(value)
 }
 
 function valueAtPath(
@@ -199,21 +191,15 @@ function valueAtPath(
 function cardTypeForSemantic(semantic: string): string {
   if (semantic === 'validation') {
     return 'validation'
-  }
-
-  if (semantic === 'risks') {
+  } else if (semantic === 'risks') {
     return 'risk'
-  }
-
-  if (semantic === 'release') {
+  } else if (semantic === 'release') {
     return 'release'
-  }
-
-  if (semantic === 'actions') {
+  } else if (semantic === 'actions') {
     return 'action'
+  } else {
+    return 'summary'
   }
-
-  return 'summary'
 }
 
 /** Build a profile-shaped brief from canonical submitted stage data. */

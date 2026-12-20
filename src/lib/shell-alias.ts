@@ -187,6 +187,7 @@ export function configureShellAlias(
         messages.push(
           `pan shell function already configured in ${candidate.path}.`,
         )
+
         continue
       }
 
@@ -195,10 +196,12 @@ export function configureShellAlias(
       }
 
       writeFileSync(candidate.path, next, { encoding: 'utf8', mode: 0o644 })
+
       updated.push(candidate.path)
       messages.push(`Configured pan shell function in ${candidate.path}.`)
     } catch (error) {
       skipped.push(candidate.path)
+
       const reason = error instanceof Error ? error.message : String(error)
 
       messages.push(`Skipped ${candidate.path}: ${reason}`)

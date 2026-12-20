@@ -139,14 +139,17 @@ test('revision submission imports new patch records without reattributing inheri
     ...makeOutput(root, first, stage),
     procedural_exceptions: [input],
   }
-  base.criteria[0]!.result = 'fail'
+  const firstCriterion = base.criteria[0]
+  assert.ok(firstCriterion)
+  firstCriterion.result = 'fail'
   writeJsonAtomic(path.join(root, first.output.path), base)
   writeCanonicalDelegation(root, first)
   assert.equal(
     submitAsSupervisor(root, runId, first.output.path).record.outcome,
     'failure',
   )
-  const original = listProceduralExceptions(root, runId)[0]!
+  const original = listProceduralExceptions(root, runId)[0]
+  assert.ok(original)
   assert.equal(original.actor.invocation_id, first.invocation_id)
 
   decideRun(root, runId, 'revise', 'Revise the failed draft.')
@@ -284,7 +287,8 @@ test('retired invocation sources and supervisor evidence retain stable attributi
     root,
     runId,
     invocation.output.path,
-  )[0]!
+  )[0]
+  assert.ok(first)
   const state = loadState(root, runId)
   state.current_invocation = null
   persist(root, state, 'test_invocation_retired')
@@ -327,8 +331,15 @@ test('simultaneous identical and distinct records serialize without losing entri
       ]),
     ),
   )
-  assert.equal(receipts[0]!.stdout, receipts[1]!.stdout)
-  assert.notEqual(receipts[0]!.stdout, receipts[2]!.stdout)
+
+  const firstReceipt = receipts[0]
+  const secondReceipt = receipts[1]
+  const thirdReceipt = receipts[2]
+  assert.ok(firstReceipt)
+  assert.ok(secondReceipt)
+  assert.ok(thirdReceipt)
+  assert.equal(firstReceipt.stdout, secondReceipt.stdout)
+  assert.notEqual(firstReceipt.stdout, thirdReceipt.stdout)
   assert.equal(listProceduralExceptions(root, runId).length, 2)
 })
 
@@ -390,7 +401,8 @@ test('write-ahead recovery preserves the receipt and identical import after a st
     root,
     runId,
     invocation.output.path,
-  )[0]!
+  )[0]
+  assert.ok(entry)
   const revision = loadState(root, runId).revision
   writeJsonAtomic(statePath(root, runId), before)
   assert.equal(loadState(root, runId).revision, revision)

@@ -15,6 +15,7 @@ test('definitions reject shell text, profiles, unbounded and escaping declaratio
   const root = sharedFixture()
   const valid = operation('safe', 'console.log("raw")')
   assert.deepEqual(verificationExecutionOperationErrors(root, valid), [])
+
   for (const invalid of [
     'touch source.ts',
     { ...valid, argv: ['bash', '-c', 'touch source.ts'] },

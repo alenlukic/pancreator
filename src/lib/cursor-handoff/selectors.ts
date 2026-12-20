@@ -156,7 +156,10 @@ export function findPickerInAncestorScope(
 
   for (let i = 0; i < limit; i++) {
     const current = indexById.get(currentId ?? '')
-    if (!current) break
+
+    if (!current) {
+      break
+    }
 
     const scope = [current, ...descendantsOf(nodes, current.id)]
     const pickers = findPickers(scope)
@@ -186,7 +189,10 @@ export function missingPickerCode(
 
   for (let i = 0; i < limit; i++) {
     const current = indexById.get(currentId ?? '')
-    if (!current) break
+
+    if (!current) {
+      break
+    }
 
     const scope = [current, ...descendantsOf(nodes, current.id)]
 
@@ -248,17 +254,25 @@ export function findMenuOptions(
 
   // Find the AXMenu that contains the menu item
   const menuItem = inScope.find((n) => n.id === menuItemId)
-  if (!menuItem) return []
+
+  if (!menuItem) {
+    return []
+  }
 
   const menu = inScope.find(
     (n) =>
       n.role === 'AXMenu' &&
       childrenOf(inScope, n.id).some((c) => c.id === menuItemId),
   )
+
   if (!menu) {
     // Try descendants of the menu item's parent
     const parent = inScope.find((n) => n.id === menuItem.parent_id)
-    if (!parent) return []
+
+    if (!parent) {
+      return []
+    }
+
     return childrenOf(inScope, parent.id).filter((n) => n.role === 'AXMenuItem')
   }
 
@@ -311,7 +325,9 @@ function selectorLabel(role: string | undefined, text: string): boolean {
 export function redactSnapshot(nodes: SnapNode[]): SnapNode[] {
   return nodes.map((n) => {
     const keep = (text: string | undefined): string | undefined => {
-      if (text === undefined) return undefined
+      if (text === undefined) {
+        return undefined
+      }
       return selectorLabel(n.role, text) ? text : '<redacted>'
     }
 

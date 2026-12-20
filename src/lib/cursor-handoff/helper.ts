@@ -81,6 +81,7 @@ export function findSwiftc(): string | null {
 
   if (xcrun.status === 0) {
     const found = xcrun.stdout.trim()
+
     if (found.length > 0 && fileExists(found)) {
       return found
     }
@@ -94,6 +95,7 @@ export function findSwiftc(): string | null {
 
   if (which.status === 0) {
     const found = which.stdout.trim()
+
     if (found.length > 0 && fileExists(found)) {
       return found
     }
@@ -213,8 +215,13 @@ export function spawnHelperSession(binaryPath: string): HelperSession {
   const child = spawn(binaryPath, ['--serve'], {
     stdio: ['pipe', 'pipe', 'inherit'],
   })
+  const stdout = child.stdout
 
-  const rl = createInterface({ input: child.stdout! })
+  if (!stdout) {
+    throw protocolError('Helper stdout is missing.')
+  }
+
+  const rl = createInterface({ input: stdout })
   const pending: PendingReply[] = []
   let exited = false
 
@@ -277,7 +284,14 @@ export function spawnHelperSession(binaryPath: string): HelperSession {
       }, REPLY_TIMEOUT_MS)
 
       pending.push(waiter)
-      child.stdin!.write(`${JSON.stringify(request)}\n`)
+      const stdin = child.stdin
+
+      if (!stdin) {
+        reject(protocolError('Helper stdin is missing.'))
+        return
+      }
+
+      stdin.write(`${JSON.stringify(request)}\n`)
     })
   }
 

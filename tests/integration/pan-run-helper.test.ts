@@ -86,11 +86,13 @@ function seedRecord(
   const dir = path.join(shellDir, name)
 
   mkdirSync(dir, { recursive: true })
+
   if (options.record !== undefined && options.record !== null) {
     writeFileSync(path.join(dir, 'record.json'), JSON.stringify(options.record))
   }
   writeFileSync(path.join(dir, 'heartbeat.json'), '{}')
   writeFileSync(path.join(dir, 'output.log'), '')
+
   if (options.marker) {
     writeFileSync(path.join(dir, '.pan-run.cjs'), '')
   }
@@ -158,6 +160,7 @@ test('compactShellLogs removes a finished record past the age bound', () => {
   const root = createTestTempDirectory('pan-run-helper-age-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const oldName = `${stamp(30)}-old-aaaaaaaa`
   const oldDir = seedRecord(shellDir, oldName, {
     record: finishedRecord(new Date(Date.now() - 30 * 3_600_000).toISOString()),
@@ -173,6 +176,7 @@ test('compactShellLogs keeps a record whose name is old but which finished withi
   const root = createTestTempDirectory('pan-run-helper-grace-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   // A genuinely long-running command: its directory name is far in the
   // past, but it only just finished, so the grace window still protects it.
   const oldName = `${stamp(30)}-longrun-bbbbbbbb`
@@ -195,6 +199,7 @@ test('compactShellLogs never removes a record whose wrapper is still alive', () 
   const root = createTestTempDirectory('pan-run-helper-running-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const oldName = `${stamp(30)}-running-cccccccc`
   const dir = seedRecord(shellDir, oldName, {
     record: runningRecord(process.pid),
@@ -211,6 +216,7 @@ test('compactShellLogs keeps an unreadable record with the helper marker present
   const root = createTestTempDirectory('pan-run-helper-marker-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const oldName = `${stamp(30)}-nomanifest-dddddddd`
   const dir = seedRecord(shellDir, oldName, { record: null, marker: true })
 
@@ -228,6 +234,7 @@ test('compactShellLogs removes an old record with no record.json and no marker',
   const root = createTestTempDirectory('pan-run-helper-orphan-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const oldName = `${stamp(30)}-orphan-eeeeeeee`
   const dir = seedRecord(shellDir, oldName, { record: null })
 
@@ -241,6 +248,7 @@ test('PAN_RUN_KEEP_RECORDS keeps only the newest N finished records', () => {
   const root = createTestTempDirectory('pan-run-helper-count-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   // All three are well within the default 24-hour age bound and well past
   // the 10-minute grace, so only the count bound decides their fate.
   const oldest = seedRecord(shellDir, `${stamp(3)}-a-11111111`, {
@@ -271,6 +279,7 @@ test('PAN_RUN_KEEP_HOURS=0 disables compaction', () => {
   const root = createTestTempDirectory('pan-run-helper-disabled-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const dir = seedRecord(shellDir, `${stamp(1000)}-ancient-ffffffff`, {
     record: finishedRecord(
       new Date(Date.now() - 1000 * 3_600_000).toISOString(),
@@ -287,6 +296,7 @@ test('PAN_RUN_KEEP_RECORDS=0 also disables compaction', () => {
   const root = createTestTempDirectory('pan-run-helper-disabled-count-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const dir = seedRecord(shellDir, `${stamp(1000)}-ancient-00000001`, {
     record: finishedRecord(
       new Date(Date.now() - 1000 * 3_600_000).toISOString(),
@@ -328,6 +338,7 @@ test('a held lock skips compaction; a stale lock is reclaimed', () => {
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const logsDir = path.dirname(shellDir)
   const helper = writeHelper(root)
+
   const oldDir = seedRecord(shellDir, `${stamp(30)}-locked-99999999`, {
     record: finishedRecord(new Date(Date.now() - 30 * 3_600_000).toISOString()),
   })
@@ -361,6 +372,7 @@ test('compaction removes at most 50 records in one run', () => {
   const root = createTestTempDirectory('pan-run-helper-cap-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const dirs: string[] = []
 
   for (let i = 0; i < 60; i += 1) {
@@ -387,6 +399,7 @@ test('beat prints growth with an indented tail, then silence once output stops c
   const root = createTestTempDirectory('pan-run-helper-beat-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const name = `${stamp(0)}-beattest-12345678`
   const dir = seedRecord(shellDir, name, {
     record: {
@@ -449,6 +462,7 @@ test('beat prints growth with an indented tail, then silence once output stops c
 test('AC-10 through AC-12: beat bounds new lines, redacts before summarizing, and suppresses streamed output', () => {
   const root = createTestTempDirectory('pan-run-helper-summary-')
   const helper = writeHelper(root)
+
   const dir = seedRecord(root, `${stamp(0)}-summary-12345678`, {
     record: { started_at: new Date().toISOString() },
   })
@@ -493,6 +507,7 @@ test('AC-10 through AC-12: beat bounds new lines, redacts before summarizing, an
 test('AC-10: quiet beats exclude heartbeat lines the filter already forwarded', () => {
   const root = createTestTempDirectory('pan-run-helper-forwarded-')
   const helper = writeHelper(root)
+
   const dir = seedRecord(root, `${stamp(0)}-forwarded-12345678`, {
     record: { started_at: new Date().toISOString() },
   })
@@ -515,6 +530,7 @@ test('AC-10: quiet beats exclude heartbeat lines the filter already forwarded', 
 test('summarize preserves empty output on failure replay', () => {
   const root = createTestTempDirectory('pan-run-helper-empty-summary-')
   const helper = writeHelper(root)
+
   const stdout = execFileSync('node', [helper, 'summarize'], {
     input: '',
     encoding: 'utf8',
@@ -527,6 +543,7 @@ test('summarize preserves empty output on failure replay', () => {
 test('R-02: filter bounds newline-free display storage while retaining the full durable log', () => {
   const root = createTestTempDirectory('pan-run-helper-large-line-')
   const helper = writeHelper(root)
+
   const log = path.join(root, 'output.log')
   const size = 64 * 1024 * 1024
   const input = Buffer.alloc(size, 'x')
@@ -541,6 +558,7 @@ test('R-02: filter bounds newline-free display storage while retaining the full 
       maxBuffer: 1024 * 1024,
     },
   )
+
   const lines = stdout.trimEnd().split('\n')
 
   assert.ok(lines.every((line) => line.length <= 80))
@@ -561,6 +579,7 @@ test('R-02: filter bounds newline-free display storage while retaining the full 
 test('R-02: quiet beat scans bursts in capped reads and preserves offsets, redaction, and recent lines', () => {
   const root = createTestTempDirectory('pan-run-helper-burst-')
   const helper = writeHelper(root)
+
   const dir = seedRecord(root, `${stamp(0)}-burst-12345678`, {
     record: { started_at: new Date().toISOString() },
   })
@@ -644,9 +663,11 @@ fs.readSync = function(fd, buffer, offset, length, position) {
 test('R-02: overlapping secret matches cannot retain an entire newline-free stream', () => {
   const root = createTestTempDirectory('pan-run-helper-overlapping-secret-')
   const helper = writeHelper(root)
+
   const log = path.join(root, 'output.log')
   const size = 64 * 1024 * 1024
   const secret = 'x'.repeat(32)
+
   const expected = '[REDACTED:MY_TOKEN]'.repeat(size / secret.length)
   const stdout = execFileSync(
     'node',
@@ -674,6 +695,7 @@ test('beat keeps a compact elapsed heartbeat for an empty log', () => {
   const root = createTestTempDirectory('pan-run-helper-beat-empty-')
   const shellDir = path.join(root, 'runtime', 'logs', 'shell')
   const helper = writeHelper(root)
+
   const name = `${stamp(0)}-empty-87654321`
   const dir = seedRecord(shellDir, name, {
     record: {

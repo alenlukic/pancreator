@@ -61,6 +61,7 @@ function seedCoverageFixture(options: {
         workerHandle: 'copilot:coverage',
       },
     )
+
     const identity = {
       run_id: fixture.state.run_id,
       invocation_id: fixture.invocationId,
@@ -68,6 +69,7 @@ function seedCoverageFixture(options: {
       attempt: 1,
       launch_id: 'coverage',
     }
+
     writeFileSync(
       delegationLivePaths(fixture.root, identity).record,
       JSON.stringify({
@@ -138,11 +140,13 @@ function seedCoverageFixture(options: {
         },
       ),
     )
+
     const ledger = watchRecordPath(
       fixture.root,
       fixture.state.run_id,
       fixture.invocationId,
     )
+
     appendBlockingReceipt(path.join(fixture.root, ledger), {
       schema_version: 1,
       ledger,
@@ -169,11 +173,13 @@ test('AC-010: watch coverage', async (t) => {
       sessions: [{ startOffsetSeconds: 600, lengthSeconds: 5 }],
       withLaunchRecord: true,
     })
+
     const submitted = submitOutput(
       fixture.root,
       fixture.state.run_id,
       fixture.outputPath,
     )
+
     const advisory = submitted.advisories.find((item) =>
       item.message.includes(DELEGATION_WATCH_LOW_COVERAGE),
     )
@@ -197,6 +203,7 @@ test('AC-010: watch coverage', async (t) => {
       ],
       withLaunchRecord: true,
     })
+
     const summary = summarizeDelegationWatch(
       fixture.root,
       fixture.state.run_id,
@@ -229,6 +236,7 @@ test('AC-010: watch coverage', async (t) => {
         sessions: [{ startOffsetSeconds: 100, lengthSeconds: 600 }],
         withLaunchRecord: true,
       })
+
       const halfSummary = summarizeDelegationWatch(
         half.root,
         half.state.run_id,
@@ -256,6 +264,7 @@ test('AC-010: watch coverage', async (t) => {
         sessions: [{ startOffsetSeconds: 0, lengthSeconds: 5 }],
         withLaunchRecord: true,
       })
+
       const quickSubmit = submitOutput(
         quick.root,
         quick.state.run_id,
@@ -275,6 +284,7 @@ test('AC-010: watch coverage', async (t) => {
         sessions: [{ startOffsetSeconds: 100, lengthSeconds: 5 }],
         withLaunchRecord: false,
       })
+
       const missingSummary = summarizeDelegationWatch(
         missing.root,
         missing.state.run_id,
@@ -310,6 +320,7 @@ test('AC-011: completion assertion', async (t) => {
       fillPreparedOutput(root, state)
 
       const evidence = writeAgentStateEvidence(root, state, invocationId)
+
       const result = await watchInvocation(root, state.run_id, {
         agentState: 'completed',
         agentStateEvidence: evidence,
@@ -428,6 +439,7 @@ test('AC-011: completion assertion', async (t) => {
       'not json\n',
       'utf8',
     )
+
     await assert.rejects(
       watchInvocation(malformed.root, malformed.state.run_id, {
         agentState: 'completed',
@@ -443,6 +455,7 @@ test('AC-011: completion assertion', async (t) => {
       future.state,
       future.invocationId,
     )
+
     const futureRecord = read(path.join(future.root, futurePath)) as Record<
       string,
       unknown
@@ -454,6 +467,7 @@ test('AC-011: completion assertion', async (t) => {
       `${JSON.stringify(futureRecord, null, 2)}\n`,
       'utf8',
     )
+
     await assert.rejects(
       watchInvocation(future.root, future.state.run_id, {
         agentState: 'completed',
@@ -471,6 +485,7 @@ test('AC-011: completion assertion', async (t) => {
     scaffoldStageOutput(root, invocation, invocation.output.path)
 
     const evidence = writeAgentStateEvidence(root, state, invocationId)
+
     const clock = fakeClock()
     const result = await watchInvocation(root, state.run_id, {
       cadenceSeconds: CADENCE_SECONDS,
@@ -649,6 +664,7 @@ test('AC-018: return clock', async (t) => {
         fixture.state.run_id,
         fixture.outputPath,
       )
+
       const advisory = submitted.advisories.find((item) =>
         item.message.includes(DELEGATION_WATCH_LATE),
       )

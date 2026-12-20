@@ -297,6 +297,7 @@ export function persistHorizonSession(
   details: Record<string, unknown> = {},
 ): HorizonSessionState {
   const next = { ...state, updated_at: now() }
+
   writeJsonAtomic(sessionPath(root, state.session_id), next)
   appendJsonLine(
     path.join(horizonDir(root, state.session_id), 'events.jsonl'),
@@ -309,6 +310,7 @@ export function persistHorizonSession(
       ...details,
     },
   )
+
   return next
 }
 

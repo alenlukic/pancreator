@@ -126,6 +126,7 @@ function createWorkspace(): string {
 
 test('the graph reads typed registry edges and prose references alike', () => {
   const root = createWorkspace()
+
   const graph = buildReferenceGraph(root, collectFacilities(root))
   const edge = (from: string, to: string): boolean =>
     graph.references.some(
@@ -180,6 +181,7 @@ test('a sibling TypeScript import resolves to the module it names', () => {
 
 test('the closure cascades to content nothing surviving references', () => {
   const root = createWorkspace()
+
   const facilities = collectFacilities(root)
   const closure = computeClosure(
     facilities,

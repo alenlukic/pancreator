@@ -152,6 +152,7 @@ export function makeStatefulBridge(opts: FakeBridgeOpts = {}): FakeBridge {
   let phase = 0
   let effortSelected = false
   let composerValue = ''
+
   const pressLog: string[] = []
   const setValueLog: Array<{ id: string; value: string }> = []
   const focusInsertLog: Array<{ id: string; value: string }> = []
@@ -165,9 +166,18 @@ export function makeStatefulBridge(opts: FakeBridgeOpts = {}): FakeBridge {
   }
 
   const phaseNodes = (): SnapNode[] => {
-    if (phase === 0) return buildInitialNodes()
-    if (phase === 1) return buildAfterNewChatNodes('')
-    if (phase === 2) return buildAfterNewChatNodes(composerValue)
+    if (phase === 0) {
+      return buildInitialNodes()
+    }
+
+    if (phase === 1) {
+      return buildAfterNewChatNodes('')
+    }
+
+    if (phase === 2) {
+      return buildAfterNewChatNodes(composerValue)
+    }
+
     return buildPickerOpenNodes(composerValue)
   }
 
@@ -178,11 +188,15 @@ export function makeStatefulBridge(opts: FakeBridgeOpts = {}): FakeBridge {
           setTimeout(resolve, opts.preflightDelayMs),
         )
       }
+
       return preflight
     },
 
     async snapshot(): Promise<BridgeSnapshot> {
-      if (opts.snapshotError) throw opts.snapshotError
+      if (opts.snapshotError) {
+        throw opts.snapshotError
+      }
+
       const nodes = phaseNodes()
       return {
         nodes: opts.transform
@@ -199,6 +213,7 @@ export function makeStatefulBridge(opts: FakeBridgeOpts = {}): FakeBridge {
       }
       opts.onPress?.(id)
       pressLog.push(id)
+
       if (id === 'btn-new') {
         phase = 1
       } else if (id === 'new-picker') {
@@ -211,18 +226,26 @@ export function makeStatefulBridge(opts: FakeBridgeOpts = {}): FakeBridge {
 
     async setValue(id: string, value: string): Promise<void> {
       setValueLog.push({ id, value })
+
       if (id === 'new-composer' && !opts.ignoreSetValue) {
         composerValue = value
       }
-      if (id === 'new-composer') phase = 2
+
+      if (id === 'new-composer') {
+        phase = 2
+      }
     },
 
     async focusInsert(id: string, value: string): Promise<void> {
       focusInsertLog.push({ id, value })
+
       if (id === 'new-composer' && !opts.ignoreFocusInsert) {
         composerValue = value
       }
-      if (id === 'new-composer') phase = 2
+
+      if (id === 'new-composer') {
+        phase = 2
+      }
     },
 
     async frontmost(): Promise<number | null> {

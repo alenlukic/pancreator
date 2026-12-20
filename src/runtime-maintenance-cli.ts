@@ -47,6 +47,7 @@ try {
 } catch (error) {
   if (error instanceof PanError) {
     process.stderr.write(`${error.message}\n`)
+
     process.exitCode = error.exitCode
   } else {
     throw error

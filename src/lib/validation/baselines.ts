@@ -210,12 +210,12 @@ export function loadRepositoryCheckBaseline(
     // pointer there is a harness defect and the gate fails closed.
     if (state.verification) {
       return {}
-    }
-
-    return {
-      reason:
-        `No pre-implementation baseline was recorded for repository-check ` +
-        `profile '${profileName}'.`,
+    } else {
+      return {
+        reason:
+          `No pre-implementation baseline was recorded for repository-check ` +
+          `profile '${profileName}'.`,
+      }
     }
   }
 

@@ -103,9 +103,7 @@ function openingText(content: string): string {
 
   if (typeof blocks === 'string') {
     return blocks
-  }
-
-  if (!Array.isArray(blocks)) {
+  } else if (!Array.isArray(blocks)) {
     return ''
   }
 

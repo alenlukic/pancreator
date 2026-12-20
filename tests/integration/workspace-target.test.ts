@@ -52,6 +52,7 @@ test('repository checks run in an explicitly targeted workspace', () => {
   const workspace = path.join(root, 'nested-workspace')
 
   mkdirSync(workspace)
+
   const configPath = path.join(root, 'config.json')
   writeJson(configPath, {
     ...JSON.parse(readFileSync(configPath, 'utf8')),
@@ -82,6 +83,7 @@ test('a profile command resolves the targeted workspace as its own root', () => 
   const observed = path.join(root, 'observed-root')
 
   mkdirSync(workspace)
+
   const configPath = path.join(root, 'config.json')
   writeJson(configPath, {
     ...JSON.parse(readFileSync(configPath, 'utf8')),
@@ -126,6 +128,7 @@ test('a profile command in a target workspace keeps the installation root', () =
   const observed = path.join(root, 'observed-root')
 
   mkdirSync(workspace)
+
   const configPath = path.join(root, 'config.json')
   writeJson(configPath, {
     ...JSON.parse(readFileSync(configPath, 'utf8')),
@@ -250,6 +253,7 @@ test('gate overrides replace and disable deterministic shell gates', () => {
 test('scope guard catches edits inside the targeted nested repo during a non-source stage', () => {
   const root = createFixture()
   const repo = makeNestedRepo(root, 'nested/project')
+
   // Planning owns the plan stage, the runtime-only stage a scope guard must
   // catch source edits during.
   const workflow = loadWorkflow(root, 'planning')
@@ -280,6 +284,7 @@ test('scope guard catches edits inside the targeted nested repo during a non-sou
   writeCanonicalDelegation(root, invocation)
 
   const submitted = submitAsSupervisor(root, runId, invocation.output.path)
+
   const scope = submitted.record.evaluation.deterministic.find(
     (item) => item.id === 'scope.no_unattributed_changes',
   )
@@ -292,6 +297,7 @@ test('scope guard catches edits inside the targeted nested repo during a non-sou
 test('foreign workspace is refused before a self-development check or workflow can execute', () => {
   const root = createFixture()
   const foreign = makeNestedRepo(root, 'foreign')
+
   assert.throws(
     () => runRepositoryCheck(root, 'fast', { workspace: foreign }),
     /Repository-check configuration belongs/u,

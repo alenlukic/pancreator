@@ -378,6 +378,7 @@ function heartbeatFromDirectory(
       readFileSync(heartbeatPath, 'utf8'),
     )
     const heartbeat = isRecord(heartbeatRaw) ? heartbeatRaw : {}
+
     const recentLines = Array.isArray(heartbeat.recent_lines)
       ? heartbeat.recent_lines.filter(
           (line): line is string => typeof line === 'string',
@@ -589,6 +590,7 @@ function linkedShellHeartbeatTimeWindow(
         readFileSync(heartbeatPath, 'utf8'),
       )
       const heartbeat = isRecord(heartbeatRaw) ? heartbeatRaw : {}
+
       const recentLines = Array.isArray(heartbeat.recent_lines)
         ? heartbeat.recent_lines.filter(
             (line): line is string => typeof line === 'string',
@@ -712,6 +714,7 @@ function resolveStop(
   const transcriptRecordedAt = transcript
     ? new Date(transcript.mtime_ms).toISOString()
     : null
+
   let registeredCount = 0
   let hasCallSinceRegistration = false
   let callBoundary: AgentEvent['transcript_before_call']
@@ -726,6 +729,7 @@ function resolveStop(
       callBoundary = event.transcript_before_call
     }
   }
+
   const lastTaskDigest =
     transcript?.turn_ended && registeredCount > 1
       ? transcriptLastTaskDigest(transcript.path)
@@ -735,6 +739,7 @@ function resolveStop(
     agent.prompt_digest !== null &&
     lastTaskDigest !== null &&
     lastTaskDigest !== agent.prompt_digest
+
   // A resumed session reuses its JSONL. If its file grew after registration,
   // a complete new turn is evidence even when WSL's mtime lags the hook clock.
   // Without that size evidence, never apply the mtime tolerance on a resume:
@@ -752,6 +757,7 @@ function resolveStop(
     callBoundary !== undefined &&
     transcript?.last_record_start !== undefined &&
     transcript.last_record_start >= callBoundary.size
+
   // Even on the initial attempt, a newly appended terminal record can be
   // stamped just before the tool hook clock. Conversely, an old terminal
   // record must not become current just because its mtime changed.
@@ -829,10 +835,12 @@ export function readAgentActivity(
   const latest = events[events.length - 1] ?? null
   const openEvent = openCallIn(events)
   const lastEventAt = latest?.timestamp ?? agent.last_event_at
+
   const lastMs = Date.parse(lastEventAt)
   const transcript = readTranscriptState(agent, nowMs)
   const agentIds = new Set([agent.agent_id, ...agent.aliases])
   const registeredMs = Date.parse(agent.registered_at)
+
   const shellRecords = Number.isFinite(registeredMs)
     ? readAgentShellRecords(root, agentIds, registeredMs, nowMs)
     : []

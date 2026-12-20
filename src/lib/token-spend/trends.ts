@@ -48,6 +48,11 @@ function dimensionKey(
       return attribution.persona_model.split(' · ')[0] ?? 'Unattributed'
     case 'governance':
       return attribution.governance
+    default: {
+      const exhaustive: never = dimension
+
+      return exhaustive
+    }
   }
 }
 
@@ -76,6 +81,7 @@ function trendSeries(
   const keys = folded
     ? [...ranked.slice(0, MAX_TREND_KEYS - 1), 'Other']
     : ranked
+
   const index = new Map(keys.map((key, position) => [key, position]))
   const otherIndex = folded ? keys.length - 1 : -1
   const cells = new Map<string, Cell[]>(

@@ -18,10 +18,15 @@ export function listeningPids(port, listenHost = loopback) {
     ['-nP', '-t', `-iTCP@${listenHost}:${port}`, '-sTCP:LISTEN'],
     { encoding: 'utf8', timeout: 5000, windowsHide: true },
   )
+
   if (run.error) {
-    if (run.error.code === 'ENOENT') return []
+    if (run.error.code === 'ENOENT') {
+      return []
+    }
+
     throw run.error
   }
+
   return [
     ...new Set(
       (run.stdout ?? '')
@@ -37,7 +42,10 @@ function signalPid(pid, signal) {
     process.kill(pid, signal)
     return true
   } catch (error) {
-    if (error && error.code === 'ESRCH') return false
+    if (error instanceof Error && 'code' in error && error.code === 'ESRCH') {
+      return false
+    }
+
     throw error
   }
 }
@@ -46,25 +54,34 @@ export async function freePort(port, listenHost = loopback) {
   const self = process.pid
   const deadline = Date.now() + termWaitMs + 1500
   const escalateAt = Date.now() + termWaitMs
+
   while (Date.now() < deadline) {
     const pids = listeningPids(port, listenHost).filter((pid) => pid !== self)
-    if (!pids.length) return
+
+    if (!pids.length) {
+      return
+    }
+
     const signal = Date.now() >= escalateAt ? 'SIGKILL' : 'SIGTERM'
-    for (const pid of pids) signalPid(pid, signal)
+
+    for (const pid of pids) {
+      signalPid(pid, signal)
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
+
   const leftover = listeningPids(port, listenHost).filter((pid) => pid !== self)
-  if (leftover.length)
-    throw Error(`Port ${port} still held by ${leftover.join(', ')}`)
+
+  if (leftover.length) {
+    throw new Error(`Port ${port} still held by ${leftover.join(', ')}`)
+  }
 }
 
-export async function listenExclusive(
-  server,
-  port,
-  listenHost = loopback,
-) {
+export async function listenExclusive(server, port, listenHost = loopback) {
   for (let attempt = 0; attempt < 3; attempt++) {
     await freePort(port, listenHost)
+
     try {
       await new Promise((resolve, reject) => {
         const fail = (error) => {
@@ -75,13 +92,19 @@ export async function listenExclusive(
           server.off('error', fail)
           resolve()
         }
+
         server.once('error', fail)
         server.once('listening', ok)
         server.listen(port, listenHost)
       })
       return
     } catch (error) {
-      if (error.code !== 'EADDRINUSE' || attempt === 2) throw error
+      const busy =
+        error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
+
+      if (!busy || attempt === 2) {
+        throw error
+      }
     }
   }
 }
@@ -100,8 +123,10 @@ const files = new Map([
 const root = fileURLToPath(new URL('../', import.meta.url))
 
 function size({ cols, rows }) {
-  if (![cols, rows].every((n) => Number.isInteger(n) && n >= 1 && n <= 1000))
-    throw Error('Invalid terminal dimensions.')
+  if (![cols, rows].every((n) => Number.isInteger(n) && n >= 1 && n <= 1000)) {
+    throw new Error('Invalid terminal dimensions.')
+  }
+
   return [cols, rows]
 }
 
@@ -111,12 +136,15 @@ export function consoleServer(catalog = commands) {
   const local = (req) => {
     const port = server.address().port
     const value = req.headers.host
-    return value === loopback + ':' + port || value === 'localhost:' + port
+    return value === `${loopback}:${port}` || value === `localhost:${port}`
   }
   const server = createServer(async (req, res) => {
     const file = files.get(req.url)
-    if (!local(req) || !file || req.method !== 'GET')
+
+    if (!local(req) || !file || req.method !== 'GET') {
       return res.writeHead(404).end()
+    }
+
     try {
       const data = await readFile(new URL(file, import.meta.url))
       res
@@ -136,95 +164,155 @@ export function consoleServer(catalog = commands) {
         .end('Missing console assets. Run npm ci in the console directory.')
     }
   })
+
   server.on('upgrade', (req, socket, head) => {
     if (
       !local(req) ||
-      req.headers.origin !== 'http://' + req.headers.host ||
+      req.headers.origin !== `http://${req.headers.host}` ||
       req.url !== '/run'
-    )
+    ) {
       return socket.destroy()
+    }
+
     sockets.handleUpgrade(req, socket, head, (ws) => {
-      let child, stopTimer, exitStatus
+      let child
+      let stopTimer
+      let exitStatus
       let stopping = false
+
       const send = (message) => {
-        if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message))
+        if (ws.readyState === ws.OPEN) {
+          ws.send(JSON.stringify(message))
+        }
       }
       const signalGroup = (pid, signal) => {
         try {
           process.kill(-pid, signal)
           return true
         } catch {
+          // The process group is already gone.
           return false
         }
       }
+
       function finish() {
         clearTimeout(stopTimer)
         child = active = undefined
         send({ type: 'exit', ...exitStatus, stopping })
         ws.close()
       }
+
       function stop() {
-        if (!child || stopping) return
+        if (!child || stopping) {
+          return
+        }
+
         stopping = true
         const pid = child.pid
-        if (!signalGroup(pid, 'SIGTERM')) child.kill('SIGTERM')
+
+        if (!signalGroup(pid, 'SIGTERM')) {
+          child.kill('SIGTERM')
+        }
+
         // The leader can exit while its process group still has live workers.
         stopTimer = setTimeout(() => {
-          if (!signalGroup(pid, 'SIGKILL') && !exitStatus) child.kill('SIGKILL')
-          if (exitStatus) finish()
+          if (!signalGroup(pid, 'SIGKILL') && !exitStatus) {
+            child.kill('SIGKILL')
+          }
+
+          if (exitStatus) {
+            finish()
+          }
+
           stopTimer = undefined
         }, 1500)
       }
+
       ws.on('close', stop)
       ws.on('error', stop)
       ws.on('message', (data) => {
         try {
           const msg = JSON.parse(data)
+
           if (child) {
-            if (msg.type === 'stop') stop()
-            else if (msg.type === 'resize') child.resize(...size(msg))
-            else if (msg.type === 'input' && typeof msg.data === 'string')
+            if (msg.type === 'stop') {
+              stop()
+            } else if (msg.type === 'resize') {
+              child.resize(...size(msg))
+            } else if (msg.type === 'input' && typeof msg.data === 'string') {
               child.write(msg.data)
+            }
+
             return
           }
-          if (ws.readyState !== ws.OPEN) return
-          if (active)
-            throw Error('Another command is running. Wait for it to finish.')
-          const command = catalog.find((c) => c.id === msg.id)
-          if (!command || msg.type !== 'run') throw Error('Unknown command.')
+
+          if (ws.readyState !== ws.OPEN) {
+            return
+          }
+
+          if (active) {
+            throw new Error(
+              'Another command is running. Wait for it to finish.',
+            )
+          }
+
+          const command = catalog.find((entry) => entry.id === msg.id)
+
+          if (!command || msg.type !== 'run') {
+            throw new Error('Unknown command.')
+          }
+
           const { argv, confirmation, env } = build(command, msg.values)
-          if (confirmation && msg.confirmed !== true)
-            throw Error('Confirmation required.')
+
+          if (confirmation && msg.confirmed !== true) {
+            throw new Error('Confirmation required.')
+          }
+
           const [cols, rows] = size(msg)
           const options = { cwd: root, cols, rows, name: 'xterm-256color' }
-          if (Object.keys(env).length) options.env = { ...process.env, ...env }
+
+          if (Object.keys(env).length) {
+            options.env = { ...process.env, ...env }
+          }
+
           child = spawn(argv[0], argv.slice(1), options)
           active = stop
-          child.onData((data) => send({ type: 'data', data }))
+          child.onData((chunk) => send({ type: 'data', data: chunk }))
           send({ type: 'started' })
           child.onExit(({ exitCode, signal }) => {
             exitStatus = { exitCode, signal }
-            if (!stopTimer || !signalGroup(child.pid, 0)) finish()
+
+            if (!stopTimer || !signalGroup(child.pid, 0)) {
+              finish()
+            }
           })
         } catch (error) {
-          send({ type: 'error', message: error.message })
+          const message = error instanceof Error ? error.message : String(error)
+          send({ type: 'error', message })
           ws.close()
         }
       })
     })
   })
+
   server.shutdown = () => {
     if (!server.closed) {
       active?.()
-      for (const ws of sockets.clients) ws.terminate()
+
+      for (const ws of sockets.clients) {
+        ws.terminate()
+      }
+
       sockets.close()
       server.closeAllConnections?.()
       server.closed = new Promise((resolve) => {
         server.close(() => resolve())
       })
     }
+
     return server.closed
   }
+
   return server
 }
 
@@ -239,9 +327,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(0)
     })
   }
-  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, halt)
+
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    process.once(sig, halt)
+  }
+
   await listenExclusive(server, port)
-  console.log(
-    'Command console at http://' + loopback + ':' + server.address().port,
-  )
+  console.log(`Command console at http://${loopback}:${server.address().port}`)
 }

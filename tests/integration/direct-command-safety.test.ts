@@ -21,9 +21,12 @@ import {
 
 async function waitFor(check: () => boolean) {
   const deadline = Date.now() + 10_000
+
   while (Date.now() < deadline) {
     try {
-      if (check()) return
+      if (check()) {
+        return
+      }
     } catch {
       /* record not yet written */
     }
@@ -33,7 +36,9 @@ async function waitFor(check: () => boolean) {
 }
 
 async function observe(root: string) {
-  const locator = path.relative(root, findLatestLogDir(root)!)
+  const logDir = findLatestLogDir(root)
+  assert.ok(logDir)
+  const locator = path.relative(root, logDir)
   const target = resolveShellRecord(root, locator)
   return watchProcess(root, {
     pid: target.pid,

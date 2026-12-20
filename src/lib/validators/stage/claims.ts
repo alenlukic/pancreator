@@ -196,6 +196,7 @@ export function validateImplementationClaims(
             `implementation.remediation[${index}] MUST be an object`,
           ),
         )
+
         continue
       }
 
@@ -602,6 +603,7 @@ function handoffIssues(
           `implementation.handoff.${key} MUST be an array`,
         ),
       )
+
       continue
     }
 

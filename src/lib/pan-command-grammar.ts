@@ -86,9 +86,10 @@ export const HELP_BODY = `Usage:
       --role names the evidence-worker role running the profile, which its evidence brief supplies. Two evidence workers of one stage share an invocation id, so the role is what gives each its own recorded pass and log.
       --harness-initiated declares a harness-started execution, which suppresses streaming and spends no agent allowance. It is honored only when the process carries the launch token the harness hands the child it spawns, and a caller that passes it without that token is refused; only the release-profile prefetch passes both.
   pan repository-check validate [--json]
-  pan conform scan|checkpoint [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
-  pan style scan|checkpoint [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
-      Select the workspace source a detected language owns that changed since the last checkpoint, and report the style handbook rules a scanner can decide. checkpoint inspects the complete eligible set, returns blocked without writing while an editable file still has issues, and writes runtime/cache/style.json once the set is clean. Both subcommands exit 1 on a non-passing status. npm run lint stays authoritative for mechanical style.
+  pan conform scan|checkpoint|repair [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
+      Use --issues-only on a standard scan or checkpoint to omit clean entries from the output. repair gives cursor-agent only editable issue files and then checkpoints. It skips the agent when the scan already passes. A text terminal shows the session live.
+  pan style scan|checkpoint|repair [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
+      Scan detects and reports editable style issues without writing a checkpoint. checkpoint inspects the complete eligible set and records it when clean. repair gives Cursor only editable findings and checkpoints after they are fixed and the full check passes. When the selected scope already passes, repair exits 0 without starting Cursor or writing a checkpoint. Use --issues-only on a standard scan or checkpoint to omit clean entries. Scan, checkpoint, and repair exit 1 on a non-passing status. npm run lint stays authoritative for mechanical style.
   pan tests impacted [--worktree <name>] [--changed <ref> | --staged | --worktree-dirty] [--file <path>]... [--include <glob>]... [--ignore <path>]... [--lane <unit|regression|integration>]... [--depth <n>] [--list] [--verbose] [--json] [--advisory-ratio <0..1>]
       Self-development only. Select and run the lane tests whose import closure reaches the changed files. The default change set is the dirty working tree. An iteration aid, never a gate by itself.
       A run logs its output under runtime/logs/repository-check/ and prints a pass line with the selected count, or the failing tests and the log path. --verbose or PAN_VERBOSE=1 also streams the output and lists the selection; inside a repository-check profile the output passes through unchanged.
@@ -129,6 +130,8 @@ export const HELP_BODY = `Usage:
       Compute the functional-reference closure of the recorded selection. Writes paths to delete, references to repair, the freed paths and symbols with their stranding referrers, and every near-miss with the survivor that kept it.
   pan debloat verify --session <id> [--json]
       Confirm the workspace matches the closure after removal. Exits 1 while a listed path, freed entry, or reference to a removed facility survives.
+  pan debloat apply --session <id> [--worktree <name>] [--json]
+      Self-development only. Require a recorded selection, compute its impact, launch cursor-agent to delete the listed paths and repair the listed edits, then verify. Refuses an empty selection. Does not commit or start a release. Exits 1 while verification is incomplete.
   pan worktree create <name> [--from <branch|commit|worktree>] [--description <text>] [--json]
   pan worktree resolve <name> [--description <text>] [--json]
   pan worktree list [--json]
@@ -166,14 +169,14 @@ export const HELP_BODY = `Usage:
       Runtime maintenance can take time proportional to the durable runtime files and retained runs; each pass reports start and finish progress on stderr.
   pan cleanup [--days <positive-integer>] [--class <name>]... [--apply] [--json]
       Report the complete retention and housekeeping plan without changing state. --apply performs that plan, preserves live state and dirty worktrees, keeps every branch, and reports each removed worktree branch with its merged status.
-  pan spend [--days <1..365>] [--canvas <absolute-path.canvas.tsx> [--trends]] [--brackets <label[@YYYY-MM-DD[..YYYY-MM-DD]],...>] [--brackets-file <path.json>] [--json]
-      Fetch personal usage from Cursor's dashboard session API, or team usage from Cursor's Admin API, and report aggregate token volume, cost, time series, command, persona and model, tool, Fast mode, governance, workflow role, stage, and remediation slices. Personal reports show aggregate model cost; team reports show charged cost. The default window is the last 14 days. CURSOR_SESSION_TOKEN or CURSOR_ADMIN_API_KEY must exist in the process environment or the installation/workspace .env file. The report never includes raw events, emails, or conversation identifiers. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that absolute path and prints a summary of the written canvas instead of the report.
+  pan spend [--days <1..365>] [--canvas <path.canvas.tsx> [--trends]] [--brackets <label[@YYYY-MM-DD[..YYYY-MM-DD]],...>] [--brackets-file <path.json>] [--json]
+      Fetch personal usage from Cursor's dashboard session API, or team usage from Cursor's Admin API, and report aggregate token volume, cost, time series, command, persona and model, tool, Fast mode, governance, workflow role, stage, and remediation slices. Personal reports show aggregate model cost; team reports show charged cost. The default window is the last 14 days. CURSOR_SESSION_TOKEN or CURSOR_ADMIN_API_KEY must exist in the process environment or the installation/workspace .env file. The report never includes raw events, emails, or conversation identifiers. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that path and prints a summary of the written canvas instead of the report. A relative --canvas path resolves against the installation root.
       --trends also writes <canvas>-trends.canvas.tsx beside it from library/templates/spend-trends.canvas.tsx: model, vendor, Fast mode, included and on-demand, workflow role, stage, command, and efficiency trends over the window.
       --brackets draws a red bracket above the daily charged cost chart for each comma-separated label, named from the label without hyphens. A label carries its UTC period inline after @, or takes it from --brackets-file, a JSON array of { label, name?, start, end?, source? } entries whose source is transcript, calendar, mail, granola, slack, operator, or other. Periods are clamped to the window; a label without a period, or a period outside the window, is reported as skipped. A bracket carries only its label, name, dates, and source kind.
   pan spend sync [--days <1..365>] [--json]
       Collect this instance's attributed Cursor usage, merge it into runtime/spend/ledger.json, and upload the ledger as this instance's snapshot to the Vercel service at spend.vercel_host. PAN_SPEND_SYNC_TOKEN must exist in the process environment or the installation/workspace .env file. Snapshots carry only hashed event and conversation keys.
-  pan spend report [--days <1..365>] [--canvas <absolute-path.canvas.tsx> [--trends]] [--brackets <labels>] [--brackets-file <path.json>] [--json]
-      Download every instance's latest snapshot from the Vercel service, count each Cursor event once, and report the combined cost computation with a per-instance breakdown. Needs spend.vercel_host and PAN_SPEND_SYNC_TOKEN, and makes no Cursor request. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that absolute path and prints a summary of the written canvas instead of the report. --trends and --brackets work as they do for pan spend.
+  pan spend report [--days <1..365>] [--canvas <path.canvas.tsx> [--trends]] [--brackets <labels>] [--brackets-file <path.json>] [--json]
+      Download every instance's latest snapshot from the Vercel service, count each Cursor event once, and report the combined cost computation with a per-instance breakdown. Needs spend.vercel_host and PAN_SPEND_SYNC_TOKEN, and makes no Cursor request. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that path and prints a summary of the written canvas instead of the report. A relative --canvas path resolves against the installation root. --trends and --brackets work as they do for pan spend.
   pan host [cursor|vscode|codex] [--json]
       Show enabled hosts or switch this installation to one host and regenerate its projections.
   pan models [--sync] [--check-live] [--force] [--probe] [--migrate-from <previous-config.json>] [--json]
@@ -469,6 +472,7 @@ export function validatePanInvocation(
     const incompatible = options.has('--until-evidence-complete')
       ? stageOptions.find((option) => options.has(option))
       : undefined
+
     if (incompatible) {
       return {
         valid: false,

@@ -21,6 +21,7 @@ import {
 
 export function intakeCommand({ root, pan, args, json }: CliContext): void {
   const subcommand = args[0]
+
   if (subcommand === 'continue') {
     const continuation = traceContinuation(
       root,

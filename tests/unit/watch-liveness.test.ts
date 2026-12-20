@@ -85,6 +85,12 @@ test('workerActivityRefusal names an open transcript turn', () => {
   assert.ok(reason?.includes('open transcript turn'))
 })
 
+function processEntry(table: ProcessTable, pid: number) {
+  const entry = table.get(pid)
+  assert.ok(entry)
+  return entry
+}
+
 function liveFixture() {
   const root = createTestTempDirectory('copilot-live-liveness-')
   const now = Date.now()
@@ -95,6 +101,7 @@ function liveFixture() {
     created_at: new Date(now - 60_000).toISOString(),
     stage: { slug: 'implement', persona_executor: 'copilot' },
   } as Invocation
+
   const wrapper = 'runtime/logs/shell/20261016T000000Z-live'
   const record = {
     wrapper_pid: 101,
@@ -137,10 +144,14 @@ function liveFixture() {
       { pid: 103, ppid: 102, stat: 'S', time: '0:00', lstart: 'child-start' },
     ],
   ])
+
   let previousPath: string | undefined
   const save = (heartbeatAge = 0) => {
     const livePath = delegationLivePaths(root, live).record
-    if (previousPath && previousPath !== livePath) unlinkSync(previousPath)
+
+    if (previousPath && previousPath !== livePath) {
+      unlinkSync(previousPath)
+    }
     previousPath = livePath
     mkdirSync(path.dirname(livePath), { recursive: true })
     writeFileSync(livePath, JSON.stringify(live))
@@ -173,7 +184,7 @@ test('AC-10: live process faults retain their cause only for two samples of the 
     [
       'shell_stopped',
       (f: ReturnType<typeof liveFixture>) => {
-        f.table.get(103)!.stat = 'T'
+        processEntry(f.table, 103).stat = 'T'
       },
     ],
     [
@@ -191,10 +202,13 @@ test('AC-10: live process faults retain their cause only for two samples of the 
     assert.equal(agentLiveness(first).basis, 'process')
     assert.equal(deterministicStallCause(first, healthy), null)
     assert.equal(deterministicStallCause(second, first), fault)
+    assert.ok(first)
+    const openCall = first.open_call
+    assert.ok(openCall)
     assert.equal(
       deterministicStallCause(second, {
-        ...first!,
-        open_call: { ...first!.open_call!, tool_use_id: 'different-launch' },
+        ...first,
+        open_call: { ...openCall, tool_use_id: 'different-launch' },
       }),
       null,
     )
@@ -216,10 +230,10 @@ test('AC-10: absent identity, process table, or wrapper linkage never establishe
       f.record.wrapper_process_identity = ''
     },
     (f: ReturnType<typeof liveFixture>) => {
-      f.table.get(102)!.ppid = 999
+      processEntry(f.table, 102).ppid = 999
     },
     (f: ReturnType<typeof liveFixture>) => {
-      f.table.get(103)!.ppid = 999
+      processEntry(f.table, 103).ppid = 999
     },
   ]) {
     const fixture = liveFixture()
@@ -266,7 +280,7 @@ test('AC-10: stale attempts, roles, invocations and pre-invocation launches cann
 
 test('AC-10: PID reuse is a dead process fault and relay completion is never a terminal audit', () => {
   const fixture = liveFixture()
-  fixture.table.get(102)!.lstart = 'reused-pid'
+  processEntry(fixture.table, 102).lstart = 'reused-pid'
   const reused = fixture.observe()
   assert.equal(reused?.stall_suppressed, false)
   assert.equal(agentLiveness(reused).shell_fault, 'shell_dead')
@@ -278,7 +292,7 @@ test('AC-10: PID reuse is a dead process fault and relay completion is never a t
 
 test('AC-10: a stopped wrapper preserves the deterministic stopped cause', () => {
   const fixture = liveFixture()
-  fixture.table.get(101)!.stat = 'T'
+  processEntry(fixture.table, 101).stat = 'T'
   const first = fixture.observe()
   assert.equal(first?.stall_suppressed, false)
   assert.equal(

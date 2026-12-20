@@ -124,6 +124,7 @@ export function integrateCohort(
   options: { intoBranch?: string | null } = {},
 ): CohortIntegrationResult {
   let integrated: IntegratedCohort | null
+
   try {
     integrated = integrateActiveCohort(root, cohortId, options)
   } catch (error) {
@@ -778,6 +779,7 @@ function mergeThroughReconcile(
     // Record proofs for the branches that actually landed, so their own
     // successors are not held behind an unrelated conflicted sibling.
     const landedChunks = chunks.filter((chunk) => landed.includes(chunk.id))
+
     if (landedChunks.length > 0) {
       const mergeCommit = gitRevParse(repositoryRoot, target)
       const evidencePath = writeIntegrationRecord(root, state, cohortIndex, {

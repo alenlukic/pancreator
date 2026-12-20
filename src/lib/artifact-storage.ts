@@ -27,7 +27,10 @@ function putBlob(directory: string, prefix: string, value: unknown): string {
   const persisted = JSON.parse(JSON.stringify(value)) as unknown
   const digest = sha256(persisted)
   const file = storedBlob(directory, prefix, digest)
-  if (!fileExists(file)) writeJsonAtomic(file, persisted)
+
+  if (!fileExists(file)) {
+    writeJsonAtomic(file, persisted)
+  }
   invariant(
     sha256(readJsonRaw(file)) === digest,
     `Immutable artifact checksum mismatch: ${file}`,
@@ -71,8 +74,11 @@ export function writeInvocationSnapshot(
   >
   const directory = path.join(path.dirname(file), 'policy-snapshots')
   ensureDir(directory)
+
   for (const scope of policyScopes(projected)) {
-    if (!Array.isArray(scope.policies)) continue
+    if (!Array.isArray(scope.policies)) {
+      continue
+    }
     scope.policies = scope.policies.map((policy) => ({
       policy_id: isRecord(policy) ? policy.id : undefined,
       policy_snapshot_sha256: putBlob(directory, 'policy-snapshot', policy),
@@ -88,7 +94,11 @@ export function projectRunState(directory: string, state: RunState): RunState {
     0,
     Math.floor((state.stage_history.length - RECENT_HISTORY) / PAGE_SIZE),
   )
-  if (!pageCount) return state
+
+  if (!pageCount) {
+    return state
+  }
+
   ensureDir(directory)
   const pages = Array.from({ length: pageCount }, (_, index) => ({
     sha256: putBlob(
@@ -107,7 +117,10 @@ export function projectRunState(directory: string, state: RunState): RunState {
 
 /** Decode projections only on marked artifacts, checking all immutable content. */
 export function hydrateStoredJson(file: string, value: unknown): unknown {
-  if (!isRecord(value)) return value
+  if (!isRecord(value)) {
+    return value
+  }
+
   if (value.policy_snapshot_format !== undefined) {
     invariant(
       value.policy_snapshot_format === 1 &&
@@ -116,8 +129,11 @@ export function hydrateStoredJson(file: string, value: unknown): unknown {
       'Invalid invocation snapshot format.',
       { code: 'ARTIFACT_INTEGRITY' },
     )
+
     for (const scope of policyScopes(value)) {
-      if (!Array.isArray(scope.policies)) continue
+      if (!Array.isArray(scope.policies)) {
+        continue
+      }
       scope.policies = scope.policies.map((ref) => {
         invariant(isRecord(ref), 'Invalid policy snapshot reference.', {
           code: 'ARTIFACT_INTEGRITY',
@@ -139,6 +155,7 @@ export function hydrateStoredJson(file: string, value: unknown): unknown {
     }
     delete value.policy_snapshot_format
   }
+
   if (value.stage_history_pages !== undefined) {
     invariant(
       Array.isArray(value.stage_history_pages) &&

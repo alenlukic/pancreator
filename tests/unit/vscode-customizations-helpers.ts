@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -27,6 +28,7 @@ export function fixture(
   const root = createTestTempDirectory('vscode-customizations-')
   const appRoot = path.join(root, 'app')
   const userDataDir = path.join(root, 'User')
+
   const versioned = version
     ? loadCustomizationBundle(
         path.join(process.cwd(), 'library/vscode'),
@@ -95,9 +97,9 @@ export function fixture(
       path.join(userDataDir, 'profiles/profile/settings.json'),
       '{"theme":"Profile"}',
     ],
-  ]) {
-    writeFileSync(file!, source!)
-    original.set(file!, source!)
+  ] as Array<[string, string]>) {
+    writeFileSync(file, source)
+    original.set(file, source)
   }
 
   return {
@@ -110,9 +112,24 @@ export function fixture(
 export function noSyntaxCheck(): void {}
 
 export function backupDirectory(options: CustomizationOptions): string {
-  const appDirectory = path.join(
-    options.stateDir,
-    readdirSync(options.stateDir)[0]!,
-  )
-  return path.join(appDirectory, readdirSync(appDirectory)[0]!)
+  const first = readdirSync(options.stateDir)[0]
+  assert.ok(first)
+  const appDirectory = path.join(options.stateDir, first)
+  const nested = readdirSync(appDirectory)[0]
+  assert.ok(nested)
+  return path.join(appDirectory, nested)
+}
+
+export function requiredPatch(
+  patches: CustomizationBundle['patches'],
+  id: string,
+) {
+  const patch = patches.find((entry) => entry.id === id)
+  assert.ok(patch, id)
+  return patch
+}
+
+export function requiredUserDataDir(options: CustomizationOptions): string {
+  assert.ok(options.userDataDir)
+  return options.userDataDir
 }

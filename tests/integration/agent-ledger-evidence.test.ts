@@ -89,6 +89,7 @@ function recordLedgerEntry(
   )
 
   mkdirSync(path.dirname(ledger.absolute), { recursive: true })
+
   writeFileSync(ledger.absolute, `${JSON.stringify(entry)}\n`, { flag: 'a' })
 
   return ledger.relative

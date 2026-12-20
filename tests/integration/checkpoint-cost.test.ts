@@ -26,6 +26,7 @@ test('a checkpoint run prepares without npm and reports its prepare cost', () =>
   const npmMarker = path.join(created.root, 'npm-spawned')
 
   mkdirSync(bin, { recursive: true })
+
   const npm = path.join(bin, 'npm')
 
   try {

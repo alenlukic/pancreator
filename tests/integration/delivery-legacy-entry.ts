@@ -10,6 +10,7 @@ export function installLegacyReleaseEntry(root: string): void {
   const base = path.join(root, 'library/workflows/delivery/stages')
   const verifyPath = path.join(base, 'verify.json')
   const shipPath = path.join(base, 'ship.json')
+
   const verify = JSON.parse(readFileSync(verifyPath, 'utf8')) as StageDefinition
   const ship = JSON.parse(readFileSync(shipPath, 'utf8')) as StageDefinition
   const checks = verify.criteria.filter(

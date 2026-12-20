@@ -34,6 +34,7 @@ test('R-01: streaming exposes progress and an unterminated prompt before stdin i
       timeout: PROCESS_TIMEOUT_MS,
     },
   )
+
   let stdout = ''
   let stderr = ''
   const closed = new Promise<number | null>((resolve, reject) => {

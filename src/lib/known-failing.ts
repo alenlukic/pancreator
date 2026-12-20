@@ -37,6 +37,7 @@ const FAILURE_HEADLINE_PATTERNS = [
 
 function isFailureHeadline(line: string): boolean {
   const headline = line.split('\n', 1)[0]
+
   return FAILURE_HEADLINE_PATTERNS.some((pattern) => pattern.test(headline))
 }
 
@@ -344,6 +345,7 @@ function fileStem(file: string): string {
 
 function creditsLine(declaration: KnownFailingTest, line: string): boolean {
   const headline = line.split('\n', 1)[0]
+
   return (
     headline.includes(fileStem(declaration.file)) &&
     headline.includes(declaration.case)

@@ -133,6 +133,7 @@ function projectionStatus(
           AGENT_INDEX_HOOK_MARKER,
         )
       : []
+
   const projectedEvents = new Set([
     ...hookEventsWithMarker(
       readJsonFileOrNull(targetPath),

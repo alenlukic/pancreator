@@ -41,6 +41,7 @@ export async function watchTimer(
   const append = (entry: GenericWatchRecordEntry): void => {
     appendJsonLine(record.absolute, entry)
   }
+
   const disposeInterruptionHandlers = installInterruptionHandlers((signal) => {
     append({
       schema_version: 1,
@@ -68,6 +69,7 @@ export async function watchTimer(
       watch_session_id: sessionId,
       watcher_pid: process.pid,
     })
+
     append({
       schema_version: 1,
       event: 'armed',
@@ -100,6 +102,7 @@ export async function watchTimer(
     }
 
     append(wake)
+
     options.onWake?.(wake)
 
     const endedMs = now()

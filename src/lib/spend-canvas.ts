@@ -138,6 +138,14 @@ export function trendsCanvasPath(canvasPath: string): string {
 }
 
 /**
+ * Resolve a `--canvas` path against the installation root when the operator
+ * names a relative file. `writeSpendCanvas` still requires the absolute path.
+ */
+export function resolveSpendCanvasPath(root: string, canvas: string): string {
+  return path.isAbsolute(canvas) ? canvas : path.resolve(root, canvas)
+}
+
+/**
  * Write the report canvas to an absolute `.canvas.tsx` path, with any
  * brackets drawn over its daily cost chart, and the trends canvas beside it
  * when requested.
@@ -158,6 +166,7 @@ export function writeSpendCanvas(
   const template = (relativePath: string) =>
     readText(path.join(templateRoot, relativePath))
   const shared = template(SPEND_CANVAS_SHARED)
+
   const named = withSpendModelNames(report)
   const data =
     options.brackets === undefined

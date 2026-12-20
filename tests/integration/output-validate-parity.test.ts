@@ -40,19 +40,23 @@ test('planning revisions validate and submit the merged plan rather than the sta
   } = checkpoint('planning@plan-prepared')
 
   assert.ok(first)
+
   const stage = stageBySlug(workflow, 'plan')
   const failedOutput = makeOutput(root, first, stage)
 
   failedOutput.criteria[0].result = 'fail'
   writeJson(path.join(root, first.output.path), failedOutput)
   writeCanonicalDelegation(root, first)
+
   const failed = submitAsSupervisor(root, runId, first.output.path)
 
   assert.equal(failed.record.outcome, 'failure')
   decideRun(root, runId, 'revise', 'Revise the failed draft.')
+
   const { invocation } = prepareInvocation(root, runId)
 
   assert.ok(invocation)
+
   const output = makeOutput(root, invocation, stage)
   const plan = output.data.cohort_plan
 
@@ -61,9 +65,11 @@ test('planning revisions validate and submit the merged plan rather than the sta
       typeof plan.parent_spec_path === 'string' &&
       Array.isArray(plan.chunks),
   )
+
   const child = plan.chunks[0]
 
   assert.ok(isRecord(child) && typeof child.child_spec_path === 'string')
+
   const childAbsolute = path.join(root, child.child_spec_path)
   const original = readFileSync(childAbsolute, 'utf8')
 
@@ -71,6 +77,7 @@ test('planning revisions validate and submit the merged plan rather than the sta
     childAbsolute,
     original.replace(/sha256:[0-9a-f]{64}/u, 'harness-pending'),
   )
+
   const revision = {
     revises: first.invocation_id,
     patch: {
@@ -96,6 +103,7 @@ test('planning revisions validate and submit the merged plan rather than the sta
   )
   writeJson(path.join(root, invocation.output.path), revision)
   writeCanonicalDelegation(root, invocation)
+
   const submitted = submitAsSupervisor(root, runId, invocation.output.path)
 
   assert.equal(submitted.record.outcome, 'success')

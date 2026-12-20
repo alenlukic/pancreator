@@ -334,6 +334,7 @@ test('watch display prints invariant context once and advances one idle counter'
   const header = display.start(
     baseWakeEntry({ event: 'session_started', timeout_seconds: 3600 }),
   )
+
   for (const field of [
     'run-1',
     '00_implement-1_aaaaaaaa',
@@ -348,6 +349,7 @@ test('watch display prints invariant context once and advances one idle counter'
   const second = display.wake(baseWakeEntry({ wake: 4 }))
   assert.equal(first, '\r[pan watch] unchanged x1')
   assert.equal(second, '\r[pan watch] unchanged x2')
+
   for (const field of [
     'run-1',
     '00_implement-1_aaaaaaaa',
@@ -421,6 +423,7 @@ test('watch display preserves full ordered messages and tools across bounded con
   )
   const rendered = display.wake(baseWakeEntry())
   const unwrapped = rendered.replace(/\n  /gu, '')
+
   for (const name of ['first', 'second']) {
     assert.equal(rendered.split(`${name}-END`).length - 1, 1)
     assert.ok(
@@ -494,6 +497,7 @@ test('watch display prints wrapper growth and newest line once, resetting for a 
 
 test('watch display preserves terminal labels and never mutates observations', () => {
   const { display } = displayFixture()
+
   for (const terminal_state of [
     'completed',
     'stalled',
@@ -615,8 +619,11 @@ test('watch display applies configured bounds after redaction and rejects invali
   const name = 'PANCREATOR_WATCH_TEXT_CHARS'
   const previous = process.env[name]
   t.after(() => {
-    if (previous === undefined) delete process.env[name]
-    else process.env[name] = previous
+    if (previous === undefined) {
+      delete process.env[name]
+    } else {
+      process.env[name] = previous
+    }
   })
   process.env[name] = '80'
   const { display, append } = displayFixture()
@@ -632,6 +639,7 @@ test('watch display applies configured bounds after redaction and rejects invali
   const chat = line.split('── Message ──\n  ')[1]?.trimEnd().split('\n  ')
   assert.ok(chat?.every((part) => part.length <= 80))
   assert.equal(chat?.join(''), `[REDACTED] [REDACTED] ${'x'.repeat(200)}`)
+
   for (const invalid of ['', '79', '4097', '100.5', 'no']) {
     process.env[name] = invalid
     assert.throws(() => displayFixture(), /must be an integer from 80 to 4096/u)

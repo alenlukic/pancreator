@@ -47,10 +47,12 @@ export function horizonStatus(
       return task
     }
   })
+
   const active = tasks.find((task) => task.id === state.active_task_id)
   const live = active
     ? horizonLiveRuns(root, active)
     : { live_runs: [], commands: NO_ROUTE_COMMANDS }
+
   const pan = panCommand(root)
   const nextCommand =
     state.status !== 'running'
@@ -79,6 +81,7 @@ export function latestHorizonHandoff(
   sessionId: string,
 ): unknown | null {
   const state = loadHorizonSession(root, sessionId)
+
   return state.latest_handoff
     ? readJson(resolveInside(root, state.latest_handoff))
     : null

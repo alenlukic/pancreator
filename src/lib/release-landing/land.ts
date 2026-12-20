@@ -41,6 +41,7 @@ export function landRelease(
   root = resolved.root
   const relative = resolved.record.path
   const workspace = path.resolve(root, relative)
+
   const repository = workspaceRepositoryRoot(root)
   const started = Date.now()
   const mutex = acquireLandingMutex(
@@ -49,6 +50,7 @@ export function landRelease(
     { waitSeconds },
   )
   const acquired = Date.now()
+
   const steps: LandingStep[] = []
   const record = (
     step: LandingStepName,
@@ -71,10 +73,12 @@ export function landRelease(
     lock_wait_seconds: (acquired - started) / 1000,
     lock_hold_seconds: (Date.now() - acquired) / 1000,
   })
+
   try {
     const tip = gitRevParse(repository, INTEGRATION_BRANCH)
     const currentVersion = tipVersion(repository, tip)
     record('tip_read', { tip_commit: tip, tip_version: currentVersion })
+
     if (options.verifyProfiles?.length || options.repairNote) {
       appendLandingEvent(root, {
         event: 'deprecated_verification_options_ignored',
@@ -115,6 +119,7 @@ export function landRelease(
     )
     const version = allocation.version
     record('allocate', { version, bump })
+
     if (!headIsReleasePair(workspace, version)) {
       regenerateMetadata(
         repository,

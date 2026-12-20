@@ -331,6 +331,7 @@ export function readTranscriptState(
     // Ignore trailing whitespace-only lines, but count offsets in bytes.
     // A new blank line cannot make an old terminal record a fresh stop.
     let end = tail.length
+
     while (end > 0 && [9, 10, 13, 32].includes(tail[end - 1] ?? 0)) {
       end -= 1
     }

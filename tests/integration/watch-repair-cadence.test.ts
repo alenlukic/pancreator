@@ -31,6 +31,7 @@ test('AC-001: cadence authority', () => {
     defaultRun.state,
     defaultRun.invocationId,
   )
+
   const defaultResult = runCli(defaultRun.root, [
     'watch',
     defaultRun.state.run_id,
@@ -103,6 +104,7 @@ test('AC-001: cadence authority', () => {
     directed.state,
     directed.invocationId,
   )
+
   const directedResult = runCli(directed.root, [
     'watch',
     directed.state.run_id,
@@ -162,6 +164,7 @@ test('AC-002: cadence floor', () => {
   fillPreparedOutput(root, state)
 
   const evidence = writeAgentStateEvidence(root, state, invocationId)
+
   const accepted = runCli(root, [
     'watch',
     state.run_id,
@@ -260,6 +263,7 @@ test('AC-008: timeout bounds', () => {
     complete.state,
     complete.invocationId,
   )
+
   const shortComplete = runCli(complete.root, [
     'watch',
     complete.state.run_id,
@@ -286,6 +290,7 @@ test('AC-008: timeout bounds', () => {
     directed.state,
     directed.invocationId,
   )
+
   const shortDirected = runCli(directed.root, [
     'watch',
     directed.state.run_id,
@@ -331,6 +336,7 @@ test('AC-008: timeout bounds', () => {
     equal.state,
     equal.invocationId,
   )
+
   const equalResult = runCli(equal.root, [
     'watch',
     equal.state.run_id,
@@ -412,6 +418,7 @@ test('AC-009: stall bound', async () => {
     converted.state,
     converted.invocationId,
   )
+
   const accepted = runCli(converted.root, [
     'watch',
     converted.state.run_id,
@@ -437,6 +444,7 @@ test('AC-009: stall bound', async () => {
     defaulted.state,
     defaulted.invocationId,
   )
+
   const defaultResult = runCli(defaulted.root, [
     'watch',
     defaulted.state.run_id,
@@ -462,6 +470,7 @@ test('AC-016: arming bound', async () => {
     defaulted.state,
     defaulted.invocationId,
   )
+
   const lines: string[] = []
 
   await watchInvocation(defaulted.root, defaulted.state.run_id, {
@@ -484,6 +493,7 @@ test('AC-016: arming bound', async () => {
     custom.state,
     custom.invocationId,
   )
+
   const customLines: string[] = []
   const customResult = await watchInvocation(custom.root, custom.state.run_id, {
     agentState: 'completed',
@@ -525,6 +535,7 @@ test('AC-016: arming bound', async () => {
   ])
 
   assert.equal(piped.status, 0, piped.stderr)
+
   const invocation = currentInvocation(custom.root, custom.state)
 
   assert.deepEqual(piped.stderr.split('\n').slice(0, 6), [

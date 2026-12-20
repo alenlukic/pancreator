@@ -24,6 +24,7 @@ test('snapshot preparation and submission survive incompatible live model config
   const snapshotBefore = readFileSync(snapshotPath, 'utf8')
   const configPath = path.join(root, 'config.json')
   const configBefore = readFileSync(configPath, 'utf8')
+
   const overridesPath = path.join(root, 'config_overrides.json')
 
   // An invalid unused alias models a newer live schema without changing the

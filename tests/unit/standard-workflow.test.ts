@@ -170,19 +170,19 @@ test('standard implement launches the implementer and test author in one watch',
   ]
 
   invocation.stage.workspace_policy = 'source_allowed'
-  const brief = renderEvidenceWorkerBrief(
-    invocation,
-    invocation.evidence_workers[1]!,
-  )
+  const testAuthor = invocation.evidence_workers[1]
+  assert.ok(testAuthor)
+  const brief = renderEvidenceWorkerBrief(invocation, testAuthor)
   assert.match(brief, /source-allowed/u)
   assert.match(brief, /marshal-test:/u)
   const fixtureTemplate = 'library/templates/host-command-fixture.mjs'
   assert.ok(brief.includes(fixtureTemplate))
+  const firstWorker = invocation.evidence_workers[0]
+  assert.ok(firstWorker)
   assert.ok(
-    !renderEvidenceWorkerBrief(
-      invocation,
-      invocation.evidence_workers[0]!,
-    ).includes(fixtureTemplate),
+    !renderEvidenceWorkerBrief(invocation, firstWorker).includes(
+      fixtureTemplate,
+    ),
   )
   const joinPrompt = readFileSync(
     path.join(root, 'library/workflows/standard/prompts/implement.md'),

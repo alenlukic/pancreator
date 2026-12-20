@@ -142,6 +142,7 @@ test('the first watch arming records the launch time and never resets it', async
     'background',
     'a mode learned later fills a gap without moving the clock',
   )
+
   const marker = read(
     path.join(root, backgroundMarkerPath(root, state.run_id, invocationId)),
   ) as { launched_at: string; redline_category: string }
@@ -329,6 +330,7 @@ test('a blocked output is preserved beside its invocation and named in the event
     /no permitted action can pass/u,
     'the preserved copy carries the diagnosis, not a stub',
   )
+
   const events = blockedSnapshotEvents(root, state.run_id)
 
   assert.equal(events.length, 1)

@@ -132,6 +132,7 @@ test('the shipped long-horizon profile is listed and snapshots its mode', () => 
   )
 
   assert.equal(listed.status, 0, listed.stderr)
+
   const listing = JSON.parse(listed.stdout) as {
     active: string
     profiles: Record<string, Record<string, unknown>>
@@ -205,6 +206,7 @@ test('the long-horizon contract forces away mode on and records the override', (
       },
     },
   })
+
   const before = readFileSync(path.join(root, 'config.json'))
   const state = createRun(root, {
     workflowSlug: 'delivery',

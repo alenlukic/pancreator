@@ -115,6 +115,7 @@ test('indexed invocation workers cannot launch primary or alternate agents and m
   )
   const env = { ...process.env, PANCREATOR_ROOT: root }
   const withoutPython = { ...env, PATH: pathWithoutPython() }
+
   for (const tool_name of [
     'Task',
     'task',
@@ -178,6 +179,7 @@ test('authority interpreter execution failure denies launches and sessions while
   writeFileSync(python, '#!/bin/sh\nexit 19\n')
   chmodSync(python, 0o755)
   const env = { ...process.env, PATH: tools }
+
   for (const tool of [
     'Task',
     'task',

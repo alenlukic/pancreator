@@ -48,6 +48,7 @@ export function recordContributionCorrection(
   ensureDir(dir)
   const file = path.join(dir, `${sha256(correction)}.json`)
   const bytes = JSON.stringify(correction, null, 2) + '\n'
+
   try {
     writeFileSync(file, bytes, { flag: 'wx' })
   } catch (error) {

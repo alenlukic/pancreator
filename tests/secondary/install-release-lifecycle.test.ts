@@ -21,6 +21,7 @@ import {
 
 test('dirty development snapshot installs with automatic updates disabled', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -41,6 +42,7 @@ test('dirty development snapshot installs with automatic updates disabled', () =
     const marker = readJson<InstallMarker>(
       path.join(project, '.pancreator', 'install.json'),
     )
+
     assert.equal(marker.source_dirty, true)
     assert.equal(marker.source_indexed, false)
     assert.equal(marker.source_commit, git(source, ['rev-parse', 'HEAD']))
@@ -50,6 +52,7 @@ test('dirty development snapshot installs with automatic updates disabled', () =
       ['--target', project, '--skip-dependencies', '--skip-shell-alias'],
       source,
     )
+
     assert.notEqual(update.status, 0)
     assert.match(update.stderr, /development-snapshot install/)
   } finally {
@@ -60,6 +63,7 @@ test('dirty development snapshot installs with automatic updates disabled', () =
 
 test('embedded installer ignores source-checkout Cursor files', () => {
   const project = makeSkeletonProject()
+
   const source = createReleaseFixture()
 
   try {
@@ -88,6 +92,7 @@ test('embedded installer ignores source-checkout Cursor files', () => {
 
 test('clean unindexed release candidate installs with automatic updates disabled', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -97,6 +102,7 @@ test('clean unindexed release candidate installs with automatic updates disabled
     )
     git(source, ['add', 'release/index.json'])
     git(source, ['commit', '-qm', 'prepare unindexed release candidate'])
+
     const candidateCommit = git(source, ['rev-parse', 'HEAD'])
 
     const install = run(
@@ -111,6 +117,7 @@ test('clean unindexed release candidate installs with automatic updates disabled
     const marker = readJson<InstallMarker>(
       path.join(project, '.pancreator', 'install.json'),
     )
+
     assert.equal(marker.source_dirty, false)
     assert.equal(marker.source_indexed, false)
     assert.equal(marker.source_commit, candidateCommit)
@@ -120,6 +127,7 @@ test('clean unindexed release candidate installs with automatic updates disabled
       ['--target', project, '--skip-dependencies', '--skip-shell-alias'],
       source,
     )
+
     assert.notEqual(update.status, 0)
     assert.match(update.stderr, /unindexed release-candidate install/)
   } finally {
@@ -130,6 +138,7 @@ test('clean unindexed release candidate installs with automatic updates disabled
 
 test('clean checkout rejects harness drift under an indexed version', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -161,6 +170,7 @@ test('clean checkout rejects harness drift under an indexed version', () => {
 // `--smoke` sequence stays with the profile that owns it.
 test('the smoke scratch install succeeds on a clean source that differs from its indexed release', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -169,6 +179,7 @@ test('the smoke scratch install succeeds on a clean source that differs from its
     git(source, ['commit', '-qm', 'unversioned install input drift'])
 
     const head = git(source, ['rev-parse', 'HEAD'])
+
     const install = run(
       path.join(source, 'bin', 'install'),
       [
@@ -204,6 +215,7 @@ test('the smoke scratch install succeeds on a clean source that differs from its
 
 test('indexed update fast-forwards the embedded harness and preserves target state', () => {
   const source = createReleaseFixture()
+
   const project = makeSkeletonProject()
 
   try {
@@ -212,11 +224,13 @@ test('indexed update fast-forwards the embedded harness and preserves target sta
       ['--target', project, '--skip-dependencies', '--skip-shell-alias'],
       source,
     )
+
     assert.equal(install.status, 0, install.stderr)
 
     const installed = readJson<InstallMarker>(
       path.join(project, '.pancreator', 'install.json'),
     )
+
     assert.equal(installed.schema_version, 4)
     assert.equal(installed.version, '0.1.0')
     assert.equal(installed.source_dirty, false)
@@ -239,12 +253,15 @@ test('indexed update fast-forwards the embedded harness and preserves target sta
     )
     git(source, ['add', 'VERSION', 'README.md'])
     git(source, ['commit', '-qm', 'release 0.2.0'])
+
     const release02 = git(source, ['rev-parse', 'HEAD'])
     const index = readJson<{
       schema_version: number
       releases: Array<{ version: string; commit: string }>
     }>(path.join(source, 'release', 'index.json'))
+
     index.releases.push({ version: '0.2.0', commit: release02 })
+
     writeFileSync(
       path.join(source, 'release', 'index.json'),
       `${JSON.stringify(index, null, 2)}\n`,
@@ -267,6 +284,7 @@ test('indexed update fast-forwards the embedded harness and preserves target sta
     const updated = readJson<InstallMarker>(
       path.join(project, '.pancreator', 'install.json'),
     )
+
     assert.equal(updated.version, '0.2.0')
     assert.equal(updated.source_commit, release02)
     assert.equal(updated.source_dirty, false)

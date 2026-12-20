@@ -63,6 +63,7 @@ export function activeOperatorGateWaivers(
 
     return !history.some((item) => {
       const submittedTime = Date.parse(item.submitted_at)
+
       return (
         item.stage === waiver.stage &&
         Number.isFinite(waiverTime) &&

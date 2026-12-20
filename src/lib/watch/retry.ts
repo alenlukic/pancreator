@@ -74,6 +74,7 @@ export function recoverRecordedProcessRetry(
       .sort((left, right) => left.attempt - right.attempt)
     const latest = workers.at(-1)
     const index = readIndex(root)
+
     const canonical = (handle: string) =>
       resolveCanonicalId(index, handle) ?? handle
     const previous = [...workers]
@@ -144,7 +145,10 @@ export function recoverRecordedProcessRetry(
       for (const worker of workers.filter(
         (w) => w.attempt >= previous.attempt && w.attempt < latest.attempt,
       )) {
-        if (canonical(worker.handle) === canonical(latest.handle)) continue
+        if (canonical(worker.handle) === canonical(latest.handle)) {
+          continue
+        }
+
         const stop = readAgentStop(
           root,
           worker.handle,
@@ -154,11 +158,13 @@ export function recoverRecordedProcessRetry(
             Date.parse(worker.launched_at),
           ),
         )
+
         if (
           !stop ||
           Date.parse(stop.recorded_at) > Date.parse(latest.launched_at)
-        )
+        ) {
           return
+        }
       }
     }
 
@@ -242,23 +248,35 @@ export function ensureCurrentWorkerEpoch(
 ): string | undefined {
   recoverRecordedProcessRetry(root, runId, invocationId, requestedHandle)
   const layout = resolveRunLayout(root, runId)
-  if (!fileExists(layout.state.absolute)) return requestedHandle
+
+  if (!fileExists(layout.state.absolute)) {
+    return requestedHandle
+  }
+
   const latest = (loadState(root, runId).delegated_workers ?? [])
     .filter((w) => w.invocation_id === invocationId && w.role === 'worker')
     .sort((a, b) => b.attempt - a.attempt)[0]
-  if (!latest) return requestedHandle
+
+  if (!latest) {
+    return requestedHandle
+  }
+
   const launchPath = layout.evidence(`${invocationId}-launch.json`).absolute
   const launch = fileExists(launchPath) ? readJson(launchPath) : null
+
   // The process-backed executor has its own stronger custody and audit
   // rules; preserve its established launch-mismatch checks.
   const invocation = readJson(layout.invocation(invocationId, '.json').absolute)
+
   if (
     (isRecord(launch) && typeof launch.executor_launch_id === 'string') ||
     (isRecord(invocation) &&
       isRecord(invocation.stage) &&
       invocation.stage.persona_executor === 'copilot')
-  )
+  ) {
     return requestedHandle
+  }
+
   const index = readIndex(root)
   const canonical = (handle: string) =>
     resolveCanonicalId(index, handle) ?? handle
@@ -290,6 +308,7 @@ export function ensureCurrentWorkerEpoch(
       w.role === 'worker' &&
       canonical(w.handle) !== canonical(latest.handle),
   )
+
   for (const worker of prior) {
     const stop = readAgentStop(
       root,

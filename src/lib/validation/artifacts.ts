@@ -49,6 +49,7 @@ export function boundEvidenceStream(value: string): string {
     value.slice(value.length - EVIDENCE_STREAM_TAIL_BYTES),
   ].join('')
 }
+
 export const DELEGATION_HEADING = '## 🧭 Supervisor delivery procedure'
 export const AGENT_REQUIREMENTS_HEADING = '## ✅ Agent validation requirements'
 export const HARNESS_REQUIREMENTS_HEADING = '## 🧰 Harness-owned checks'

@@ -59,6 +59,7 @@ export function launch(
       stdio: ['pipe', 'pipe', 'pipe'],
     },
   )
+
   let stdout = ''
   let stderr = ''
   let observed: () => void = () => {}
@@ -70,6 +71,7 @@ export function launch(
   })
   child.stderr?.on('data', (chunk: Buffer) => {
     stderr += chunk.toString()
+
     if (
       stderr.includes('malformed [REDACTED]\n') &&
       stderr.includes('diagnostic [REDACTED]\n') &&

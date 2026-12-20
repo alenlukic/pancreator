@@ -50,6 +50,7 @@ test('watch grammar distinguishes evidence observation from stage launch recordi
     '--until-evidence-complete',
   ]
   assert.equal(validatePanInvocation(evidence).valid, true)
+
   for (const option of [
     '--mark-background',
     '--foreground-returned',
@@ -159,6 +160,18 @@ test('the grammar accepts the surfaces and options the CLI really has', () => {
     ['init', '--request', 'request.md', '--json'],
     ['resume', 'run-1', '--json'],
     ['decide', 'run-1', 'approve', '--json'],
+    ['style', 'repair', '--json'],
+    ['conform', 'repair', '--worktree', 'named', '--json'],
+    [
+      'debloat',
+      'apply',
+      '--session',
+      '20260920-000000-abcdef',
+      '--worktree',
+      'named',
+      '--json',
+    ],
+    ['spend', '--canvas', 'runtime/spend/cursor-spend.canvas.tsx'],
   ]) {
     assert.equal(
       validatePanInvocation(argv).valid,

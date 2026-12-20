@@ -310,7 +310,10 @@ export function renderStatus(
   }
 
   const boundaries = currentIntegrationEvidence(state.stage_history)
-  if (boundaries.length)
+
+  if (boundaries.length) {
     lines.push('', 'Integration evidence', ...evidenceLines(boundaries))
+  }
+
   return `${lines.join('\n')}\n`
 }

@@ -48,6 +48,10 @@ import {
   writeTextAtomic,
 } from './io.js'
 import { isTargetInstallation } from './project-config.js'
+import {
+  requireUtilityAgentOk,
+  runUtilityCursorAgent,
+} from './utility-agent.js'
 import { readWorktreeIndex } from './worktrees.js'
 
 export {
@@ -722,6 +726,7 @@ export async function verifyDebloat(
       return fileExists(absolute) || isDirectory(absolute)
     })
     .sort()
+
   // The facility records come from the session rather than from the tree. A
   // removed facility no longer has a definition to inventory, so rebuilding
   // the graph would drop its node and report every leftover reference clean.
@@ -738,6 +743,7 @@ export async function verifyDebloat(
       references: [...references].sort(),
     }))
     .sort((left, right) => left.path.localeCompare(right.path))
+
   const symbolIndex = await buildSymbolIndex(workspace.absolute)
   const survivingFreed = closure.freed
     .filter((entry) =>
@@ -779,6 +785,67 @@ export async function verifyDebloat(
     surviving_path_count: surviving.length,
     surviving_freed_count: survivingFreed.length,
     dangling_reference_count: danglingReferences.length,
+  }
+}
+
+export interface DebloatApplySummary {
+  session_id: string
+  launched_agent: boolean
+  impact: DebloatImpactSummary
+  verification: DebloatVerifySummary
+}
+
+/**
+ * Remove the recorded selection and repair its references, then verify.
+ *
+ * Refuses an empty or missing selection so a scan inventory cannot become a
+ * whole-tree delete. Does not commit or start a release.
+ */
+export async function applyDebloat(
+  root: string,
+  sessionId: string,
+  options: { worktreeName?: string | null; liveOutput?: boolean } = {},
+): Promise<DebloatApplySummary> {
+  const paths = sessionPaths(root, sessionId)
+  const selection = readSelectionRecord(paths)
+  invariant(
+    selection.selected.length > 0,
+    'pan debloat apply requires a recorded selection. Run ' +
+      `\`pan debloat select --session ${sessionId} --facility <id>\` first.`,
+    { code: 'DEBLOAT_SESSION_INCOMPLETE' },
+  )
+
+  const scan = readScanRecord(paths)
+  invariant(
+    !options.worktreeName || options.worktreeName === scan.workspace.worktree,
+    `Debloat session ${sessionId} targets ${scan.workspace.worktree ?? 'the installation checkout'}, not ${options.worktreeName}.`,
+    { code: 'WORKSPACE_MISMATCH' },
+  )
+  const workspace = resolveDebloatWorkspace(root, scan.workspace.worktree)
+  const impact = await computeDebloatImpact(root, sessionId)
+  const agent = runUtilityCursorAgent({
+    installationRoot: root,
+    cwd: workspace.absolute,
+    liveOutput: options.liveOutput === true,
+    addDirs: [paths.directory],
+    prompt: [
+      `Apply the recorded selection for session ${sessionId} in ${workspace.absolute}. Read the applicable AGENTS.md first.`,
+      `Read the closure manifest at ${paths.closure}. Use its remove, edit, and freed entries as the scope of work.`,
+      'Remove the listed paths and freed symbols and repair the listed references. Preserve shared files and unrelated code.',
+      'Do not rescan, create a worktree, reselect facilities, delegate, commit, or start a release. The parent command verifies the result.',
+      'Report any unresolved entries briefly.',
+    ].join('\n'),
+  })
+
+  requireUtilityAgentOk(agent, 'Debloat apply')
+
+  const verification = await verifyDebloat(root, sessionId)
+
+  return {
+    session_id: sessionId,
+    launched_agent: true,
+    impact,
+    verification,
   }
 }
 

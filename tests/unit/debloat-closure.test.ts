@@ -85,6 +85,7 @@ function nameDerivedPair(): { root: string; facilities: Facility[] } {
 
 test('usage evidence blocks a cascade the reference graph would allow', () => {
   const { root, facilities } = nameDerivedPair()
+
   const graph = buildReferenceGraph(root, facilities)
 
   for (const evidence of [
@@ -137,6 +138,7 @@ test('usage evidence blocks a cascade the reference graph would allow', () => {
 
 test('a facility with no usage evidence still cascades', () => {
   const { root, facilities } = nameDerivedPair()
+
   const graph = buildReferenceGraph(root, facilities)
 
   for (const usage of [

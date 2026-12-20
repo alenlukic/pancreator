@@ -63,14 +63,18 @@ test(
     await new Promise<void>((resolve) => {
       upstream.listen(0, '127.0.0.1', resolve)
     })
+
     const address = upstream.address()
+
     assert.ok(address && typeof address !== 'string')
+
     const relay = await startReminderRelay(root, {
       upstream: `http://127.0.0.1:${address.port}`,
     })
 
     try {
       assert.equal((await fetch(`${relay.url}/pan/health`)).status, 200)
+
       const send = (body: unknown, route = '/v1/responses') =>
         fetch(`${relay.url}${route}`, {
           method: 'POST',
@@ -98,10 +102,14 @@ test(
         store: false,
         stream: true,
       }
+
       const first = await send(body)
+
       assert.equal(first.status, 200)
       assert.equal(await first.text(), SSE)
+
       const forwarded = received[0]
+
       assert.ok(isRecord(forwarded) && Array.isArray(forwarded.input))
       assert.deepEqual(forwarded.prompt_cache_options, {
         mode: 'implicit',
@@ -109,8 +117,10 @@ test(
       })
       assert.deepEqual(forwarded.tools, body.tools)
       assert.equal(forwarded.store, false)
+
       const developer = forwarded.input[0]
       const history = forwarded.input[1]
+
       assert.ok(isRecord(developer) && Array.isArray(developer.content))
       assert.ok(isRecord(history) && Array.isArray(history.content))
       assert.deepEqual(developer.content[0].prompt_cache_breakpoint, {
@@ -134,32 +144,42 @@ test(
           },
         ],
       })
+
       assert.equal(await continued.text(), SSE)
+
       const compared = received[1]
+
       assert.ok(isRecord(compared) && isRecord(compared.prompt_cache_options))
       assert.equal(
         compared.prompt_cache_options.comparison_response_id,
         'resp_wire_synthetic',
       )
+
       const health: unknown = await (
         await fetch(`${relay.url}/pan/health`)
       ).json()
+
       assert.ok(isRecord(health) && isRecord(health.cache_validation))
       assert.equal(health.cache_validation.comparisons, 1)
       assert.equal(health.cache_validation.misses, 1)
       assert.equal(health.cache_validation.cached_input_share, 0.25)
+
       const unchanged = { ...body, model: 'gpt-4.1' }
+
       assert.equal(await (await send(unchanged)).text(), SSE)
       assert.deepEqual(received[2], unchanged)
+
       const chat = {
         model: 'gpt-6.1-sol',
         messages: [{ role: 'user', content: 'Synthetic chat.' }],
       }
+
       assert.equal(
         await (await send(chat, '/v1/chat/completions')).text(),
         '{"choices":[]}',
       )
       assert.deepEqual(received[3], chat)
+
       const short = await send({
         ...body,
         input: [
@@ -168,12 +188,15 @@ test(
         ],
         stream: false,
       })
+
       assert.equal(await short.text(), SHORT_RESPONSE)
+
       const before = received.length
       const invalid = await send({
         ...body,
         prompt_cache_options: { ttl: '24h' },
       })
+
       assert.equal(invalid.status, 422)
       assert.deepEqual(await invalid.json(), {
         error: { code: 'INVALID_PROMPT_CACHE_OPTIONS' },
@@ -181,9 +204,11 @@ test(
       assert.equal(received.length, before)
 
       const audit = readText(relay.audit_path)
+
       assert.equal(audit.includes('synthetic-wire-credential'), false)
       assert.equal(audit.includes('Synthetic stable governance'), false)
       assert.equal(audit.includes('Current synthetic question'), false)
+
       const entries: unknown[] = audit
         .trim()
         .split('\n')
@@ -194,9 +219,12 @@ test(
       const usage = entries.filter(
         (entry) => isRecord(entry) && entry.event === 'cache_usage',
       )
+
       assert.equal(requests.length, 5)
       assert.equal(usage.length, 4)
+
       const observed = usage[0]
+
       assert.ok(isRecord(observed))
       assert.equal(observed.cache_hit, true)
       assert.equal(observed.input_tokens, 4096)
@@ -207,7 +235,9 @@ test(
       assert.equal(observed.ordinary_input_tokens, 1024)
       assert.equal(observed.response_id, 'resp_wire_synthetic')
       assert.equal(typeof observed.latency_ms, 'number')
+
       const diagnosed = usage[1]
+
       assert.ok(isRecord(diagnosed))
       assert.deepEqual(diagnosed.prompt_cache_diagnostics, {
         type: 'cache_miss',
@@ -216,7 +246,9 @@ test(
       })
       assert.equal(diagnosed.comparison_response_id, 'resp_wire_synthetic')
       assert.equal(diagnosed.cache_validation, 'miss')
+
       const missed = usage.at(-1)
+
       assert.ok(isRecord(missed))
       assert.equal(missed.cache_hit, false)
       assert.equal(missed.cache_write_tokens, 0)

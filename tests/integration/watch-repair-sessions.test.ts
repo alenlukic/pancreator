@@ -218,6 +218,7 @@ test('AC-006: orphan restart', async (t) => {
         agentState: 'completed',
         agentStateEvidence: evidence,
       })
+
       assert.equal(
         readWatchRecord(root, state.run_id, invocationId).filter(
           (entry) => entry.event === 'gap',
@@ -265,6 +266,7 @@ test('AC-006: orphan restart', async (t) => {
       fillPreparedOutput(root, state)
 
       const evidence = writeAgentStateEvidence(root, state, invocationId)
+
       const result = await watchInvocation(root, state.run_id, {
         agentState: 'completed',
         agentStateEvidence: evidence,
@@ -317,6 +319,7 @@ test('AC-007: gap first line', async (t) => {
   await t.test('the gap notice precedes the new arming', async () => {
     const { root, state, invocationId } = orphanFixture()
     const evidence = writeAgentStateEvidence(root, state, invocationId)
+
     const lines: string[] = []
 
     const result = await watchInvocation(root, state.run_id, {
@@ -337,6 +340,7 @@ test('AC-007: gap first line', async (t) => {
   await t.test('JSON stdout stays parseable and carries the gap', () => {
     const { root, state, invocationId } = orphanFixture()
     const evidence = writeAgentStateEvidence(root, state, invocationId)
+
     const result = runCli(root, [
       'watch',
       state.run_id,
@@ -364,6 +368,7 @@ test('AC-007: gap first line', async (t) => {
   await t.test('an agent shell without a terminal sees the gap first', () => {
     const { root, state, invocationId } = orphanFixture()
     const evidence = writeAgentStateEvidence(root, state, invocationId)
+
     // spawnSync pipes stderr, which is how every agent shell runs the watch.
     const result = runCli(root, [
       'watch',
@@ -432,6 +437,7 @@ test('AC-012: detached transport', async () => {
   assert.equal(marker.unawaited_timer_suspected, false)
 
   const submitted = submitOutput(root, state.run_id, outputPath)
+
   const advisory = submitted.advisories.find((item) =>
     item.message.includes(DELEGATION_TIMER_UNAWAITED),
   )

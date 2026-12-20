@@ -18,8 +18,10 @@ const LEGACY_ROLE_CACHE = '.cursor/hooks/state/conversations.json'
 
 test('happy_path: legacy conversation roles migrate to runtime without overwriting the old cache', () => {
   const root = createFixture()
+
   const legacy = path.join(root, LEGACY_ROLE_CACHE)
   const canonical = path.join(root, 'runtime/reminders/conversations.json')
+
   rmSync(canonical, { force: true })
 
   const now = new Date('2026-11-11T13:00:00.000Z')
@@ -29,7 +31,9 @@ test('happy_path: legacy conversation roles migrate to runtime without overwriti
       legacy: { role: 'pair', mode: 'pair', updated_at: now.toISOString() },
     },
   }
+
   writeJsonAtomic(legacy, legacyData)
+
   const original = readFileSync(legacy, 'utf8')
   const payload = JSON.stringify({
     conversation_id: 'legacy',
@@ -42,6 +46,7 @@ test('happy_path: legacy conversation roles migrate to runtime without overwriti
   assert.equal(readFileSync(legacy, 'utf8'), original)
 
   writeJsonAtomic(legacy, { schema_version: 1, conversations: {} })
+
   assert.match(
     resolvePromptContext(root, payload, now).additional_context ?? '',
     /^Role: pair$/mu,
@@ -50,7 +55,9 @@ test('happy_path: legacy conversation roles migrate to runtime without overwriti
 
 test('critical_unhappy_path: a blocked legacy cache destination cannot suppress recurring reminders', () => {
   const root = createFixture()
+
   const legacy = path.join(root, LEGACY_ROLE_CACHE)
+
   rmSync(legacy, { recursive: true, force: true })
   mkdirSync(legacy, { recursive: true })
 
@@ -63,6 +70,7 @@ test('critical_unhappy_path: a blocked legacy cache destination cannot suppress 
       prompt: '/pan-pair',
     }),
   )
+
   assert.match(response.additional_context ?? '', /^Role: pair$/mu)
   assert.equal(lstatSync(legacy).isDirectory(), true)
   assert.ok(readJson(path.join(root, 'runtime/reminders/conversations.json')))
@@ -72,12 +80,14 @@ test('critical_unhappy_path: a blocked legacy cache destination cannot suppress 
       root,
       JSON.stringify({ conversation_id, hook_event_name }),
     )
+
     assert.deepEqual(repeated, response)
   }
 })
 
 test('tool cycles reissue the full governance reminder without transcript evidence', () => {
   const root = createFixture()
+
   const conversation_id = 'reminder-cycles'
   const initial = resolvePromptContext(
     root,

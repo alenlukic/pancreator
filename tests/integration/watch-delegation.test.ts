@@ -174,9 +174,11 @@ test('a foreground-return attestation accepts a supervisor-recorded launch time 
   assert.equal(record.launched_at, launchedAt)
   assert.equal(record.launched_at_source, 'supervisor')
   assert.ok(record.elapsed_seconds > 0)
+
   const fresh = preparedRun()
 
   fillPreparedOutput(fresh.root, fresh.state)
+
   assert.throws(
     () =>
       recordForegroundReturn(fresh.root, fresh.state.run_id, {
@@ -497,6 +499,7 @@ test('submit accepts a watch record whose last wake observed the output being su
     root,
     watchRecordPath(root, state.run_id, invocationId),
   )
+
   writeFileSync(
     recordAbsolute,
     abandonedHoldFreeRecord(readFileSync(recordAbsolute, 'utf8')),
@@ -544,6 +547,7 @@ test('an output that moved after the last wake is not one that wake observed', a
     root,
     watchRecordPath(root, state.run_id, invocationId),
   )
+
   writeFileSync(
     recordAbsolute,
     abandonedHoldFreeRecord(readFileSync(recordAbsolute, 'utf8')),
@@ -702,6 +706,7 @@ test('the external-executor exemption requires the delegation-execution record p
       stderr_path: 'y',
     }),
   )
+
   assert.equal(
     summarizeDelegationObservation(root, state.run_id, invocationId, {
       externalExecutor: true,
@@ -755,6 +760,7 @@ test('the external-executor exemption requires the delegation-execution record p
     workerHandle: 'copilot:launch-1',
     executorLaunchId: 'launch-1',
   })
+
   assert.equal(
     summarizeDelegationObservation(root, state.run_id, invocationId).source,
     'external_executor',
@@ -766,6 +772,7 @@ test('the external-executor exemption requires the delegation-execution record p
     defaultSource: 'watch_arm',
     workerHandle: 'current-worker',
   })
+
   assert.equal(
     summarizeDelegationObservation(root, state.run_id, invocationId).observed,
     false,

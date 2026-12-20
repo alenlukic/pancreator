@@ -26,7 +26,8 @@ export function findInvocationWorker(
     (identity ? resolveCanonicalId(index, identity) : null) ??
     (parentToolCallId ? resolveCanonicalId(index, parentToolCallId) : null)
   const worker = canonical ? findAgent(index, canonical) : null
-  if (worker?.run_id && worker.invocation_id)
+
+  if (worker?.run_id && worker.invocation_id) {
     return {
       ...worker,
       invocation_id: invocationEvidenceIds(
@@ -35,12 +36,18 @@ export function findInvocationWorker(
         worker.invocation_id,
       )[0],
     }
+  }
+
   // A supervisor launch record is independent of subagentStart. If the host
   // omitted that hook, a known handle still identifies the worker.
   const identities = new Set(
     [identity, parentToolCallId, canonical].filter(Boolean),
   )
-  if (!identities.size) return undefined
+
+  if (!identities.size) {
+    return undefined
+  }
+
   for (const run of listRunStatesWhere(root, (run) =>
     (run.delegated_workers ?? []).some((record) =>
       identities.has(record.handle),
@@ -51,14 +58,17 @@ export function findInvocationWorker(
         record.invocation_id === run.current_invocation?.id &&
         identities.has(record.handle),
     )
-    if (record)
+
+    if (record) {
       return {
         ...(worker ?? newAgentEntry(record.handle, record.launched_at)),
         run_id: run.run_id,
         invocation_id: record.invocation_id,
         worker_role: record.role,
       }
+    }
   }
+
   return undefined
 }
 
@@ -76,18 +86,32 @@ export function invocationWorkers(
       worker.invocation_id !== null &&
       ids.has(worker.invocation_id),
   )
-  if (!invocation.run_id) return workers // older minimal test fixtures
+
+  if (!invocation.run_id) {
+    return workers // older minimal test fixtures
+  }
+
   for (const record of loadState(root, invocation.run_id).delegated_workers ??
     []) {
-    if (!ids.has(record.invocation_id)) continue
+    if (!ids.has(record.invocation_id)) {
+      continue
+    }
+
     const id = resolveCanonicalId(index, record.handle) ?? record.handle
-    if (workers.some((worker) => worker.agent_id === id)) continue
+
+    if (workers.some((worker) => worker.agent_id === id)) {
+      continue
+    }
+
     const indexed = findAgent(index, id)
+
     if (
       indexed?.invocation_id &&
       (indexed.run_id !== invocation.run_id || !ids.has(indexed.invocation_id))
-    )
+    ) {
       continue
+    }
+
     workers.push({
       ...(indexed ?? newAgentEntry(id, record.launched_at)),
       run_id: invocation.run_id,
@@ -95,6 +119,7 @@ export function invocationWorkers(
       worker_role: record.role,
     })
   }
+
   return workers
 }
 
@@ -102,17 +127,25 @@ function loadActiveInvocation(
   root: string,
   invocationId: string | null | undefined,
 ): Invocation | undefined {
-  if (!invocationId) return undefined
+  if (!invocationId) {
+    return undefined
+  }
+
   const active = listRunStatesWhere(
     root,
     (run) => run.current_invocation?.id === invocationId,
   ).find(
     (run) => run.current_invocation?.id === invocationId,
   )?.current_invocation
-  if (!active) return undefined
+
+  if (!active) {
+    return undefined
+  }
+
   try {
     const snapshot = readJson(resolveInside(root, active.json_path))
     const invocation = asInvocationContext(snapshot)
+
     return invocation?.invocation_id === active.id ? invocation : undefined
   } catch {
     return undefined
@@ -120,11 +153,15 @@ function loadActiveInvocation(
 }
 
 function formatRegisteredWorkers(workers: readonly AgentEntry[]): string {
-  if (workers.length === 0) return '(none)'
+  if (workers.length === 0) {
+    return '(none)'
+  }
+
   return workers
     .map((worker) => {
       const role = worker.worker_role ?? 'unspecified'
       const persona = worker.subagent_type ?? 'unspecified'
+
       return `${worker.agent_id} (role ${role}, persona ${persona})`
     })
     .join(', ')
@@ -136,20 +173,28 @@ function workerIdentityNames(
   worker: AgentEntry,
 ): Set<string> {
   const names = new Set<string>([worker.agent_id, ...worker.aliases])
-  if (worker.worker_role) names.add(worker.worker_role)
+
+  if (worker.worker_role) {
+    names.add(worker.worker_role)
+  }
+
   if (worker.subagent_type) {
     names.add(worker.subagent_type)
+
     if (worker.subagent_type.startsWith('pan-')) {
       names.add(worker.subagent_type.slice('pan-'.length))
     } else {
       names.add(`pan-${worker.subagent_type}`)
     }
   }
+
   const evidence = evidenceRole(root, invocation, worker)
+
   if (evidence) {
     names.add(evidence.role)
     names.add(evidence.persona)
     names.add(evidence.agent)
+
     if (!evidence.persona.startsWith('pan-')) {
       names.add(`pan-${evidence.persona}`)
     }
@@ -158,6 +203,7 @@ function workerIdentityNames(
     names.add(`pan-${invocation.stage.persona}`)
     names.add('stage')
   }
+
   return names
 }
 
@@ -179,31 +225,42 @@ export function resolveInvocationWorker(
       options?.sessionWorker?.invocation_id,
   )
   const registered = invocation ? invocationWorkers(root, invocation) : []
+
   const refuseSibling = (candidate: AgentEntry): AgentEntry => {
     const session = options?.sessionWorker
+
     if (session && session.agent_id !== candidate.agent_id) {
       throw new PanError(
         `A worker cannot retrieve a sibling’s policy receipt. Rejected --worker '${token}'. Registered workers: ${formatRegisteredWorkers(registered)}.`,
         { code: 'INVALID_ARGUMENT' },
       )
     }
+
     return candidate
   }
 
-  if (exact) return refuseSibling(exact)
+  if (exact) {
+    return refuseSibling(exact)
+  }
+
   const matched = invocation
     ? registered.filter((worker) =>
         workerIdentityNames(root, invocation, worker).has(token),
       )
     : []
   const session = options?.sessionWorker
+
   if (
     session &&
     matched.some((worker) => worker.agent_id === session.agent_id)
   ) {
     return session
   }
-  if (matched.length === 1) return refuseSibling(matched[0])
+
+  if (matched.length === 1) {
+    return refuseSibling(matched[0])
+  }
+
   const reason =
     matched.length === 0
       ? `Unknown invocation worker: ${token}.`
@@ -229,7 +286,11 @@ function evidenceRole(
   agent: AgentEntry,
 ): InvocationEvidenceWorker | undefined {
   const workers = invocation.evidence_workers ?? []
-  if (!workers.length) return undefined
+
+  if (!workers.length) {
+    return undefined
+  }
+
   const ids = new Set([agent.agent_id, ...agent.aliases])
   const invocationIds = new Set(
     invocationEvidenceIds(root, invocation.run_id, invocation.invocation_id),
@@ -239,15 +300,23 @@ function evidenceRole(
   ).find(
     (entry) => invocationIds.has(entry.invocation_id) && ids.has(entry.handle),
   )
-  if (record) return workers.find((worker) => worker.role === record.role)
-  if (agent.worker_role)
+
+  if (record) {
+    return workers.find((worker) => worker.role === record.role)
+  }
+
+  if (agent.worker_role) {
     return workers.find((worker) => worker.role === agent.worker_role)
+  }
+
   // A persona distinct from the stage worker can also identify an older brief.
   if (
     agent.subagent_type === invocation.stage.persona ||
     agent.subagent_type === `pan-${invocation.stage.persona}`
-  )
+  ) {
     return undefined
+  }
+
   const matches = workers.filter(
     (worker) =>
       worker.agent === agent.subagent_type ||
@@ -262,6 +331,7 @@ export function workerDelivery(
   agent: AgentEntry,
 ): DeliveryScope {
   const evidence = evidenceRole(root, invocation, agent)
+
   return {
     scope: workerReceiptScope(
       invocation.invocation_id,
