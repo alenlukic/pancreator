@@ -1370,7 +1370,9 @@ install_payload() {
   else
     echo "Run from the target repository:"
     echo "  ./.pancreator/bin/pan doctor"
-    echo "  ./.pancreator/bin/pan init --request runtime/inbox/queue/request.md"
+    echo "  ./.pancreator/bin/pan inbox"
+    echo "To start new work, use /pan-start (\$pan-start in Codex) with your request."
+    echo "For direct CLI use, pass an existing request to pan init --request."
   fi
 
   configure_install_shell_aliases

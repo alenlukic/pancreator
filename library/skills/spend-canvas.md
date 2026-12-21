@@ -27,16 +27,20 @@ a number that a model copied, rounded, or summed by hand.
 
    The command writes the canvas from `library/templates/spend-report.canvas.tsx`
    and prints `status: rendered`, the canvas path, the period, the totals, and the
-   lowest attribution coverage. Add `--trends` to also write
+   lowest attribution coverage.
+
+   Add `--trends` to also write
    `<name>-trends.canvas.tsx` beside it from
-   `library/templates/spend-trends.canvas.tsx`; the result names it as
+   `library/templates/spend-trends.canvas.tsx`. The result names it as
    `trends_canvas`. Add `--brackets <labels> --brackets-file <path>` to draw
-   resolved periods, as the bracket procedure below directs; the result lists
+   resolved periods, as the bracket procedure below directs. The result lists
    the drawn brackets and the skipped labels.
 
 3. Confirm the Canvas TypeScript check on each written canvas. The check runs
    only on an edit through the file tools. Read a small range near the final
-   component, make one whitespace edit there, and revert it. Treat any reported error as a
+   component, make one whitespace edit there, and revert it.
+
+   Treat any reported error as a
    template defect. Report it with the error text, and do not hand-edit report
    data to silence it.
 4. Open each canvas beside the chat with the `cursor-app-control`
@@ -50,13 +54,13 @@ a number that a model copied, rounded, or summed by hand.
 ## Brackets
 
 A bracket marks one labeled period above the daily charged cost chart. The
-operator supplies labels such as `athene-demo` or `excessive-fast-mode-usage`;
-the agent resolves each to UTC dates, because the harness cannot reach the
+operator supplies labels such as `athene-demo` or `excessive-fast-mode-usage`.
+The agent resolves each to UTC dates, because the harness cannot reach the
 integrations that date them.
 
 1. Use a date supplied inline with a label. For an undated label, query the
    source most likely to record the event in the report window. Read matching
-   evidence only. Try another source when a date is missing or conflicting.
+   evidence only. Try another source when a date is absent or conflicting.
    Stop when the evidence supports the period or report that the label has no
    resolved period.
 2. Choose the period by the label's kind:
@@ -71,7 +75,9 @@ integrations that date them.
 4. Write `spend-brackets.json` beside the governance card: an array of
    `{ "label", "name", "start", "end", "source" }` entries. `name` is the label
    in readable words, without hyphens. `source` is `transcript`, `calendar`,
-   `mail`, `granola`, `slack`, `operator`, or `other`. A one-day period may omit
+   `mail`, `granola`, `slack`, `operator`, or `other`.
+
+   A one-day period may omit
    `end`. Record nothing else: no message text, people, email addresses, or ids.
 5. Pass `--brackets <labels> --brackets-file <path>`. A label may instead carry
    its period inline as `label@YYYY-MM-DD..YYYY-MM-DD`, which records source

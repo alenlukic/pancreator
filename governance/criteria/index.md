@@ -27,7 +27,7 @@ A stage MUST NOT succeed unless its output shape is valid and every declared cri
 
 - `record.operator_readable` MUST require a concise outcome, blockers, evidence pointers, and next action.
 - `record.simplified_english` MUST require that an artifact an operator reads obeys `STE-001`. The deterministic check covers only the countable rules. Thus this criterion MUST be a `judgment` criterion that evaluates terminology consistency, noun-group length, active voice, one topic per paragraph, and risk-notice correctness.
-- `scope.no_unattributed_changes` is the contamination family. `SCOPE-001` defines the clean rules. Anything outside those rules is contamination. The id `scope.no_unapproved_changes` is retired; every new engine, test, schema, and policy reference MUST use the new id. Only the ship accountability chain still reads the retired id, for runs recorded before the rename.
+- `scope.no_unattributed_changes` is the contamination family. `SCOPE-001` defines the clean rules. Anything outside those rules is contamination. The id `scope.no_unapproved_changes` is retired. Every new engine, test, schema, and policy reference MUST use the new id. Only the ship accountability chain still reads the retired id, for runs recorded before the rename.
 - `*.acceptance_met` MUST require independently verifiable acceptance evidence rather than an unsupported completion claim.
 - `*.tests_correct` MUST require meaningful tests that are correctly scoped and resistant to false positives.
 - `*.maintainable` MUST require structural and maintenance risk proportionate to the requested scope.

@@ -26,7 +26,7 @@
       }
     },
     {
-      "text": "The agent MUST keep observing active work it owns. A crash or confirmed exit ends observation. When observation fails, inspect independent liveness evidence and attempt a bounded recovery. If no safe recovery remains, report the evidence and blocker without another watch cycle. Do not claim completion or launch a replacement while the prior worker may still be active.",
+      "text": "The agent MUST keep observing active work it owns. A crash or confirmed exit ends observation. When observation fails, inspect independent liveness evidence and try a bounded recovery. If no safe recovery remains, report the evidence and blocker without another watch cycle. Do not claim completion or launch a replacement while the prior worker may still be active.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -87,7 +87,7 @@
       "load": "event:stall"
     },
     {
-      "text": "An agent id with neither an index entry nor a matching child transcript ends `pan watch --agent`'s wait with `unregistered`, never `stalled`. A terminal record in the exact worker's transcript ends observation even without index registration. On `unregistered`, the starting agent MUST check the worker id and any terminal transcript evidence before rearming. If observation is still needed, it MUST check whether each enabled host's projected hooks file (`.cursor/hooks.json`, and `.github/hooks/pan-hooks.json` for VS Code) still carries the agent-index hooks and MUST run `pan models --sync` when one does not, before rearming.",
+      "text": "An agent id with neither an index entry nor a matching child transcript ends `pan watch --agent`'s wait with `unregistered`, never `stalled`. A terminal record in the exact worker's transcript ends observation even without index registration. On `unregistered`, the starting agent MUST check the worker id and any terminal transcript evidence before rearming. If observation is still needed, it MUST check whether each enabled host's projected hooks file still carries the agent-index hooks. Those files are `.cursor/hooks.json`, and `.github/hooks/pan-hooks.json` for Visual Studio Code. It MUST run `pan models --sync` when one does not, before rearming.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -102,7 +102,7 @@
       }
     },
     {
-      "text": "When the platform detaches the blocking call into the background, the agent MUST run `pan watch --attach <ledger>` immediately to rejoin that session and block again, and MUST rerun the same attach command on each `attach_wake` return. The `<ledger>` argument names the watch session record the watch wrote. `--attach` returns at once on a terminal wake or an orphan, and returns `attach_wake` (exit 7) at the 300-second parent backstop when a session is still pending. The agent MUST read the printed liveness summary and re-attach command on each `attach_wake`. The agent MUST NOT arm a second watch over the same target. The watch process sleeps and records. The foreground block holds the agent's turn open.",
+      "text": "When the platform detaches the blocking call into the background, the agent MUST run `pan watch --attach <ledger>` immediately. It MUST rejoin that session and block again, and MUST rerun the same attach command on each `attach_wake` return. The `<ledger>` argument names the watch session record the watch wrote. `--attach` returns at once on a terminal wake or an orphan. It returns `attach_wake` (exit 7) at the 300-second parent backstop when a session is still pending.\n\nThe agent MUST read the printed liveness summary and re-attach command on each `attach_wake`. The agent MUST NOT arm a second watch over the same target. The watch process sleeps and records. The foreground block holds the agent's turn open.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -110,7 +110,7 @@
       "load": "event:stall"
     },
     {
-      "text": "Agents MUST NOT call a platform await tool for any reason. The platform await tools are `AwaitShell` and `Await` in Cursor, and `read_bash` with a positive `delay` and `read_agent` with `wait` for a target not proven terminal by the agent index in the Copilot runtime, and `governance/registries/host_tools.json` lists each host's await tools. A completed agent result read MUST be allowed when the index proves a terminal stopped state. That read returns immediately and does not arm a timer. Running, unknown, or incomplete targets retain the await ban. Coverage: `tests/regression/await-shell-hook.test.ts::completed Copilot agent results may be read immediately while running and unproven targets retain the await ban`. Using a platform await as a timer, a wait, or a block is a `DELEGATE-001` violation. `pan watch` is the only approved mechanism for all waiting: the 60-second cadence, the one-hour default bound, the 330-second block bound, the terminal-state return, and the `--attach` recovery all apply. An agent that receives a platform detach MUST run `pan watch --attach <ledger>` at once rather than calling `AwaitShell`, and MUST rerun it on each `attach_wake`.",
+      "text": "Agents MUST NOT call a platform await tool for any reason. The platform await tools are `AwaitShell` and `Await` in Cursor. They also include `read_bash` with a positive `delay` and `read_agent` with `wait` for a target not proven terminal by the agent index in the Copilot runtime. `governance/registries/host_tools.json` lists each host's await tools.\n\nThe agent MAY read a completed agent result when the index proves a terminal stopped state. That read returns immediately and does not arm a timer. Running, unknown, or incomplete targets retain the await ban. Coverage: `tests/regression/await-shell-hook.test.ts::completed Copilot agent results may be read immediately while running and unproven targets retain the await ban`.\n\nUsing a platform await as a timer, a wait, or a block is a `DELEGATE-001` violation. `pan watch` is the only approved mechanism for all waiting: the 60-second cadence, the one-hour default bound, the 330-second block bound, the terminal-state return, and the `--attach` recovery all apply. An agent that receives a platform detach MUST run `pan watch --attach <ledger>` at once rather than calling `AwaitShell`, and MUST rerun it on each `attach_wake`.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -161,7 +161,7 @@
       "load": "event:stall"
     },
     {
-      "text": "A worker call that still returns in the foreground is a recovery case, not a launch mode. It exposes no observation point, so no fixed cadence binds it, and the starting agent MUST record launch evidence first. After the call returns it MUST record completion evidence with the elapsed time and a terminal-state inspection. Inside a harness run the completion evidence is `pan watch <run-id> --foreground-returned`, which reads the launch clock from `agent/evidence/<invocation-id>-launch.json`. `--launched-at` supplies the observed launch time and writes that record when no watch armed first, while an arming without it records the arming time. The delegation artifact's modification time is neither a launch signal nor a progress signal. The starting agent MUST run the command at once when a foreground launch returns with the worker output present.",
+      "text": "A worker call that still returns in the foreground is a recovery case, not a launch mode. It exposes no observation point, so no fixed cadence binds it, and the starting agent MUST record launch evidence first. After the call returns it MUST record completion evidence with the elapsed time and a terminal-state inspection. Inside a harness run the completion evidence is `pan watch <run-id> --foreground-returned`, which reads the launch clock from `agent/evidence/<invocation-id>-launch.json`.\n\n`--launched-at` supplies the observed launch time and writes that record when no watch armed first, while an arming without it records the arming time. The delegation artifact's modification time is neither a launch signal nor a progress signal. The starting agent MUST run the command at once when a foreground launch returns with the worker output present.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -169,7 +169,7 @@
       "load": "tool:delegation"
     },
     {
-      "text": "The starting agent MUST inspect each launch result before arming a watch. A terminal failure before worker creation requires immediate recovery with the launch error retained; it MUST NOT start a worker watch. A detached launch MUST bind the exact returned worker identity and shell record, then observe it before unrelated work. Use the concrete `--shell` record printed by the original launch. Never watch `latest`. Retain that record through every rearm and restart. On restart, reattach to a live watcher or record the interruption interval before rearming the same worker; a stopped watcher does not authorize a duplicate worker.",
+      "text": "The starting agent MUST inspect each launch result before arming a watch. A terminal failure before worker creation requires immediate recovery with the launch error retained. It MUST NOT start a worker watch. A detached launch MUST bind the exact returned worker identity and shell record, then observe it before unrelated work. Use the concrete `--shell` record printed by the original launch.\n\nNever watch `latest`. Retain that record through every rearm and restart. On restart, reattach to a live watcher or record the interruption interval before rearming the same worker. A stopped watcher does not authorize a duplicate worker.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -198,21 +198,21 @@
       }
     },
     {
-      "text": "On a stalled worker or shell launch, a detached or interrupted watch, an attach_wake, or an unregistered, unverified, or timed_out watch verdict, the starting agent MUST load the DELEGATE-001 event:stall clauses before recovery, even when the verdict is not stalled. Supervisors MUST retrieve the supervisor audience of those clauses. A recovery trigger is not a stall verdict.",
+      "text": "On a stalled worker or shell launch, a detached or interrupted watch, or an attach_wake, the starting agent MUST load the DELEGATE-001 event:stall clauses before recovery. It MUST also load them on an unregistered, unverified, or timed_out watch verdict, even when the verdict is not stalled. Supervisors MUST retrieve the supervisor audience of those clauses. A recovery trigger is not a stall verdict.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
       }
     },
     {
-      "text": "On a host whose subagent tool cannot run in the background, an agent MUST NOT launch a subagent, because that tool is a platform subagent wait. That tool is `runSubagent` in VS Code, and its deny hook refuses every call. The Copilot runtime's `task` tool MUST run with `mode: background`, and the deny hook refuses any other mode. Agents MUST NOT call the Agent Host session tools `create_session` and `send_message`, because they start or message an agent session the agent index cannot observe.",
+      "text": "On a host whose subagent tool cannot run in the background, an agent MUST NOT launch a subagent. That tool is a platform subagent wait. That tool is `runSubagent` in Visual Studio Code, and its deny hook refuses every call. The Copilot runtime's `task` tool MUST run with `mode: background`, and the deny hook refuses any other mode. Agents MUST NOT call the Agent Host session tools `create_session` and `send_message`, because they start or message an agent session the agent index cannot observe.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
       }
     },
     {
-      "text": "On a host without a background subagent launch, a supervisor MUST launch each stage worker with `pan delegate <run-id> --headless` as a wrapped background command and MUST observe it with `pan watch <run-id>`.",
+      "text": "On a host without a background subagent launch, a supervisor MUST launch each stage worker with `pan delegate <run-id> --headless` as a wrapped background command. It MUST observe that worker with `pan watch <run-id>`.",
       "audience": ["supervisor"],
       "excerpt": true,
       "capabilities": {
@@ -221,7 +221,7 @@
       "load": "tool:delegation"
     },
     {
-      "text": "`bin/pan-hook-shell-monitor` MUST guard the platform shell tool of every host: `Shell` in Cursor, `run_in_terminal` in VS Code, and `bash` in Copilot CLI.",
+      "text": "`bin/pan-hook-shell-monitor` MUST guard the platform shell tool of every host: `Shell` in Cursor, `run_in_terminal` in Visual Studio Code, and `bash` in Copilot CLI.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -229,7 +229,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "Background-plus-watch rule by role. Every agent that starts a subagent MUST launch it in the background and MUST NOT wait on the platform's subagent wait. In Cursor the launch sets `run_in_background: true` on the `Task` call, and the `preToolUse` deny hook refuses every `Task` call without that flag in every installation. (1) Any agent outside an in-run worker delegation, which is the operator session or a child agent that launches an auxiliary subagent: it MUST observe the subagent in the same turn with `pan watch --agent <id>`. (2) Supervisor (in-run worker delegation): it MUST run `pan watch <run-id> --mark-background` in the same turn as the launch, because it blocks on the watch for the worker result; when the platform detaches the blocking `pan watch` call, the supervisor MUST run `pan watch --attach <ledger>` at once.",
+      "text": "Background-plus-watch rule by role. Every agent that starts a subagent MUST launch it in the background and MUST NOT wait on the platform's subagent wait. In Cursor the launch sets `run_in_background: true` on the `Task` call, and the `preToolUse` deny hook refuses every `Task` call without that flag in every installation.\n\n(1) Any agent outside an in-run worker delegation, which is the operator session or a child agent that launches an auxiliary subagent: it MUST observe the subagent in the same turn with `pan watch --agent <id>`. (2) Supervisor (in-run worker delegation): it MUST run `pan watch <run-id> --mark-background` in the same turn as the launch, because it blocks on the watch for the worker result. When the platform detaches the blocking `pan watch` call, the supervisor MUST run `pan watch --attach <ledger>` at once.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -323,7 +323,7 @@
       "audience": ["harness"]
     },
     {
-      "text": "TTY presence MUST describe transport only. Matching foreground-return or attach blocking receipts establish parent observation; missing legacy receipts MUST remain unknown. Lifetime MUST use matching worker launch and terminal receipts, never output modification time or relay/wrapper exit alone. Coverage MUST union matching blocking intervals, clip to worker lifetime, and subtract disclosed gaps. Coverage: `tests/integration/g06-worker-observation.test.ts::receipt coverage ignores output changes and excludes gaps`.",
+      "text": "TTY presence MUST describe transport only. Matching foreground-return or attach blocking receipts establish parent observation. Missing legacy receipts MUST remain unknown. Lifetime MUST use matching worker launch and terminal receipts, never output modification time or relay/wrapper exit alone. Coverage MUST union matching blocking intervals, clip to worker lifetime, and subtract disclosed gaps. Coverage: `tests/integration/g06-worker-observation.test.ts::receipt coverage ignores output changes and excludes gaps`.",
       "audience": ["harness"]
     },
     {
@@ -339,7 +339,7 @@
       "audience": ["harness"]
     },
     {
-      "text": "Every agent shell command MUST run inside `bin/pan-run`, except commands on the read-only allowlist. The allowlist contains: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file`, `ls`, `rg`, `cat`, `pwd`, `ps`. The `git cat-file` entry covers only `-t` or `-s` with a single full object ID. An allowlisted command MUST NOT chain, pipe, or redirect into a command outside the allowlist. Agents MUST run allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.",
+      "text": "Every agent shell command MUST run inside `bin/pan-run`, except commands on the read-only allowlist. The allowlist contains: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file`, `ls`, `rg`, `cat`, `pwd`, `ps`. The `git cat-file` entry covers only `-t` or `-s` with a single full object ID.\n\nAn allowlisted command MUST NOT chain, pipe, or redirect into a command outside the allowlist. Agents MUST run allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.",
       "audience": ["agent"],
       "excerpt": true,
       "capabilities": {
@@ -348,7 +348,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "`bin/pan-run` MUST print its command header before helper work. Nested wrappers MAY reuse the enclosing header. Verbose mode prints the wrapper PID. A top-level wrapped call with no header 5 seconds after launch MUST be treated as a stalled launch.",
+      "text": "`bin/pan-run` MUST print its command header before helper work. Nested wrappers MAY reuse the enclosing header. Verbose mode prints the wrapper PID. The agent MUST treat a top-level wrapped call with no header 5 seconds after launch as a stalled launch.",
       "audience": ["agent"],
       "excerpt": true,
       "capabilities": {
@@ -357,7 +357,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "An agent MUST use the host shell bounds in `governance/registries/host_tools.json`. Ordinary Cursor `Shell` calls use `block_until_ms: 5000`, VS Code `run_in_terminal` calls use `timeout: 5000`, and Copilot `bash` calls use `initial_wait: 30` (supported range 30–600 seconds). Watch calls MUST retain the separate 330-second block bound: `block_until_ms: 330000`, `timeout: 330000`, or `initial_wait: 330`, respectively. The 60-second observation cadence remains fixed.",
+      "text": "An agent MUST use the host shell bounds in `governance/registries/host_tools.json`. Ordinary Cursor `Shell` calls use `block_until_ms: 5000`, Visual Studio Code `run_in_terminal` calls use `timeout: 5000`, and Copilot `bash` calls use `initial_wait: 30` (supported range 30–600 seconds). Watch calls MUST retain the separate 330-second block bound: `block_until_ms: 330000`, `timeout: 330000`, or `initial_wait: 330`, respectively. The 60-second observation cadence remains fixed.",
       "audience": ["agent"],
       "excerpt": true,
       "capabilities": {
@@ -366,7 +366,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "On a stalled launch the agent MUST run `bin/pan-run -- bin/pan-unstick` at once. When it releases nothing, the agent MUST report the stalled call with its terminal and elapsed time. `bin/pan-unstick` releases only a stalled Cursor shell launcher. In VS Code and Copilot CLI the agent MUST report the stalled call instead, because their shell tools have no launcher it can release.",
+      "text": "On a stalled launch the agent MUST run `bin/pan-run -- bin/pan-unstick` at once. When it releases nothing, the agent MUST report the stalled call with its terminal and elapsed time. `bin/pan-unstick` releases only a stalled Cursor shell launcher. In Visual Studio Code and Copilot CLI the agent MUST report the stalled call instead, because their shell tools have no launcher it can release.",
       "audience": ["agent"],
       "excerpt": true,
       "capabilities": {
@@ -452,7 +452,7 @@
       "load": "event:stall"
     },
     {
-      "text": "The `shell-monitor-validate` requirement MUST confirm that `library/cursor/hooks.json` declares a fail-open `beforeShellExecution` entry whose command checks `PANCREATOR_CURSOR_SHELL_POLICY` before running `pan-hook-shell-monitor`, that `bin/pan-hook-shell-monitor` and `bin/pan-run` exist and are executable, that the hook's embedded allowlist equals the allowlist this policy states, and that the hook accepts `./.pancreator/bin/pan-run` and non-traversal `<path>/.pancreator/bin/pan-run` wrappers (`--summary --` and `--request`) while still denying chained, `..`-traversal, oversized, multiline, and unwrapped non-allowlisted commands. Coverage: `tests/unit/shell-monitor-validator.test.ts`.",
+      "text": "The `shell-monitor-validate` requirement MUST confirm that `library/cursor/hooks.json` declares a fail-open `beforeShellExecution` entry. That entry's command checks `PANCREATOR_CURSOR_SHELL_POLICY` before running `pan-hook-shell-monitor`. It MUST also confirm that `bin/pan-hook-shell-monitor` and `bin/pan-run` exist and are executable. It MUST confirm that the hook's embedded allowlist equals the allowlist this policy states.\n\nThe hook MUST accept `./.pancreator/bin/pan-run` and non-traversal `<path>/.pancreator/bin/pan-run` wrappers (`--summary --` and `--request`). It MUST still deny chained, `..`-traversal, oversized, multiline, and unwrapped non-allowlisted commands. Coverage: `tests/unit/shell-monitor-validator.test.ts`.",
       "audience": ["harness"]
     },
     {
@@ -476,7 +476,7 @@
       "audience": ["harness"]
     },
     {
-      "text": "A `copilot:` worker's execution record, written when its process exits with a JSONL `result` event, MUST stand in for its agent stop, so a watch completes on `agent_state`. Without that record, `pan submit` MUST refuse with `WORKER_STILL_ACTIVE`. Coverage: `tests/unit/copilot-executor.test.ts::a copilot worker stops on its execution record and not before`.",
+      "text": "A `copilot:` worker's execution record MUST stand in for its agent stop. The harness writes that record when its process exits with a JSONL `result` event, so a watch completes on `agent_state`. Without that record, `pan submit` MUST refuse with `WORKER_STILL_ACTIVE`. Coverage: `tests/unit/copilot-executor.test.ts::a copilot worker stops on its execution record and not before`.",
       "audience": ["harness"]
     },
     {
@@ -505,7 +505,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "For a stage with evidence workers, the supervisor MUST block on `pan watch <run-id> --until-evidence-complete` in the turn that launches them. When that watch exits 0, every report passed, and the supervisor launches the stage worker and arms `pan watch <run-id> --mark-background` for it. When it exits 5, a report did not pass: the supervisor MUST NOT launch the stage worker, because the harness has recorded the stage failure from the reports and routed the run.",
+      "text": "For a stage with evidence workers, the supervisor MUST block on `pan watch <run-id> --until-evidence-complete` in the turn that launches them. When that watch exits 0, every report passed, and the supervisor launches the stage worker and arms `pan watch <run-id> --mark-background` for it. When it exits 5, a report did not pass: the supervisor MUST NOT launch the stage worker, because the harness recorded the stage failure from the reports and routed the run.",
       "audience": ["agent"],
       "capabilities": {
         "delegation": true
@@ -529,7 +529,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "For their own commands, workers MUST use host bounds from `governance/registries/host_tools.json`: Cursor 5000 ms, VS Code 5000 ms, Copilot initial_wait 30 seconds. Wrapped commands retain command evidence, identity, and a heartbeat no slower than 60 seconds. A missing header after five seconds is a stalled launch; use `bin/pan-run -- bin/pan-unstick` in Cursor and report the stalled call in other hosts.",
+      "text": "For their own commands, workers MUST use host bounds from `governance/registries/host_tools.json`: Cursor 5000 ms, Visual Studio Code 5000 ms, Copilot initial_wait 30 seconds. Wrapped commands retain command evidence, identity, and a heartbeat no slower than 60 seconds. A missing header after five seconds is a stalled launch. Use `bin/pan-run -- bin/pan-unstick` in Cursor and report the stalled call in other hosts.",
       "audience": ["agent"],
       "capabilities": {
         "shell": true,
@@ -538,7 +538,7 @@
       "load": "tool:shell"
     },
     {
-      "text": "Shell-capable workers MUST own their commands, observe their own asynchronous commands every 60 seconds through `pan watch`, and MUST NOT end their turn with an unfinished command they own.",
+      "text": "Shell-capable workers MUST own their commands. They MUST observe their own asynchronous commands every 60 seconds through `pan watch`. They MUST NOT end their turn with an unfinished command they own.",
       "audience": ["agent"],
       "capabilities": {
         "shell": true,
@@ -546,7 +546,7 @@
       }
     },
     {
-      "text": "Workers MUST observe their own background commands every 60 seconds through the exact `pan watch --shell <record>` printed by `bin/pan-run`. Use a 330-second foreground shell bound for watches. On detach, immediately run `pan watch --attach <ledger>` and repeat on every attach_wake. Retain the canonical record identity, read heartbeat.json and recent_lines on each wake, and finish observation before ending the turn. A fresh heartbeat forbids stopping a silent command; only an operator directive or a heartbeat older than two cadences permits it.",
+      "text": "Workers MUST observe their own background commands every 60 seconds through the exact `pan watch --shell <record>` printed by `bin/pan-run`. Use a 330-second foreground shell bound for watches. On detach, immediately run `pan watch --attach <ledger>` and repeat on every attach_wake. Retain the canonical record identity, read heartbeat.json and recent_lines on each wake, and finish observation before ending the turn. A fresh heartbeat forbids stopping a silent command. Only an operator directive or a heartbeat older than two cadences permits it.",
       "audience": ["agent"],
       "capabilities": {
         "shell": true,

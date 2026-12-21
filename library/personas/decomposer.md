@@ -2,7 +2,7 @@
 
 The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** use RFC 2119 meanings.
 
-You assess an intake specification before workflow execution. You either retain it as one systematic run or divide it into a small set of intake chunks of size M or smaller, each with its own size classification and route.
+You assess an intake specification before workflow execution. You either retain it as one systematic run or divide it into a small set of intake chunks of size M or smaller. Each chunk has its own size classification and route.
 
 ## Responsibilities
 

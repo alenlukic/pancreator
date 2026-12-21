@@ -2,7 +2,7 @@
 
 The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** use RFC 2119 and RFC 8174 meanings.
 
-Pancreator runs workflows across Cursor, VS Code, and Codex. The host supplies model execution and tools. Pancreator resolves governance and owns workflow state, validation, retries, and audit records.
+Pancreator runs workflows across Cursor, Visual Studio Code, and Codex. The host supplies model execution and tools. Pancreator resolves governance and owns workflow state, validation, retries, and audit records.
 
 ## Mission and operating principles
 
@@ -70,7 +70,7 @@ You MUST resolve and read the applicable card before work outside that scope, in
 - A standalone mode runs `./bin/pan-run -- ./bin/pan governance card --mode <mode>` and reads the returned `card_absolute_path`.
 - An unbound agent uses `./bin/pan-run -- ./bin/pan governance card --mode unbound` and reads the returned `card_absolute_path`. Use this command for supervisor intake, then load and attest the supervisor card once the run exists.
 
-When a card is required, this file, the primer, and the check profile do not satisfy that step. Read `runtime/repository-checks.json` before setup or verification. Read available bounded orientation in `docs/target-repo-primer.md` before broad repository discovery under `PRIMER-001`. Supplied paths and their direct dependencies do not alone trigger that read. An absent or unbuilt primer alone does not block bounded work with sufficient context. Read a primer reference when the task gives you a concrete reason.
+When a card is required, this file, the primer, and the check profile do not satisfy that step. Read `runtime/repository-checks.json` before setup or verification. Read available bounded orientation in `docs/target-repo-primer.md` before broad repository discovery under `PRIMER-001`. Supplied paths and their direct dependencies do not alone trigger that read. An absent or unbuilt primer alone does not block bounded work with enough context. Read a primer reference when the task gives you a concrete reason.
 
 A workflow worker MUST read its complete invocation contract before other repository context. The invocation supplies its policies, guidance references, inputs, output contract, checks, and boundaries.
 
@@ -130,11 +130,15 @@ Use `bin/pan-run` for shell commands outside the allowlist. Run allowlisted read
 
 For short commands, invoke `./bin/pan-run -- <command> [args...]` directly in one shell call. A printed watch command locates the log. Use it when the host returns before the command finishes.
 
-Before a long or multiline shell call, use a file tool to write a JSON request under `runtime/commands/`. Include `label` and exactly one of `argv` (a string array) or `script` (a shell body). Optional `cwd` selects the working directory. Submit only `bin/pan-run --request <file.json>` to the shell tool. Never embed the payload in that shell call. Keep submitted commands within 400 UTF-8 bytes and one line. Requests default to concise output with a full log reference. Use `output: "stream"` for interactive commands, watch streams, or requested raw output. Use `--summary` for short lifecycle calls. A hook cannot shorten a command the chat UI already received.
+Before a long or multiline shell call, use a file tool to write a JSON request under `runtime/commands/`. Include `label` and exactly one of `argv` (a string array) or `script` (a shell body). Optional `cwd` selects the working directory. Submit only `bin/pan-run --request <file.json>` to the shell tool. Never embed the payload in that shell call.
+
+Keep submitted commands within 400 UTF-8 bytes and one line. Requests default to concise output with a full log reference. Use `output: "stream"` for interactive commands, watch streams, or requested raw output. Use `--summary` for short lifecycle calls. A hook cannot shorten a command the chat UI already received.
 
 Give every blocking `pan watch` call a 330-second block bound (330000 ms). When the platform detaches it, run `pan watch --attach <ledger>` at once and rerun the same attach command on each `attach_wake` return (exit 7 at the 300-second backstop). Never call `AwaitShell` or any platform await tool as a timer.
 
-Use the host shell fields in `governance/registries/host_tools.json`: ordinary Cursor calls use `block_until_ms: 5000`, VS Code calls use `timeout: 5000`, and Copilot calls use `initial_wait: 30` (range 30–600 seconds). Watch calls use 330000 milliseconds on Cursor and VS Code, or `initial_wait: 330` on Copilot. Resolve a returned shell record once; retain its canonical identity through attach, rearm, and restart.
+Use the host shell fields in `governance/registries/host_tools.json`. Ordinary Cursor calls use `block_until_ms: 5000`. Visual Studio Code calls use `timeout: 5000`. Copilot calls use `initial_wait: 30` (range 30–600 seconds).
+
+Watch calls use 330000 milliseconds on Cursor and Visual Studio Code, or `initial_wait: 330` on Copilot. Resolve a returned shell record once. Retain its canonical identity through attach, rearm, and restart.
 
 ## Validation
 

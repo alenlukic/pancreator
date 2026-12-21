@@ -14,7 +14,7 @@ harness checks.
 1. Start from `library/templates/stage-output.example.json` and keep the
    invocation ID exactly as the card states.
    Planning workers fill the scaffold preparation already created. They use
-   file tools and draft parent digests as `harness-pending`; validation and
+   file tools and draft parent digests as `harness-pending`. Validation and
    submission finalize only declared reference metadata after merge patches.
    Other workers retain their card's scaffold automation requirement.
 2. Follow the card's `output.operator_brief` contract. When it exists, author
@@ -26,8 +26,11 @@ harness checks.
    explanation of why the evidence is enough.
    Use `pending_harness` for shell criteria in the resolved invocation rubric.
    Those checks belong to the harness. Selected tests do not prove a gate
-   profile passed. Leave worker judgments as `pass`, `fail`, or
-   `not_applicable` with their evidence; never submit `unevaluated`.
+   profile passed.
+
+   Leave worker judgments as `pass`, `fail`, or
+   `not_applicable` with their evidence. Never submit `unevaluated`.
+
    Validation checks eligibility before gates run. Submission records each gate
    in the task record's `evaluation.deterministic` and retains the original
    claims in `evaluation.self` and the stage history's `self_criteria`.
@@ -45,9 +48,10 @@ harness checks.
    attestation — the single `contract_sha256` is the whole requirement.
    Do not recompute any digest. The harness wrote each digest with the card
    and checks it at submission.
+
    Read every referenced guidance selection the card lists from its source
    file. Read the exact selected bytes from the invocation JSON snapshot only
-   when the source file is missing or unreadable.
+   when the source file is absent or unreadable.
 9. On a retry, you may submit a revision rather than the whole document.
    A revision is a JSON file of the form
    `{ "revises": "<prior-invocation-id>", "patch": { ... } }`, where `patch` is

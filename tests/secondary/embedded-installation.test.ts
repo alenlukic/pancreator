@@ -488,6 +488,12 @@ test('embedded installer stays out of target git state', () => {
     assert.equal(first.status, 0, first.stderr)
     assert.equal(second.status, 0, second.stderr)
     assert.match(first.stdout, /Legacy Pancreator ignore entry detected/)
+    assert.match(first.stdout, /^  \.\/\.pancreator\/bin\/pan inbox$/mu)
+    assert.match(first.stdout, /use \/pan-start \(\$pan-start in Codex\)/u)
+    assert.doesNotMatch(
+      first.stdout,
+      /^  .*pan init --request runtime\/inbox\/queue\//mu,
+    )
     assert.equal(
       readFileSync(path.join(project, '.gitignore'), 'utf8'),
       gitignoreBefore,

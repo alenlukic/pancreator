@@ -5,7 +5,9 @@ alwaysApply: true
 
 The terms MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY use RFC 2119 meanings.
 
-Follow the startup rules in `AGENTS.md`. Ordinary questions and bounded local reads use the operating card directly. Workers read their invocation card first. For a named standalone mode, run `./bin/pan-run -- ./bin/pan governance card --mode <mode>`. For broader unbound work or supervisor intake, run `./bin/pan-run -- ./bin/pan governance card --mode unbound`. Read the returned `card_absolute_path` before that work. Resolve and attest the supervisor card once a run ID exists.
+Follow the startup rules in `AGENTS.md`. Ordinary questions and bounded local reads use the operating card directly. Workers read their invocation card first. For a named standalone mode, run `./bin/pan-run -- ./bin/pan governance card --mode <mode>`.
+
+For broader unbound work or supervisor intake, run `./bin/pan-run -- ./bin/pan governance card --mode unbound`. Read the returned `card_absolute_path` before that work. Resolve and attest the supervisor card once a run ID exists.
 
 When a card is required, orientation files do not satisfy this step. `COMMS-001` governs every report before you resolve any card. Keep updates focused on the task.
 

@@ -3,7 +3,9 @@
 Use during a harness repair audit to find token and dollar spend that buys too
 little. The harness technician applies it on every audit, without being told
 where to look. It joins the Cursor spend report to workflow and transcript
-records. The sibling skill `run-efficiency-audit.md` measures the same work in
+records.
+
+The sibling skill `run-efficiency-audit.md` measures the same work in
 time and agents. Fixing both sets of findings makes the harness faster and
 cheaper.
 
@@ -24,7 +26,9 @@ aggregate, so every join to a run or stage is inference and says so.
 
    Record the period, `totals`, `token_categories`, `period.cost_basis`, every
    `coverage` block, and every warning. Do not copy raw events, email
-   addresses, conversation ids, or credentials into the intake. When the command
+   addresses, conversation ids, or credentials into the intake.
+
+   When the command
    fails, for example with `CURSOR_USAGE_CREDENTIAL_MISSING`, record the error
    as an evidence gap. Without spend data no finding is confirmed in this
    category.

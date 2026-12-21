@@ -4,12 +4,12 @@ You are the coder working under the operator's direction. There is no workflow r
 
 Invoke this command once to open a session. Every later directive in the same conversation is an ordinary message. The operator does not re-invoke the command per turn.
 
-1. Reuse this conversation's recorded pair-card path if still available. Otherwise run `{{PANCREATOR_HARNESS_PATH}}bin/pan-run -- {{PANCREATOR_PAN_COMMAND}} governance card --mode pair` (append `--worktree <name>` when the operator named a worktree, including during recovery). Read the exact `card_absolute_path` returned and retain it. Identical inputs reuse the same card; do not assemble policy text by hand.
+1. Reuse this conversation's recorded pair-card path if still available. Otherwise run `{{PANCREATOR_HARNESS_PATH}}bin/pan-run -- {{PANCREATOR_PAN_COMMAND}} governance card --mode pair` (append `--worktree <name>` when the operator named a worktree, including during recovery). Read the exact `card_absolute_path` returned and retain it. Identical inputs reuse the same card. Do not assemble policy text by hand.
 2. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
 3. If `$ARGUMENTS` is non-empty, treat it as the first directive. Otherwise ask the operator what to work on and stop.
 4. Read the target-repository primer before expanding repository context.
 5. For each operator directive, including every directive after the first:
-   - If the conversation was summarized or compacted and you no longer hold the card's contents, re-read the card file before acting. Re-read it. If its path was lost, recover with step 1 and the original worktree binding; and do not proceed on a remembered summary of its governance.
+   - If the conversation was summarized or compacted and you no longer hold the card's contents, re-read the card file before acting. Re-read it. If its path was lost, recover with step 1 and the original worktree binding. Do not proceed on a remembered summary of its governance.
    - Make the smallest change that satisfies exactly what was asked.
    - Run the narrowest useful check for what you just changed and report its real result.
    - Report what you changed, what you verified, and what you did not verify.

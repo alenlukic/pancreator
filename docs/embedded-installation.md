@@ -92,6 +92,16 @@ cd /path/to/target-repository
 # /pan-build-briefs to generate target-specific brief semantics and design tokens.
 ```
 
+Start new work with `/pan-start` (or `$pan-start` in Codex) and your request.
+For direct CLI use, run `./.pancreator/bin/pan inbox` to see existing requests.
+Pass a queued request's actual path to `init --request`, relative to
+`.pancreator/`. The command below uses a request saved as
+`.pancreator/runtime/inbox/queue/my-task.md`.
+
+```sh
+./.pancreator/bin/pan init --request runtime/inbox/queue/my-task.md
+```
+
 ## Optional VS Code customizations
 
 The payload includes `bin/vscode-customizations`, its runtime source, and the recipes in `library/vscode/`. The source checkout and an embedded or detached installation use the same command. `bin/install`, `bin/update`, and `pan models --sync` only deliver the bundle; they never patch the editor or change user settings.
@@ -641,7 +651,7 @@ blanket-deleted.
 
 ## Harness versioning
 
-`VERSION` is the operator-facing harness version and MUST use complete Semantic Versioning. `VERSION`, `package.json`, and the root package in `package-lock.json` currently agree on `11.3.0`. `CHANGELOG.md` records curated release history in Common Changelog format.
+`VERSION` is the operator-facing harness version and MUST use complete Semantic Versioning. `VERSION`, `package.json`, and the root package in `package-lock.json` currently agree on `11.3.1`. `CHANGELOG.md` records curated release history in Common Changelog format.
 
 `release/index.json` is the internal mapping from harness version to immutable
 Git commit. Because a commit cannot contain its own hash, release publication is

@@ -4,7 +4,7 @@
   "severity": "hard",
   "summary": "Agents MUST use the host question tool for operator input, and MUST ask in chat with the gap flagged when it is unavailable.",
   "instructions": [
-    "An agent that a host client runs MUST use the host question tool when it needs operator clarification or an operator decision. It needs one only under the escalation conditions `MOMENTUM-001` states. An ordinary judgment call is made and reported, not asked. If the host question tool is unavailable, read the deferred `tool:question` clause before asking in chat, using its index command if it has not been delivered.",
+    "An agent that a host client runs MUST use the host question tool when it needs operator clarification or an operator decision. It needs one only under the escalation conditions `MOMENTUM-001` states. An ordinary judgment call is made and reported, not asked. If the host question tool is unavailable, read the deferred `tool:question` clause before asking in chat. Use its index command if the clause was not delivered.",
     {
       "text": "When the host question tool is unavailable, the agent MUST ask in its normal response channel and state that the tool was unavailable. A headless or external-executor persona MUST use this fallback and MUST NOT call a host question tool, because no operator client hosts its session.",
       "audience": ["agent"],

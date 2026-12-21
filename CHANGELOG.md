@@ -1,5 +1,15 @@
 # Changelog
 
+## [11.3.1] - 2026-12-21
+
+### Changed
+
+- Split long sentences in policies, personas, and commands so they meet COMMS-001 ([AGENTS.md](AGENTS.md), [DELEGATE-001](governance/policies/DELEGATE-001.json)).
+
+### Fixed
+
+- Direct a new embedded install to `pan inbox` and `/pan-start` rather than a sample `pan init --request` path ([install](bin/install), [embedded-installation](docs/embedded-installation.md)).
+
 ## [11.3.0] - 2026-12-20
 
 ### Changed

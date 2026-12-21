@@ -3,7 +3,9 @@
 Use during a harness repair audit to find work that is correct but costs too
 much time, too many agents, or too much operator attention. The harness
 technician applies it to every workflow run the audit covers, without being
-told where to look. The sibling skill `spend-roi-audit.md` measures the same
+told where to look.
+
+The sibling skill `spend-roi-audit.md` measures the same
 work in tokens and dollars. Fixing both sets of findings makes the harness
 faster and cheaper.
 
@@ -36,7 +38,9 @@ work it served, and file it only when a trigger fires.
    durable source for per-stage turns, tool calls by tool, partial reads and
    re-reads, shell browsing, inline Python, self-run checks, unfiltered test
    output, paperwork calls, and the turn of the first source edit. Cite it
-   rather than an ad hoc transcript script. The `suite_cost_advisory` events
+   rather than an ad hoc transcript script.
+
+   The `suite_cost_advisory` events
    with `scope: "worker_invocation"` in `events.jsonl` give the same gate
    profile and shell browsing counts per invocation. From the transcripts the
    audit already inspects, add an evidence worker that reads the stage card,
@@ -44,8 +48,8 @@ work it served, and file it only when a trigger fires.
    the role never applies.
 4. Apply the proportionality test to every stage visit. A finding needs all
    three conditions:
-   - a cost signal measured from at least two independent sources;
-   - the named unit of work that cost served;
+   - a cost signal measured from at least two independent sources.
+   - the named unit of work that cost served.
    - at least one trigger below.
 5. Triggers. Each is a cost rule whose only backing is time and attention, and
    `REPAIR-001` lets a recorded reason override one:
