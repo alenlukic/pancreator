@@ -804,6 +804,10 @@
     {
       "version": "11.3.0",
       "commit": "df7196325bd98710a5642f5243a180b095bf808f"
+    },
+    {
+      "version": "11.3.1",
+      "commit": "e389cdefa73aed8abca159cfce4626fa03f52c6f"
     }
   ]
 }
