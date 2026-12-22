@@ -8,7 +8,13 @@ import path from 'node:path'
 
 import { sameWorkspaceRepository } from '../../repository-checks/paths.js'
 import { STANDALONE_MODES } from '../../governance-card/modes.js'
-import { findAgentHarnessRoot } from '../../agent-index/store.js'
+import {
+  findAgent,
+  findAgentHarnessRoot,
+  readIndex,
+  resolveCanonicalId,
+} from '../../agent-index/store.js'
+import { findInvocationWorker } from '../../policy-worker-scope.js'
 import {
   readInstallationIdentity,
   registeredInstallations,
@@ -51,6 +57,7 @@ interface ConversationRecord {
   role: Exclude<TurnReminderRole, 'none'>
   mode: string | null
   updated_at: string
+  run_id?: string
 }
 
 interface ConversationStore {
@@ -73,10 +80,12 @@ interface PromptPayload {
 
 /** Stored mode of a conversation that carries a one-shot run or a goal. */
 const LEAN_MODE = 'lean'
+const PENDING_START = 'pending-start'
 
 interface RoleResolution {
   role: TurnReminderRole
   mode: string | null
+  run_id?: string
 }
 
 export interface PromptContextResponse {
@@ -365,6 +374,9 @@ function readConversationStore(
       role: candidate.role as Exclude<TurnReminderRole, 'none'>,
       mode: candidate.mode,
       updated_at: candidate.updated_at,
+      ...(typeof candidate.run_id === 'string'
+        ? { run_id: candidate.run_id }
+        : {}),
     }
   }
 
@@ -387,6 +399,37 @@ function writeConversationStore(
     schema_version: 1,
     conversations: Object.fromEntries(entries),
   })
+}
+
+/** A Codex shell inherits the thread ID that its prompt hook reports. Record
+ * the route only after the CLI has created or resumed the actual run. */
+export function recordCodexStartRoute(
+  root: string,
+  run: RunState,
+  lean: boolean,
+): void {
+  const session = process.env.CODEX_THREAD_ID
+
+  if (!session || !/^[A-Za-z0-9_-]+$/u.test(session)) {
+    return
+  }
+
+  try {
+    const now = new Date()
+    const registry = loadTurnReminderRegistry(root)
+    const store = readConversationStore(root, registry, now)
+    store.conversations[session] = {
+      role: lean ? 'unbound' : 'regular-supervisor',
+      mode: lean ? LEAN_MODE : 'supervisor',
+      run_id: run.run_id,
+      updated_at: now.toISOString(),
+    }
+    writeConversationStore(root, registry, store)
+  } catch {
+    process.stderr.write(
+      'Pancreator could not record the Codex reminder route. Use the prepared workflow contract.\n',
+    )
+  }
 }
 
 /**
@@ -416,6 +459,10 @@ function resolveRole(
   }
 
   const command = explicitCommand(root, payload)
+
+  if (command === 'pan-start' && payload.host === 'codex') {
+    return { role: 'unbound', mode: PENDING_START }
+  }
 
   // A one-shot launch and a goal follow their own command file. The reminders
   // for other roles describe a watch loop and a card that neither one has.
@@ -452,11 +499,14 @@ function resolveRole(
     }
 
     // The next operator prompt ends the lean turn; its tool calls do not.
-    if (stored.mode === LEAN_MODE && payload.prompt.length > 0) {
+    if (
+      (stored.mode === LEAN_MODE || stored.mode === PENDING_START) &&
+      payload.prompt.length > 0
+    ) {
       return { role: 'unbound', mode: 'unbound' }
     }
 
-    return { role: stored.role, mode: stored.mode }
+    return stored
   }
 
   return inferred && !payload.conversation_id
@@ -465,11 +515,10 @@ function resolveRole(
 }
 
 /**
- * Whether the calling conversation, or the one that launched it, is carrying
- * out a one-shot run or a goal. Its command file, and the stage card of a
- * one-shot, are the complete contract, so hooks add no policy text to them.
+ * Defer policy text while the calling session chooses a start route. Once
+ * chosen, only the lean session and its worker use the short contract.
  */
-function isLeanConversation(
+function defersPolicyText(
   root: string,
   payload: PromptPayload,
   now: Date,
@@ -480,9 +529,34 @@ function isLeanConversation(
     now,
   )
 
-  return [payload.conversation_id, payload.parent_conversation_id].some(
-    (id) => id !== null && conversations[id]?.mode === LEAN_MODE,
+  const worker = findInvocationWorker(
+    root,
+    payload.conversation_id,
+    payload.parent_tool_call_id,
   )
+  if (
+    !worker &&
+    payload.conversation_id !== null &&
+    conversations[payload.conversation_id]?.mode === PENDING_START
+  ) {
+    return true
+  }
+
+  let parent = payload.parent_conversation_id
+  if (payload.host === 'codex' && parent === null && payload.conversation_id) {
+    const index = readIndex(root)
+    const childId = resolveCanonicalId(index, payload.conversation_id)
+    parent = childId
+      ? (findAgent(index, childId)?.parent_agent_id ?? null)
+      : null
+  }
+
+  return [payload.conversation_id, parent].some((id) => {
+    const record = id === null ? undefined : conversations[id]
+    return (
+      record?.mode === LEAN_MODE && (!worker || worker.run_id === record.run_id)
+    )
+  })
 }
 
 function rootGovernsWorkspace(
@@ -641,7 +715,7 @@ export function resolvePromptContext(
       return base
     }
 
-    if (isLeanConversation(root, payload, now)) {
+    if (defersPolicyText(root, payload, now)) {
       return { continue: true }
     }
 
@@ -724,7 +798,7 @@ export function resolvePreToolDecision(
     })
 
     if (
-      isLeanConversation(root, payload, now) &&
+      defersPolicyText(root, payload, now) &&
       !holdsOnEveryHost(fired.classes)
     ) {
       return { permission: 'allow' }
@@ -830,6 +904,9 @@ function resolveBaseContext(
         role: resolution.role,
         mode: resolution.mode,
         updated_at: now.toISOString(),
+        ...(resolution.run_id === undefined
+          ? {}
+          : { run_id: resolution.run_id }),
       }
       writeConversationStore(root, registry, store)
     }

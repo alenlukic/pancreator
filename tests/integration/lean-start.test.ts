@@ -9,6 +9,8 @@ import { resolvePolicies } from '../../src/lib/policies.js'
 import { createRun } from '../../src/lib/engine/create-run.js'
 import { getRunState } from '../../src/lib/engine/run-status.js'
 import { readJson, writeJsonAtomic } from '../../src/lib/io.js'
+import { resolveWatchedInvocation } from '../../src/lib/watch/paths.js'
+import { observeInvocation } from '../../src/lib/watch/observe.js'
 import { createFixture } from '../helpers.js'
 import { checkpoint, submitCurrentStage } from './delivery-helpers.js'
 
@@ -113,7 +115,10 @@ test('pan submit completes the short lean output and pauses a blocked one', () =
   assert.ok(Array.isArray(completed.criteria) && completed.criteria.length > 0)
 
   // The paused run says how to continue, and the answer reaches the retry.
-  assert.match(String(report.after_operator_answers), / resume .* --note /u)
+  assert.match(
+    String(report.after_operator_answers),
+    /^\.\/bin\/pan-run -- \.\/bin\/pan resume .* --note-file /u,
+  )
   assert.match(pan(root, ['start', '--run', runId]).stderr, /RUN_PAUSED/u)
 
   const resumed = pan(root, ['resume', runId, '--note', 'Use euros.'])
@@ -236,6 +241,33 @@ test('a self-development run continues into ship through the same command', () =
 
   assert.equal(packet.stage, 'ship')
   assert.equal(packet.agent, 'pan-release-steward')
+})
+
+test('watch resolves an invocation after the target run closes and resequences it', () => {
+  const { root, runId, invocation } = checkpoint(
+    'one-shot@implement-prepared',
+    {
+      key: 'embedded-watch-citation',
+      fixture: (workspace) => {
+        const configPath = path.join(workspace, 'config.json')
+        const config = readJson(configPath) as Record<string, unknown>
+        writeJsonAtomic(configPath, {
+          ...config,
+          installation_mode: 'embedded',
+        })
+        assert.equal(pan(workspace, ['models', '--sync']).status, 0)
+      },
+    },
+  )
+  assert.ok(invocation)
+  const previous = invocation.invocation_id
+  assert.equal(submitCurrentStage(root, runId).state.status, 'succeeded')
+  const watched = resolveWatchedInvocation(root, runId, previous)
+  assert.notEqual(watched.invocation_id, previous)
+  assert.equal(watched.stage.slug, invocation.stage.slug)
+  const observation = observeInvocation(root, invocation)
+  assert.equal(observation.output_path, watched.output.path)
+  assert.equal(observation.output_matches_invocation, true)
 })
 
 test('the policy lookup refuses to omit a safety policy', () => {

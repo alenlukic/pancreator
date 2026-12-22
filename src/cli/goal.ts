@@ -7,6 +7,7 @@ import {
 import { openGoalRequest } from '../lib/goals/open.js'
 import { validatePanInvocation } from '../lib/pan-command-grammar.js'
 import { isFile, resolveInside } from '../lib/io.js'
+import { wrapPanCommand } from '../lib/project-config.js'
 import {
   integerOption,
   option,
@@ -86,9 +87,9 @@ export function goalCommand({ root, pan, args }: CliContext): void {
         : {
             ...started,
             finish:
-              `${pan} goal finish ${id}` +
+              `${wrapPanCommand(pan)} goal finish ${id}` +
               (trees[0] ? ` --worktree ${trees[0]}` : '') +
-              " --note - <<'NOTE'\n<what you delivered and how you tested it>\nNOTE",
+              ' --note-file runtime/inbox/queue/<report>.md',
           },
       true,
     )

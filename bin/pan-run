@@ -154,6 +154,13 @@ select_command_output() {
     *) return 0 ;;
   esac
   case "${COMMAND_ARGV[$index]:-}" in
+    start)
+      # The launch packet is an exact worker prompt and its continuation.
+      RAW_OUTPUT=1; QUIET=0; SUMMARY=0 ;;
+    goal)
+      if [[ "${COMMAND_ARGV[$((index + 1))]:-}" == start ]]; then
+        RAW_OUTPUT=1; QUIET=0; SUMMARY=0
+      fi ;;
     watch)
       # A watch is itself the live observer. Capturing it hides worker activity.
       LIVE_WATCH=1; QUIET=0; SUMMARY=0 ;;
@@ -331,7 +338,7 @@ function resultSummary(dir) {
     let value;
     if (size <= 64 * 1024) value = readJson(file);
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      for (const key of ["status", "error", "message", "run_id", "current_stage", "next_command"]) {
+      for (const key of ["status", "error", "message", "run_id", "current_stage", "next_command", "after_operator_answers"]) {
         if (["string", "number", "boolean"].includes(typeof value[key])) lines.push(`  ${key}: ${value[key]}`);
       }
       if (value.pending_action && typeof value.pending_action.type === "string") lines.push(`  pending_action: ${value.pending_action.type}`);
@@ -347,7 +354,10 @@ function resultSummary(dir) {
     }
   }
   process.stdout.write("\n── Result ──\n");
-  for (const line of lines.slice(0, 8)) process.stdout.write(`${summarize(line.trim(), "  ")}\n`);
+  for (const line of lines.slice(0, 8)) {
+    const command = /^  (?:next_command|after_operator_answers): [^\r\n]+$/.test(line);
+    process.stdout.write(`${command ? redact(line, collectSecrets()) : summarize(line.trim(), "  ")}\n`);
+  }
   if (record.exit_code !== 0) process.stdout.write(`${summarize(`Details: ${record.log_path}`, "  ")}\n`);
   if (!record.output_drained) process.stdout.write("  Output is still open; consult the log for later output.\n");
 }

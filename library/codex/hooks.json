@@ -32,6 +32,17 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter postToolUse pan-hook-governance-reminder",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SubagentStart": [
       {
         "hooks": [

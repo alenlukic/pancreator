@@ -9,7 +9,7 @@ export const HELP_BODY = `Usage:
   pan goal start <goal-id> --request <installation-relative-file|-> [--criterion <text>]... [--worktree <name>] [--json]
   pan goal start <goal-id> --spec <installation-relative-json> [--worktree <name>] [--json]
   pan goal status <goal-id> [--worktree <name>] [--json]
-  pan goal finish <goal-id> --note <report> [--revision <n>] [--worktree <name>] [--json]
+  pan goal finish <goal-id> (--note <report> | --note-file <path>) [--revision <n>] [--worktree <name>] [--json]
   pan goal verify <goal-id> [--revision <n>] [--worktree <name>] [--json]
   pan goal accept <goal-id> [--revision <n>] (--note <reason> | --note-file <path>) [--worktree <name>] [--json]
   pan goal pause|resume|cancel <goal-id> [--revision <n>] (--note <directive> | --note-file <path>) [--worktree <name>] [--json]

@@ -4,24 +4,24 @@ This file is complete for an ordinary goal. Do not read the operating card or a 
 
 ## Run a goal
 
-1. Start it before you read or edit any project file. The goal reports what changed from this point on, so work done earlier is lost to it. Choose a short id. Pass the operator's request verbatim.
+1. Start it before you read or edit any project file. The goal reports what changed from this point on, so work done earlier is lost to it. Choose a short id and use the file tool to save the operator's request verbatim in a uniquely named Markdown file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`.
 
    ```bash
-   {{PANCREATOR_PAN_COMMAND}} goal start <id> --request - <<'REQUEST'
-   <the operator's request>
-   REQUEST
+   {{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} goal start <id> --request runtime/inbox/queue/<request>.md
    ```
 
-   The request carries its own acceptance criteria, so do not restate them. When the operator selected an existing worktree, name it on every goal command, as in `goal start <id> --request - --worktree <name>` and `goal finish <id> --note - --worktree <name>`. The workspace may already hold other changes. Leave them alone.
+   The request carries its own acceptance criteria, so do not restate them. When the operator selected an existing worktree, name it on every goal command. Use `goal start <id> --request runtime/inbox/queue/<request>.md --worktree <name>` to start and `goal finish <id> --worktree <name> --note-file runtime/inbox/queue/<report>.md` to finish. The workspace may already hold other changes. Leave them alone.
 
 2. Do the work in this session. Make the smallest coherent change that delivers the request, and test it. Edit whatever files the work needs. Make ordinary judgment calls yourself. Ask only when the request is ambiguous in a way that changes the result, or when an action is destructive or hard to reverse.
-3. Finish it with the command `goal start` printed. It runs the repository's configured checks once and closes the goal when they pass. Your note states what you delivered and how you tested it.
+3. Use the file tool to save your report under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`. Pass its harness-relative path to the printed finish command with `--note-file`. The report states what you delivered and how you tested it. The command runs the configured checks and closes the goal when they pass.
 4. When a check fails because of your change, fix it and finish again. When it fails for another reason, or still fails after three attempts, stop and leave the goal open. Report the failure and its cause.
 5. Report what changed, the check results, each entry in `review_notes`, and any known gap. An open goal reserves the workspace, so say so when one stays open.
 
 Finishing a goal does not authorize a commit, push, publication, or release. Do not edit the journal.
 
 ## Other requests
+
+Run every goal command through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. For a multiline argument that needs stdin, put the command and a quoted heredoc in the `script` field of a JSON request with a `label` under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/`. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
 
 - `status <id>`: run `{{PANCREATOR_PAN_COMMAND}} goal status <id> --worktree <name>`, report it, and change nothing. Omit the worktree option when the goal has none.
 - `resume <id>`: read the status first. When the goal is paused, run `{{PANCREATOR_PAN_COMMAND}} goal resume <id> --note <reason>`. Then continue at step 2. Do not continue a canceled or accepted goal.

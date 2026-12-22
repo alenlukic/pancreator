@@ -227,9 +227,8 @@ def normalize(payload, dialect):
         cursor["loop_count"] = 1 if payload.get("stop_hook_active") is True else 0
     if event in ("subagentStart", "subagentStop"):
         subagent_fields(payload, dialect, cursor)
-    elif dialect == "claude" and cursor.get("subagent_id") is not None:
-        # Claude Code reports a subagent's own tool calls under the parent's
-        # session and names the caller in `agent_id`.
+    elif dialect in ("claude", "codex") and cursor.get("subagent_id") is not None:
+        # Native payloads can name the caller separately from its session.
         cursor["parent_conversation_id"] = cursor.get("conversation_id")
         cursor["conversation_id"] = cursor["subagent_id"]
     return {key: value for key, value in cursor.items() if value is not None}

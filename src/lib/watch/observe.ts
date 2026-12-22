@@ -20,6 +20,7 @@ import { fileExists, isRecord, readText, resolveInside, sha256 } from '../io.js'
 import { isUntouchedScaffold } from '../requirements/scaffold.js'
 import { resolveRunLayout } from '../run-layout.js'
 import type { Invocation } from '../types.js'
+import { invocationEvidenceIds } from '../workflow-artifacts/aliases.js'
 
 import { resolveRequiredDataForResult } from '../validation/stage-output.js'
 import type { JsonTypeName } from '../types.js'
@@ -35,6 +36,7 @@ import {
   evidenceWatchLockPath,
   evidenceWatchRecordPath,
   foregroundReturnRecordPath,
+  resolveWatchedInvocation,
   watchLockPath,
   watchRecordPath,
 } from './paths.js'
@@ -468,10 +470,19 @@ export function agentStopVerdict(
  */
 export function observeInvocation(
   root: string,
-  invocation: Invocation,
+  original: Invocation,
   cadenceSeconds: number = DEFAULT_WATCH_CADENCE_SECONDS,
   nowMs: number = Date.now(),
 ): WatchObservation {
+  const currentId = invocationEvidenceIds(
+    root,
+    original.run_id,
+    original.invocation_id,
+  )[0]
+  const invocation =
+    currentId && currentId !== original.invocation_id
+      ? resolveWatchedInvocation(root, original.run_id, currentId)
+      : original
   const outputPath = invocation.output.path
   const outputAbsolute = resolveInside(root, outputPath)
 

@@ -153,8 +153,8 @@
       "command": "pan-goal",
       "worktree_forwarding": [
         "governance card --mode goal --worktree <name>",
-        "goal start <id> --request - --worktree <name>",
-        "goal finish <id> --note - --worktree <name>",
+        "goal start <id> --request runtime/inbox/queue/<request>.md --worktree <name>",
+        "goal finish <id> --worktree <name> --note-file runtime/inbox/queue/<report>.md",
         "goal status <id> --worktree <name>",
         "goal start <id> --spec <path> --worktree <name>"
       ]

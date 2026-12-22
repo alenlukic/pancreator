@@ -447,6 +447,15 @@ export class WatchDisplay {
         liveCopilotTranscript(this.root, entry)
       return state.cursor.read(state.transcript, prime)
     } catch (error) {
+      // Submission can resequence the invocation between display refreshes.
+      // The watch still owns the original ledger and determines completion.
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        (error.code === 'INVOCATION_NOT_FOUND' || error.code === 'ENOENT')
+      ) {
+        return { steps: [], notice: 'transcript unavailable' }
+      }
       if (
         error instanceof Error &&
         'code' in error &&

@@ -5,6 +5,7 @@
 
 import { invariant } from '../errors.js'
 import { fileExists, isRecord, readJson, resolveInside } from '../io.js'
+import { invocationEvidenceIds } from '../workflow-artifacts/aliases.js'
 import { resolveRunLayout } from '../run-layout.js'
 import { loadState } from '../state.js'
 import type { Invocation } from '../types.js'
@@ -136,8 +137,9 @@ export function resolveWatchedInvocation(
     { code: 'NO_ACTIVE_INVOCATION' },
   )
 
+  const currentId = invocationEvidenceIds(root, runId, targetId)[0] ?? targetId
   const jsonPath = resolveRunLayout(root, runId).invocation(
-    targetId,
+    currentId,
     '.json',
   ).relative
   const absolute = resolveInside(root, jsonPath)
@@ -149,8 +151,8 @@ export function resolveWatchedInvocation(
   const value = readJson(absolute)
 
   invariant(
-    isRecord(value) && value.invocation_id === targetId,
-    `${jsonPath} MUST contain invocation ${targetId}.`,
+    isRecord(value) && value.invocation_id === currentId,
+    `${jsonPath} MUST contain invocation ${currentId}.`,
     { code: 'INVALID_INVOCATION' },
   )
 

@@ -9,15 +9,11 @@ Choose the path first:
 
 This section is complete. Do not read the operating card, a governance card, or the orchestrator brief, and do not classify the request, investigate the repository, or write a plan. The worker does the work.
 
-1. Start the run. Pass the operator's request verbatim, without the words that only pick the workflow. Add `--worktree <name>` when the operator names a worktree.
+1. Save the operator's request verbatim, excluding the words that only pick the workflow, in a uniquely named Markdown file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`. Use the file tool. When the request already names a queue file, use it directly. Pass its harness-relative path and add `--worktree <name>` when the operator names a worktree.
 
    ```bash
-   {{PANCREATOR_PAN_COMMAND}} start --request - <<'REQUEST'
-   <the operator's request>
-   REQUEST
+   {{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} start --request runtime/inbox/queue/<request>.md
    ```
-
-   When the request is already a file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`, pass its harness-relative path to `--request` instead.
 
 2. Launch the agent the command names, with the exact prompt it prints. Add nothing to it.
 3. When the agent returns, run the submit command it printed. Do not redo the agent's work or its tests.
@@ -25,7 +21,7 @@ This section is complete. Do not read the operating card, a governance card, or 
    - The run succeeded: report what changed, the test evidence, and any risks in a few sentences.
    - The stage succeeded and the submit result names a next command: run it and repeat steps 2 and 3 for the next stage.
    - A check failed and the submit result names a next command: run it once and repeat steps 2 and 3. After a second failure, stop and report what failed.
-   - The run waits on the operator: report the question or the approval it needs, then stop. Once the operator answers, run the `after_operator_answers` command with that answer, then the next command it prints.
+   - The run waits on the operator: report the question or the approval it needs, then stop. Once the operator answers, save the answer verbatim with the file tool and use its harness-relative path with `--note-file` in the printed `after_operator_answers` command. Run the next command it prints.
    - A command refused: report the exact error. Do not work around it.
 
 ## Systematic workflow
@@ -33,6 +29,8 @@ This section is complete. Do not read the operating card, a governance card, or 
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
 Keep supervision and every stage launch in this top-level session. Use the named agent and host tool specified by the prepared procedure so the launch carries the projected model mapping.
+
+Run CLI examples and any printed bare Pancreator command through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. When a command requires multiline stdin, use the file tool to save a JSON command request under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/` with a `label` and a `script` containing the command and quoted heredoc. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
 
 1. Use the unbound governance card before intake (`{{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} governance card --mode unbound` if not already resolved). Read its returned card, then read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
 2. Resolve `$ARGUMENTS` into one queue request without wrapping an existing request.

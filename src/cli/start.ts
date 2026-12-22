@@ -11,8 +11,10 @@ import { prepareInvocation } from '../lib/engine/prepare.js'
 import { getRunState } from '../lib/engine/run-status.js'
 import { PanError } from '../lib/errors.js'
 import { attestSupervisorCard } from '../lib/governance/supervisor-card.js'
+import { recordCodexStartRoute } from '../lib/governance/prompt-context/routing.js'
 import { queueInboxRelativePath } from '../lib/inbox.js'
 import { resolveInside, writeTextAtomic } from '../lib/io.js'
+import { wrapPanCommand } from '../lib/project-config.js'
 import { cursorAgentName } from '../lib/projection.js'
 import { renderLeanLaunchPrompt } from '../lib/render/lean-card.js'
 import { loadRunWorkflow } from '../lib/engine/core.js'
@@ -89,6 +91,10 @@ export function launchPacket(
   const card = state.current_invocation?.markdown_path ?? ''
   const agent = cursorAgentName(delegation?.cursor_agent_path)
   const executor = invocation.stage.persona_executor ?? 'cursor'
+  const wrapped = wrapPanCommand(pan)
+  const worktree = state.managed_worktree
+    ? ` --worktree ${state.managed_worktree.name}`
+    : ''
 
   return {
     run_id: state.run_id,
@@ -97,12 +103,12 @@ export function launchPacket(
     agent,
     prompt: agent ? renderLeanLaunchPrompt(invocation, card).trim() : null,
     launch: !agent
-      ? `Run: ${delegation?.delegate_command ?? `${pan} delegate ${state.run_id}`}`
+      ? `Run: ${wrapped} delegate ${state.run_id}`
       : executor === 'claude'
         ? `Launch the \`${agent}\` agent with run_in_background: false and the prompt below.`
         : `Launch the \`${agent}\` agent with the prompt below. ` +
-          `If the host runs it in the background, wait with: ${pan} watch ${state.run_id}`,
-    finish: `${pan} submit ${state.run_id}`,
+          `If the host runs it in the background, wait with: ${wrapped} watch ${state.run_id}`,
+    finish: `${wrapped} submit ${state.run_id}${worktree}`,
   }
 }
 
@@ -130,9 +136,12 @@ export function startCommand({ root, pan, args }: CliContext): void {
     assertLean(loadRunWorkflow(root, current).lean, current.workflow_slug, pan)
 
     if (current.status === 'paused') {
+      const worktree = current.managed_worktree
+        ? ` --worktree ${current.managed_worktree.name}`
+        : ''
       throw new PanError(
         `Run ${existing} waits on the operator: ${current.pause_reason ?? 'paused'} ` +
-          `When the operator has answered, run ${pan} resume ${existing} --note "<answer>" first.`,
+          `When the operator has answered, run ${wrapPanCommand(pan)} resume ${existing}${worktree} --note-file runtime/inbox/queue/<answer>.md first.`,
         { code: 'RUN_PAUSED', details: { run_id: existing } },
       )
     }
@@ -183,6 +192,7 @@ export function startCommand({ root, pan, args }: CliContext): void {
   }
 
   const packet = launchPacket(pan, result.state, result.invocation)
+  recordCodexStartRoute(root, result.state, true)
 
   if (hasFlag(args, '--json')) {
     print({ status: 'ready', ...packet, advisories: result.advisories }, true)

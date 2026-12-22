@@ -3,10 +3,27 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
+import { validatePanInvocation } from '../../src/lib/pan-command-grammar.js'
+
 const COMMAND = readFileSync(
   path.join(process.cwd(), 'library/cursor/commands/pan-goal.md'),
   'utf8',
 )
+
+test('goal finish accepts a report file and preserves the worktree selection', () => {
+  assert.equal(
+    validatePanInvocation([
+      'goal',
+      'finish',
+      'example',
+      '--note-file',
+      'runtime/inbox/queue/report.md',
+      '--worktree',
+      'example-worktree',
+    ]).valid,
+    true,
+  )
+})
 
 test('pan-goal resolves the goal card and may launch auxiliary subagents', () => {
   assert.match(COMMAND, /governance card --mode goal/u)
@@ -19,7 +36,9 @@ test('pan-goal resolves the goal card and may launch auxiliary subagents', () =>
 })
 
 test('pan-goal starts from the request before it mentions a card or a specification', () => {
-  const start = COMMAND.indexOf('goal start <id> --request -')
+  const start = COMMAND.indexOf(
+    'goal start <id> --request runtime/inbox/queue/',
+  )
 
   assert.ok(start > 0)
   assert.ok(start < COMMAND.indexOf('governance card --mode goal'))

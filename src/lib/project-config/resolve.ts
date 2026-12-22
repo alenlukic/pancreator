@@ -418,6 +418,11 @@ export function panCommand(root: string): string {
     : './bin/pan'
 }
 
+/** Use the wrapper that lives beside the rendered Pancreator executable. */
+export function wrapPanCommand(pan: string): string {
+  return `${pan.replace(/\/pan(?='?$)/u, '/pan-run')} -- ${pan}`
+}
+
 /** Longest picker label a `pan handoff` flag may name, in UTF-8 bytes. */
 export const HANDOFF_LABEL_MAX_BYTES = 100
 

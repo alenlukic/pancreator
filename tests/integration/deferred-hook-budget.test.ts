@@ -37,6 +37,7 @@ function installEntryPoints(root: string) {
     'pan-hook-governance-reminder',
     'pan-hook-deferred-clause',
     'pan-hook-adapter',
+    'pan-hook-agent-index',
     'pan-hook-shell-monitor',
   ]) {
     copyFileSync(path.join(CLI_ROOT, 'bin', name), path.join(root, 'bin', name))
@@ -228,9 +229,9 @@ test('Codex prompt hooks recognize a Pan Start skill mention', () => {
     {
       prompt:
         '[$pan-start](/workspace/.agents/skills/pan-start/SKILL.md) Check the project',
-      role: 'regular-supervisor',
+      role: null,
     },
-    { prompt: '$pan-start Check the project', role: 'regular-supervisor' },
+    { prompt: '$pan-start Check the project', role: null },
     { prompt: 'Describe $pan-start', role: 'unbound' },
     { prompt: '$pan-starting Check the project', role: 'unbound' },
   ]) {
@@ -246,6 +247,11 @@ test('Codex prompt hooks recognize a Pan Start skill mention', () => {
       },
       { PAN_HOOK_HOST: 'codex' },
     )
+    if (role === null) {
+      assert.equal(output.trim(), '', prompt)
+      continue
+    }
+
     const response = JSON.parse(output).hookSpecificOutput
     assert.equal(response.hookEventName, 'UserPromptSubmit')
     assert.equal(
@@ -254,6 +260,163 @@ test('Codex prompt hooks recognize a Pan Start skill mention', () => {
       prompt,
     )
   }
+})
+
+test('Codex defers start reminders until the CLI selects the workflow', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+  const policyPath = path.join(root, 'governance/policies/DELEGATE-001.json')
+  const policy = readJson(policyPath) as Policy
+  policy.instructions.push({
+    text: 'Fixture clause for a remote push.',
+    audience: ['agent'],
+    load: 'tool:git-remote',
+  })
+  writeJsonAtomic(policyPath, policy)
+  const adapter = path.join(root, 'bin/pan-hook-adapter')
+  const cli = path.join(root, 'dist/src/cli.js')
+  const prompt = (id: string, text: string) =>
+    invoke(
+      root,
+      adapter,
+      ['beforeSubmitPrompt', 'pan-hook-governance-reminder'],
+      {
+        session_id: id,
+        hook_event_name: 'UserPromptSubmit',
+        prompt: text,
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'codex' },
+    ).trim()
+  const select = (id: string, args: string[]) =>
+    JSON.parse(
+      invoke(root, process.execPath, [cli, ...args], undefined, {
+        CODEX_THREAD_ID: id,
+      }),
+    )
+  const pre = (
+    id: string,
+    command = './bin/pan-run -- node --version',
+    child?: string,
+  ) => {
+    const output = invoke(
+      root,
+      adapter,
+      ['preToolUse', 'pan-hook-deferred-clause'],
+      {
+        session_id: id,
+        hook_event_name: 'PreToolUse',
+        ...(child ? { agent_id: child } : {}),
+        tool_name: 'exec_command',
+        tool_input: { cmd: command },
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'codex' },
+    ).trim()
+    return output ? JSON.parse(output).permissionDecision : undefined
+  }
+
+  for (const [id, text, route] of [
+    ['implicit', '$pan-start Fix a typo in README.md', []],
+    [
+      'explicit',
+      '[$pan-start](/workspace/.agents/skills/pan-start/SKILL.md) one-shot: Fix a typo',
+      ['--workflow', 'one-shot'],
+    ],
+  ] as const) {
+    assert.equal(prompt(id, text), '')
+    assert.equal(
+      pre(id),
+      undefined,
+      'the pending route defers ordinary shell policy',
+    )
+    const stdout = invoke(
+      root,
+      path.join(root, 'bin/pan-run'),
+      [
+        '--',
+        './bin/pan',
+        'start',
+        '--request',
+        'request.md',
+        ...route,
+        '--json',
+      ],
+      undefined,
+      { CODEX_THREAD_ID: id },
+    )
+    const packet = JSON.parse(stdout)
+    const { run_id: runId } = packet
+    const repeated = select(id, ['start', '--run', runId, '--json'])
+    assert.equal(packet.prompt, repeated.prompt)
+    assert.equal(packet.finish, repeated.finish)
+    assert.doesNotMatch(stdout, /\[truncated; original=/u)
+    assert.equal(hook(root, 'codex', 'postToolUse', id, 'exec_command'), null)
+    assert.equal(pre(id), undefined)
+    assert.equal(pre(id, undefined, `${id}-child`), undefined)
+    invoke(
+      root,
+      adapter,
+      ['subagentStart', 'pan-hook-agent-index', 'subagentStart'],
+      {
+        session_id: id,
+        agent_id: `${id}-indexed-child`,
+        hook_event_name: 'SubagentStart',
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'codex' },
+    )
+    assert.equal(pre(`${id}-indexed-child`), undefined)
+    assert.ok(pre(id, 'git push origin main', `${id}-child`) === 'deny')
+    assert.equal(pre(`${id}-other`), 'deny')
+    assert.match(prompt(id, 'What changed?'), /Role: unbound/u)
+    assert.equal(pre(`${id}-indexed-child`), 'deny')
+    assert.equal(pre(id, undefined, `${id}-next-child`), 'deny')
+    select(id, ['abort', runId])
+  }
+
+  const planning = 'planning'
+  assert.equal(
+    prompt(planning, '$pan-start planning: compare one-shot and standard'),
+    '',
+  )
+  assert.equal(pre(planning), undefined)
+  const { run_id: runId } = select(planning, [
+    'init',
+    '--workflow',
+    'planning',
+    '--request',
+    'request.md',
+  ])
+  assert.equal(pre(planning), 'deny')
+  const context = hook(
+    root,
+    'codex',
+    'postToolUse',
+    planning,
+    'exec_command',
+  )?.additionalContext
+  assert.match(context ?? '', /Role: regular-supervisor/u)
+  assert.equal(pre(planning, undefined, 'planner-child'), 'deny')
+  const blocked = spawnSync(process.execPath, [cli, 'prepare', runId], {
+    cwd: root,
+    env: { ...process.env, PANCREATOR_ROOT: root, CODEX_THREAD_ID: planning },
+    encoding: 'utf8',
+  })
+  assert.match(blocked.stderr + blocked.stdout, /SUPERVISOR_CARD_UNATTESTED/u)
+
+  const goal = 'goal'
+  assert.equal(
+    prompt(
+      goal,
+      '[$pan-goal](/workspace/.agents/skills/pan-goal/SKILL.md) Fix a typo',
+    ),
+    '',
+  )
+  assert.equal(pre(goal), undefined)
+  assert.equal(pre(goal, undefined, 'goal-child'), undefined)
+  assert.match(prompt(goal, 'What changed?'), /Role: unbound/u)
+  assert.equal(pre(goal), 'deny')
 })
 
 for (const [tool, input, trigger] of [

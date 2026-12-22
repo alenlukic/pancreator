@@ -1,5 +1,23 @@
 # Changelog
 
+## [11.6.1] - 2026-12-22
+
+### Changed
+
+- Wrap printed `pan start`, `pan submit`, `pan resume`, and `pan goal` commands with `pan-run`, and pass notes through `--note-file` ([start](src/cli/start.ts), [goal](src/cli/goal.ts)).
+- Save `/pan-start` and `/pan-goal` requests and notes as queue files instead of stdin heredocs ([pan-start](library/cursor/commands/pan-start.md), [pan-goal](library/cursor/commands/pan-goal.md)).
+
+### Added
+
+- Add a Codex `PostToolUse` hook that runs the governance reminder ([Codex hooks](library/codex/hooks.json)).
+
+### Fixed
+
+- Record the Codex thread as the start route after `pan start` creates the run ([routing](src/lib/governance/prompt-context/routing.ts)).
+- Treat a Codex subagent tool call as a child conversation in the hook adapter ([pan-hook-adapter](bin/pan-hook-adapter)).
+- Keep `pan watch` on the current invocation when submit resequences the id ([watch](src/lib/watch/observe.ts)).
+- Print the full `pan start` and `pan goal start` launch packet through `pan-run` ([pan-run](bin/pan-run)).
+
 ## [11.6.0] - 2026-12-22
 
 ### Changed

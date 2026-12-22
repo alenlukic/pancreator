@@ -12,6 +12,8 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { readIndex, writeIndex } from '../../src/lib/agent-index/store.js'
+import { projectCursorContent } from '../../src/lib/cursor-content.js'
+import { renderCommandSkill } from '../../src/lib/projection/host-content.js'
 import { createTestTempDirectory } from '../temp.js'
 
 const BIN = path.join(process.cwd(), 'bin')
@@ -30,12 +32,17 @@ function runAdapter(
   args: string[],
   payload: unknown,
   bin: string = BIN,
+  host?: string,
 ): HookResult {
   const result = spawnSync(path.join(bin, 'pan-hook-adapter'), args, {
     input: typeof payload === 'string' ? payload : JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 20_000,
-    env: { ...process.env, PANCREATOR_ROOT: AUTHORITY_ROOT },
+    env: {
+      ...process.env,
+      PANCREATOR_ROOT: AUTHORITY_ROOT,
+      ...(host ? { PAN_HOOK_HOST: host } : {}),
+    },
   })
 
   return {
@@ -44,6 +51,41 @@ function runAdapter(
     stderr: result.stderr,
   }
 }
+
+test('projected Codex startup commands pass the shell monitor', () => {
+  for (const skill of ['pan-start', 'pan-goal']) {
+    const source = `library/cursor/commands/${skill}.md`
+    const rendered = renderCommandSkill(
+      skill,
+      projectCursorContent(readFileSync(source, 'utf8'), source, 'embedded'),
+    )
+    const command = /^   (.+ --request runtime\/inbox\/queue\/.+)$/mu.exec(
+      rendered,
+    )?.[1]
+    assert.ok(command, rendered)
+    const expanded =
+      command.replace('<id>', 'smoke').replace('<request>', 'smoke') +
+      ' --worktree smoke'
+
+    for (const [tool, arg] of [
+      ['exec_command', 'cmd'],
+      ['Bash', 'command'],
+    ] as const) {
+      const monitor = (line: string) =>
+        runAdapter(
+          ['beforeShellExecution', 'pan-hook-shell-monitor'],
+          { tool_name: tool, tool_input: { [arg]: line } },
+          BIN,
+          'codex',
+        )
+
+      const wrapped = monitor(expanded)
+      assert.equal(wrapped.status, 0, wrapped.stderr)
+      assert.equal(wrapped.stdout, '')
+      assertDenied(monitor(expanded.split(' -- ', 2)[1] ?? ''))
+    }
+  }
+})
 
 function assertDenied(result: HookResult): void {
   assert.equal(result.status, 0, result.stderr)

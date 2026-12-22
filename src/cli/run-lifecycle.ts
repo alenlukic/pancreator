@@ -31,6 +31,8 @@ import {
 } from '../lib/workspace-attribution.js'
 
 import { loadRunWorkflow } from '../lib/engine/core.js'
+import { recordCodexStartRoute } from '../lib/governance/prompt-context/routing.js'
+import { wrapPanCommand } from '../lib/project-config.js'
 import type { TaskRecord } from '../lib/types.js'
 
 import type { CliContext } from './context.js'
@@ -92,6 +94,7 @@ export function initCommand({ root, pan, args }: CliContext): void {
     autostartDelivery,
     autostartMaxParallel: integerOption(args, '--max-parallel'),
   })
+  recordCodexStartRoute(root, state, false)
 
   print({
     status: 'created',
@@ -276,6 +279,17 @@ function submissionFailures(record: TaskRecord): string[] {
   ]
 }
 
+function leanContinuation(
+  pan: string,
+  state: ReturnType<typeof getRunState>,
+  command: string,
+): string {
+  const worktree = state.managed_worktree
+    ? ` --worktree ${state.managed_worktree.name}`
+    : ''
+  return `${wrapPanCommand(pan)} ${command}${worktree}`
+}
+
 /** `pan submit`. */
 export function submitCommand({ root, pan, args }: CliContext): void {
   const runId = requiredPositional(args[0], 'run-id')
@@ -323,7 +337,7 @@ export function submitCommand({ root, pan, args }: CliContext): void {
     ...(result.state.pending_action.type === 'prepare_invocation'
       ? {
           next_command: loadRunWorkflow(root, result.state).lean
-            ? `${pan} start --run ${runId}`
+            ? leanContinuation(pan, result.state, `start --run ${runId}`)
             : `${pan} prepare ${runId}`,
         }
       : {}),
@@ -331,7 +345,11 @@ export function submitCommand({ root, pan, args }: CliContext): void {
     ...(result.state.status === 'paused' &&
     loadRunWorkflow(root, result.state).lean
       ? {
-          after_operator_answers: `${pan} resume ${runId} --note "<the operator's answer>"`,
+          after_operator_answers: leanContinuation(
+            pan,
+            result.state,
+            `resume ${runId} --note-file runtime/inbox/queue/<answer>.md`,
+          ),
         }
       : {}),
     advisories: result.advisories.map((advisory) => advisory.message),
@@ -568,7 +586,7 @@ export function resumeCommand({ root, pan, args }: CliContext): void {
     status: state.status,
     current_stage: state.current_stage,
     next_command: loadRunWorkflow(root, state).lean
-      ? `${pan} start --run ${runId}`
+      ? leanContinuation(pan, state, `start --run ${runId}`)
       : `${pan} prepare ${runId}`,
   })
   return

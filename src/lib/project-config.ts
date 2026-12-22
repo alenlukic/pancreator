@@ -51,6 +51,7 @@ export {
   isTargetInstallation,
   harnessPathPrefix,
   panCommand,
+  wrapPanCommand,
   HANDOFF_LABEL_MAX_BYTES,
   resolveHandoffConfig,
 } from './project-config/resolve.js'
