@@ -61,9 +61,12 @@ export function renderSupervisorProcedureBody(
         : client === 'claude'
           ? `Call \`Agent\` with \`subagent_type: ${namedAgent}\`. Omit \`model\`, and set \`run_in_background: true\` when the tool offers it.`
           : null
+  const agentDefinition = delegation.cursor_agent_path
+    ? ` Its definition is \`${delegation.cursor_agent_path}\`.`
+    : ''
   const deliverySteps = clientLaunch
     ? [
-        `2. ${clientLaunch} Send the full contents of \`${referencedDelivery ?? delegation.canonical_markdown_path}\` as the prompt. Use the same tool for any evidence launches listed in step 1a.`,
+        `2. ${clientLaunch}${agentDefinition} Send the full contents of \`${referencedDelivery ?? delegation.canonical_markdown_path}\` as the prompt. Use the same tool for any evidence launches listed in step 1a.`,
         `2a. When the launch returns a live worker, run \`${delegation.watch_command} --mark-background --launched-at <iso-8601> --handle <platform-handle>\` in that turn. If the shell detaches, run \`pan watch --attach ${stageLedger}\`. When the launch itself returns a completed result, run \`${delegation.watch_command} --foreground-returned --launched-at <iso-8601>\`.`,
         `3. Verify that \`${delegation.delegation_artifact_path}\` contains the exact delivered prompt. If it is absent, write the prompt verbatim with a leading \`Agent: ${namedAgent}\` line and one blank line.`,
       ]

@@ -538,6 +538,11 @@ for (const host of ['codex', 'vscode', 'claude'] as const) {
         }[host],
       ),
     )
+    const validation = readFileSync(
+      path.join(root, delegation.invocation_validation_path),
+      'utf8',
+    )
+    assert.doesNotMatch(validation, /MUST resolve the delivery/u)
     assert.ok(
       state.model_evidence?.some(
         (item) =>

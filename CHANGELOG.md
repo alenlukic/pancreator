@@ -1,5 +1,11 @@
 # Changelog
 
+## [11.5.1] - 2026-12-22
+
+### Fixed
+
+- Name the agent definition file in Claude Code, Codex, and VS Code launch steps so `pan prepare` passes invocation validation ([supervisor procedure](src/lib/render/supervisor-procedure.ts)).
+
 ## [11.5.0] - 2026-12-22
 
 ### Changed
