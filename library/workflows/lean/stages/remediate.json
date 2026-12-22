@@ -1,0 +1,112 @@
+{
+  "slug": "remediate",
+  "title": "Remediation",
+  "persona": "remediator",
+  "persona_by_verdict": {
+    "source_stage": "verify",
+    "path": "verify.verdict",
+    "map": {
+      "fail_severe": "remediator-severe"
+    }
+  },
+  "prompt_path": "library/workflows/lean/prompts/remediate.md",
+  "workspace_policy": "source_allowed",
+  "gate": "next_stage",
+  "context": {
+    "request": "required",
+    "required_stage_outputs": [
+      {
+        "stage": "verify",
+        "selection": "latest"
+      }
+    ],
+    "conditional_stage_outputs": [
+      {
+        "stage": "plan",
+        "selection": "latest_success"
+      }
+    ],
+    "prior_attempts": 1,
+    "operator_feedback": 1
+  },
+  "required_data": {
+    "implementation": "object",
+    "implementation.changed_files": "array",
+    "implementation.tests_added": "array",
+    "acceptance_results": "array",
+    "remediation": "array"
+  },
+  "blocked_required_data": {
+    "blocked": "object",
+    "blocked.missing_precondition": "string"
+  },
+  "output_example": {
+    "summary": "<what was wrong and what you changed>",
+    "data": {
+      "remediation": [
+        {
+          "finding": "F-1",
+          "action": "fixed | declined",
+          "note": "<the fix, or why the finding does not hold>"
+        }
+      ],
+      "implementation": {
+        "changed_files": ["<workspace-relative path>"],
+        "tests_added": [
+          {
+            "path": "<test file>",
+            "contract": "<behavior it proves>"
+          }
+        ]
+      },
+      "acceptance_results": [
+        {
+          "id": "<criterion id, such as AC-1>",
+          "result": "pass | fail | not_applicable",
+          "evidence": ["<command and its outcome, or a path>"]
+        }
+      ]
+    },
+    "risks": ["<known gap, if any>"],
+    "result": "success"
+  },
+  "criteria": [
+    {
+      "id": "implement.lint",
+      "type": "shell",
+      "hard": true,
+      "statement": "Configured repository static checks pass.",
+      "command": "pan repository-check static",
+      "timeout_ms": 240000
+    },
+    {
+      "id": "implement.unit_tests",
+      "type": "shell",
+      "hard": true,
+      "statement": "Configured repository fast checks pass.",
+      "command": "pan repository-check fast",
+      "timeout_ms": 1200000
+    },
+    {
+      "id": "configuration.valid",
+      "type": "shell",
+      "hard": true,
+      "statement": "Repository configuration and governance validate.",
+      "command": "pan repository-check configuration",
+      "timeout_ms": 240000
+    },
+    {
+      "id": "implement.impacted_integration",
+      "type": "shell",
+      "hard": true,
+      "statement": "The integration tests the change reaches pass.",
+      "command": "pan repository-check impacted-integration",
+      "timeout_ms": 900000
+    }
+  ],
+  "transitions": {
+    "success": "verify",
+    "failure": "remediate",
+    "blocked": "paused"
+  }
+}

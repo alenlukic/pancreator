@@ -3,6 +3,7 @@
 import { PanError } from '../lib/errors.js'
 import { traceContinuation } from '../lib/intake/trace-continuation.js'
 import { shellSingleQuote } from '../lib/watch/completion.js'
+import { loadWorkflow, workflowStartsLean } from '../lib/workflow.js'
 import {
   readIntakeRecord,
   recordIntakeClassification,
@@ -59,7 +60,7 @@ export function intakeCommand({ root, pan, args, json }: CliContext): void {
       reason: option(args, '--reason') ?? undefined,
     })
 
-    emit(record, pan, json)
+    emit(root, record, pan, json)
     return
   }
 
@@ -72,7 +73,7 @@ export function intakeCommand({ root, pan, args, json }: CliContext): void {
       })
     }
 
-    emit(record, pan, json)
+    emit(root, record, pan, json)
     return
   }
 
@@ -94,8 +95,17 @@ function requiredInteger(args: string[], name: string): number {
   return value
 }
 
-function emit(record: IntakeRecord, pan: string, json: boolean): void {
-  const nextCommand = intakeNextCommand(record, pan)
+function emit(
+  root: string,
+  record: IntakeRecord,
+  pan: string,
+  json: boolean,
+): void {
+  const { start: recorded } = record.current
+  const lean =
+    recorded.kind !== 'decompose' &&
+    workflowStartsLean(loadWorkflow(root, recorded.workflow))
+  const nextCommand = intakeNextCommand(record, pan, lean)
 
   if (json) {
     print({ ...record, next_command: nextCommand }, true)
@@ -127,11 +137,22 @@ function emit(record: IntakeRecord, pan: string, json: boolean): void {
 }
 
 /** Command that starts the recorded route. */
-export function intakeNextCommand(record: IntakeRecord, pan: string): string {
+export function intakeNextCommand(
+  record: IntakeRecord,
+  pan: string,
+  lean = false,
+): string {
   const { start } = record.current
 
   if (start.kind === 'decompose') {
     return `${start.command} ${record.request}`
+  }
+
+  if (lean) {
+    return (
+      `${pan} start --workflow ${commandWord(start.workflow)} ` +
+      `--request ${commandWord(record.request)}`
+    )
   }
 
   return [

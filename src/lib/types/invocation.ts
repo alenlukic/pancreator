@@ -459,6 +459,15 @@ export interface Invocation {
       request: string
       /** Configured commands by repository-check profile. */
       checks: Record<string, string[]>
+      /** What earlier stages of the run handed over, in reading order. */
+      handoffs: Array<{
+        title: string
+        /** The stage output the content comes from. */
+        path: string
+        content: Record<string, unknown>
+      }>
+      /** The output shape the worker fills in. */
+      output_example: Record<string, unknown>
     }
     pr_description?: PrDescriptionContext
     /**

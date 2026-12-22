@@ -37,7 +37,9 @@ import { validateTargetAuthoring } from '../target-authoring.js'
 import { targetRepoPrimerFreshness } from '../validators/target-repo-primer.js'
 import { workflowStageFieldContractErrors } from './stage-field-contract.js'
 import {
+  composeLeanWorkflow,
   listWorkflowSlugs,
+  loadStagePrompt,
   loadWorkflow,
   stagePersonaCandidates,
 } from '../workflow.js'
@@ -336,6 +338,13 @@ export function validateRepository(root: string): RepositoryValidationResult {
   for (const slug of listWorkflowSlugs(root)) {
     try {
       const baseWorkflow = loadWorkflow(root, slug)
+      const leanWorkflow = composeLeanWorkflow(root, baseWorkflow)
+
+      // Composing checks the lean graph; its stages reuse checked personas.
+      for (const stage of leanWorkflow.stages) {
+        loadStagePrompt(root, stage)
+      }
+
       const workflows = workflowSupportsDesignComposition(baseWorkflow)
         ? [baseWorkflow, composeDesignWorkflow(root, baseWorkflow)]
         : [baseWorkflow]

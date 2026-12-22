@@ -1,5 +1,27 @@
 # Changelog
 
+## [11.7.0] - 2026-12-22
+
+### Changed
+
+- Run `standard` as plan, implement, and verify from one worker card per stage when `pan start` launches it. Run `delivery` as implement and verify. `pan init` keeps the complete graphs ([standard workflow](library/workflows/standard/workflow.json), [delivery workflow](library/workflows/delivery/workflow.json), [lean stages](library/workflows/lean/stages/verify.json)).
+- Pause a lean run for the operator at the second failed review ([limits](src/lib/engine/limits.ts)).
+- Report files that a lean plan or review changed, instead of failing the stage ([deterministic criteria](src/lib/validation/deterministic-criteria.ts)).
+- Send no hook reminders or deferred policy text to a `/pan-start` conversation until its run exists. A lean run and its workers then receive none. A systematic run receives the supervisor reminders ([routing](src/lib/governance/prompt-context/routing.ts), [run roles](src/lib/governance/prompt-context/run-roles.ts)).
+- Prefer `one-shot` in `/pan-start` when it and `standard` both fit the request ([pan-start](library/cursor/commands/pan-start.md)).
+
+### Added
+
+- Add `lean_variant` to workflows and `output_example` to stages ([workflow authoring](docs/workflow-authoring.md)).
+- Print the next command, the review findings, and the command for each operator answer from `pan submit` and `pan start --run` ([lean report](src/cli/lean-report.ts)).
+- Resume a lean run with `/pan-resume` and no supervisor card ([pan-resume](library/cursor/commands/pan-resume.md)).
+
+### Fixed
+
+- Refuse a lean review output with an unknown verdict, and fail a review that reports a blocker finding ([lean output](src/lib/engine/lean-output.ts)).
+- Launch the lean reviewer with a shell on Claude Code, so it can run the tests ([create-run](src/lib/engine/create-run.ts)).
+- Omit policies that apply only to Pancreator development from target installations ([policies](src/lib/policies.ts)).
+
 ## [11.6.1] - 2026-12-22
 
 ### Changed

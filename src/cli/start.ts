@@ -18,10 +18,11 @@ import { wrapPanCommand } from '../lib/project-config.js'
 import { cursorAgentName } from '../lib/projection.js'
 import { renderLeanLaunchPrompt } from '../lib/render/lean-card.js'
 import { loadRunWorkflow } from '../lib/engine/core.js'
-import { loadWorkflow } from '../lib/workflow.js'
+import { loadWorkflow, workflowStartsLean } from '../lib/workflow.js'
 import type { Invocation, RunState } from '../lib/types.js'
 
 import type { CliContext } from './context.js'
+import { leanAnswers, reviewFindings } from './lean-report.js'
 import {
   assertRunWorktreeBinding,
   hasFlag,
@@ -43,10 +44,10 @@ export interface LaunchPacket {
   finish: string
 }
 
-function assertLean(lean: boolean | undefined, slug: string, pan: string) {
+function assertLean(lean: boolean, slug: string, pan: string) {
   if (!lean) {
     throw new PanError(
-      `pan start launches lean workflows only, and '${slug}' is not one. ` +
+      `pan start launches lean runs only, and '${slug}' has none here. ` +
         `Use ${pan} init and ${pan} prepare for it.`,
       { code: 'WORKFLOW_NOT_LEAN', details: { workflow: slug } },
     )
@@ -133,16 +134,33 @@ export function startCommand({ root, pan, args }: CliContext): void {
     assertRunWorktreeBinding(root, existing, args)
     const current = getRunState(root, existing)
 
-    assertLean(loadRunWorkflow(root, current).lean, current.workflow_slug, pan)
+    assertLean(
+      loadRunWorkflow(root, current).lean === true,
+      current.workflow_slug,
+      pan,
+    )
 
-    if (current.status === 'paused') {
-      const worktree = current.managed_worktree
-        ? ` --worktree ${current.managed_worktree.name}`
-        : ''
+    const waiting = leanAnswers(root, pan, current)
+
+    if (Object.keys(waiting).length > 0) {
+      const paused = current.status === 'paused'
+      const findings = reviewFindings(root, current)
+
       throw new PanError(
-        `Run ${existing} waits on the operator: ${current.pause_reason ?? 'paused'} ` +
-          `When the operator has answered, run ${wrapPanCommand(pan)} resume ${existing}${worktree} --note-file runtime/inbox/queue/<answer>.md first.`,
-        { code: 'RUN_PAUSED', details: { run_id: existing } },
+        `Run ${existing} waits on the operator: ` +
+          (paused
+            ? (current.pause_reason ?? 'paused.')
+            : `approval of its ${current.current_stage ?? 'current'} stage.`) +
+          ' Show the details, then run the command that matches the answer.',
+        {
+          code: paused ? 'RUN_PAUSED' : 'RUN_AWAITS_APPROVAL',
+          details: {
+            lean: true,
+            run_id: existing,
+            ...(findings.length > 0 ? { failures: findings } : {}),
+            ...waiting,
+          },
+        },
       )
     }
 
@@ -151,7 +169,7 @@ export function startCommand({ root, pan, args }: CliContext): void {
     const slug =
       option(args, '--workflow', DEFAULT_LEAN_WORKFLOW) ?? DEFAULT_LEAN_WORKFLOW
 
-    assertLean(loadWorkflow(root, slug).lean, slug, pan)
+    assertLean(workflowStartsLean(loadWorkflow(root, slug)), slug, pan)
 
     const title = option(args, '--title')
     const request = option(args, '--request')
@@ -159,6 +177,7 @@ export function startCommand({ root, pan, args }: CliContext): void {
 
     runId = createRun(root, {
       workflowSlug: slug,
+      lean: true,
       requestPath: request === '-' ? requestFromStdin(root, title) : request,
       title,
       workspace: worktree ? worktree.path : option(args, '--workspace'),

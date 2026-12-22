@@ -11,6 +11,9 @@ import {
 import path from 'node:path'
 import test from 'node:test'
 
+import { createRun } from '../../src/lib/engine/create-run.js'
+import { abortRun } from '../../src/lib/engine/run-status.js'
+import { attestSupervisorCard } from '../../src/lib/governance/supervisor-card.js'
 import { recordDelegatedWorker } from '../../src/lib/engine/delegated-workers.js'
 import { missingDeferredDelivery } from '../../src/lib/engine/deferred-delivery-evidence.js'
 import { deliveryScope } from '../../src/lib/governance/prompt-context/deferred.js'
@@ -221,6 +224,99 @@ test('a one-shot launch and a goal receive no policy text from hooks', () => {
   }
 })
 
+test('the approval of a lean plan keeps the session lean, and the closed run ends it', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+
+  const reminder = (prompt: string) =>
+    invoke(
+      root,
+      path.join(root, 'bin/pan-hook-adapter'),
+      ['beforeSubmitPrompt', 'pan-hook-governance-reminder'],
+      {
+        session_id: 'approval',
+        hook_event_name: 'UserPromptSubmit',
+        prompt,
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'claude' },
+    ).trim()
+
+  // The session picks the workflow, so the prompt need not name one.
+  assert.equal(reminder('/pan-start Add a fee to each cart'), '')
+
+  const run = createRun(root, {
+    workflowSlug: 'standard',
+    lean: true,
+    requestPath: 'request.md',
+  })
+
+  attestSupervisorCard(
+    root,
+    run.run_id,
+    run.supervisor_card?.sha256 ?? '',
+    'launch_packet',
+  )
+
+  // A Claude subagent call names the subagent beside the session it runs in.
+  const workerCall = (session: string) =>
+    invoke(
+      root,
+      path.join(root, 'bin/pan-hook-adapter'),
+      ['preToolUse', 'pan-hook-deferred-clause'],
+      {
+        session_id: session,
+        agent_id: `${session}-worker`,
+        agent_type: 'pan-planner',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Bash',
+        tool_input: { command: 'node --version' },
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'claude' },
+    ).trim()
+
+  assert.equal(workerCall('approval'), '')
+  assert.match(workerCall('unrelated'), /DELEGATE-001/u)
+
+  assert.equal(reminder('Approved, go ahead.'), '')
+  assert.equal(reminder(`/pan-resume ${run.run_id}`), '')
+
+  abortRun(root, run.run_id, 'Done.')
+  assert.match(reminder('What changed?'), /Role: unbound/u)
+})
+
+test('a start that chooses a systematic workflow gains the supervisor reminders', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+
+  const reminder = (prompt: string) =>
+    invoke(
+      root,
+      path.join(root, 'bin/pan-hook-adapter'),
+      ['beforeSubmitPrompt', 'pan-hook-governance-reminder'],
+      {
+        session_id: 'systematic',
+        hook_event_name: 'UserPromptSubmit',
+        prompt,
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'claude' },
+    ).trim()
+  const call = () =>
+    hook(root, 'claude', 'preToolUse', 'systematic', 'Bash', {
+      command: 'node --version',
+    })
+
+  assert.equal(reminder('/pan-start Plan a new billing service'), '')
+  assert.equal(call(), null)
+
+  createRun(root, { workflowSlug: 'planning', requestPath: 'request.md' })
+
+  assert.match(call()?.additionalContext ?? '', /DELEGATE-001/u)
+  assert.match(reminder('Go on.'), /Role: regular-supervisor/u)
+})
+
 test('Codex prompt hooks recognize a Pan Start skill mention', () => {
   const root = createFixture()
   installEntryPoints(root)
@@ -369,10 +465,12 @@ test('Codex defers start reminders until the CLI selects the workflow', () => {
     assert.equal(pre(`${id}-indexed-child`), undefined)
     assert.ok(pre(id, 'git push origin main', `${id}-child`) === 'deny')
     assert.equal(pre(`${id}-other`), 'deny')
+    // The session stays lean for as long as the run it launched is live.
+    assert.equal(prompt(id, 'Go ahead.'), '')
+    select(id, ['abort', runId])
     assert.match(prompt(id, 'What changed?'), /Role: unbound/u)
     assert.equal(pre(`${id}-indexed-child`), 'deny')
     assert.equal(pre(id, undefined, `${id}-next-child`), 'deny')
-    select(id, ['abort', runId])
   }
 
   const planning = 'planning'

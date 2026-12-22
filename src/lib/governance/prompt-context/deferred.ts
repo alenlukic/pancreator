@@ -36,7 +36,7 @@ import {
   deferredClauseCommand,
   type DeferredClauseGroup,
 } from '../../policy-deferred.js'
-import { loadPolicyCatalog } from '../../policies.js'
+import { loadInstallationPolicies } from '../../policies.js'
 import { asInvocationContext } from '../../policy-delivery.js'
 import { readInstallationIdentity } from '../../project-config.js'
 import { listRunStatesWhere, runIsLive } from '../../state.js'
@@ -211,7 +211,7 @@ export function deliveryScope(
 
   return {
     scope: safeScope(conversationId),
-    policies: [...loadPolicyCatalog(root).values()],
+    policies: loadInstallationPolicies(root),
     capabilities: FULL_CAPABILITIES,
     audiences: ['agent', 'supervisor'],
   }

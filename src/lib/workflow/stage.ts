@@ -681,6 +681,15 @@ export function parseStage(
     stage.scoped_return = scopedReturn
   }
 
+  if (value.output_example !== undefined) {
+    invariant(
+      isRecord(value.output_example),
+      `${source}.output_example MUST be an object when present.`,
+      { code: 'INVALID_WORKFLOW' },
+    )
+    stage.output_example = value.output_example
+  }
+
   const entryGate = parseEntryGate(value.entry_gate, `${source}.entry_gate`)
 
   if (entryGate) {

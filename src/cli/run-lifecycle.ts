@@ -32,10 +32,15 @@ import {
 
 import { loadRunWorkflow } from '../lib/engine/core.js'
 import { recordCodexStartRoute } from '../lib/governance/prompt-context/routing.js'
-import { wrapPanCommand } from '../lib/project-config.js'
 import type { TaskRecord } from '../lib/types.js'
 
 import type { CliContext } from './context.js'
+import {
+  leanAnswers,
+  leanContinuation,
+  nextLaunch,
+  reviewFindings,
+} from './lean-report.js'
 import {
   assertRunWorktreeBinding,
   commaSeparatedOption,
@@ -279,17 +284,6 @@ function submissionFailures(record: TaskRecord): string[] {
   ]
 }
 
-function leanContinuation(
-  pan: string,
-  state: ReturnType<typeof getRunState>,
-  command: string,
-): string {
-  const worktree = state.managed_worktree
-    ? ` --worktree ${state.managed_worktree.name}`
-    : ''
-  return `${wrapPanCommand(pan)} ${command}${worktree}`
-}
-
 /** `pan submit`. */
 export function submitCommand({ root, pan, args }: CliContext): void {
   const runId = requiredPositional(args[0], 'run-id')
@@ -318,14 +312,24 @@ export function submitCommand({ root, pan, args }: CliContext): void {
   const integration = result.state.stage_history.find(
     (item) => item.invocation_id === result.record.invocation_id,
   )?.integration_evidence
+  const { lean } = loadRunWorkflow(root, result.state)
+  const findings = lean ? reviewFindings(root, result.state) : []
+
   print({
+    // `pan-run` prints a lean report whole instead of condensing it.
+    ...(lean ? { lean } : {}),
     status: result.state.status,
     outcome: result.record.outcome,
     stage: result.record.stage.slug,
     summary: result.record.summary,
     ...(result.record.outcome === 'success'
       ? {}
-      : { failures: submissionFailures(result.record) }),
+      : {
+          failures: [...submissionFailures(result.record), ...findings],
+        }),
+    ...(result.record.outcome === 'success' && findings.length > 0
+      ? { review_warnings: findings }
+      : {}),
     ...(result.record.risks.length > 0 ? { risks: result.record.risks } : {}),
     ...(integration ? { integration_evidence: integration } : {}),
     operator_brief_html:
@@ -334,24 +338,8 @@ export function submitCommand({ root, pan, args }: CliContext): void {
       )?.path ?? null,
     next_stage: result.state.current_stage,
     pending_action: result.state.pending_action,
-    ...(result.state.pending_action.type === 'prepare_invocation'
-      ? {
-          next_command: loadRunWorkflow(root, result.state).lean
-            ? leanContinuation(pan, result.state, `start --run ${runId}`)
-            : `${pan} prepare ${runId}`,
-        }
-      : {}),
-    // Named apart from next_command: only the operator's words fill the note.
-    ...(result.state.status === 'paused' &&
-    loadRunWorkflow(root, result.state).lean
-      ? {
-          after_operator_answers: leanContinuation(
-            pan,
-            result.state,
-            `resume ${runId} --note-file runtime/inbox/queue/<answer>.md`,
-          ),
-        }
-      : {}),
+    ...nextLaunch(root, pan, result.state),
+    ...leanAnswers(root, pan, result.state),
     advisories: result.advisories.map((advisory) => advisory.message),
     ...(advance ? { advance } : {}),
   })
@@ -376,7 +364,7 @@ export function assessCommand({ root, args }: CliContext): void {
 }
 
 /** `pan decide`. */
-export function decideCommand({ root, args }: CliContext): void {
+export function decideCommand({ root, pan, args }: CliContext): void {
   const runId = requiredArgument(args[0], 'run-id')
   const decision = requiredArgument(args[1], 'decision')
   const state = decideRun(
@@ -406,6 +394,7 @@ export function decideCommand({ root, args }: CliContext): void {
     next_stage: state.current_stage,
     operator_revisions: state.operator_revisions ?? {},
     pending_action: state.pending_action,
+    ...(loadRunWorkflow(root, state).lean ? nextLaunch(root, pan, state) : {}),
     ...(autostart ? { autostart } : {}),
     ...(advance ? { advance } : {}),
   })
@@ -618,13 +607,13 @@ export function setStageCommand({ root, pan, args }: CliContext): void {
     status: state.status,
     current_stage: state.current_stage,
     pending_action: state.pending_action,
-    next_command: `${pan} prepare ${runId}`,
+    ...nextLaunch(root, pan, state),
   })
   return
 }
 
 /** `pan waive-gate`. */
-export function waiveGateCommand({ root, args }: CliContext): void {
+export function waiveGateCommand({ root, pan, args }: CliContext): void {
   const runId = requiredArgument(args[0], 'run-id')
   const criteria = commaSeparatedOption(args, '--criteria') ?? []
   const note = noteOption(root, args)
@@ -649,6 +638,9 @@ export function waiveGateCommand({ root, args }: CliContext): void {
     status: result.state.status,
     current_stage: result.state.current_stage,
     pending_action: result.state.pending_action,
+    ...(loadRunWorkflow(root, result.state).lean
+      ? nextLaunch(root, pan, result.state)
+      : {}),
     waiver_id: result.waiver.waiver_id,
     waiver_artifact: result.waiver.artifact_path,
     directive_target: result.waiver.directive_target ?? null,

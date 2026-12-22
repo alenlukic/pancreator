@@ -95,6 +95,8 @@ export interface SupervisorCardState {
    */
   attested_policy_sections?: Array<{ policy_id: string; sha256: string }>
   attested_at?: string
+  /** Set when a `pan start` packet stood in for reading the card. */
+  attested_via?: 'launch_packet'
   /**
    * Counts attestations. Each `/pan-start` and `/pan-resume` attests, so each
    * increment opens one supervisor session. A redline declaration for that

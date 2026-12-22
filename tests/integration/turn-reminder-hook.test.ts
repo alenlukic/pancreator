@@ -62,7 +62,7 @@ function invoke(
 test('the CLI emits the declared reminder for every governed role', () => {
   const root = createFixture()
   const cases: Array<[string, string]> = [
-    ['regular-supervisor', '/pan-start'],
+    ['regular-supervisor', '/pan-resume'],
     ['cohort-supervisor', '/pan-cohort'],
     ['long-horizon-supervisor', '/pan-horizon'],
     ['unbound', 'ordinary operator request'],

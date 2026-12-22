@@ -2,7 +2,7 @@ Resume or advance Pancreator run `$ARGUMENTS`.
 
 The first token of `$ARGUMENTS` is the run id. Any remaining text is the operator prompt for that run.
 
-When `{{PANCREATOR_PAN_COMMAND}} status <run-id> --json` shows `workflow_slug: one-shot`, run `{{PANCREATOR_PAN_COMMAND}} start --run <run-id>`, launch the agent it names with the exact prompt it prints, then run the submit command it prints. Report the result and skip the rest of this file.
+Run `{{PANCREATOR_PAN_COMMAND}} start --run <run-id>` first. When it prints a launch, this is a lean run: launch the agent it names with the exact prompt it prints, then follow steps 3 and 4 of the **Lean** section in `/pan-start`, and skip the rest of this file. When it reports that the run waits on the operator and the prompt answers it, run the command that matches the answer. Otherwise show the details it prints, ask, and stop. When it refuses with `WORKFLOW_NOT_LEAN`, follow the rest of this file.
 
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 

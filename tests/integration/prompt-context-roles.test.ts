@@ -85,7 +85,7 @@ test('a supervisor command persists until every run is terminal', () => {
   const { root, state: run } = checkpoint('delivery@created')
 
   assert.equal(
-    role(resolvePromptContext(root, payload('conversation', '/pan-start'))),
+    role(resolvePromptContext(root, payload('conversation', '/pan-resume'))),
     'regular-supervisor',
   )
   assert.equal(
@@ -106,7 +106,7 @@ test('prose naming a pan command keeps the live supervisor role', () => {
   const { root } = checkpoint('delivery@created')
 
   assert.equal(
-    role(resolvePromptContext(root, payload('conversation', '/pan-start'))),
+    role(resolvePromptContext(root, payload('conversation', '/pan-resume'))),
     'regular-supervisor',
   )
 
@@ -136,7 +136,7 @@ test('only /pan-horizon selects the long-horizon supervisor', () => {
   )
   assert.equal(
     role(
-      resolvePromptContext(horizonRoot, payload('supervisor', '/pan-start')),
+      resolvePromptContext(horizonRoot, payload('supervisor', '/pan-resume')),
     ),
     'regular-supervisor',
   )
@@ -180,7 +180,7 @@ test('live run records distinguish cohort supervisors', () => {
     'unbound',
   )
   assert.equal(
-    role(resolvePromptContext(cohortRoot, payload('cohort', '/pan-start'))),
+    role(resolvePromptContext(cohortRoot, payload('cohort', '/pan-resume'))),
     'regular-supervisor',
   )
   assert.equal(

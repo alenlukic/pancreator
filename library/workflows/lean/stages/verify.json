@@ -1,0 +1,69 @@
+{
+  "slug": "verify",
+  "title": "Verification",
+  "persona": "reviewer",
+  "prompt_path": "library/workflows/lean/prompts/verify.md",
+  "workspace_policy": "read_only",
+  "gate": "stage_verdict",
+  "checkpoint": "independent_review",
+  "context": {
+    "request": "required",
+    "conditional_stage_outputs": [
+      {
+        "stage": "plan",
+        "selection": "latest_success"
+      },
+      {
+        "stage": "implement",
+        "selection": "latest_success"
+      },
+      {
+        "stage": "remediate",
+        "selection": "latest_success"
+      }
+    ],
+    "prior_attempts": 1,
+    "operator_feedback": 1,
+    "gate_evidence": true
+  },
+  "required_data": {
+    "verify": "object",
+    "verify.verdict": "string",
+    "verify.findings": "array",
+    "verify.acceptance_results": "array"
+  },
+  "blocked_required_data": {
+    "blocked": "object",
+    "blocked.missing_precondition": "string"
+  },
+  "output_example": {
+    "summary": "<the verdict and why, in one or two sentences>",
+    "data": {
+      "verify": {
+        "verdict": "pass | pass_with_warnings | fail_remedial | fail_severe",
+        "findings": [
+          {
+            "id": "F-1",
+            "severity": "blocker | high | medium | low",
+            "statement": "<what is wrong, where, and what it causes>",
+            "evidence": ["<path:line, or a command and its output>"]
+          }
+        ],
+        "acceptance_results": [
+          {
+            "id": "<criterion id, such as AC-1>",
+            "result": "pass | fail | not_applicable",
+            "evidence": ["<command and its outcome, or a path>"]
+          }
+        ]
+      }
+    },
+    "risks": []
+  },
+  "criteria": [],
+  "transitions": {
+    "success": "ship",
+    "failure": "remediate",
+    "blocked": "paused"
+  }
+}

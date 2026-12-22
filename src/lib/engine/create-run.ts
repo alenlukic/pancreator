@@ -82,6 +82,7 @@ import type {
   RunState,
 } from '../types.js'
 import {
+  composeLeanWorkflow,
   loadStagePrompt,
   loadWorkflow,
   stageBySlug,
@@ -95,6 +96,7 @@ import {
 import { resolveRoots } from '../workspace/roots.js'
 
 import { persistRun, personaSubset } from './core.js'
+import { launchesReadOnlyAgent } from './lean-card-context.js'
 
 /**
  * Persona-to-model map that replaces the active pipeline config for one run.
@@ -121,6 +123,8 @@ interface CreateRunOptions {
   verification?: string | null
   /** Compose the workflow's declared design stages and evidence workers. */
   design?: boolean
+  /** Run the workflow's lean variant, the graph `pan start` launches. */
+  lean?: boolean
   operatorArtifacts?: boolean
   pipelineOverride?: PipelineOverride | null
   cursorAgentSuffix?: string | null
@@ -334,6 +338,10 @@ function createRunUnderAdmission(
 
   let workflow = loadWorkflow(root, workflowSlug)
 
+  if (options.lean) {
+    workflow = composeLeanWorkflow(root, workflow)
+  }
+
   if (options.design) {
     invariant(
       workflowSupportsDesignComposition(workflow),
@@ -430,7 +438,7 @@ function createRunUnderAdmission(
                 root,
                 mapping.executor,
                 persona,
-                stage.workspace_policy === 'read_only',
+                launchesReadOnlyAgent(stage),
                 agentSuffix ?? undefined,
               ),
             ),

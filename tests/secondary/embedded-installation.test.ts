@@ -44,7 +44,7 @@ test('embedded installer refreshes a Codex installation with its Pan Start skill
   assert.equal(refresh.status, 0, refresh.stderr)
 
   for (const [name, mode] of [
-    ['pan-start', 'unbound'],
+    ['pan-start', 'supervisor'],
     ['pan-goal', 'goal'],
   ]) {
     assert.match(

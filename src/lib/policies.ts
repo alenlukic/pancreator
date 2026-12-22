@@ -46,6 +46,8 @@ interface PolicyContext {
    */
   contracts?: RunContract[]
   operator_artifacts?: 'requested' | 'suppressed'
+  /** The worker reads a lean card, so lean-only omissions apply. */
+  lean?: boolean
 }
 
 /**
@@ -504,6 +506,12 @@ function parseLookupOmissions(
       { code: 'INVALID_POLICY_LOOKUP' },
     )
 
+    invariant(
+      entry.lean === undefined || typeof entry.lean === 'boolean',
+      `${entrySource}: lean MUST be a boolean when present.`,
+      { code: 'INVALID_POLICY_LOOKUP' },
+    )
+
     for (const policyId of row.policies) {
       invariant(
         catalog.has(policyId),
@@ -863,6 +871,29 @@ export function loadPolicySources(root: string): LoadedPolicySources {
 }
 
 /**
+ * The catalog an agent outside any invocation may be told about: a target
+ * installation drops the policies that only harness development resolves.
+ */
+export function loadInstallationPolicies(root: string): Policy[] {
+  const policies = [...loadPolicyCatalog(root).values()]
+
+  if (isSelfDevelopmentInstallation(root)) {
+    return policies
+  }
+
+  const lookup = loadLookupTable(root)
+
+  return policies.filter((policy) => {
+    const rows = lookup.rows.filter((row) => row.policies.includes(policy.id))
+
+    return (
+      rows.length === 0 ||
+      rows.some((row) => row.installation_scope !== 'self_development')
+    )
+  })
+}
+
+/**
  * Resolve the policies for one invocation context: union the policy ids of
  * every lookup row whose persona, workflow, and stage match (with `*` as a
  * wildcard) and whose installation scope, technology, contract,
@@ -931,7 +962,8 @@ export function resolvePolicies(
     if (
       matches(omission.persona, context.persona) &&
       matches(omission.workflow, context.workflow) &&
-      matches(omission.stage, context.stage)
+      matches(omission.stage, context.stage) &&
+      (omission.lean !== true || context.lean === true)
     ) {
       omission.policies.forEach((policyId) => policyIds.delete(policyId))
     }

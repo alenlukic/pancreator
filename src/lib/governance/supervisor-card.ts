@@ -580,6 +580,13 @@ export function attestSupervisorCard(
     }
 
     card.attested_at = now()
+
+    if (attestedVia === 'launch_packet') {
+      card.attested_via = attestedVia
+    } else {
+      delete card.attested_via
+    }
+
     card.session_generation = (card.session_generation ?? 0) + 1
 
     // When a handoff is pending and the new generation opens, accept it in-place

@@ -1,27 +1,31 @@
 Start a Pancreator workflow from the operator request in `$ARGUMENTS` and advance it to a stop condition.
 
-Choose the path first:
+Choose the workflow first. Use the one the operator names. Otherwise judge from the request alone, and prefer `one-shot` when it and `standard` both fit:
 
-- **One-shot.** Use it when the operator names the one-shot workflow, or names no workflow and the request is one small, clear change. Follow only the next section.
-- **Systematic.** Use it for everything else. Skip to **Systematic workflow**.
+| Workflow   | Use it for                                                    | Path       |
+| ---------- | ------------------------------------------------------------- | ---------- |
+| `one-shot` | One small, clear change                                       | Lean       |
+| `standard` | A feature or fix that needs a plan and an independent review  | Lean       |
+| `delivery` | A specification the operator already approved, ready to build | Lean       |
+| Any other  | Several chunks, design work, or a prototype                   | Systematic |
 
-## One-shot
+## Lean
 
-This section is complete. Do not read the operating card, a governance card, or the orchestrator brief, and do not classify the request, investigate the repository, or write a plan. The worker does the work.
+This section is complete. Do not read the operating card, a governance card, or the orchestrator brief, and do not classify the request, investigate the repository, or write a plan. The workers do that work. Your first tool call saves the request, and you open no project file before the run starts or after it closes.
 
 1. Save the operator's request verbatim, excluding the words that only pick the workflow, in a uniquely named Markdown file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`. Use the file tool. When the request already names a queue file, use it directly. Pass its harness-relative path and add `--worktree <name>` when the operator names a worktree.
 
    ```bash
-   {{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} start --request runtime/inbox/queue/<request>.md
+   {{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} start --workflow <workflow> --request runtime/inbox/queue/<request>.md
    ```
 
 2. Launch the agent the command names, with the exact prompt it prints. Add nothing to it.
 3. When the agent returns, run the submit command it printed. Do not redo the agent's work or its tests.
 4. Act on the result.
-   - The run succeeded: report what changed, the test evidence, and any risks in a few sentences.
-   - The stage succeeded and the submit result names a next command: run it and repeat steps 2 and 3 for the next stage.
-   - A check failed and the submit result names a next command: run it once and repeat steps 2 and 3. After a second failure, stop and report what failed.
-   - The run waits on the operator: report the question or the approval it needs, then stop. Once the operator answers, save the answer verbatim with the file tool and use its harness-relative path with `--note-file` in the printed `after_operator_answers` command. Run the next command it prints.
+   - It names a `next_command`: run it and repeat steps 2 and 3. A failed review or check leads to a repair this way.
+   - It holds `after_operator_approves`: show the operator the plan in `for_operator` (what they get, the acceptance criteria, the assumptions, and what is left out), ask for approval, and stop. When the operator's own words already approved the plan, do not ask again. Run the printed command that matches the answer.
+   - It holds `after_operator_answers`: report the question or the failures, then stop. Once the operator answers, save the answer verbatim with the file tool, use its harness-relative path with `--note-file` in the printed command, and run the next command it prints. When it also holds `after_operator_accepts_as_is`, offer that choice and use its command only on the operator's word.
+   - The run succeeded: report what changed, the test evidence, and any risks or review warnings in a few sentences.
    - A command refused: report the exact error. Do not work around it.
 
 ## Systematic workflow
@@ -32,7 +36,7 @@ Keep supervision and every stage launch in this top-level session. Use the named
 
 Run CLI examples and any printed bare Pancreator command through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. When a command requires multiline stdin, use the file tool to save a JSON command request under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/` with a `label` and a `script` containing the command and quoted heredoc. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
 
-1. Use the unbound governance card before intake (`{{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} governance card --mode unbound` if not already resolved). Read its returned card, then read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md`.
+1. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md` when its text is not already in your context. The supervisor card in step 6 is the only governance card this path needs.
 2. Resolve `$ARGUMENTS` into one queue request without wrapping an existing request.
    - Prose input is preserved verbatim in a uniquely named Markdown file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`.
    - An argument that names an existing file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/` uses that file directly. Do not create a wrapper file.
@@ -47,7 +51,7 @@ Run CLI examples and any printed bare Pancreator command through `{{PANCREATOR_P
 4. Derive init options from the preserved request, following **Start** in the brief.
    - When the request names a worktree for the run, pass `--worktree <name>` and do not combine it with `--workspace`. The named worktree binds a planning run and is inherited by its routed single-chunk delivery run. A wider plan still derives one isolated worktree per cohort chunk, and its route refuses while the planning worktree holds uncommitted work.
    - For a route other than direct decomposition, use the `init` command that `intake show` prints, including its `--workflow`. For direct decomposition, use `--workflow planning` with the validated decomposition reference from step 3. Omitting `--workflow` still starts `planning`.
-   - Pass `--workflow prototype`, `--workflow design`, or `--workflow delivery` only when the brief's **Start** rules select them. `delivery` applies only when the operator brings a ratified specification and asks to skip planning.
+   - Pass `--workflow prototype` or `--workflow design` only when the brief's **Start** rules select them.
    - Pass `--with-design` to standard or planning when the preserved request asks for design work inside the development run. For a prototype-trace first, defer this option to its continuation. The option composes design planning before `plan` and design evidence into routed delivery verification.
    - Pass `--no-autostart` only when starting planning and the operator explicitly asked to stop at the ratified plan.
 5. Run `{{PANCREATOR_PAN_COMMAND}} init --request <preserved-request-path>` with those options. The request path is always the `--request` option. `init` refuses a positional path with `REQUEST_REQUIRED`.

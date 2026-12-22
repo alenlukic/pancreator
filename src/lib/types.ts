@@ -30,6 +30,7 @@ export type {
   ResolvedOperatorInvolvement,
   ResolvedVerification,
   RunContract,
+  LeanVariant,
   SerializedWorkflowLimits,
   StageCheckpoint,
   StageContextDefinition,

@@ -546,7 +546,7 @@ test('an unknown mode, a stale pending entry, and a missing supervisor card are 
   )
   assert.ok(
     errors.some((item) =>
-      /pan-start\.md MUST run `pan governance card --mode supervisor --run <run-id>`/u.test(
+      /pan-start\.md delivers no governance card\. Add a step that runs `pan governance card --mode supervisor`/u.test(
         item,
       ),
     ),

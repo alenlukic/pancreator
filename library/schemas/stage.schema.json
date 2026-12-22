@@ -75,7 +75,9 @@
           "role": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$",
-            "not": { "enum": ["worker", "supervisor"] },
+            "not": {
+              "enum": ["worker", "supervisor"]
+            },
             "description": "Unique evidence dimension slug, for example 'review' or 'qa'. Reserved CLI roles 'worker' and 'supervisor' are forbidden."
           },
           "scope": {
@@ -318,6 +320,10 @@
           "description": "Consecutive gate failures that route to `failure` before the next failure pauses for the operator."
         }
       }
+    },
+    "output_example": {
+      "type": "object",
+      "description": "The output a lean worker writes. The lean card shows it as the exact shape, and its presence gives a stage of a lean run the short card."
     }
   },
   "$defs": {

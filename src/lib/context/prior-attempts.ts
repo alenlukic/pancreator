@@ -18,13 +18,18 @@ import { addStageHistoryReference } from './stage-outputs.js'
 /**
  * A source-editing worker that follows an earlier source attempt, whether a
  * retry, a remediation, or a return to implement, receives that attempt's
- * notes and reading map as a required input.
+ * notes and reading map as a required input. A lean output holds neither, and
+ * its card states what the earlier stages reported.
  */
 export function selectWorkerHandoff(
   references: Map<string, InvocationReference>,
   options: InvocationContextOptions,
   stage: StageDefinition,
 ): void {
+  if (stage.output_example) {
+    return
+  }
+
   const handoffPath = writeWorkerHandoff(
     options.root,
     options.state,

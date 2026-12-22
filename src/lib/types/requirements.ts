@@ -293,6 +293,8 @@ export interface PolicyLookupOmission {
   stage: string
   policies: string[]
   reason: string
+  /** Applies the omission only to a worker that reads a lean card. */
+  lean?: boolean
 }
 
 export interface PolicyLookupTable {

@@ -39,6 +39,8 @@ is the imperative validator in `src/lib/workflow/`, run by `./bin/pan validate`.
   signature pause immediately. The harness never silently resets a budget.
 - `stages` - unique stage slugs loaded for the base graph. The array is a load set; `start_stage` and transitions define execution order.
 - `design_composition` - optional additive graph data applied only for runs created with `--with-design`. It can load extra `stages`, replace `start_stage`, merge `limits`, and append `required_stage_outputs`, `required_data`, or `evidence_workers` through `stage_overrides`. Composition never mutates the base definition, and repository validation checks both graphs.
+- `lean` - `true` when every run of the workflow is lean.
+- `lean_variant` - the ordered `stages` a `pan start` run follows. A slug with a file under `library/workflows/lean/stages/` uses that shared definition; any other slug keeps the workflow's own. See **Lean runs**.
 
 ## Pipeline model configuration
 
@@ -265,6 +267,28 @@ delegation contract unchanged.
   and needs no migration; a new `planning` run from the same request is how
   in-flight planning work reaches this lifecycle. See the operator guide for
   the full lifecycle.
+
+### Lean runs
+
+`pan start` launches `one-shot`, and the lean variants of `standard` and
+`delivery`. `pan init` keeps the full graph for cohort chunks, best-of-N, and
+long-horizon sessions.
+
+- The graph is plan (operator approval), implement, verify, and remediate.
+  `delivery` starts at implement. `ship` follows only in self-development.
+- Each stage has one worker. The coder writes code and tests, and one reviewer
+  that did not write the change decides the verdict.
+- A stage with an `output_example` gets a lean card: the request, what earlier
+  stages handed over, the task, the safety policies, and the output shape. Rows
+  with `"lean": true` in the policy lookup's `omissions` apply only to it.
+- The launch packet stands in for the supervisor card, and no watch, custody, or
+  read attestation is recorded.
+- The verdict decides the review. A blocker finding fails it, and an unknown
+  verdict is refused without spending the attempt. A second failed review pauses
+  the run with a command to repair again and one to accept the work as it is.
+- A file that appears while a plan or a review runs is reported, not failed.
+- The implement and remediate gates are the same hard repository checks the full
+  graph runs.
 
 ## Operator involvement profiles
 

@@ -146,6 +146,12 @@ export function collectHardFailureSignature(
     return [...VALIDATION_ONLY_SIGNATURE]
   }
 
+  // A lean review states a verdict and no criteria. Naming the verdict lets
+  // the breaker stop a run whose repair did not satisfy the second review.
+  if (failed.length === 0 && stage.output_example && stage.slug === 'verify') {
+    return ['verify.verdict']
+  }
+
   return failed
 }
 

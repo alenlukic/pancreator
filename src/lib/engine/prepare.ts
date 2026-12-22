@@ -109,6 +109,7 @@ import {
   scheduleEvidenceWorkers,
 } from './prepare-helpers.js'
 import { finishDelegation } from './prepare-delegation.js'
+import { usesLeanCard } from './lean-card-context.js'
 import {
   routeMaterialChange,
   resolveReusablePriorEvidenceWorkers,
@@ -556,11 +557,13 @@ export function prepareInvocation(
           })
         : undefined
 
+    const lean = usesLeanCard(workflow, stage, artifactsRequested)
     const policies = resolvePolicies(root, {
       persona: stage.persona,
       workflow: workflow.slug,
       stage: stage.slug,
       contracts,
+      lean,
       operator_artifacts: artifactsRequested ? 'requested' : 'suppressed',
     })
     const requirements = resolveRequirements(root, {
@@ -569,6 +572,7 @@ export function prepareInvocation(
       stage: stage.slug,
       workspace_policy: stage.workspace_policy,
       contracts,
+      lean,
       invocation: {
         output_path: outputPath,
         artifact_paths: artifactsRequested ? [briefRenderedPath] : [],
@@ -633,22 +637,30 @@ export function prepareInvocation(
     // An operator return to this stage supersedes the last recorded attempt
     // of it, so the note is the reason and the older record is not.
     const stageRepair = operatorStageRepairContext(state, stage)
-    const priorFailure = stageRepair
-      ? null
-      : summarizePriorFailure(state, stage, root)
+    // A lean review that follows a repair answers its own findings, which the
+    // card states; its earlier verdict is not a failed attempt to explain.
+    const returnsAfterRepair =
+      lean && state.stage_history.at(-1)?.stage !== stage.slug
+    const priorFailure =
+      stageRepair || returnsAfterRepair
+        ? null
+        : summarizePriorFailure(state, stage, root)
     const briefVocabulary = artifactsRequested
       ? resolveBriefVocabulary(root)
       : undefined
 
     const requiredData = { ...(stage.required_data ?? {}) }
-    const fieldContract = stageFieldContract(
-      root,
-      workflow.slug,
-      stage.slug,
-      requirements.validation_requirements,
-    )
+    // A lean card shows the whole output shape, so it states no field contract.
+    const fieldContract = lean
+      ? undefined
+      : stageFieldContract(
+          root,
+          workflow.slug,
+          stage.slug,
+          requirements.validation_requirements,
+        )
 
-    if (stage.persona === 'coder' && attempt > 1) {
+    if (stage.persona === 'coder' && attempt > 1 && !lean) {
       requiredData['implementation.remediation'] = 'array'
     }
 

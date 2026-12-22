@@ -3,7 +3,8 @@
 ## The normal interaction
 
 Use `/pan-start` for a new request and `/pan-resume <run-id> [prompt]` thereafter.
-Both commands adopt the supervisor brief in the operator's current session.
+Both commands advance the run in the operator's current session. A lean run needs
+no supervisor brief; every other run adopts it.
 `/pan-start` receives your preserved request. `/pan-resume` receives the run id
 and your optional prompt. The session advances the run and reports decisions
 without delegating a child supervisor. Each report should always show:
@@ -646,8 +647,14 @@ The decomposer also compares reduced implementation, review, and remediation ris
 
 ## Choose a work mode
 
-Use `systematic` by default. `/pan-start` executes the governed `planning`
-workflow, the entry point for delivery work: one ratified plan stage that
+`/pan-start` picks the workflow from your request, or uses the one you name. A
+small change runs as `one-shot`, a feature or fix as `standard`, and an approved
+specification as `delivery`. These are lean runs: the session launches one agent
+per stage, stops for your approval of a plan, and stops again when a repair does
+not satisfy the reviewer. See **Lean runs** in the workflow authoring guide.
+
+Larger work uses the `systematic` path. It executes the governed `planning`
+workflow: one ratified plan stage that
 writes the specification hierarchy and the cohort plan. Approving that plan
 routes the work by harness rule, into one `delivery` run (implementation, joint
 verification with parallel review and QA evidence workers, verdict-routed

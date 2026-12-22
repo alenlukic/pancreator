@@ -52,6 +52,12 @@ import {
   initialPolicyReminder,
   isInvocationContext,
 } from '../../policy-delivery.js'
+import {
+  inferredSupervisorRole,
+  launchedLean,
+  PENDING_START,
+  startedSupervisedRun,
+} from './run-roles.js'
 
 interface ConversationRecord {
   role: Exclude<TurnReminderRole, 'none'>
@@ -80,7 +86,6 @@ interface PromptPayload {
 
 /** Stored mode of a conversation that carries a one-shot run or a goal. */
 const LEAN_MODE = 'lean'
-const PENDING_START = 'pending-start'
 
 interface RoleResolution {
   role: TurnReminderRole
@@ -432,18 +437,6 @@ export function recordCodexStartRoute(
   }
 }
 
-/**
- * The supervisor role live runs imply. Long-horizon is never inferred: only a
- * conversation that invoked `/pan-horizon` carries that role.
- */
-function inferredSupervisorRole(runs: RunState[]): TurnReminderRole | null {
-  if (runs.some((run) => run.cohort !== undefined)) {
-    return 'cohort-supervisor'
-  }
-
-  return runs.length > 0 ? 'regular-supervisor' : null
-}
-
 function resolveRole(
   root: string,
   payload: PromptPayload,
@@ -460,15 +453,19 @@ function resolveRole(
 
   const command = explicitCommand(root, payload)
 
-  if (command === 'pan-start' && payload.host === 'codex') {
+  // The session picks the workflow, so its prompt cannot show which contract
+  // applies. The run it creates does.
+  if (command === 'pan-start') {
     return { role: 'unbound', mode: PENDING_START }
   }
 
-  // A one-shot launch and a goal follow their own command file. The reminders
-  // for other roles describe a watch loop and a card that neither one has.
+  // A lean launch and a goal follow their own command file. The reminders for
+  // other roles describe a watch loop and a card that neither one has.
   if (
     command === 'pan-goal' ||
-    (command === 'pan-start' && /\bone-shot\b/iu.test(payload.prompt))
+    (command === 'pan-resume' &&
+      runs.length > 0 &&
+      runs.every((run) => launchedLean(run)))
   ) {
     return { role: 'unbound', mode: LEAN_MODE }
   }
@@ -498,12 +495,24 @@ function resolveRole(
       return { role: inferred, mode: 'supervisor' }
     }
 
-    // The next operator prompt ends the lean turn; its tool calls do not.
+    if (startedSupervisedRun(payload, stored, runs)) {
+      return { role: inferred ?? 'regular-supervisor', mode: 'supervisor' }
+    }
+
+    // The next operator prompt ends the lean turn, unless it answers a lean
+    // run that still waits, such as the approval of its plan. The CLI records
+    // the Codex route, so a pending Codex start owns no run.
     if (
-      (stored.mode === LEAN_MODE || stored.mode === PENDING_START) &&
-      payload.prompt.length > 0
+      payload.prompt.length > 0 &&
+      (stored.mode === PENDING_START || stored.mode === LEAN_MODE)
     ) {
-      return { role: 'unbound', mode: 'unbound' }
+      const waits =
+        runs.some(launchedLean) &&
+        !(stored.mode === PENDING_START && payload.host === 'codex')
+
+      return waits
+        ? { ...stored, mode: LEAN_MODE }
+        : { role: 'unbound', mode: 'unbound' }
     }
 
     return stored
@@ -534,10 +543,21 @@ function defersPolicyText(
     payload.conversation_id,
     payload.parent_tool_call_id,
   )
+  const stored =
+    payload.conversation_id === null
+      ? undefined
+      : conversations[payload.conversation_id]
+
+  if (!worker && stored?.mode === PENDING_START) {
+    return !startedSupervisedRun(payload, stored, liveRuns(root))
+  }
+
+  // The card of a lean run is its worker's whole contract on every host.
   if (
-    !worker &&
-    payload.conversation_id !== null &&
-    conversations[payload.conversation_id]?.mode === PENDING_START
+    worker &&
+    liveRuns(root).some(
+      (run) => run.run_id === worker.run_id && launchedLean(run),
+    )
   ) {
     return true
   }
@@ -553,6 +573,15 @@ function defersPolicyText(
 
   return [payload.conversation_id, parent].some((id) => {
     const record = id === null ? undefined : conversations[id]
+
+    if (record?.mode === PENDING_START) {
+      return (
+        !worker &&
+        payload.host !== 'codex' &&
+        !startedSupervisedRun(payload, record, liveRuns(root))
+      )
+    }
+
     return (
       record?.mode === LEAN_MODE && (!worker || worker.run_id === record.run_id)
     )

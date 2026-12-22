@@ -17,4 +17,5 @@ export {
   stageBySlug,
   loadStagePrompt,
 } from './workflow/lookup.js'
+export { composeLeanWorkflow, workflowStartsLean } from './workflow/lean.js'
 export { validateWorkflow } from './workflow/validate.js'

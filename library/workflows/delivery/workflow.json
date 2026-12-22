@@ -10,6 +10,9 @@
     "max_consecutive_failures": 3
   },
   "stages": ["implement", "verify", "remediate", "ship"],
+  "lean_variant": {
+    "stages": ["implement", "verify", "remediate", "ship"]
+  },
   "design_composition": {
     "stage_overrides": {
       "verify": {

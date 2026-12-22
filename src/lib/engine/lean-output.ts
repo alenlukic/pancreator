@@ -13,6 +13,53 @@ import type { Invocation, RunState, StageOutput } from '../types.js'
 import { isHarnessShellCriterion } from '../validation/stage-output.js'
 import { readInvocation } from './core.js'
 
+const VERDICTS = ['pass', 'pass_with_warnings', 'fail_remedial', 'fail_severe']
+
+/**
+ * The verdict a lean review reports, or null when it names none the harness
+ * knows. A blocker finding fails the review whatever the verdict says.
+ */
+function reviewVerdict(value: Record<string, unknown>): string | null {
+  const verify = isRecord(value.data) ? value.data.verify : undefined
+
+  if (!isRecord(verify) || typeof verify.verdict !== 'string') {
+    return null
+  }
+
+  const verdict = verify.verdict.trim().toLowerCase()
+  const blocked =
+    Array.isArray(verify.findings) &&
+    verify.findings.some(
+      (finding) => isRecord(finding) && finding.severity === 'blocker',
+    )
+
+  if (!VERDICTS.includes(verdict)) {
+    return null
+  }
+
+  return blocked && verdict.startsWith('pass') ? 'fail_remedial' : verdict
+}
+
+/**
+ * Let the verdict decide a review, so a second result cannot contradict it. A
+ * review with no usable verdict decides nothing and is returned as null.
+ */
+function settleReview(
+  value: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const verdict = reviewVerdict(value)
+
+  if (!verdict || !isRecord(value.data) || !isRecord(value.data.verify)) {
+    return null
+  }
+
+  return {
+    ...value,
+    data: { ...value.data, verify: { ...value.data.verify, verdict } },
+    result: verdict.startsWith('fail') ? 'failure' : 'success',
+  }
+}
+
 /**
  * Fill in the fields the harness already knows, so the worker writes only what
  * it alone knows: the summary, the data, the result, and the risks. A worker
@@ -96,7 +143,16 @@ export function completeLeanOutputFile(
     return refuse('does not hold a JSON object')
   }
 
-  writeJsonAtomic(absolute, completeLeanOutput(invocation, value))
+  const settled =
+    invocation.stage.slug === 'verify' && value.result !== 'blocked'
+      ? settleReview(value)
+      : value
+
+  if (!settled) {
+    return refuse(`states no verdict; expected one of ${VERDICTS.join(', ')}`)
+  }
+
+  writeJsonAtomic(absolute, completeLeanOutput(invocation, settled))
 }
 
 /**

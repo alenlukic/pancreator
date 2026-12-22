@@ -233,6 +233,11 @@ export interface StageDefinition {
   criteria: Criterion[]
   transitions: StageTransitions
   entry_gate?: StageEntryGate
+  /**
+   * The output a lean worker writes, shown on its card as the exact shape. Its
+   * presence is what gives a stage of a lean run the short card.
+   */
+  output_example?: Record<string, unknown>
 }
 
 /**
@@ -285,6 +290,11 @@ export interface ResolvedVerification {
   gates: Record<string, string | false>
 }
 
+/** The stages of a lean run, in order. */
+export interface LeanVariant {
+  stages: string[]
+}
+
 export interface WorkflowIndex {
   schema_version: 1
   slug: string
@@ -300,6 +310,11 @@ export interface WorkflowIndex {
    * refusing the work, and a target installation runs it without `ship`.
    */
   lean?: boolean
+  /**
+   * The shorter graph `pan start` runs for this workflow. `pan init` keeps the
+   * full graph for cohorts, best-of-n, and long-horizon sessions.
+   */
+  lean_variant?: LeanVariant
 }
 
 export interface WorkflowDefinition extends Omit<WorkflowIndex, 'stages'> {

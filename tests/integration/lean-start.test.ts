@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -196,11 +202,225 @@ test('a failed check comes back as one named failure and a retry that carries on
   assert.ok(Buffer.byteLength(card) < 24_000)
 })
 
+const CHANGE = {
+  implementation: { changed_files: ['total.txt'], tests_added: [] },
+  acceptance_results: [{ id: 'AC-1', result: 'pass', evidence: ['ran'] }],
+}
+
+function submit(root: string, runId: string, output: Record<string, unknown>) {
+  writeJsonAtomic(outputPath(root, runId), output)
+
+  const result = pan(root, ['submit', runId])
+
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+  return JSON.parse(result.stdout) as Record<string, unknown>
+}
+
+function review(verdict: string, severity = 'blocker') {
+  return {
+    summary: `The review says ${verdict}.`,
+    data: {
+      verify: {
+        verdict,
+        findings: [
+          { id: 'F-1', severity, statement: 'No fee is added.', evidence: [] },
+        ],
+        acceptance_results: [],
+      },
+    },
+  }
+}
+
+function embeddedFixture(): string {
+  const root = createFixture()
+  const file = path.join(root, 'config.json')
+  const config = readJson(file) as Record<string, unknown>
+
+  writeJsonAtomic(file, { ...config, installation_mode: 'embedded' })
+  assert.equal(pan(root, ['models', '--sync']).status, 0)
+  return root
+}
+
+function cardOf(packet: { prompt: string }): string {
+  return readFileSync(/^Read (\S+) /u.exec(packet.prompt)?.[1] ?? '', 'utf8')
+}
+
+/** A delivery run whose change is submitted and whose review is prepared. */
+function reviewReady(root: string): string {
+  const { run_id: runId } = start(
+    root,
+    ['--workflow', 'delivery', '--request', '-'],
+    'Add a fee.',
+  )
+
+  submit(root, runId, { summary: 'Added.', data: CHANGE, result: 'success' })
+  start(root, ['--run', runId])
+  return runId
+}
+
+test('a lean standard run plans, waits for approval, repairs a failed review, and closes', () => {
+  const root = embeddedFixture()
+  const first = start(
+    root,
+    ['--workflow', 'standard', '--request', '-'],
+    'Add a fee.',
+  )
+  const runId = first.run_id
+
+  assert.equal(first.stage, 'plan')
+  assert.ok(Buffer.byteLength(cardOf(first)) < 20_000)
+
+  const planned = submit(root, runId, {
+    summary: 'Carts carry a fee.',
+    data: {
+      approach: 'One flag on the cart.',
+      files: [{ path: 'total.txt', change: 'fee' }],
+      acceptance_criteria: [{ id: 'AC-1', statement: 'The total has it.' }],
+    },
+    result: 'success',
+  })
+
+  assert.equal(planned.status, 'awaiting_operator')
+  assert.match(JSON.stringify(planned.for_operator), /One flag on the cart/u)
+  assert.match(String(planned.after_operator_approves), / decide .* approve$/u)
+
+  // A new session that resumes the run gets the same plan and commands.
+  const waiting = pan(root, ['start', '--run', runId])
+
+  assert.match(waiting.stderr, /RUN_AWAITS_APPROVAL/u)
+  assert.match(waiting.stderr, /One flag on the cart/u)
+  assert.match(waiting.stderr, / decide \S+ approve"/u)
+
+  const approved = pan(root, ['decide', runId, 'approve'])
+
+  assert.match(approved.stdout, / start --run /u)
+
+  const implement = start(root, ['--run', runId])
+
+  assert.equal(implement.agent, 'pan-coder')
+  assert.match(cardOf(implement), /One flag on the cart/u)
+  submit(root, runId, { summary: 'Added.', data: CHANGE, result: 'success' })
+  assert.match(start(root, ['--run', runId]).agent, /^pan-reviewer/u)
+
+  const failed = submit(root, runId, review('fail_remedial'))
+
+  assert.equal(failed.next_stage, 'remediate')
+  assert.deepEqual(failed.failures, ['F-1 (blocker): No fee is added.'])
+
+  const repair = start(root, ['--run', runId])
+
+  assert.equal(repair.agent, 'pan-remediator')
+  assert.match(cardOf(repair), /No fee is added/u)
+  submit(root, runId, {
+    summary: 'Fixed.',
+    data: {
+      ...CHANGE,
+      remediation: [{ finding: 'F-1', action: 'fixed', note: 'Adds it.' }],
+    },
+    result: 'success',
+  })
+
+  const second = cardOf(start(root, ['--run', runId]))
+
+  assert.match(second, /## Remediation to check/u)
+  assert.match(second, /No fee is added/u)
+  assert.doesNotMatch(second, /previous attempt failed/u)
+
+  const closed = submit(root, runId, review('pass_with_warnings', 'low'))
+
+  assert.equal(closed.status, 'succeeded')
+  assert.deepEqual(closed.review_warnings, ['F-1 (low): No fee is added.'])
+})
+
+test('a repair that does not satisfy the review pauses the run with both answers', () => {
+  const root = embeddedFixture()
+  const runId = reviewReady(root)
+
+  submit(root, runId, review('fail_severe'))
+  assert.equal(start(root, ['--run', runId]).agent, 'pan-remediator-severe')
+  submit(root, runId, {
+    summary: 'Fixed.',
+    data: { ...CHANGE, remediation: [] },
+    result: 'success',
+  })
+  start(root, ['--run', runId])
+
+  const paused = submit(root, runId, review('fail_remedial'))
+
+  assert.equal(paused.status, 'paused')
+  assert.match(String(paused.after_operator_answers), /--stage remediate/u)
+  assert.match(String(paused.after_operator_accepts_as_is), / waive-gate /u)
+
+  const waiting = pan(root, ['start', '--run', runId]).stderr
+
+  assert.match(waiting, /RUN_PAUSED/u)
+  assert.match(waiting, /No fee is added/u)
+  assert.match(waiting, /--stage remediate/u)
+})
+
+test('the verdict decides a review, and an unknown one spends no attempt', () => {
+  const root = embeddedFixture()
+  const runId = reviewReady(root)
+
+  writeJsonAtomic(outputPath(root, runId), review('looks good'))
+  assert.match(
+    pan(root, ['submit', runId]).stderr,
+    /STAGE_OUTPUT_UNWRITTEN|states no verdict/u,
+  )
+  assert.equal(getRunState(root, runId).pending_action.type, 'invoke_agent')
+
+  // Neither a passing verdict nor a stated success outranks a blocker.
+  const contradicted = submit(root, runId, {
+    ...review('pass'),
+    result: 'success',
+  })
+
+  assert.equal(contradicted.outcome, 'failure')
+})
+
+test('a file that appears during a lean review is reported and does not fail it', () => {
+  const root = embeddedFixture()
+  const runId = reviewReady(root)
+
+  writeFileSync(path.join(root, 'stray.txt'), 'stray\n')
+
+  const report = submit(root, runId, review('pass', 'low'))
+
+  assert.equal(report.status, 'succeeded')
+  assert.match(JSON.stringify(report.advisories), /stray\.txt/u)
+})
+
+test('pan-run prints a lean report whole', () => {
+  const root = embeddedFixture()
+  const runId = reviewReady(root)
+
+  writeJsonAtomic(outputPath(root, runId), review('fail_remedial'))
+
+  mkdirSync(path.join(root, 'bin'), { recursive: true })
+  copyFileSync(
+    path.join(process.cwd(), 'bin/pan-run'),
+    path.join(root, 'bin/pan-run'),
+  )
+
+  const result = spawnSync(
+    path.join(root, 'bin/pan-run'),
+    ['--summary', '--', process.execPath, CLI, 'submit', runId],
+    {
+      cwd: root,
+      env: { ...process.env, PANCREATOR_ROOT: root },
+      encoding: 'utf8',
+      timeout: 60_000,
+    },
+  )
+
+  assert.match(result.stdout, /F-1 \(blocker\): No fee is added\./u)
+})
+
 test('pan start refuses a workflow that needs the full supervisor route', () => {
   const root = createFixture()
   const refused = pan(
     root,
-    ['start', '--workflow', 'delivery', '--request', '-'],
+    ['start', '--workflow', 'planning', '--request', '-'],
     'Change it.',
   )
 

@@ -9,7 +9,6 @@ import { initializeDelegationCustody } from '../executors/delegation-live.js'
 import {
   ensureDir,
   fileExists,
-  readText,
   resolveInside,
   writeJsonAtomic,
   writeTextAtomic,
@@ -25,7 +24,6 @@ import {
   panCommand,
 } from '../project-config.js'
 import { resolvePolicies } from '../policies.js'
-import { loadRepositoryChecks } from '../repository-checks.js'
 import { nativeAgentTarget } from '../projection.js'
 import { renderLeanLaunchPrompt } from '../render/lean-card.js'
 import {
@@ -51,7 +49,12 @@ import {
   validateInvocationMarkdown,
 } from '../validation.js'
 
-import { recordGovernanceArtifactIssues, workspaceDirectory } from './core.js'
+import { recordGovernanceArtifactIssues } from './core.js'
+import {
+  launchesReadOnlyAgent,
+  leanCardContext,
+  usesLeanCard,
+} from './lean-card-context.js'
 import { prepareVerificationExecution } from './verification-execution.js'
 
 /** The installation mode an invocation card and its delivery plan record. */
@@ -168,7 +171,7 @@ export function buildInvocationDelegation(
               root,
               personaExecutor,
               stage.persona,
-              stage.workspace_policy === 'read_only',
+              launchesReadOnlyAgent(stage),
               state.cursor_agent_suffix,
             ),
             canonical_markdown_path: markdownPath,
@@ -279,25 +282,8 @@ export function writeInvocationArtifacts(
     )
   }
 
-  if (
-    invocation.workflow.lean &&
-    stage.workspace_policy === 'source_allowed' &&
-    !artifactsRequested
-  ) {
-    const { profiles } = loadRepositoryChecks(
-      root,
-      workspaceDirectory(root, state),
-    )
-
-    invocation.inputs.lean_card = {
-      request: readText(resolveInside(root, state.request.stored_path)),
-      checks: Object.fromEntries(
-        ['static', 'fast', 'impacted'].map((name) => [
-          name,
-          profiles[name]?.commands ?? [],
-        ]),
-      ),
-    }
+  if (usesLeanCard(invocation.workflow, stage, artifactsRequested)) {
+    invocation.inputs.lean_card = leanCardContext(root, state, stage)
   }
 
   const renderedMarkdown = renderInvocationMarkdown(
@@ -388,6 +374,7 @@ export function writeInvocationArtifacts(
 
   if (
     stage.workspace_policy === 'read_only' &&
+    !invocation.inputs.lean_card &&
     !fileExists(resolveInside(root, invocation.output.path))
   ) {
     scaffoldStageOutput(root, invocation, invocation.output.path)

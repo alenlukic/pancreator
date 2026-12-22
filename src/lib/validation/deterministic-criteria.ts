@@ -176,12 +176,23 @@ export function evaluateDeterministicCriteria(
           " this run's release or index commit."
         : ''
 
-    scopePassed = !changed
+    // A lean plan or review must not be redone because a file appeared beside
+    // it. The report names the paths, and the operator decides.
+    const reportsOnly = stage.output_example !== undefined && !custodyBlocked
+
+    if (changed && reportsOnly) {
+      advisories.push(
+        `Files changed while the '${stage.slug}' stage ran, so no check covers ` +
+          `them: ${boundedPathList(unattributedPaths)}.`,
+      )
+    }
+
+    scopePassed = !changed || reportsOnly
     const absorbedNote = absorbedRunAttributionNote(absorbedOwners, state)
     results.push({
       id: 'scope.no_unattributed_changes',
       type: 'state',
-      hard: true,
+      hard: !reportsOnly,
       passed: !changed,
       explanation:
         (custodyBlocked

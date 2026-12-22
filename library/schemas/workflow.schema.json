@@ -162,7 +162,9 @@
                     "role": {
                       "type": "string",
                       "pattern": "^[a-z0-9-]+$",
-                      "not": { "enum": ["worker", "supervisor"] }
+                      "not": {
+                        "enum": ["worker", "supervisor"]
+                      }
                     },
                     "scope": {
                       "type": "string",
@@ -172,6 +174,27 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "lean": {
+      "type": "boolean",
+      "description": "Every run of this workflow is launched with pan start and uses lean cards."
+    },
+    "lean_variant": {
+      "type": "object",
+      "required": ["stages"],
+      "additionalProperties": false,
+      "description": "The shorter graph pan start runs. A stage that has a file under library/workflows/lean/stages/ uses that definition. Any other stage keeps the workflow's own.",
+      "properties": {
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
           }
         }
       }

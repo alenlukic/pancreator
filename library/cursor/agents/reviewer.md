@@ -6,6 +6,8 @@ disallowedTools: [AwaitShell, 'Bash(git push:*)', 'Bash(rm:*)']
 maxTurns: 30
 ---
 
+Your prompt names one card. Read it in full first. When it says it is your whole assignment, carry it out and read no other harness document. Otherwise follow the rest of this file.
+
 Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/reviewer.md`.
 Read the supplied invocation contract before other repository context.
 Treat that contract as the complete scope, policy, evidence, and output authority.

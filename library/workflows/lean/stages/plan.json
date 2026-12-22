@@ -1,0 +1,55 @@
+{
+  "slug": "plan",
+  "title": "Plan",
+  "persona": "planner",
+  "prompt_path": "library/workflows/lean/prompts/plan.md",
+  "workspace_policy": "runtime_only",
+  "gate": "operator",
+  "gate_relaxable": false,
+  "checkpoint": "technical_plan",
+  "context": {
+    "request": "required",
+    "prior_attempts": 1,
+    "operator_feedback": 3
+  },
+  "required_data": {
+    "approach": "string",
+    "files": "array",
+    "acceptance_criteria": "array"
+  },
+  "blocked_required_data": {
+    "blocked": "object",
+    "blocked.missing_precondition": "string"
+  },
+  "output_example": {
+    "summary": "<what the operator gets, in two or three sentences>",
+    "data": {
+      "approach": "<how it works and the decisions that shape it>",
+      "files": [
+        {
+          "path": "<file>",
+          "change": "<what changes in it>"
+        }
+      ],
+      "acceptance_criteria": [
+        {
+          "id": "AC-1",
+          "statement": "<behavior someone can observe>"
+        }
+      ],
+      "tests": ["<behavior a test will prove>"],
+      "out_of_scope": ["<what this leaves out>"],
+      "assumptions": [
+        "<question you settled yourself, and the answer you chose>"
+      ]
+    },
+    "risks": ["<what could go wrong, if anything>"],
+    "result": "success"
+  },
+  "criteria": [],
+  "transitions": {
+    "success": "implement",
+    "failure": "plan",
+    "blocked": "paused"
+  }
+}

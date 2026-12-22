@@ -64,8 +64,10 @@ test('projected Codex startup commands pass the shell monitor', () => {
     )?.[1]
     assert.ok(command, rendered)
     const expanded =
-      command.replace('<id>', 'smoke').replace('<request>', 'smoke') +
-      ' --worktree smoke'
+      command
+        .replace('<id>', 'smoke')
+        .replace('<workflow>', 'standard')
+        .replace('<request>', 'smoke') + ' --worktree smoke'
 
     for (const [tool, arg] of [
       ['exec_command', 'cmd'],

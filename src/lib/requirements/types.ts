@@ -48,6 +48,8 @@ export interface RequirementContext {
    * standalone and legacy behavior by treating artifacts as requested.
    */
   operator_artifacts?: 'requested' | 'suppressed'
+  /** The worker reads a lean card, so lean-only policy omissions apply. */
+  lean?: boolean
   invocation?: {
     output_path?: string
     artifact_paths?: string[]

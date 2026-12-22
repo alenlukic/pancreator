@@ -58,5 +58,28 @@
     "success": "ship",
     "failure": "implement",
     "blocked": "paused"
+  },
+  "output_example": {
+    "summary": "<what you changed and any judgment call you made>",
+    "data": {
+      "implementation": {
+        "changed_files": ["<workspace-relative path>"],
+        "tests_added": [
+          {
+            "path": "<test file>",
+            "contract": "<behavior it proves>"
+          }
+        ]
+      },
+      "acceptance_results": [
+        {
+          "id": "<short name>",
+          "result": "pass | fail | not_applicable",
+          "evidence": ["<command and its outcome, or a path>"]
+        }
+      ]
+    },
+    "risks": ["<known gap, if any>"],
+    "result": "success"
   }
 }

@@ -63,7 +63,8 @@ export function renderLeanCard(
   const references = invocation.inputs.references.filter(
     (item) =>
       (item.retrieval ?? 'required') === 'required' &&
-      !item.path.endsWith('/operator/request.md'),
+      !item.path.endsWith('/operator/request.md') &&
+      !context.handoffs.some((handoff) => handoff.path === item.path),
   )
   const instructions = invocation.inputs.target_instructions?.read_paths ?? []
   const lines = [
@@ -77,11 +78,18 @@ export function renderLeanCard(
     `- Workspace: \`${harnessAbsolute(invocation, invocation.workspace_root)}\``,
     `- Output file: \`${harnessAbsolute(invocation, invocation.output.path)}\``,
     '- Leave `.pancreator/`, `.claude/`, `.cursor/`, and `node_modules/` out of every search. They are tooling, not the project.',
+    '- When the host refuses a command, do not look for another way to run it. Work from the code and say what you could not run.',
     '',
     '## Request',
     '',
     context.request.trim(),
     '',
+    ...context.handoffs.flatMap(({ title, content }) => [
+      `## ${title}`,
+      '',
+      fencedJson(content),
+      '',
+    ]),
     // The worker runs in the workspace, so harness paths need their root.
     ...sections.retry.map((line) =>
       line.replaceAll(
@@ -120,26 +128,7 @@ export function renderLeanCard(
     'As your last step, write the output file once with exactly this shape. ' +
       'Do not check or re-read it. The harness validates it.',
     '',
-    fencedJson({
-      summary: '<what you changed and any judgment call you made>',
-      data: {
-        implementation: {
-          changed_files: ['<workspace-relative path>'],
-          tests_added: [
-            { path: '<test file>', contract: '<behavior it proves>' },
-          ],
-        },
-        acceptance_results: [
-          {
-            id: '<short name>',
-            result: 'pass | fail | not_applicable',
-            evidence: ['<command and its outcome, or a path>'],
-          },
-        ],
-      },
-      risks: ['<known gap, if any>'],
-      result: 'success',
-    }),
+    fencedJson(context.output_example),
     '',
     'When you cannot continue without the operator, write this instead:',
     '',

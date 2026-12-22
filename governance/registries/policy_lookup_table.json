@@ -1182,6 +1182,38 @@
         "REPO-001",
         "TEST-001"
       ]
+    },
+    {
+      "persona": "*",
+      "workflow": "*",
+      "stage": "*",
+      "lean": true,
+      "reason": "A lean card is the worker's whole assignment. Its stage prompt states the few rules it needs from these policies, and the harness gates check the result.",
+      "policies": [
+        "MOMENTUM-001",
+        "GLOBAL-001",
+        "GLOBAL-002",
+        "ASK-001",
+        "AUTO-001",
+        "VALID-001",
+        "PRIMER-001",
+        "SINGLERUN-001",
+        "COMMS-001",
+        "DELEGATE-001",
+        "BROWSER-001",
+        "ENG-001",
+        "WORK-001",
+        "SPOT-001",
+        "SCENARIO-001",
+        "CONTRACT-001",
+        "REPO-001",
+        "TEST-001",
+        "PLAN-002",
+        "DEV-001",
+        "VERIFY-001",
+        "WAIVER-001",
+        "REMED-001"
+      ]
     }
   ]
 }

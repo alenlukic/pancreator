@@ -21,6 +21,21 @@ import {
 } from './stage.js'
 import { validateWorkflow } from './validate.js'
 
+function parseStageSlugs(value: unknown, source: string): string[] {
+  invariant(
+    Array.isArray(value) &&
+      value.length > 0 &&
+      value.every(
+        (slug) => typeof slug === 'string' && /^[a-z0-9-]+$/u.test(slug),
+      ) &&
+      new Set(value).size === value.length,
+    `${source} MUST be a non-empty array of unique stage slugs.`,
+    { code: 'INVALID_WORKFLOW' },
+  )
+
+  return value as string[]
+}
+
 function parseDesignComposition(
   value: unknown,
   source: string,
@@ -53,18 +68,7 @@ function parseDesignComposition(
   const composition: DesignComposition = {}
 
   if (value.stages !== undefined) {
-    invariant(
-      Array.isArray(value.stages) &&
-        value.stages.length > 0 &&
-        value.stages.every(
-          (slug) => typeof slug === 'string' && /^[a-z0-9-]+$/u.test(slug),
-        ) &&
-        new Set(value.stages).size === value.stages.length,
-      `${source}.stages MUST be a non-empty array of unique stage slugs.`,
-      { code: 'INVALID_WORKFLOW' },
-    )
-
-    composition.stages = value.stages as string[]
+    composition.stages = parseStageSlugs(value.stages, `${source}.stages`)
   }
 
   if (value.start_stage !== undefined) {
@@ -232,6 +236,21 @@ function parseWorkflowIndex(value: unknown, source: string): WorkflowIndex {
 
   if (value.lean === true) {
     workflow.lean = true
+  }
+
+  if (value.lean_variant !== undefined) {
+    const variant = value.lean_variant
+    const variantSource = `${source}.lean_variant`
+
+    invariant(
+      isRecord(variant) &&
+        Object.keys(variant).every((key) => key === 'stages'),
+      `${variantSource} MUST be an object that holds only stages.`,
+      { code: 'INVALID_WORKFLOW' },
+    )
+    workflow.lean_variant = {
+      stages: parseStageSlugs(variant.stages, `${variantSource}.stages`),
+    }
   }
 
   const designComposition = parseDesignComposition(

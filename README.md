@@ -63,7 +63,7 @@ Pancreator adds a set of commands, supporting agents, and repository-aware workf
 
 4. Choose the workflow that matches the job:
 
-   - Use `/pan-start <request>` for normal delivery work. It starts the `planning` workflow; approving the ratified plan starts the delivery itself, as one `delivery` run or as a cohort of parallel chunk runs followed by one release run.
+   - Use `/pan-start <request>` for normal work. A small change runs as `one-shot`. A feature runs as `standard`: a plan you approve, then implementation, an independent review, and a repair when the review fails. Work that needs several chunks goes through `planning`, whose approved plan starts the delivery.
    - Use `/pan-repair <problem-or-artifact>` when Pancreator itself may have failed or missed governance.
    - Use `/pan-summarize-context` before continuing the work in a fresh agent conversation.
    - Use `/pan-spotfix <request>` for an explicitly small, bounded change.
@@ -157,7 +157,7 @@ For indexed release updates:
 
 ## Common Entry Points
 
-- `/pan-start`: start a governed planning run for a new request; its ratified plan routes into delivery
+- `/pan-start`: start the workflow that fits a new request
 - `/pan-repair`: audit a harness problem or workflow run and write a transcript-aware self-development intake
 - `/pan-build-docs`: generate or refresh repository orientation for future agent work
 - `/pan-build-briefs`: generate or refresh project brief semantics and design tokens
