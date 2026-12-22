@@ -37,7 +37,7 @@ import {
   recordClauseFired,
   resolveDeferredClause,
 } from '../../src/lib/policy-clause.js'
-import type { Invocation } from '../../src/lib/types.js'
+import type { Invocation, StageOutput } from '../../src/lib/types.js'
 import { getAgentByRunInvocation } from '../../src/lib/agent-index/activity.js'
 import {
   readWorkerHookHealth,
@@ -45,7 +45,7 @@ import {
 } from '../../src/lib/agent-index/health-worker.js'
 import { invocationWorkers } from '../../src/lib/policy-worker-scope.js'
 import { readJson } from '../../src/lib/io.js'
-import { createFixture } from '../helpers.js'
+import { attachTargetInstructionEvidence, createFixture } from '../helpers.js'
 import { createRun, submitAsSupervisor } from '../run-helpers.js'
 import { checkpoint, submitCurrentStage } from './delivery-helpers.js'
 
@@ -144,7 +144,7 @@ test('submit derives shell obligations even without delivery or tool hooks, then
     root,
     state: run,
     invocation,
-  } = checkpoint('one-shot@implement-prepared')
+  } = checkpoint('delivery@implement-prepared')
   assert.ok(invocation)
   const id = 'shell-worker'
   copyFileSync(
@@ -184,10 +184,17 @@ test('submit derives shell obligations even without delivery or tool hooks, then
   assert.throws(() => submitCurrentStage(root, run.run_id), isUndelivered)
   assert.equal(getRunState(root, run.run_id).current_stage, 'implement')
   recover(root, invocation, id, true)
+
+  // The copied entry point is a workspace change, which AGENTS.md covers.
+  const outputFile = path.join(root, invocation.output.path)
+  const output = readJson(outputFile) as StageOutput
+  attachTargetInstructionEvidence(root, output, ['AGENTS.md'])
+  writeFileSync(outputFile, JSON.stringify(output))
+  const done = submitAsSupervisor(root, run.run_id, invocation.output.path)
   assert.equal(
-    submitAsSupervisor(root, run.run_id, invocation.output.path).state
-      .current_stage,
-    'ship',
+    done.state.current_stage,
+    'verify',
+    JSON.stringify(done.record.evaluation),
   )
 })
 
@@ -297,13 +304,10 @@ test('parallel source workers are scoped by actual brief, alias and attempt; sib
 })
 
 test('a new attempt is not covered by a prior worker receipt and an independent watch failure fires recovery', () => {
-  const { root, invocation } = checkpoint('one-shot@implement-prepared', {
+  const { root, invocation } = checkpoint('delivery@implement-prepared', {
     key: 'worker-event-delivery',
     fixture: (fixtureRoot) => {
-      const file = path.join(
-        fixtureRoot,
-        'governance/policies/BROWSER-001.json',
-      )
+      const file = path.join(fixtureRoot, 'governance/policies/DEV-001.json')
       const policy = JSON.parse(readFileSync(file, 'utf8')) as {
         instructions: unknown[]
       }

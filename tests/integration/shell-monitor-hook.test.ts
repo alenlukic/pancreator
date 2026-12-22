@@ -577,3 +577,26 @@ test('RTK hook health records effective command identity without exposing conten
   assert.equal(allowed.conversation_id, 'test-session')
   assert.match(allowed.effective_command_sha256, /^[a-f0-9]{64}$/u)
 })
+
+test('the wrapper is optional on Claude Code, and a launch restriction still denies there', () => {
+  const decide = (environment: Record<string, string>) => {
+    const result = spawnSync(HOOK, {
+      input: JSON.stringify({ command: 'npm test', cwd: '/tmp' }),
+      encoding: 'utf8',
+      timeout: TIMEOUT_MS,
+      env: { ...process.env, ...environment },
+    })
+
+    return (JSON.parse(result.stdout) as { permission: string }).permission
+  }
+
+  assert.equal(decide({}), 'deny')
+  assert.equal(decide({ PAN_HOOK_HOST: 'claude' }), 'allow')
+  assert.equal(
+    decide({
+      PAN_HOOK_HOST: 'claude',
+      PANCREATOR_CURSOR_SHELL_POLICY: 'deny',
+    }),
+    'deny',
+  )
+})

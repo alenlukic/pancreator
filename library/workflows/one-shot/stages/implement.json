@@ -11,32 +11,16 @@
     "operator_feedback": 1
   },
   "required_data": {
-    "informal_plan": "string",
-    "test_scenarios": "array",
-    "cycles_used": "number",
     "implementation": "object",
     "implementation.changed_files": "array",
     "implementation.tests_added": "array",
-    "implementation.notes": "array",
     "acceptance_results": "array"
   },
   "blocked_required_data": {
     "blocked": "object",
-    "blocked.missing_precondition": "string",
-    "blocked.supplying_command": "string",
-    "blocked.evidence": "array",
-    "escalation": "object",
-    "escalation.reason": "string",
-    "escalation.route": "string",
-    "escalation.evidence": "array"
+    "blocked.missing_precondition": "string"
   },
   "criteria": [
-    {
-      "id": "implement.acceptance_claimed",
-      "type": "judgment",
-      "hard": true,
-      "statement": "The output maps evidence to every acceptance criterion and does not claim unsupported completion."
-    },
     {
       "id": "implement.lint",
       "type": "shell",

@@ -60,6 +60,7 @@ export type {
   PolicyGuidance,
   PolicyGuidanceReference,
   PolicyInstruction,
+  PolicyLookupOmission,
   PolicyLookupRow,
   PolicyLookupTable,
   PolicyRequirement,

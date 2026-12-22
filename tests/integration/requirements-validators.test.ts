@@ -90,11 +90,11 @@ test('marshaling validation is confined to standard implementation', () => {
 
 test('repository validation detects a stage validator missing only when artifacts are suppressed', () => {
   const root = createFixture()
-  const file = path.join(root, 'governance/policies/SPOT-001.json')
+  const file = path.join(root, 'governance/policies/DEV-001.json')
   const policy = JSON.parse(readFileSync(file, 'utf8')) as {
     requirements: Array<{
       registry_id: string
-      applicability: Record<string, string>
+      applicability?: Record<string, string>
     }>
   }
   const claims = policy.requirements.find(
@@ -103,14 +103,19 @@ test('repository validation detects a stage validator missing only when artifact
   )
 
   assert.ok(claims)
-  claims.applicability.operator_artifacts = 'requested'
+  claims.applicability = {
+    ...claims.applicability,
+    operator_artifacts: 'requested',
+  }
   writeFileSync(file, `${JSON.stringify(policy, null, 2)}\n`)
 
   const diagnostic =
-    'one-shot/implement/spotfixer (suppressed artifacts): ' +
+    'delivery/implement/coder (suppressed artifacts): ' +
     'Stage implement does not resolve IMPLEMENTATION-CLAIMS-VALIDATE-001.'
+  const errors = workflowStageFieldContractErrors(root)
 
-  assert.deepEqual(workflowStageFieldContractErrors(root), [diagnostic])
+  assert.ok(errors.includes(diagnostic))
+  assert.ok(errors.every((error) => error.includes('(suppressed artifacts')))
   assert.ok(validateRepository(root).errors.includes(diagnostic))
 })
 
@@ -124,7 +129,7 @@ test('field contracts reject validators that submission cannot execute on the st
 
   for (const mutation of mutations) {
     const root = createFixture()
-    const file = path.join(root, 'governance/policies/SPOT-001.json')
+    const file = path.join(root, 'governance/policies/DEV-001.json')
     const policy = JSON.parse(readFileSync(file, 'utf8')) as {
       requirements: Array<{ registry_id: string }>
     }
@@ -152,16 +157,22 @@ test('repository validation checks field contracts under run-wide contracts', ()
   const root = createFixture()
   const file = path.join(root, 'governance/registries/policy_lookup_table.json')
   const lookup = JSON.parse(readFileSync(file, 'utf8')) as {
-    rows: Array<{ policies: string[]; long_horizon?: boolean }>
+    rows: Array<{
+      workflow: string
+      policies: string[]
+      long_horizon?: boolean
+    }>
   }
-  const row = lookup.rows.find((item) => item.policies.includes('SPOT-001'))
+  const row = lookup.rows.find(
+    (item) => item.workflow === 'delivery' && item.policies.includes('DEV-001'),
+  )
 
   assert.ok(row)
   row.long_horizon = false
   writeFileSync(file, JSON.stringify(lookup))
 
   const diagnostic =
-    'one-shot/implement/spotfixer (requested artifacts; contracts: long_horizon): ' +
+    'delivery/implement/coder (requested artifacts; contracts: long_horizon): ' +
     'Stage implement does not resolve IMPLEMENTATION-CLAIMS-VALIDATE-001.'
   assert.ok(validateRepository(root).errors.includes(diagnostic))
 })

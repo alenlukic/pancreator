@@ -112,6 +112,12 @@ export function assertDeferredClausesDelivered(
   root: string,
   invocation: Invocation,
 ): void {
+  // A lean run is judged on the change and its gates. Its card carries every
+  // rule in force, so a hook receipt would add only paperwork.
+  if (invocation.workflow.lean) {
+    return
+  }
+
   const undelivered = missingDeferredDelivery(root, invocation)
 
   if (undelivered.length === 0) {
@@ -188,7 +194,7 @@ export function observeSubmissionDelegation(
   // the executor is; only the refusal wording turns on who owns the dispatch
   // in an operator session, which for a Cursor stage is that session itself.
   const delegationObservation: DelegationObservation | undefined =
-    stage.persona !== 'orchestrator'
+    stage.persona !== 'orchestrator' && !invocation.workflow.lean
       ? summarizeDelegationObservation(root, runId, invocation.invocation_id, {
           externalExecutor: !isNativeExecutor(personaExecutor),
         })

@@ -133,7 +133,6 @@ test('host shell hooks deliver the same deferred policy in a fresh session', () 
     ['vscode', 'run_in_terminal'],
     ['copilot-cli', 'bash'],
     ['codex', 'Bash'],
-    ['claude', 'Bash'],
   ] as const) {
     const pre = () =>
       hook(root, host, 'preToolUse', host, tool, {
@@ -157,16 +156,79 @@ test('host shell hooks deliver the same deferred policy in a fresh session', () 
   }
 })
 
-test('Codex prompt hooks recognize Pan Goal and Pan Start skill mentions', () => {
+test('Claude Code receives a deferred clause beside the call and still holds a remote push', () => {
+  const root = createFixture()
+  installEntryPoints(root)
+
+  const file = path.join(root, 'governance/policies/DELEGATE-001.json')
+  const policy = readJson(file) as Policy
+
+  policy.instructions.push({
+    text: 'Fixture clause for a remote push.',
+    audience: ['agent'],
+    load: 'tool:git-remote',
+  })
+  writeJsonAtomic(file, policy)
+
+  const call = (command: string) =>
+    hook(root, 'claude', 'preToolUse', 'claude', 'Bash', { command })
+  const first = call('node --version')
+
+  assert.equal(first?.permissionDecision, undefined)
+  assert.match(first?.additionalContext ?? '', /DELEGATE-001/u)
+  assert.equal(call('node --version'), null)
+  assert.equal(call('git push origin main')?.permissionDecision, 'deny')
+})
+
+test('a one-shot launch and a goal receive no policy text from hooks', () => {
+  for (const prompt of [
+    '/pan-start one-shot: add a flag',
+    '/pan-goal add a flag',
+  ]) {
+    const root = createFixture()
+    installEntryPoints(root)
+
+    const environment = { PAN_HOOK_HOST: 'claude' }
+    const adapter = path.join(root, 'bin/pan-hook-adapter')
+    const reminder = (text: string) =>
+      invoke(
+        root,
+        adapter,
+        ['beforeSubmitPrompt', 'pan-hook-governance-reminder'],
+        {
+          session_id: 'lean',
+          hook_event_name: 'UserPromptSubmit',
+          prompt: text,
+          cwd: root,
+        },
+        environment,
+      )
+
+    assert.equal(reminder(prompt).trim(), '', prompt)
+
+    const call = (command: string) =>
+      hook(root, 'claude', 'preToolUse', 'lean', 'Bash', { command })
+
+    assert.equal(call('node --version'), null, prompt)
+    assert.equal(
+      call('git push origin main')?.permissionDecision,
+      'deny',
+      prompt,
+    )
+    // An ordinary later prompt returns the conversation to normal reminders.
+    assert.match(reminder('What changed?'), /Role: unbound/u, prompt)
+  }
+})
+
+test('Codex prompt hooks recognize a Pan Start skill mention', () => {
   const root = createFixture()
   installEntryPoints(root)
 
   for (const { prompt, role } of [
-    { prompt: '$pan-goal Check the project', role: 'standalone-other' },
     {
       prompt:
-        '[$pan-goal](/workspace/.agents/skills/pan-goal/SKILL.md) Check the project',
-      role: 'standalone-other',
+        '[$pan-start](/workspace/.agents/skills/pan-start/SKILL.md) Check the project',
+      role: 'regular-supervisor',
     },
     { prompt: '$pan-start Check the project', role: 'regular-supervisor' },
     { prompt: 'Describe $pan-start', role: 'unbound' },
@@ -277,7 +339,7 @@ function longPathCheckpoint() {
   process.env.PANCREATOR_TEST_TMP = deep
 
   try {
-    return checkpoint('one-shot@implement-prepared')
+    return checkpoint('delivery@implement-prepared')
   } finally {
     if (previous === undefined) {
       delete process.env.PANCREATOR_TEST_TMP

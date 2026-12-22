@@ -24,9 +24,14 @@ test('the one-shot workflow has one implementer, no plan stage, and a bounded re
   assert.equal(implement.workspace_policy, 'source_allowed')
   assert.equal(implement.transitions.success, 'ship')
   assert.equal(implement.transitions.blocked, 'paused')
-  assert.ok(implement.required_data?.informal_plan)
-  assert.ok(implement.required_data?.test_scenarios)
-  assert.ok(implement.blocked_required_data?.['escalation.route'])
+  assert.equal(workflow.lean, true)
+  // The worker reports the change and its evidence, and no plan or scenarios.
+  assert.deepEqual(Object.keys(implement.required_data ?? {}).sort(), [
+    'acceptance_results',
+    'implementation',
+    'implementation.changed_files',
+    'implementation.tests_added',
+  ])
 
   const ship = stageBySlug(workflow, 'ship')
 
@@ -40,26 +45,40 @@ test('the one-shot workflow has one implementer, no plan stage, and a bounded re
   ])
 })
 
-test('one-shot implement resolves spotfix policies and names no policy id', () => {
+test('one-shot implement resolves only the policies a small change needs', () => {
   const root = sharedFixture()
-  const resolved = resolvePolicies(root, {
-    persona: 'spotfixer',
-    workflow: 'one-shot',
-    stage: 'implement',
-  }).map((policy) => policy.id)
+  const resolve = (workflow: string, stage: string) =>
+    resolvePolicies(root, { persona: 'spotfixer', workflow, stage }).map(
+      (policy) => policy.id,
+    )
+  const resolved = resolve('one-shot', 'implement')
 
-  assert.ok(resolved.includes('SPOT-001'))
-  assert.ok(resolved.includes('SCENARIO-001'))
-  assert.ok(resolved.includes('WORK-001'))
+  for (const kept of [
+    'PRINCIPLES-001',
+    'OPERATOR-001',
+    'ACTION-001',
+    'SECRET-001',
+    'SCOPE-001',
+  ]) {
+    assert.ok(resolved.includes(kept), kept)
+  }
 
+  for (const omitted of ['SPOT-001', 'SCENARIO-001', 'DELEGATE-001']) {
+    assert.equal(resolved.includes(omitted), false, omitted)
+  }
+
+  // The omission is scoped, so the standalone spotfix keeps its procedure.
+  assert.ok(resolve('standalone', 'spotfix').includes('SPOT-001'))
+})
+
+test('the one-shot prompt restates no policy identifier', () => {
   const prompt = readFileSync(
-    path.join(root, 'library/workflows/one-shot/prompts/implement.md'),
+    path.join(
+      sharedFixture(),
+      'library/workflows/one-shot/prompts/implement.md',
+    ),
     'utf8',
   )
 
-  assert.equal(
-    /\b[A-Z][A-Z0-9]*-\d{3}\b/u.test(prompt),
-    false,
-    'the stage prompt MUST NOT restate a policy identifier',
-  )
+  assert.doesNotMatch(prompt, /\b[A-Z][A-Z0-9]*-\d{3}\b/u)
 })

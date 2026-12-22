@@ -9,6 +9,7 @@ import { initializeDelegationCustody } from '../executors/delegation-live.js'
 import {
   ensureDir,
   fileExists,
+  readText,
   resolveInside,
   writeJsonAtomic,
   writeTextAtomic,
@@ -24,7 +25,9 @@ import {
   panCommand,
 } from '../project-config.js'
 import { resolvePolicies } from '../policies.js'
+import { loadRepositoryChecks } from '../repository-checks.js'
 import { nativeAgentTarget } from '../projection.js'
+import { renderLeanLaunchPrompt } from '../render/lean-card.js'
 import {
   buildInvocationContractManifest,
   renderEvidenceWorkerBrief,
@@ -48,7 +51,7 @@ import {
   validateInvocationMarkdown,
 } from '../validation.js'
 
-import { recordGovernanceArtifactIssues } from './core.js'
+import { recordGovernanceArtifactIssues, workspaceDirectory } from './core.js'
 import { prepareVerificationExecution } from './verification-execution.js'
 
 /** The installation mode an invocation card and its delivery plan record. */
@@ -276,6 +279,27 @@ export function writeInvocationArtifacts(
     )
   }
 
+  if (
+    invocation.workflow.lean &&
+    stage.workspace_policy === 'source_allowed' &&
+    !artifactsRequested
+  ) {
+    const { profiles } = loadRepositoryChecks(
+      root,
+      workspaceDirectory(root, state),
+    )
+
+    invocation.inputs.lean_card = {
+      request: readText(resolveInside(root, state.request.stored_path)),
+      checks: Object.fromEntries(
+        ['static', 'fast', 'impacted'].map((name) => [
+          name,
+          profiles[name]?.commands ?? [],
+        ]),
+      ),
+    }
+  }
+
   const renderedMarkdown = renderInvocationMarkdown(
     invocation,
     panCommand(root),
@@ -308,12 +332,21 @@ export function writeInvocationArtifacts(
     )
     writeTextAtomic(
       resolveInside(root, delegation.delivery_prompt_path),
-      renderInvocationDeliveryPrompt(invocation, invocation.contract_manifest),
+      invocation.workflow.lean
+        ? renderLeanLaunchPrompt(invocation, markdownPath)
+        : renderInvocationDeliveryPrompt(
+            invocation,
+            invocation.contract_manifest,
+          ),
     )
   }
 
+  // A lean card carries no supervisor section, so only its worker half is
+  // checked.
   const invocationValidation = validateInvocationMarkdown(
-    invocation,
+    invocation.inputs.lean_card
+      ? { ...invocation, delegation: undefined }
+      : invocation,
     renderedMarkdown,
     supervisorProcedureMarkdown ?? undefined,
     panCommand(root),

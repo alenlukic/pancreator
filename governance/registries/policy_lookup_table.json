@@ -1155,5 +1155,33 @@
       "policies": ["LANGSTYLE-001"],
       "generated_by": "pancreator-target-language-handbooks"
     }
+  ],
+  "omissions": [
+    {
+      "persona": "spotfixer",
+      "workflow": "one-shot",
+      "stage": "implement",
+      "reason": "A one-shot worker carries out one small change and hands it to the harness gates. The stage prompt states the few rules it needs from these policies.",
+      "policies": [
+        "MOMENTUM-001",
+        "GLOBAL-001",
+        "GLOBAL-002",
+        "ASK-001",
+        "AUTO-001",
+        "VALID-001",
+        "PRIMER-001",
+        "SINGLERUN-001",
+        "COMMS-001",
+        "DELEGATE-001",
+        "BROWSER-001",
+        "ENG-001",
+        "WORK-001",
+        "SPOT-001",
+        "SCENARIO-001",
+        "CONTRACT-001",
+        "REPO-001",
+        "TEST-001"
+      ]
+    }
   ]
 }

@@ -93,10 +93,14 @@ export function summarizePriorFailure(
       .filter((criterion) => criterion.hard)
       .map((criterion) => [criterion.id, criterion]),
   )
+  // A worker leaves a harness gate as `pending_harness`. The deterministic
+  // results below say how that gate ended, so the placeholder is no failure.
   const failedHardCriteria = (previous.self_criteria ?? [])
     .filter(
       (evaluation) =>
-        evaluation.result !== 'pass' && hardCriteria.has(evaluation.id),
+        evaluation.result !== 'pass' &&
+        evaluation.result !== 'pending_harness' &&
+        hardCriteria.has(evaluation.id),
     )
     .map((evaluation) => {
       const criterion = hardCriteria.get(evaluation.id)

@@ -59,6 +59,17 @@ export const PRE_TOOL_DENY_CLASSES: readonly string[] = [
   'question',
 ]
 
+/**
+ * Classes an advisory host still holds. Context that arrives beside the call
+ * is too late for an action that nobody can take back.
+ */
+const ADVISORY_HOST_DENY_CLASSES: readonly string[] = ['git-remote']
+
+/** Whether a call belongs to a class that no host lets through unread. */
+export function holdsOnEveryHost(classes: readonly string[]): boolean {
+  return classes.some((entry) => ADVISORY_HOST_DENY_CLASSES.includes(entry))
+}
+
 const SAME_REASON_PAUSE =
   /^Stage '[^']+' failed twice consecutively for the same deterministic reason \(.*\)\.$/u
 
@@ -756,6 +767,10 @@ export function deferredUnavailable(): PreToolDecision {
  * receipt lands only for a complete body; a pull fallback holds the retry
  * until retrieval. Only the classes in
  * `PRE_TOOL_DENY_CLASSES` are held; other classes receive clauses after use.
+ *
+ * With `advisory`, the host can add context to an allowed call, so the clauses
+ * travel beside the call. A denial there replaces the tool result with policy
+ * text, which a model reasonably reads as an injected instruction.
  */
 export function preToolDecision(
   root: string,
@@ -764,7 +779,9 @@ export function preToolDecision(
   now: Date = new Date(),
   suppliedDelivery?: DeliveryScope,
   toolInput?: unknown,
+  { advisory = false }: { advisory?: boolean } = {},
 ): PreToolDecision {
+  const holds = !advisory || holdsOnEveryHost(fired.classes)
   const delivery = suppliedDelivery ?? deliveryScope(root, conversationId)
 
   // Every trigger this call fires is recorded, so a clause that never
@@ -804,8 +821,9 @@ export function preToolDecision(
       onActionable: () => {
         actionable = true
       },
-      suffix:
-        'Read the clauses above, retrieve any listed clauses, then repeat the original call.',
+      suffix: holds
+        ? 'Read the clauses above, retrieve any listed clauses, then repeat the original call.'
+        : '',
     },
   )
 
@@ -815,6 +833,10 @@ export function preToolDecision(
 
   if (!actionable) {
     return deferredUnavailable()
+  }
+
+  if (!holds) {
+    return { permission: 'allow', additional_context: text }
   }
 
   return {

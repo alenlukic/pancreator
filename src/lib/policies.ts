@@ -14,6 +14,7 @@ import type {
   Policy,
   PolicyArtifactAuthority,
   PolicyGuidance,
+  PolicyLookupOmission,
   PolicyLookupRow,
   PolicyLookupTable,
   PolicyRequirement,
@@ -469,6 +470,57 @@ function parseLookupRow(value: unknown, source: string): PolicyLookupRow {
   return value as unknown as PolicyLookupRow
 }
 
+/** Policies no omission may drop: they hold the invariants of every context. */
+const UNOMITTABLE_POLICY_IDS: readonly string[] = [
+  'PRINCIPLES-001',
+  'OPERATOR-001',
+  'ACTION-001',
+  'SECRET-001',
+  'SCOPE-001',
+]
+
+function parseLookupOmissions(
+  value: unknown,
+  source: string,
+  catalog: ReadonlyMap<string, Policy>,
+): PolicyLookupOmission[] {
+  if (value === undefined) {
+    return []
+  }
+
+  invariant(Array.isArray(value), `${source} MUST be an array when present.`, {
+    code: 'INVALID_POLICY_LOOKUP',
+  })
+
+  return value.map((entry, index) => {
+    const entrySource = `${source}[${index}]`
+    const row = parseLookupRow(entry, entrySource)
+
+    invariant(
+      isRecord(entry) &&
+        typeof entry.reason === 'string' &&
+        entry.reason.trim().length > 0,
+      `${entrySource}: reason MUST be a non-empty string.`,
+      { code: 'INVALID_POLICY_LOOKUP' },
+    )
+
+    for (const policyId of row.policies) {
+      invariant(
+        catalog.has(policyId),
+        `${entrySource} references missing policy: ${policyId}`,
+        { code: 'MISSING_POLICY' },
+      )
+      invariant(
+        !UNOMITTABLE_POLICY_IDS.includes(policyId),
+        `${entrySource} MUST NOT omit ${policyId}, which holds invariants.`,
+        { code: 'INVALID_POLICY_LOOKUP' },
+      )
+    }
+
+    return entry as unknown as PolicyLookupOmission
+  })
+}
+
 function loadLookupTable(root: string): PolicyLookupTable {
   const source = 'governance/registries/policy_lookup_table.json'
   const value = readJson(path.join(root, source))
@@ -702,6 +754,11 @@ function loadLookupTable(root: string): PolicyLookupTable {
   return {
     schema_version: 1,
     rows,
+    omissions: parseLookupOmissions(
+      value.omissions,
+      `${source}:omissions`,
+      catalog,
+    ),
   }
 }
 
@@ -809,8 +866,8 @@ export function loadPolicySources(root: string): LoadedPolicySources {
  * Resolve the policies for one invocation context: union the policy ids of
  * every lookup row whose persona, workflow, and stage match (with `*` as a
  * wildcard) and whose installation scope, technology, contract,
- * operator-artifact, and long-horizon filters hold, then return the policy
- * objects sorted by id. Rows generated for a target are skipped in
+ * operator-artifact, and long-horizon filters hold, drop the ids a matching
+ * omission names, then return the policy objects sorted by id. Rows generated for a target are skipped in
  * self-development. Throws `PanError` `MISSING_POLICY` when a row names a
  * policy the catalog lacks.
  */
@@ -867,6 +924,16 @@ export function resolvePolicies(
 
     for (const policyId of row.policies) {
       policyIds.add(policyId)
+    }
+  }
+
+  for (const omission of lookup.omissions ?? []) {
+    if (
+      matches(omission.persona, context.persona) &&
+      matches(omission.workflow, context.workflow) &&
+      matches(omission.stage, context.stage)
+    ) {
+      omission.policies.forEach((policyId) => policyIds.delete(policyId))
     }
   }
 

@@ -17,3 +17,11 @@ test('pan-goal resolves the goal card and may launch auxiliary subagents', () =>
   assert.doesNotMatch(COMMAND, /without background workers/u)
   assert.match(COMMAND, /journal edit/u)
 })
+
+test('pan-goal starts from the request before it mentions a card or a specification', () => {
+  const start = COMMAND.indexOf('goal start <id> --request -')
+
+  assert.ok(start > 0)
+  assert.ok(start < COMMAND.indexOf('governance card --mode goal'))
+  assert.ok(start < COMMAND.indexOf('--spec'))
+})

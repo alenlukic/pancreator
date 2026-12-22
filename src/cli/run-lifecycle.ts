@@ -30,6 +30,9 @@ import {
   WORKSPACE_ATTRIBUTION_DISPOSITIONS,
 } from '../lib/workspace-attribution.js'
 
+import { loadRunWorkflow } from '../lib/engine/core.js'
+import type { TaskRecord } from '../lib/types.js'
+
 import type { CliContext } from './context.js'
 import {
   assertRunWorktreeBinding,
@@ -259,10 +262,28 @@ export function delegateCommand({ root, pan, args }: CliContext): void {
   return
 }
 
+/** Why a submission did not pass, in the order the worker can act on it. */
+function submissionFailures(record: TaskRecord): string[] {
+  return [
+    ...record.evaluation.validation_errors,
+    ...record.evaluation.deterministic
+      .filter((check) => check.hard && !check.passed && !check.disabled)
+      .map(
+        (check) =>
+          `${check.id} failed` +
+          (check.evidence_path ? `; see ${check.evidence_path}` : ''),
+      ),
+  ]
+}
+
 /** `pan submit`. */
-export function submitCommand({ root, args }: CliContext): void {
+export function submitCommand({ root, pan, args }: CliContext): void {
   const runId = requiredPositional(args[0], 'run-id')
-  const outputPath = requiredPositional(args[1], 'output-json')
+  const supplied = args[1]?.startsWith('--') ? undefined : args[1]
+  const outputPath = requiredPositional(
+    supplied ?? getRunState(root, runId).current_invocation?.output_path,
+    'output-json',
+  )
 
   assertRunWorktreeBinding(root, runId, args)
 
@@ -287,6 +308,11 @@ export function submitCommand({ root, args }: CliContext): void {
     status: result.state.status,
     outcome: result.record.outcome,
     stage: result.record.stage.slug,
+    summary: result.record.summary,
+    ...(result.record.outcome === 'success'
+      ? {}
+      : { failures: submissionFailures(result.record) }),
+    ...(result.record.risks.length > 0 ? { risks: result.record.risks } : {}),
     ...(integration ? { integration_evidence: integration } : {}),
     operator_brief_html:
       result.record.artifacts.find((artifact) =>
@@ -294,6 +320,20 @@ export function submitCommand({ root, args }: CliContext): void {
       )?.path ?? null,
     next_stage: result.state.current_stage,
     pending_action: result.state.pending_action,
+    ...(result.state.pending_action.type === 'prepare_invocation'
+      ? {
+          next_command: loadRunWorkflow(root, result.state).lean
+            ? `${pan} start --run ${runId}`
+            : `${pan} prepare ${runId}`,
+        }
+      : {}),
+    // Named apart from next_command: only the operator's words fill the note.
+    ...(result.state.status === 'paused' &&
+    loadRunWorkflow(root, result.state).lean
+      ? {
+          after_operator_answers: `${pan} resume ${runId} --note "<the operator's answer>"`,
+        }
+      : {}),
     advisories: result.advisories.map((advisory) => advisory.message),
     ...(advance ? { advance } : {}),
   })
@@ -527,7 +567,9 @@ export function resumeCommand({ root, pan, args }: CliContext): void {
   print({
     status: state.status,
     current_stage: state.current_stage,
-    next_command: `${pan} prepare ${runId}`,
+    next_command: loadRunWorkflow(root, state).lean
+      ? `${pan} start --run ${runId}`
+      : `${pan} prepare ${runId}`,
   })
   return
 }

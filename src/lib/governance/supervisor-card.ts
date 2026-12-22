@@ -535,6 +535,7 @@ export function attestSupervisorCard(
   root: string,
   runId: string,
   digest: string,
+  attestedVia: 'card_read' | 'launch_packet' = 'card_read',
 ): SupervisorCardState {
   return withOperationMutex(operationMutexPath(root, runId), () => {
     const state = loadState(root, runId)
@@ -592,6 +593,7 @@ export function attestSupervisorCard(
       path: card.path,
       sha256: card.sha256,
       session_generation: card.session_generation,
+      ...(attestedVia === 'card_read' ? {} : { attested_via: attestedVia }),
       ...(acceptedHandoffId !== null
         ? { accepted_handoff_id: acceptedHandoffId }
         : {}),

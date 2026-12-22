@@ -3,6 +3,7 @@
  * `--worktree` support check the dispatcher runs before any command.
  */
 
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { getRunState } from '../lib/engine/run-status.js'
@@ -146,7 +147,10 @@ export function noteOption(
   }
 
   if (notePath === null) {
-    return inline ?? fallback
+    // A quoted heredoc carries `$` and backticks that a shell would expand.
+    return inline === '-'
+      ? readFileSync(0, 'utf8').trim()
+      : (inline ?? fallback)
   }
 
   const absolute = resolveInside(
@@ -196,7 +200,8 @@ export function integerOption(args: string[], name: string): number | null {
  */
 export const WORKTREE_CAPABLE_SURFACES = [
   'init',
-  'goal start|status|verify|accept|pause|resume|cancel',
+  'start',
+  'goal start|status|verify|finish|accept|pause|resume|cancel',
   'decide',
   'away decide',
   'cohort route',

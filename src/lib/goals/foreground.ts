@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { invariant } from '../errors.js'
-import { ensureDir, resolveInside, sha256 } from '../io.js'
-import { readInstallationIdentity } from '../project-config/resolve.js'
+import { ensureDir, fileExists, resolveInside, sha256 } from '../io.js'
+import {
+  panCommand,
+  readInstallationIdentity,
+} from '../project-config/resolve.js'
 import { loadRepositoryChecks } from '../repository-checks/config.js'
 import { runRepositoryCheck } from '../repository-checks/runner.js'
 import { listRunIds, loadState, runIsLive } from '../state.js'
@@ -15,7 +18,7 @@ import { changeReviewObligations } from './routed.js'
 import { goalCheckEvidence } from './checks.js'
 import { assessGoal, captureGoalSnapshot, goalReceipt } from './inputs.js'
 import { criterionDigest, replayGoal } from './model.js'
-import { appendGoalEvents, readGoal } from './store.js'
+import { appendGoalEvents, goalPath, readGoal } from './store.js'
 import {
   assertNoForegroundGoal,
   withGoalAdmission,
@@ -27,12 +30,21 @@ import type {
   GoalCriterion,
   GoalObligation,
   GoalRecord,
+  GoalSnapshot,
 } from './types.js'
+import {
+  openGoalBaseline,
+  openGoalChanges,
+  openGoalChecks,
+  SESSION_REPORT,
+} from './open.js'
 
 export interface ForegroundRequest extends ForegroundGoalSpec {
   request: string
   constraints: string[]
   criteria: GoalCriterion[]
+  /** Start from the workspace as it is and let the work decide the paths. */
+  open?: boolean
 }
 const operator: GoalActor = { id: 'operator', role: 'operator' }
 const harness: GoalActor = { id: 'foreground-check-runner', role: 'harness' }
@@ -130,7 +142,7 @@ export class ForegroundGoal {
         !runIsLive(run) ||
           realpathSync(path.resolve(this.installation, run.workspace_root)) !==
             this.roots.workspace_root,
-        `Workspace occupied by legacy run ${runId}`,
+        `Workspace occupied by legacy run ${runId}; finish it, or end it with ${panCommand(this.installation)} abort ${runId}`,
         { code: 'GOAL_WORKSPACE_OCCUPIED' },
       )
     }
@@ -147,6 +159,11 @@ export class ForegroundGoal {
   }
   start(spec: ForegroundRequest) {
     return this.withAdmission(() => {
+      invariant(
+        !fileExists(goalPath(this.roots.state_root, this.id)),
+        `Goal ${this.id} already exists; choose another id`,
+        { code: 'GOAL_EXISTS' },
+      )
       invariant(
         Array.isArray(spec.paths) &&
           spec.paths.every(
@@ -175,10 +192,11 @@ export class ForegroundGoal {
       )
       const snapshot = this.snapshot(spec.paths)
       invariant(
-        selectChanges(this.roots.workspace_root, {
-          kind: 'dirty',
-          base: snapshot.revision,
-        }).changes.length === 0,
+        spec.open ||
+          selectChanges(this.roots.workspace_root, {
+            kind: 'dirty',
+            base: snapshot.revision,
+          }).changes.length === 0,
         'Start in a clean workspace; retain unrelated edits in their existing worktree',
       )
       invariant(
@@ -239,7 +257,7 @@ export class ForegroundGoal {
         }
       }
       invariant(
-        obligations.length > 0,
+        spec.open || obligations.length > 0,
         'Configure repository checks before admitting a foreground goal',
       )
       const at = new Date().toISOString()
@@ -255,16 +273,26 @@ export class ForegroundGoal {
             constraints: spec.constraints,
             criteria: spec.criteria,
             snapshot,
-            foreground: { paths: spec.paths, proof: spec.proof },
+            foreground: {
+              paths: spec.paths,
+              proof: spec.proof,
+              ...(spec.open
+                ? { baseline: openGoalBaseline(this.roots.workspace_root) }
+                : {}),
+            },
           },
         },
-        {
-          id: randomUUID(),
-          expectedRevision: 1,
-          at,
-          actor: harness,
-          change: { type: 'obligate', obligations },
-        },
+        ...(obligations.length > 0
+          ? [
+              {
+                id: randomUUID(),
+                expectedRevision: 1,
+                at,
+                actor: harness,
+                change: { type: 'obligate' as const, obligations },
+              },
+            ]
+          : []),
       ])
       return this.describe(record)
     })
@@ -287,6 +315,24 @@ export class ForegroundGoal {
         error: error instanceof Error ? error.message : String(error),
       }
     }
+
+    if (foreground.baseline) {
+      return {
+        id: record.id,
+        state: view.foregroundState,
+        revision: view.revision,
+        workspace: view.snapshot.workspaceRoot,
+        request: view.request,
+        criteria: view.criteria.map((item) => item.description),
+        checks: [
+          ...new Set([...view.obligations.values()].map((o) => o.requirement)),
+        ],
+        check_results: openGoalChecks(view),
+        ...openGoalChanges(this.roots.workspace_root, foreground.baseline),
+        assessment,
+      }
+    }
+
     return {
       id: record.id,
       state: view.foregroundState,
@@ -314,6 +360,11 @@ export class ForegroundGoal {
     const foreground = view.foreground
     invariant(foreground, 'Goal is not a foreground goal in this workspace')
     const snapshot = this.snapshot(foreground.paths)
+
+    if (foreground.baseline) {
+      return this.adopt(record, snapshot)
+    }
+
     const original = record.events[0].change
     invariant(original.type === 'create', 'Missing goal creation')
     invariant(
@@ -338,7 +389,10 @@ export class ForegroundGoal {
       'Existing test/check changes require independent review; use the existing review-capable workflow',
     )
 
-    if (sha256(snapshot) !== sha256(view.snapshot)) {
+    return this.adopt(record, snapshot)
+  }
+  private adopt(record: GoalRecord, snapshot: GoalSnapshot) {
+    if (sha256(snapshot) !== sha256(replayGoal(record).snapshot)) {
       return this.append(record, [
         {
           type: 'snapshot',
@@ -350,7 +404,19 @@ export class ForegroundGoal {
 
     return record
   }
-  verify(expected: number) {
+  /** The journal revision a command without an explicit one acts on. */
+  revision() {
+    return this.record().events.length
+  }
+  /** Verify, then accept when the proof is complete. */
+  finish(expected: number, reason: string) {
+    const verified = this.verify(expected, reason)
+
+    return verified.assessment.accepted
+      ? this.accept(verified.revision, reason)
+      : verified
+  }
+  verify(expected: number, report?: string) {
     return this.withAdmission((hold) => {
       let record = this.record()
       invariant(
@@ -407,8 +473,12 @@ export class ForegroundGoal {
           hold()
           throw error
         }
+        // A check that was stopped cleanly has no writer left to wait for, so
+        // it must not strand the reservation of an open goal.
         const unsettled = result.results.some(
-          (r) => r.timed_out || r.signal || r.process_group_unsettled,
+          (r) =>
+            r.process_group_unsettled ||
+            (!foreground.baseline && (r.timed_out || r.signal)),
         )
 
         if (unsettled) {
@@ -515,8 +585,51 @@ export class ForegroundGoal {
         })
       }
 
+      if (foreground.baseline && report) {
+        // A criterion no check covers rests on what the session reports. The
+        // evidence names that basis, so nobody reads it as a passed check.
+        const covered = new Set(
+          [...view.obligations.values()].map((o) => o.criterionId),
+        )
+
+        for (const criterion of view.criteria) {
+          if (covered.has(criterion.id)) {
+            continue
+          }
+
+          const attemptId = randomUUID()
+          const receiptPath = path.join(directory, `${attemptId}.json`)
+
+          writeFileSync(receiptPath, JSON.stringify({ report, attemptId }), {
+            flag: 'wx',
+          })
+          changes.push({
+            type: 'evidence',
+            evidence: {
+              id: attemptId,
+              criterionId: criterion.id,
+              assignmentId: this.id,
+              attemptId,
+              producer: this.lead,
+              snapshot: view.snapshot,
+              criterionDigest: criterionDigest(view, criterion.id),
+              receipt: goalReceipt(receiptPath),
+              kind: 'observation',
+              result: 'pass',
+              requirement: SESSION_REPORT,
+              coverageComplete: true,
+              explanation: report,
+            },
+          })
+        }
+      }
+
       if (changes.length) {
-        record = this.append(record, changes, harness)
+        record = this.append(
+          record,
+          changes,
+          foreground.baseline ? this.lead : harness,
+        )
       }
 
       return this.describe(record)

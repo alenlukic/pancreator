@@ -1,5 +1,27 @@
 # Changelog
 
+## [11.6.0] - 2026-12-22
+
+### Changed
+
+- Run the one-shot workflow from one worker card. It resolves only the policies a small change needs, takes a short stage output, and ends after `implement` in target installations ([one-shot workflow](library/workflows/one-shot/workflow.json), [lean card](src/lib/render/lean-card.ts)).
+- Start a one-shot run with `pan start`. The supervisor no longer classifies, augments, or estimates the request first ([pan-start](library/cursor/commands/pan-start.md), [ROUTE-001](governance/policies/ROUTE-001.json)).
+- Start a Pan Goal from the request alone, in a workspace that may hold other changes. The goal reports changed paths and review notes instead of restricting files; `--spec` keeps the fixed scope ([foreground operator guide](docs/v11-foreground-operator.md)).
+- On Claude Code, deliver deferred policy text beside a tool call instead of denying the call, and make the `pan-run` wrapper optional ([Claude host rule](library/claude/rules/host.md), [DELEGATE-001](governance/policies/DELEGATE-001.json)).
+- Send no hook reminders or deferred policy text to one-shot and Pan Goal conversations ([routing](src/lib/governance/prompt-context/routing.ts)).
+
+### Added
+
+- Add `pan start` to create or continue a lean run and print the agent launch and submit steps ([start](src/cli/start.ts)).
+- Add `pan goal start --request` and `pan goal finish` ([goal](src/cli/goal.ts)).
+- Accept `--note -` to read a note from standard input ([args](src/cli/args.ts)).
+- Add scoped policy omissions to the policy lookup table. Safety policies cannot be omitted ([policy lookup](governance/registries/policy_lookup_table.json)).
+
+### Fixed
+
+- Build missing operator-brief registries at run creation, so a fresh installation can start a run ([create-run](src/lib/engine/create-run.ts)).
+- List only the gates that failed on a retry card ([prior failure](src/lib/context/prior-failure.ts)).
+
 ## [11.5.1] - 2026-12-22
 
 ### Fixed

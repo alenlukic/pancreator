@@ -2,6 +2,8 @@ Resume or advance Pancreator run `$ARGUMENTS`.
 
 The first token of `$ARGUMENTS` is the run id. Any remaining text is the operator prompt for that run.
 
+When `{{PANCREATOR_PAN_COMMAND}} status <run-id> --json` shows `workflow_slug: one-shot`, run `{{PANCREATOR_PAN_COMMAND}} start --run <run-id>`, launch the agent it names with the exact prompt it prints, then run the submit command it prints. Report the result and skip the rest of this file.
+
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
 You MUST NOT relay the run to any child agent. Cursor honors a projected agent's model mapping only for a top-level launch. A nested supervisor silently downgrades every stage worker it launches, so the supervisor MUST stay in this session.

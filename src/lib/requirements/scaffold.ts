@@ -236,7 +236,10 @@ export function scaffoldStageOutput(
   const transientBriefSource =
     operatorBrief?.source_lifecycle === 'transient' ||
     operatorBrief?.source_transient === true
-  const manifest = invocation.contract_manifest
+  // A lean stage carries no read receipt, so its worker has none to fill in.
+  const manifest = invocation.workflow?.lean
+    ? undefined
+    : invocation.contract_manifest
 
   // The attestation is one whole-contract digest plus a status flip. The
   // per-section digest echoes the scaffold used to prefill proved nothing
@@ -322,7 +325,7 @@ export function scaffoldStageOutput(
     risks: [],
     unknowns: [],
     data: scaffoldDataFromRequiredData(invocation.output.required_data),
-    ...(invocation.inputs?.target_instructions
+    ...(invocation.inputs?.target_instructions && !invocation.workflow?.lean
       ? { target_instruction_evidence: { read_paths: [], reads: [] } }
       : {}),
     ...(attestation ? { invocation_attestation: attestation } : {}),

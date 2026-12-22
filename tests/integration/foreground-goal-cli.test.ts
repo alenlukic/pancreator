@@ -80,12 +80,13 @@ function fixture() {
     ],
   }
   write('runtime/goal.json', JSON.stringify(spec))
-  function run(args: string[], success = true) {
+  function run(args: string[], success = true, input?: string) {
     const result = spawnSync(process.execPath, [cli, ...args], {
       cwd: root,
       env: { ...process.env, PANCREATOR_ROOT: root },
       encoding: 'utf8',
       timeout: 15000,
+      ...(input === undefined ? {} : { input }),
     })
     assert.equal(result.error, undefined)
 
@@ -366,4 +367,101 @@ test('scope, check definitions, and existing tests cannot be changed to obtain a
     ),
     /check definitions changed/u,
   )
+})
+
+test('a request alone starts a goal in a changed workspace, and finish reports what it changed', () => {
+  const { write, run } = fixture()
+
+  write('operator.txt', 'an unrelated edit in progress')
+
+  assert.match(
+    run(['goal', 'start', 'open', '--request', 'absent.md'], false),
+    /REQUEST_NOT_FOUND[\s\S]*heredoc/u,
+  )
+
+  const start = run(
+    ['goal', 'start', 'open', '--request', '-'],
+    true,
+    'Change the result to $2.\n',
+  )
+
+  assert.equal(start.state, 'active')
+  assert.equal(start.request, 'Change the result to $2.')
+  assert.deepEqual(start.checks, ['fast'])
+  assert.deepEqual(start.review_notes, [
+    'Nothing changed since this goal started. Changed before it started: operator.txt',
+  ])
+
+  const failed = run(['goal', 'finish', 'open', '--note', 'early'], false)
+
+  assert.equal(failed.state, 'active')
+  assert.equal(failed.check_results[0].result, 'fail')
+  assert.deepEqual(failed.check_results[0].errors, ['wrong result'])
+
+  write('example.js', 'export const result = 2\n')
+  write('existing.test.js', '// An existing test that had to change.\n')
+
+  const done = run(
+    ['goal', 'finish', 'open', '--note', '-'],
+    true,
+    'Result costs `$2`; checks pass.\n',
+  )
+
+  assert.equal(done.state, 'accepted')
+  assert.deepEqual(done.changed_paths, ['example.js', 'existing.test.js'])
+  assert.deepEqual(done.review_notes, ['Changed test files: existing.test.js'])
+  assert.equal(done.check_results[0].earlier_failures, 1)
+  assert.match(
+    run(['goal', 'start', 'open', '--request', '-'], false, 'Again'),
+    /already exists/u,
+  )
+})
+
+test('an open goal passes a check that an environment repair fixed without a tracked change', () => {
+  const { write, run } = fixture()
+
+  write(
+    'runtime/repository-checks.json',
+    JSON.stringify({
+      schema_version: 1,
+      profiles: {
+        fast: { probes: [], commands: ['test -f ignored.txt'] },
+      },
+    }),
+  )
+  run(['goal', 'start', 'env', '--request', '-'], true, 'Install it')
+  run(['goal', 'finish', 'env', '--note', 'missing'], false)
+  write('ignored.txt', 'installed')
+  assert.equal(
+    run(['goal', 'finish', 'env', '--note', 'installed']).state,
+    'accepted',
+  )
+})
+
+test('an open goal without configured checks records the session report as its proof', () => {
+  const { root, write, run } = fixture()
+
+  write(
+    'runtime/repository-checks.json',
+    JSON.stringify({ schema_version: 1, profiles: {} }),
+  )
+  const start = run(
+    ['goal', 'start', 'plain', '--request', '-'],
+    true,
+    'Write the notes',
+  )
+
+  assert.deepEqual(start.checks, [])
+  assert.equal(
+    run(['goal', 'finish', 'plain', '--note', 'read the file back']).state,
+    'accepted',
+  )
+
+  const journal = readFileSync(
+    path.join(root, 'runtime/goals/plain.json'),
+    'utf8',
+  )
+
+  assert.match(journal, /"requirement": "session-report"/u)
+  assert.doesNotMatch(journal, /"kind": "check"/u)
 })

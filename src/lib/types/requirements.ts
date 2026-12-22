@@ -282,7 +282,21 @@ export interface PolicyLookupRow {
   policies: string[]
 }
 
+/**
+ * Policies one invocation context does without. An omission wins over every
+ * row, so a lean workflow can shed a globally bound policy without that policy
+ * losing its global binding.
+ */
+export interface PolicyLookupOmission {
+  persona: string
+  workflow: string
+  stage: string
+  policies: string[]
+  reason: string
+}
+
 export interface PolicyLookupTable {
   schema_version: 1
   rows: PolicyLookupRow[]
+  omissions?: PolicyLookupOmission[]
 }

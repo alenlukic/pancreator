@@ -11,7 +11,7 @@ import { workflowNeedsProvisionedWorkspace } from './baselines.js'
 
 import { COHORT_PLAN_WORKFLOW_SLUG } from '../cohorts/state.js'
 import { buildContextReference } from '../context.js'
-import { validateBriefSystem } from '../briefs/registry.js'
+import { buildBriefSystem, validateBriefSystem } from '../briefs/registry.js'
 import { invariant } from '../errors.js'
 import {
   ensureDir,
@@ -44,6 +44,7 @@ import {
   configuredWorkspaceRoot,
   enabledHosts,
   isDetachedInstallation,
+  isTargetInstallation,
   panCommand,
   resolveAwayModeConfig,
 } from '../project-config.js'
@@ -348,11 +349,14 @@ function createRunUnderAdmission(
   // A size-routed cohort unit runs the normal route, but release preparation
   // belongs to the integrated result, never an individual chunk. Snapshot
   // the shortened graph so standalone runs and in-flight runs stay unchanged.
-  if (
+  // A target installation owns its own release process, so a lean run ends
+  // there at the verified change instead of writing a release packet.
+  const cohortChunk =
     options.cohort &&
     options.cohort.role !== 'release' &&
     (workflowSlug === 'one-shot' || workflowSlug === 'standard')
-  ) {
+
+  if (cohortChunk || (workflow.lean && isTargetInstallation(root))) {
     workflow = validateWorkflow(
       root,
       {
@@ -369,7 +373,7 @@ function createRunUnderAdmission(
             },
           })),
       },
-      `cohort chunk ${workflowSlug}`,
+      `${cohortChunk ? 'cohort chunk' : 'lean target'} ${workflowSlug}`,
     )
   }
 
@@ -547,6 +551,10 @@ function createRunUnderAdmission(
   }
 
   try {
+    // A fresh installation has no project registry yet. The build only fills in
+    // missing files from their templates, so a run never stops to ask for it.
+    buildBriefSystem(root)
+
     const briefSystem = validateBriefSystem(root)
 
     invariant(

@@ -12,7 +12,7 @@ import { replayGoal } from './model.js'
 import { assessGoal } from './inputs.js'
 import type { GoalEvent, GoalRecord } from './types.js'
 
-function goalPath(stateRoot: string, id: string): string {
+export function goalPath(stateRoot: string, id: string): string {
   invariant(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/u.test(id), 'Invalid goal ID', {
     code: 'INVALID_GOAL_ID',
   })

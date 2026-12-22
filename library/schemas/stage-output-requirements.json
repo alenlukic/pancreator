@@ -676,6 +676,28 @@
         }
       ]
     },
+    "one-shot:implement": {
+      "validators": [],
+      "fields": [
+        {
+          "path": "data.implementation.changed_files[]",
+          "type": "string",
+          "format": "workspace-relative path"
+        },
+        {
+          "path": "data.implementation.tests_added[]",
+          "type": "object",
+          "required": ["path", "contract"],
+          "format": "path names the test file; contract states the behavior it proves"
+        },
+        {
+          "path": "data.acceptance_results[]",
+          "type": "object",
+          "required": ["id", "result", "evidence"],
+          "format": "result is pass, fail, or not_applicable; evidence lists a command and its outcome, or a path"
+        }
+      ]
+    },
     "verify": {
       "validators": [
         {

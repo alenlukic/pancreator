@@ -13,6 +13,7 @@ import { effectiveRepositoryCheckProfile } from '../verification.js'
 import type { Invocation, Criterion } from '../types.js'
 import { DELEGATION_HEADING } from '../validation/artifacts.js'
 import { fencedJson } from './contract.js'
+import { renderLeanCard } from './lean-card.js'
 import { evidenceWorkerAttempts } from './delivery-prompt.js'
 import { renderSupervisorProcedureBody } from './supervisor-procedure.js'
 import { renderScopedReturn } from './remediation-return.js'
@@ -192,7 +193,9 @@ export function renderInvocationMarkdown(
     invocation.invocation_id,
   )
 
-  if (invocation.procedural_exception_context) {
+  const lean = invocation.inputs.lean_card !== undefined
+
+  if (invocation.procedural_exception_context && !lean) {
     const context = invocation.procedural_exception_context
     policies.push(
       '',
@@ -206,7 +209,7 @@ export function renderInvocationMarkdown(
     )
   }
 
-  if (invocation.initial_policy_reminder) {
+  if (invocation.initial_policy_reminder && !lean) {
     policies.push(
       '',
       `Initial reminder snapshot: \`${invocation.initial_policy_reminder.source}\` (sha256:${invocation.initial_policy_reminder.sha256}). Read this source if it did not accompany the launch. It pins the initial launch packet only; recurring delivery is unverified.`,
@@ -522,6 +525,13 @@ export function renderInvocationMarkdown(
         }),
       ]
     : []
+
+  if (invocation.inputs.lean_card) {
+    return renderLeanCard(invocation, invocation.inputs.lean_card, {
+      policies,
+      retry: [...priorFailureLines, ...stageRepairLines],
+    })
+  }
 
   const { delegation } = invocation
   // Legacy invocations inline the full procedure on the card. New invocations

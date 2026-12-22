@@ -61,7 +61,10 @@ const DELIVERY: DeliveryScope = {
   capabilities: { shell: true, delegation: true },
   audiences: ['agent'],
 }
-const invocation = { invocation_id: INVOCATION } as unknown as Invocation
+const invocation = {
+  invocation_id: INVOCATION,
+  workflow: { slug: 'delivery' },
+} as unknown as Invocation
 const fired = (overrides: Partial<FiredContext>): FiredContext => ({
   classes: [],
   events: [],
@@ -246,6 +249,7 @@ function setupParallelSiblingInvocation(root: string): {
 
   const fullInvocation = {
     schema_version: 1,
+    workflow: { slug: 'standard' },
     invocation_id: invocationId,
     run_id: runId,
     attempt: 1,

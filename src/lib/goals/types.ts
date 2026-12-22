@@ -147,10 +147,21 @@ export interface GoalReviewScope {
   obligations: GoalObligation[]
 }
 
+/** The parts of a workspace snapshot a later change report compares with. */
+export interface OpenGoalBaseline {
+  head: string | null
+  fingerprint: string
+  entries: string[]
+  dirty_content: Record<string, string>
+}
+
 /** Operator-session goals: proof comes from configured checks and actual files.
  * This format does not confer authority to execute a worker or publish changes. */
 export interface ForegroundGoalSpec {
   paths: string[]
+  /** Workspace state at the start of an open-scope goal. Its presence means
+   * `paths` bounds nothing and changes are reported rather than refused. */
+  baseline?: OpenGoalBaseline
   proof: {
     criterionId: string
     profiles: string[]

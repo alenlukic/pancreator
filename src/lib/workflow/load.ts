@@ -230,6 +230,10 @@ function parseWorkflowIndex(value: unknown, source: string): WorkflowIndex {
     workflow.description = value.description
   }
 
+  if (value.lean === true) {
+    workflow.lean = true
+  }
+
   const designComposition = parseDesignComposition(
     value.design_composition,
     `${source}.design_composition`,

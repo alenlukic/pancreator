@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { invariant } from '../lib/errors.js'
+import { invariant, PanError } from '../lib/errors.js'
 import {
   ForegroundGoal,
   type ForegroundRequest,
 } from '../lib/goals/foreground.js'
+import { openGoalRequest } from '../lib/goals/open.js'
 import { validatePanInvocation } from '../lib/pan-command-grammar.js'
-import { resolveInside } from '../lib/io.js'
+import { isFile, resolveInside } from '../lib/io.js'
 import {
   integerOption,
   option,
@@ -17,7 +18,40 @@ import {
 } from './args.js'
 import type { CliContext } from './context.js'
 
-export function goalCommand({ root, args }: CliContext): void {
+/** Read the operator's request from a harness-relative file or `-`. */
+function readRequest(root: string, source: string): string {
+  const file = source === '-' ? 0 : resolveInside(root, source)
+
+  if (typeof file === 'string' && !isFile(file)) {
+    throw new PanError(
+      `--request names no file: ${file}. Paths resolve inside ${root}. ` +
+        `To pass the text itself, use --request - with a quoted heredoc.`,
+      { code: 'REQUEST_NOT_FOUND' },
+    )
+  }
+
+  const text = readFileSync(file, 'utf8').trim()
+
+  if (text.length === 0) {
+    throw new PanError(`--request ${source} holds an empty request.`, {
+      code: 'REQUEST_REQUIRED',
+    })
+  }
+
+  return text
+}
+
+/** Print a goal view. An open goal states its results without the model. */
+function printGoal(view: ReturnType<ForegroundGoal['status']>): void {
+  const { assessment, ...summary } = view
+
+  print(
+    'check_results' in view && !('error' in assessment) ? summary : view,
+    true,
+  )
+}
+
+export function goalCommand({ root, pan, args }: CliContext): void {
   const validation = validatePanInvocation(['goal', ...args])
   invariant(validation.valid, validation.error ?? 'Invalid goal invocation')
   const [action, rawId] = args
@@ -28,31 +62,52 @@ export function goalCommand({ root, args }: CliContext): void {
   const goal = new ForegroundGoal(root, id, trees[0])
 
   if (action === 'start') {
-    const spec = requiredArgument(option(args, '--spec'), '--spec')
+    const request = option(args, '--request')
+    const { assessment, ...started } = goal.start(
+      request === null
+        ? (JSON.parse(
+            readFileSync(
+              resolveInside(
+                root,
+                requiredArgument(option(args, '--spec'), '--request or --spec'),
+              ),
+              'utf8',
+            ),
+          ) as ForegroundRequest)
+        : openGoalRequest(
+            readRequest(root, request),
+            options(args, '--criterion'),
+          ),
+    )
+
     print(
-      goal.start(
-        JSON.parse(
-          readFileSync(resolveInside(root, spec), 'utf8'),
-        ) as ForegroundRequest,
-      ),
+      request === null
+        ? { ...started, assessment }
+        : {
+            ...started,
+            finish:
+              `${pan} goal finish ${id}` +
+              (trees[0] ? ` --worktree ${trees[0]}` : '') +
+              " --note - <<'NOTE'\n<what you delivered and how you tested it>\nNOTE",
+          },
       true,
     )
     return
   }
 
   if (action === 'status') {
-    print(goal.status(), true)
+    printGoal(goal.status())
     return
   }
-  const expected = integerOption(args, '--revision')
+  const expected = integerOption(args, '--revision') ?? goal.revision()
   invariant(
-    expected !== null && expected > 0,
+    expected > 0,
     '--revision must be the current positive journal revision',
   )
 
   if (action === 'verify') {
     const result = goal.verify(expected)
-    print(result, true)
+    printGoal(result)
 
     if (!result.assessment.accepted) {
       process.exitCode = 1
@@ -66,10 +121,18 @@ export function goalCommand({ root, args }: CliContext): void {
     '--note or --note-file',
   )
 
-  if (action === 'accept') {
-    print(goal.accept(expected, reason), true)
+  if (action === 'finish') {
+    const result = goal.finish(expected, reason)
+
+    printGoal(result)
+
+    if (result.state !== 'accepted') {
+      process.exitCode = 1
+    }
+  } else if (action === 'accept') {
+    printGoal(goal.accept(expected, reason))
   } else if (action === 'pause' || action === 'resume' || action === 'cancel') {
-    print(
+    printGoal(
       goal.transition(
         expected,
         action === 'pause'
@@ -79,7 +142,6 @@ export function goalCommand({ root, args }: CliContext): void {
             : 'active',
         reason,
       ),
-      true,
     )
   } else {
     invariant(false, 'Unknown goal action')

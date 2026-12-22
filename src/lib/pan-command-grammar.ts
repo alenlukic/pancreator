@@ -6,17 +6,22 @@ const STANDALONE_MODE_NAMES =
 
 export const HELP_BODY = `Usage:
   pan help
+  pan goal start <goal-id> --request <installation-relative-file|-> [--criterion <text>]... [--worktree <name>] [--json]
   pan goal start <goal-id> --spec <installation-relative-json> [--worktree <name>] [--json]
   pan goal status <goal-id> [--worktree <name>] [--json]
-  pan goal verify <goal-id> --revision <n> [--worktree <name>] [--json]
-  pan goal accept <goal-id> --revision <n> (--note <reason> | --note-file <path>) [--worktree <name>] [--json]
-  pan goal pause|resume|cancel <goal-id> --revision <n> (--note <directive> | --note-file <path>) [--worktree <name>] [--json]
-      Foreground operator-session goals retain original criteria, scope and real check evidence. Verify executes configured profiles and file observations; accept requires fresh proof. Pause/resume/cancel are operator-owned. The worktree must exist, and the same selector is required on continuation. Existing workflow runs keep their original commands.
+  pan goal finish <goal-id> --note <report> [--revision <n>] [--worktree <name>] [--json]
+  pan goal verify <goal-id> [--revision <n>] [--worktree <name>] [--json]
+  pan goal accept <goal-id> [--revision <n>] (--note <reason> | --note-file <path>) [--worktree <name>] [--json]
+  pan goal pause|resume|cancel <goal-id> [--revision <n>] (--note <directive> | --note-file <path>) [--worktree <name>] [--json]
+      Foreground operator-session goals retain original criteria, scope and real check evidence. A --request goal starts from the workspace as it is, leaves the paths open, and reports what changed. A --spec goal enforces its exact paths. Finish verifies and then accepts. Verify executes configured profiles and file observations; accept requires fresh proof. Pause/resume/cancel are operator-owned. The worktree must exist, and the same selector is required on continuation. Existing workflow runs keep their original commands.
   pan exception record <run-id> --file <permitted-json-path> [--json]
   pan exception list <run-id> [--unresolved] [--id <entry-id>] [--json]
   pan exception resolve <run-id> --entry <entry-id> --file <permitted-json-path> [--json]
   pan exception reconcile <run-id> --artifact <permitted-output-or-report-path> [--json]
       Records and linked resolutions append to the run event log. Entries document evidence and justification; they grant no authorization, waiver, scope change, or gate result. The harness derives actor attribution from the invocation and permitted artifact.
+  pan start --request <repo-relative-file|-> [--workflow one-shot] [--title <title>] [--workspace <dir> | --worktree <name>] [--json]
+  pan start --run <run-id> [--worktree <name>] [--json]
+      Launch a lean workflow in one step: create the run, prepare its stage, and print the agent, the prompt, and the finish command. --request - reads the request from standard input. --run prints the packet for the current stage of an existing run, such as a retry. Other workflows use pan init.
   pan init --request <repo-relative-file> [--workflow one-shot|standard|prototype-trace|planning|delivery|prototype|design] [--title <title>] [--workspace <dir> | --worktree <name>] [--gates <file>] [--involvement <profile>] [--verification <level>] [--with-design] [--operator-artifacts] [--context-reference <repo-relative-file>] [--json] [--no-autostart | --autostart [--max-parallel <n>]]
       Size-routed work starts from pan intake classify, which prints the pan init --workflow command for the first route step: one-shot for XS/S, standard for M, prototype-trace then standard or decompose when there is a new integration point, and decompose for L/XL. Omitting --workflow still starts planning. Approving a planning plan routes the work: a plan of one chunk starts one delivery run (implement, verify, remediate, ship); a plan of two or more chunks opens a cohort session and starts ready units. --workflow delivery skips planning for an operator who brings a ratified specification as the request.
       --worktree binds the planning run to the named worktree. A routed single-chunk delivery run inherits that worktree, so plan-time work in it carries forward in place; without --worktree, that route derives and creates its own delivery worktree. A plan of two or more chunks derives one isolated worktree per cohort chunk from the committed head, and the route refuses while the planning worktree holds uncommitted work.
@@ -55,7 +60,8 @@ export const HELP_BODY = `Usage:
       Report the last known state of every recorded worker: the handle, the launch time, how long ago that was, each declared path with its producer and its state on disk, and whether the worker has written anything at all. An evidence worker's brief is harness-written and never counts as the worker's own output, so a worker that wrote nothing reports that state rather than an error, and a path nobody has written is named rather than omitted.
   pan worker profile [--days <1..365>] [--json]
       Read-only per-stage worker efficiency from the local Cursor transcripts of the last --days days (default 7): workers, turns, tool calls by tool, file reads, partial reads and re-reads with the most re-read files, shell browsing calls, inline Python scripts, self-run checks by kind, unfiltered test output, paperwork calls (output scaffold and validate, digest commands), and the turn of the first source edit. It emits counts and repository-relative paths only, never transcript content, email addresses, or conversation ids.
-  pan submit <run-id> <output-json> [--worktree <name>]
+  pan submit <run-id> [<output-json>] [--worktree <name>]
+      The output path defaults to the current invocation's declared output.
   pan assess <run-id> <assessment-json>
   pan decide <run-id> <approve|reject|revise|landed> [--note <text> | --note-file <path>] [--stage <stage-slug>] [--worktree <name>] [--json]
       'landed' closes a run at ship as 'succeeded' after its release landed on pan-dev outside the stage. It needs a note that records the operator directive, reads the run's landing in runtime/release/landing.jsonl, refuses when that landing is absent or not on pan-dev, and records the landed commit, the verify profiles, and the note on the run.

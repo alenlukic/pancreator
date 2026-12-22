@@ -230,6 +230,7 @@ def normalize(payload, dialect):
     elif dialect == "claude" and cursor.get("subagent_id") is not None:
         # Claude Code reports a subagent's own tool calls under the parent's
         # session and names the caller in `agent_id`.
+        cursor["parent_conversation_id"] = cursor.get("conversation_id")
         cursor["conversation_id"] = cursor["subagent_id"]
     return {key: value for key, value in cursor.items() if value is not None}
 

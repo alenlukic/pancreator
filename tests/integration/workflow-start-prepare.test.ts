@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
 
 import { workflowSupportsDesignComposition } from '../../src/lib/design-composition.js'
@@ -43,9 +45,6 @@ test('every installed workflow prepares its start stage', () => {
 
         if (slug === 'one-shot' && invocation.stage.slug === 'implement') {
           assert.equal(invocation.stage.persona, 'spotfixer')
-          assert.ok(
-            invocation.policies.some((policy) => policy.id === 'SPOT-001'),
-          )
           assert.ok(invocation.delegation)
 
           // Preparation can return an invocation even if its worker card failed.
@@ -59,18 +58,20 @@ test('every installed workflow prepares its start stage', () => {
             'Invalid invocation validation artifact',
           )
 
-          const isolation = validation.checks.find(
-            (check) => check.id === 'delegation.worker_isolation',
-          )
-          assert.ok(isolation, 'Missing worker isolation check')
-          assert.ok(isolation.passed, isolation.message)
           assert.equal(validation.status, 'pass', validation.summary)
-          assert.ok(
-            invocation.output.field_contract?.validators.some(
-              (validator) =>
-                validator.registry_id === 'IMPLEMENTATION-CLAIMS-VALIDATE-001',
+
+          const card = readFileSync(
+            path.join(
+              root,
+              prepared.state.current_invocation?.markdown_path ?? '',
             ),
-            'one-shot implement must resolve its claims validator',
+            'utf8',
+          )
+
+          assert.doesNotMatch(card, /pan (?:submit|decide|abort|start)\b/u)
+          assert.ok(
+            Buffer.byteLength(card) < 20_000,
+            `the one-shot card grew to ${Buffer.byteLength(card)} bytes`,
           )
         }
 

@@ -199,6 +199,21 @@ function activeEvidence(
       isCurrent(view, fact) &&
       (fact.kind !== 'review' || !view.routedPilot || sameAuthors(view, fact)),
   )
+
+  // An open goal has one runner, so its latest result for a requirement is the
+  // current one. A check that failed on a missing dependency can then pass
+  // after the repair, although no tracked file moved.
+  if (view.foreground?.baseline) {
+    return [
+      ...new Map(
+        current.map((entry) => [
+          `${entry.fact.criterionId}\0${entry.fact.requirement}`,
+          entry,
+        ]),
+      ).values(),
+    ]
+  }
+
   const corrected = new Set(current.flatMap(({ fact }) => fact.corrects ?? []))
   return current.filter(({ fact }) => !corrected.has(fact.id))
 }
@@ -722,7 +737,7 @@ export function replayGoal(record: GoalRecord): GoalView {
       ? foreground === undefined
       : !!foreground &&
           strings(foreground.paths) &&
-          foreground.paths.length > 0 &&
+          (foreground.paths.length > 0 || !!foreground.baseline) &&
           Array.isArray(foreground.proof) &&
           foreground.proof.length === criteria.length &&
           new Set(foreground.proof.map((p) => p.criterionId)).size ===
@@ -731,7 +746,7 @@ export function replayGoal(record: GoalRecord): GoalView {
             (p) =>
               criteria.some((c) => c.id === p.criterionId) &&
               strings(p.profiles) &&
-              (p.profiles.length > 0 || !!p.file) &&
+              (p.profiles.length > 0 || !!p.file || !!foreground.baseline) &&
               (!p.file ||
                 (foreground.paths.includes(p.file.path) &&
                   text(p.file.contains))),

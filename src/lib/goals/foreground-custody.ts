@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, realpathSync, rmdirSync } from 'node:fs'
 import path from 'node:path'
-import { invariant } from '../errors.js'
+import { invariant, PanError } from '../errors.js'
 import { ensureDir, fileExists, sha256 } from '../io.js'
 import { resolveRoots } from '../workspace/roots.js'
 import { replayGoal } from './model.js'
@@ -22,7 +22,22 @@ export function withGoalAdmission<T>(
     roots.state_root,
     `direct-${sha256(roots.workspace_root)}.lock`,
   )
-  mkdirSync(lock)
+
+  try {
+    mkdirSync(lock)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw error
+    }
+
+    throw new PanError(
+      `Another pan command holds this workspace through ${lock}. ` +
+        'Retry when it ends. When none runs, an interrupted check left it: ' +
+        'confirm that no process still writes here, then remove the directory.',
+      { code: 'GOAL_WORKSPACE_LOCKED' },
+    )
+  }
+
   let held = false
 
   try {
@@ -67,7 +82,7 @@ export function assertNoForegroundGoal(
         view.snapshot.workspaceRoot === canonical &&
         ['active', 'paused'].includes(view.foregroundState ?? '')
       ),
-      `Workspace is occupied by foreground goal ${id}; complete or cancel it first`,
+      `Workspace is occupied by foreground goal ${id}; complete or cancel it first with pan goal finish or pan goal cancel`,
       { code: 'GOAL_WORKSPACE_OCCUPIED' },
     )
   }

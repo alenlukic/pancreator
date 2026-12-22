@@ -264,7 +264,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
       '--request',
       'runtime/inbox/queue/req.md',
       '--workflow',
-      'one-shot',
+      'delivery',
       '--json',
     ],
     { cwd: targetDir, env: cleanEnv, encoding: 'utf8' },
@@ -324,7 +324,7 @@ test('agent index and prompt-context hooks route external Harness root workers t
       subagent_id: 'worker-sub-1',
       conversation_id: 'supervisor-conv-1',
       tool_call_id: 'tool-call-1',
-      subagent_type: 'pan-spotfixer',
+      subagent_type: 'pan-coder',
       task: deliveryPrompt,
     }),
     env: { ...process.env, PANCREATOR_ROOT: outerRoot },
@@ -473,7 +473,7 @@ test('TS-07: target root routes hooks without recursion', () => {
   const outerRoot = createTestTempDirectory('outer-routing-root-')
   const embeddedWorkspace = createTestTempDirectory('embedded-routing-ws-')
   const embeddedHarness = path.join(embeddedWorkspace, '.pancreator')
-  const embeddedClone = checkpoint('one-shot@implement-prepared')
+  const embeddedClone = checkpoint('delivery@implement-prepared')
 
   assert.ok(embeddedClone.invocation)
   initTargetGitWorkspace(embeddedWorkspace)
@@ -481,7 +481,7 @@ test('TS-07: target root routes hooks without recursion', () => {
   configureTargetHarness(embeddedHarness, 'embedded', '..')
 
   const detachedWorkspace = createTestTempDirectory('detached-routing-ws-')
-  const detachedClone = checkpoint('one-shot@implement-prepared')
+  const detachedClone = checkpoint('delivery@implement-prepared')
   const detachedHarness = detachedClone.root
 
   assert.ok(detachedClone.invocation)
@@ -540,7 +540,7 @@ test('TS-07: target root routes hooks without recursion', () => {
     subagent_id: 'detached-worker-1',
     conversation_id: 'detached-sup-1',
     task: `Read ${detCard}`,
-    subagent_type: 'pan-spotfixer',
+    subagent_type: 'pan-coder',
     tool_call_id: 'call-det-1',
   })
 
@@ -589,7 +589,7 @@ test('TS-07: target root routes hooks without recursion', () => {
     subagent_id: 'embedded-worker-1',
     conversation_id: 'embedded-sup-1',
     task: `Read ${embCard}`,
-    subagent_type: 'pan-spotfixer',
+    subagent_type: 'pan-coder',
     tool_call_id: 'call-emb-1',
   })
 
@@ -623,7 +623,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
   const outerRoot = createTestTempDirectory('outer-resume-root-')
   const targetWorkspace = createTestTempDirectory('resume-target-ws-')
   const innerRoot = path.join(targetWorkspace, '.pancreator')
-  const innerClone = checkpoint('one-shot@implement-prepared')
+  const innerClone = checkpoint('delivery@implement-prepared')
 
   assert.ok(innerClone.invocation)
   writeFileSync(
@@ -645,14 +645,14 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     subagent_id: 'direct-resume-1',
     conversation_id: 'sup-resume-1',
     task: initialPrompt,
-    subagent_type: 'pan-spotfixer',
+    subagent_type: 'pan-coder',
   })
   handleSubagentStart(outerRoot, {
     event: 'subagentStart',
     subagent_id: 'direct-resume-1',
     conversation_id: 'sup-resume-1',
     task: 'Follow-up turn omitting the Harness root header.',
-    subagent_type: 'pan-spotfixer',
+    subagent_type: 'pan-coder',
   })
 
   assert.equal(
@@ -664,7 +664,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     subagent_id: 'hook-resume-1',
     conversation_id: 'sup-resume-1',
     tool_call_id: 'call-resume-1',
-    subagent_type: 'pan-spotfixer',
+    subagent_type: 'pan-coder',
     task: initialPrompt,
   })
   runAgentIndexHook(outerRoot, 'subagentStop', {
@@ -679,7 +679,7 @@ test('TS-08: agent index preserves harness_root across resume', () => {
     subagent_id: 'hook-resume-1',
     conversation_id: 'sup-resume-1',
     tool_call_id: 'call-resume-2',
-    subagent_type: 'pan-spotfixer',
+    subagent_type: 'pan-coder',
     task: 'Continue addressing the edge case without repeating Harness root.',
   })
 

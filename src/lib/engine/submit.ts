@@ -35,6 +35,7 @@ import { assertSupervisorCardAttested } from '../governance/supervisor-card.js'
 import { resolveRunLayout } from '../run-layout.js'
 import { recordSuiteCosts } from './submit-costs.js'
 import { isSelfDevelopmentInstallation, panCommand } from '../project-config.js'
+import { completeLeanOutputFile, gateAdvisories } from './lean-output.js'
 import { completeInvocationAgent } from '../hypervisor.js'
 import { artifactJsonPath } from '../workflow-artifacts.js'
 import { runHasContract } from '../operator-involvement.js'
@@ -149,6 +150,7 @@ export function submitOutput(
   } = { completedInvocationId: null, prefetch: null }
   const result = withOperationMutex(operationMutexPath(root, runId), () => {
     const state = loadState(root, runId)
+    completeLeanOutputFile(root, state, submittedPath)
     const submittedRaw = readJson(resolveInside(root, submittedPath))
     // Import accountable recovery even when the product output later fails.
     reconcileProceduralExceptionsLocked(
@@ -249,7 +251,6 @@ export function submitOutput(
     }
 
     advise('model_evidence', modelEvidenceAdvisories)
-
     if (modelEvidenceAdvisories.length > 0) {
       persistRun(root, state, 'model_evidence_advisory', {
         invocation_id: invocation.invocation_id,
@@ -288,7 +289,7 @@ export function submitOutput(
     const governanceArtifactWarnings: string[] = []
     const attestationErrors: string[] = []
 
-    if (stage.persona !== 'orchestrator') {
+    if (stage.persona !== 'orchestrator' && !invocation.workflow.lean) {
       if (isNativeExecutor(personaExecutor)) {
         relocateMisplacedDelegationArtifact(
           root,
@@ -633,7 +634,7 @@ export function submitOutput(
       invocation.harness_before,
     )
 
-    advise('gate_bypass', evaluated.advisories)
+    advise('gate_bypass', gateAdvisories(invocation, evaluated.advisories))
 
     if (validation.output.result === 'success' && gateSkipReason === null) {
       const unresolved = pendingHarnessResolutionErrors(

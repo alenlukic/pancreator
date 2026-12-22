@@ -31,6 +31,7 @@ import {
   verificationCommand,
   waiveGateCommand,
 } from './cli/run-lifecycle.js'
+import { startCommand } from './cli/start.js'
 import { awayCommand, hypervisorCommand } from './cli/supervision.js'
 import {
   conformCommand,
@@ -136,6 +137,8 @@ async function main(): Promise<void> {
       return hostCommand(context)
     case 'goal':
       return goalCommand(context)
+    case 'start':
+      return startCommand(context)
     case 'init':
       return initCommand(context)
     case 'prepare':

@@ -294,6 +294,12 @@ export interface WorkflowIndex {
   limits: SerializedWorkflowLimits
   stages: string[]
   design_composition?: DesignComposition
+  /**
+   * The operator session launches this workflow with `pan start`. Submission
+   * records supervision and read-receipt gaps as advisories rather than
+   * refusing the work, and a target installation runs it without `ship`.
+   */
+  lean?: boolean
 }
 
 export interface WorkflowDefinition extends Omit<WorkflowIndex, 'stages'> {

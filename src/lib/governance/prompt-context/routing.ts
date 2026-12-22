@@ -36,6 +36,7 @@ import {
   deliveryScope,
   deferredUnavailable,
   firedContext,
+  holdsOnEveryHost,
   preToolDecision,
   type PreToolDecision,
 } from './deferred.js'
@@ -60,6 +61,7 @@ interface ConversationStore {
 interface PromptPayload {
   host: string | null
   conversation_id: string | null
+  parent_conversation_id: string | null
   parent_tool_call_id: string | null
   hook_event_name: string | null
   prompt: string
@@ -68,6 +70,9 @@ interface PromptPayload {
   tool_output: unknown
   workspace_roots: string[]
 }
+
+/** Stored mode of a conversation that carries a one-shot run or a goal. */
+const LEAN_MODE = 'lean'
 
 interface RoleResolution {
   role: TurnReminderRole
@@ -128,6 +133,10 @@ function parsePayload(value: unknown): PromptPayload {
       typeof value.conversation_id === 'string' &&
       value.conversation_id.length > 0
         ? value.conversation_id
+        : null,
+    parent_conversation_id:
+      typeof value.parent_conversation_id === 'string'
+        ? value.parent_conversation_id
         : null,
     parent_tool_call_id:
       typeof value.parent_tool_call_id === 'string'
@@ -408,6 +417,15 @@ function resolveRole(
 
   const command = explicitCommand(root, payload)
 
+  // A one-shot launch and a goal follow their own command file. The reminders
+  // for other roles describe a watch loop and a card that neither one has.
+  if (
+    command === 'pan-goal' ||
+    (command === 'pan-start' && /\bone-shot\b/iu.test(payload.prompt))
+  ) {
+    return { role: 'unbound', mode: LEAN_MODE }
+  }
+
   if (command) {
     return roleForCommand(command)
   }
@@ -433,12 +451,38 @@ function resolveRole(
       return { role: inferred, mode: 'supervisor' }
     }
 
+    // The next operator prompt ends the lean turn; its tool calls do not.
+    if (stored.mode === LEAN_MODE && payload.prompt.length > 0) {
+      return { role: 'unbound', mode: 'unbound' }
+    }
+
     return { role: stored.role, mode: stored.mode }
   }
 
   return inferred && !payload.conversation_id
     ? { role: inferred, mode: 'supervisor' }
     : { role: 'unbound', mode: 'unbound' }
+}
+
+/**
+ * Whether the calling conversation, or the one that launched it, is carrying
+ * out a one-shot run or a goal. Its command file, and the stage card of a
+ * one-shot, are the complete contract, so hooks add no policy text to them.
+ */
+function isLeanConversation(
+  root: string,
+  payload: PromptPayload,
+  now: Date,
+): boolean {
+  const { conversations } = readConversationStore(
+    root,
+    loadTurnReminderRegistry(root),
+    now,
+  )
+
+  return [payload.conversation_id, payload.parent_conversation_id].some(
+    (id) => id !== null && conversations[id]?.mode === LEAN_MODE,
+  )
 }
 
 function rootGovernsWorkspace(
@@ -597,6 +641,10 @@ export function resolvePromptContext(
       return base
     }
 
+    if (isLeanConversation(root, payload, now)) {
+      return { continue: true }
+    }
+
     const delivery = deliveryScope(
       root,
       payload.conversation_id,
@@ -666,20 +714,30 @@ export function resolvePreToolDecision(
         ? { ...input, command: input.cmd }
         : input
 
+    const fired = firedContext(root, {
+      hookEvent: payload.hook_event_name,
+      toolName: payload.tool_name,
+      toolInput,
+      workspaceRoots: payload.workspace_roots,
+      workspaceRoot: delivery.workspaceRoot,
+      prompt: '',
+    })
+
+    if (
+      isLeanConversation(root, payload, now) &&
+      !holdsOnEveryHost(fired.classes)
+    ) {
+      return { permission: 'allow' }
+    }
+
     return preToolDecision(
       root,
       payload.conversation_id,
-      firedContext(root, {
-        hookEvent: payload.hook_event_name,
-        toolName: payload.tool_name,
-        toolInput,
-        workspaceRoots: payload.workspace_roots,
-        workspaceRoot: delivery.workspaceRoot,
-        prompt: '',
-      }),
+      fired,
       now,
       delivery,
       toolInput,
+      { advisory: payload.host === 'claude' },
     )
   } catch {
     // A wildcard hook cannot turn a failure of its own dependencies into

@@ -417,6 +417,8 @@ export interface Invocation {
     slug: string
     snapshot_path: string
     snapshot_sha256: string
+    /** Set for a workflow the operator session launches with `pan start`. */
+    lean?: boolean
   }
   stage: {
     slug: string
@@ -451,6 +453,13 @@ export interface Invocation {
      */
     remediation_return?: RemediationReturn
     target_instructions?: TargetInstructionInput
+    /** Facts a lean card states inline, so its worker looks nothing up. */
+    lean_card?: {
+      /** The operator's request, verbatim. */
+      request: string
+      /** Configured commands by repository-check profile. */
+      checks: Record<string, string[]>
+    }
     pr_description?: PrDescriptionContext
     /**
      * Wider context this run reads by reference. `reference_status` is

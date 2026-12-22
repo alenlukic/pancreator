@@ -2,7 +2,8 @@
   "schema_version": 1,
   "slug": "one-shot",
   "title": "One-shot implement and ship",
-  "description": "One spotfixer handles informal planning, implementation, tests, and repository-check validation, then release preparation. There is no plan stage and no operator gate before ship. Cycle-bound failure or a breach of the S hard max escalates to the standard route with the implement evidence.",
+  "description": "One worker plans, implements, tests, and hands over one small change. The harness then runs the repository gates. A self-development run continues to release preparation; a target run ends at the verified change.",
+  "lean": true,
   "start_stage": "implement",
   "limits": {
     "max_total_transitions": 6,

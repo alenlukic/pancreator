@@ -1,5 +1,35 @@
 Start a Pancreator workflow from the operator request in `$ARGUMENTS` and advance it to a stop condition.
 
+Choose the path first:
+
+- **One-shot.** Use it when the operator names the one-shot workflow, or names no workflow and the request is one small, clear change. Follow only the next section.
+- **Systematic.** Use it for everything else. Skip to **Systematic workflow**.
+
+## One-shot
+
+This section is complete. Do not read the operating card, a governance card, or the orchestrator brief, and do not classify the request, investigate the repository, or write a plan. The worker does the work.
+
+1. Start the run. Pass the operator's request verbatim, without the words that only pick the workflow. Add `--worktree <name>` when the operator names a worktree.
+
+   ```bash
+   {{PANCREATOR_PAN_COMMAND}} start --request - <<'REQUEST'
+   <the operator's request>
+   REQUEST
+   ```
+
+   When the request is already a file under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`, pass its harness-relative path to `--request` instead.
+
+2. Launch the agent the command names, with the exact prompt it prints. Add nothing to it.
+3. When the agent returns, run the submit command it printed. Do not redo the agent's work or its tests.
+4. Act on the result.
+   - The run succeeded: report what changed, the test evidence, and any risks in a few sentences.
+   - The stage succeeded and the submit result names a next command: run it and repeat steps 2 and 3 for the next stage.
+   - A check failed and the submit result names a next command: run it once and repeat steps 2 and 3. After a second failure, stop and report what failed.
+   - The run waits on the operator: report the question or the approval it needs, then stop. Once the operator answers, run the `after_operator_answers` command with that answer, then the next command it prints.
+   - A command refused: report the exact error. Do not work around it.
+
+## Systematic workflow
+
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
 Keep supervision and every stage launch in this top-level session. Use the named agent and host tool specified by the prepared procedure so the launch carries the projected model mapping.

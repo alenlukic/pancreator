@@ -346,7 +346,8 @@ test('restores claimed legacy request when brief validation fails', () => {
 
   mkdirSync(path.dirname(legacyPath), { recursive: true })
   writeFileSync(legacyPath, '# Legacy\n', 'utf8')
-  rmSync(path.join(root, 'docs/operator-briefs/project.json'))
+  // A missing registry is built on demand, so only a damaged one still refuses.
+  writeFileSync(path.join(root, 'docs/operator-briefs/project.json'), '{}\n')
 
   assert.throws(
     () =>
@@ -355,7 +356,7 @@ test('restores claimed legacy request when brief validation fails', () => {
         requestPath: 'runtime/inbox/legacy.md',
         title: 'Legacy fixture',
       }),
-    /Missing project brief registry/u,
+    /project\.json|brief/iu,
   )
 
   assert.equal(readFileSync(legacyPath, 'utf8'), '# Legacy\n')

@@ -730,6 +730,7 @@ export function prepareInvocation(
         slug: workflow.slug,
         snapshot_path: state.workflow_snapshot.path,
         snapshot_sha256: state.workflow_snapshot.sha256,
+        ...(workflow.lean ? { lean: true } : {}),
       },
       stage: {
         slug: stage.slug,
