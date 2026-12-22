@@ -119,6 +119,9 @@ export const CURSOR_PROJECTION_TOKENS = {
 } as const
 
 const UNRESOLVED_PROJECTION_TOKEN = /\{\{PANCREATOR_[A-Z_]+\}\}/gu
+const NATIVE_SHELL_TARGET = /^\.(?:claude|codex|agents)\//u
+const WRAPPER_PREFIX_TOKEN =
+  /\{\{PANCREATOR_PAN_RUN_COMMAND\}\}(?: --summary)? -- /gu
 const HOOK_EXECUTABLE_TOKEN =
   /\{\{PANCREATOR_HARNESS_PATH\}\}bin\/(pan-hook-[a-z-]+)/gu
 
@@ -179,7 +182,11 @@ export function projectCursorContent(
       )
     : content
 
-  const projected = source
+  // Claude Code and Codex run commands directly, without the wrapper.
+  const unwrapped = NATIVE_SHELL_TARGET.test(relativePath)
+    ? source.replaceAll(WRAPPER_PREFIX_TOKEN, '')
+    : source
+  const projected = unwrapped
     .replaceAll(CURSOR_PROJECTION_TOKENS.harnessPath, harnessPath)
     .replaceAll(CURSOR_PROJECTION_TOKENS.panCommand, panCommand)
     .replaceAll(

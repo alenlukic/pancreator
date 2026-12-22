@@ -126,7 +126,9 @@ The release steward owns the version decision and synchronized metadata inside a
 
 `COMMS-001` governs every report you write to the operator in chat. It binds your first response, before you resolve any card. Hidden reasoning, a Thinking block, and raw tool output do not satisfy it. Use `/pan-conform` for operator-timed prose and chat Markdown repair. Use `/pan-style` for code style repair of workspace source.
 
-Use `bin/pan-run` for shell commands outside the allowlist. Run allowlisted reads directly: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file` with `-t` or `-s` and one full object ID, `ls`, `rg`, `cat`, `pwd`, and `ps`. Do not chain or pipe these reads into a command outside the allowlist. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.
+In Claude Code and Codex, run every command with the native shell tool. Do not use `bin/pan-run` there. Omit it, its options, and its trailing `--` wherever this card, a policy, or a printed command shows them. The rest of this section's wrapper, request, and allowlist rules cover Cursor and Visual Studio Code, including Copilot CLI.
+
+There, use `bin/pan-run` for shell commands outside the allowlist. Run allowlisted reads directly: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file` with `-t` or `-s` and one full object ID, `ls`, `rg`, `cat`, `pwd`, and `ps`. Do not chain or pipe these reads into a command outside the allowlist. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.
 
 For short commands, invoke `./bin/pan-run -- <command> [args...]` directly in one shell call. A printed watch command locates the log. Use it when the host returns before the command finishes.
 

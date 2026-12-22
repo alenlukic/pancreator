@@ -3,7 +3,11 @@
  * observation summaries `pan submit` judges.
  */
 
-import { isShellTool, type AgentActivity } from '../agent-index/activity.js'
+import {
+  isShellTool,
+  NATIVE_SHELL_TOOL,
+  type AgentActivity,
+} from '../agent-index/activity.js'
 import {
   fileExists,
   isRecord,
@@ -146,7 +150,9 @@ export function formatOpenCallSuffix(
   const heartbeat = openCall.shell_heartbeat
 
   if (!heartbeat) {
-    return `${base} [no pan-run heartbeat]`
+    return openCall.tool === NATIVE_SHELL_TOOL
+      ? base
+      : `${base} [no pan-run heartbeat]`
   }
 
   const beatAge = Math.floor(heartbeat.age_seconds)

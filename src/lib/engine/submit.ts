@@ -28,6 +28,7 @@ import {
   readText,
   resolveInside,
   sha256,
+  toRepoRelative,
   withOperationMutex,
   writeJsonAtomic,
 } from '../io.js'
@@ -138,9 +139,11 @@ export interface SubmitOutputResult {
 export function submitOutput(
   root: string,
   runId: string,
-  submittedPath: string,
+  outputPath: string,
   options: OperationProgressOptions = {},
 ): SubmitOutputResult {
+  // A session may name the output by its absolute path.
+  const submittedPath = toRepoRelative(root, outputPath)
   // Both of these run after the mutex is released: the registry write is
   // bookkeeping the run state does not depend on, and the prefetch child is
   // work nothing joins.

@@ -100,7 +100,7 @@ Deterministic coverage:
 
 ## Agent shell commands
 
-`bin/pan-run` records commands that need the wrapper. Run allowlisted local reads directly. For example, use `git cat-file -t <full-object-id>` to identify the type of a named local Git object.
+In Cursor and VS Code, `bin/pan-run` records commands that need the wrapper. Claude Code and Codex run commands directly. Run allowlisted local reads directly. For example, use `git cat-file -t <full-object-id>` to identify the type of a named local Git object.
 
 ```sh
 ./bin/pan-run -- ./bin/pan governance card --mode unbound

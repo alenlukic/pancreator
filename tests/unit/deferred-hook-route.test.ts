@@ -349,7 +349,7 @@ test('native shell and delegation tools deliver before first use, including head
     assert.equal(first.permission, 'deny')
     assert.match(
       first.agent_message ?? '',
-      /Shell-capable workers MUST run shell commands inside/,
+      /shell-capable workers MUST run shell commands inside/,
     )
     assert.doesNotMatch(
       first.agent_message ?? '',

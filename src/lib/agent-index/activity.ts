@@ -200,6 +200,12 @@ export function isShellTool(toolName: string): boolean {
   return SHELL_TOOLS.has(toolName)
 }
 
+/**
+ * The shell tool of Claude Code and Codex. Those hosts run commands without
+ * `bin/pan-run`, so an open call with no heartbeat is a command still running.
+ */
+export const NATIVE_SHELL_TOOL = 'Bash'
+
 const ALLOWLISTED_GIT_SUBCOMMANDS = new Set([
   'status',
   'log',
@@ -878,6 +884,7 @@ export function readAgentActivity(
     stallSuppressed = shell
       ? (link.heartbeat !== null &&
           link.heartbeat.age_seconds < 2 * cadenceSeconds) ||
+        (link.heartbeat === null && tool === NATIVE_SHELL_TOOL) ||
         allowlistedUnwrappedShell(openEvent.summary)
       : true
   }

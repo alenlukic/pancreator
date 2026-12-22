@@ -15,9 +15,13 @@ import { resolvePolicies } from '../../src/lib/policies.js'
 import { createRun } from '../../src/lib/engine/create-run.js'
 import { getRunState } from '../../src/lib/engine/run-status.js'
 import { readJson, writeJsonAtomic } from '../../src/lib/io.js'
+import { wrapPanCommand } from '../../src/lib/project-config.js'
 import { resolveWatchedInvocation } from '../../src/lib/watch/paths.js'
 import { observeInvocation } from '../../src/lib/watch/observe.js'
+import { maybeStartDelivery } from '../../src/lib/cohorts.js'
+import { loadState } from '../../src/lib/state.js'
 import { createFixture } from '../helpers.js'
+import { ratifiedPlanRun } from './cohort-helpers.js'
 import { checkpoint, submitCurrentStage } from './delivery-helpers.js'
 
 const CLI = path.join(process.cwd(), 'dist/src/cli.js')
@@ -299,7 +303,14 @@ test('a lean standard run plans, waits for approval, repairs a failed review, an
 
   assert.equal(implement.agent, 'pan-coder')
   assert.match(cardOf(implement), /One flag on the cart/u)
-  submit(root, runId, { summary: 'Added.', data: CHANGE, result: 'success' })
+  // A session may add the output path, which the prompt prints as absolute.
+  const output = outputPath(root, runId)
+
+  writeJsonAtomic(output, { summary: 'Added.', data: CHANGE })
+
+  const built = pan(root, ['submit', runId, output])
+
+  assert.match(built.stdout, /"outcome": "success"/u, built.stdout)
   assert.match(start(root, ['--run', runId]).agent, /^pan-reviewer/u)
 
   const failed = submit(root, runId, review('fail_remedial'))
@@ -388,6 +399,112 @@ test('a file that appears during a lean review is reported and does not fail it'
 
   assert.equal(report.status, 'succeeded')
   assert.match(JSON.stringify(report.advisories), /stray\.txt/u)
+})
+
+test('an approved single-chunk plan runs through the lean delivery graph', () => {
+  const root = createFixture()
+  const planRunId = ratifiedPlanRun(root, [{ id: 'alpha', cohort_index: 1 }])
+  const approve = () =>
+    maybeStartDelivery(root, loadState(root, planRunId), {
+      actor: 'operator',
+      action: 'approve',
+    })
+  const started = approve()
+
+  assert.ok(started?.status === 'started' && started.kind === 'delivery')
+
+  const runId = started.run_id
+  const worktree = getRunState(root, runId).managed_worktree?.name
+
+  assert.equal(
+    started.next_command,
+    `./bin/pan-run -- ./bin/pan start --run ${runId} --worktree ${worktree}`,
+  )
+  // The hooks treat the run as lean before its first launch.
+  assert.equal(
+    getRunState(root, runId).supervisor_card?.attested_via,
+    'launch_packet',
+  )
+
+  const build = start(root, ['--run', runId])
+  const card = cardOf(build)
+
+  assert.equal(build.stage, 'implement')
+  assert.match(card, /One unit of work\./u)
+  assert.match(card, /parent-specification\.md/u)
+  submit(root, runId, { summary: 'Added.', data: CHANGE, result: 'success' })
+  assert.equal(start(root, ['--run', runId]).stage, 'verify')
+  assert.equal(submit(root, runId, review('pass', 'low')).outcome, 'success')
+
+  const again = approve()
+
+  assert.ok(again?.status === 'already_started' && again.kind === 'delivery')
+  assert.equal(again.run_id, runId)
+})
+
+test('a plan that needs the full delivery graph routes into it', () => {
+  for (const reason of ['design', 'away', 'proof'] as const) {
+    const root = createFixture()
+    const planRunId = ratifiedPlanRun(
+      root,
+      [{ id: 'alpha', cohort_index: 1 }],
+      undefined,
+      reason === 'design',
+    )
+    const plan = loadState(root, planRunId)
+
+    if (reason === 'away') {
+      assert.ok(plan.away_mode)
+      plan.away_mode.enabled = true
+    }
+
+    if (reason === 'proof') {
+      const planPath = path.join(root, plan.stage_history[0].output_path)
+
+      const output = readJson(planPath) as { data: Record<string, unknown> }
+
+      output.data.test_plan = [{ execution: { operations: [{ id: 'live' }] } }]
+      writeJsonAtomic(planPath, output)
+    }
+
+    const started = maybeStartDelivery(root, plan, {
+      actor: 'operator',
+      action: 'approve',
+    })
+
+    assert.ok(started?.status === 'started' && started.kind === 'delivery')
+    assert.equal(started.next_command, undefined, reason)
+    assert.notEqual(
+      loadRunWorkflow(root, getRunState(root, started.run_id)).lean,
+      true,
+      reason,
+    )
+  }
+})
+
+test('printed commands use the wrapper only where the host needs it', () => {
+  const pan = './.pancreator/bin/pan'
+  const wrapped = `./.pancreator/bin/pan-run -- ${pan}`
+
+  for (const env of [
+    {},
+    { CURSOR_CONVERSATION_ID: 'c-1' },
+    { CURSOR_CONVERSATION_ID: 'c-1', CLAUDECODE: '1' },
+    { PAN_HOST: 'vscode' },
+    { PAN_HOST: 'copilot-cli', CLAUDECODE: '1' },
+    { PAN_HOOK_HOST: 'vscode' },
+  ]) {
+    assert.equal(wrapPanCommand(pan, env), wrapped, JSON.stringify(env))
+  }
+
+  for (const env of [
+    { CLAUDECODE: '1' },
+    { CODEX_THREAD_ID: 't-1' },
+    { PAN_HOOK_HOST: 'codex' },
+    { PAN_HOST: 'claude' },
+  ]) {
+    assert.equal(wrapPanCommand(pan, env), pan, JSON.stringify(env))
+  }
 })
 
 test('pan-run prints a lean report whole', () => {

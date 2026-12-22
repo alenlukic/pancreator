@@ -100,7 +100,7 @@ test('read-only Git commands accept pager suppression and working directory opti
   }
 })
 
-test('the shared shell guard allows bounded Git object metadata reads on every host', () => {
+test('the shared shell guard allows bounded Git object metadata reads on every wrapped host', () => {
   const objectId = 'a'.repeat(40)
   const cursor = (command: string) =>
     spawnSync(path.join(BIN, 'pan-hook-shell-monitor'), [], {
@@ -116,18 +116,6 @@ test('the shared shell guard allows bounded Git object metadata reads on every h
   const adapters = [
     (command: string) => runGuard('run_in_terminal', { command }, 'vscode'),
     (command: string) => runGuard('bash', { command }, 'copilot-cli'),
-    (command: string) =>
-      runGuard(
-        'Bash',
-        { command },
-        'vscode',
-        BIN,
-        'pan-hook-shell-monitor',
-        'allow',
-        {
-          PAN_HOOK_HOST: 'codex',
-        },
-      ),
   ]
 
   for (const command of [

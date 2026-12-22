@@ -77,7 +77,7 @@ export function renderLeanCard(
     '',
     `- Workspace: \`${harnessAbsolute(invocation, invocation.workspace_root)}\``,
     `- Output file: \`${harnessAbsolute(invocation, invocation.output.path)}\``,
-    '- Leave `.pancreator/`, `.claude/`, `.cursor/`, and `node_modules/` out of every search. They are tooling, not the project.',
+    '- Search from the workspace with relative paths. Leave its `.pancreator/`, `.claude/`, `.cursor/`, and `node_modules/` out. They are tooling, not the project.',
     '- When the host refuses a command, do not look for another way to run it. Work from the code and say what you could not run.',
     '',
     '## Request',

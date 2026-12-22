@@ -16,16 +16,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter beforeShellExecution pan-hook-shell-monitor",
-            "timeout": 10
-          }
-        ],
-        "matcher": "^(Bash|exec_command)$"
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "PAN_HOOK_HOST=codex {{PANCREATOR_HARNESS_PATH}}bin/pan-hook-adapter preToolUse pan-hook-deferred-clause",
             "timeout": 10
           }

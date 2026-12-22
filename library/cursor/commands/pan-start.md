@@ -34,7 +34,7 @@ You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/p
 
 Keep supervision and every stage launch in this top-level session. Use the named agent and host tool specified by the prepared procedure so the launch carries the projected model mapping.
 
-Run CLI examples and any printed bare Pancreator command through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. When a command requires multiline stdin, use the file tool to save a JSON command request under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/` with a `label` and a `script` containing the command and quoted heredoc. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
+In Claude Code and Codex, run every command directly with the native shell tool. In Cursor and Visual Studio Code, run CLI examples and any printed bare Pancreator command through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. There, when a command requires multiline stdin, use the file tool to save a JSON command request under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/` with a `label` and a `script` containing the command and quoted heredoc. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
 
 1. Read `{{PANCREATOR_HARNESS_PATH}}AGENTS.md` when its text is not already in your context. The supervisor card in step 6 is the only governance card this path needs.
 2. Resolve `$ARGUMENTS` into one queue request without wrapping an existing request.
@@ -65,7 +65,7 @@ Run CLI examples and any printed bare Pancreator command through `{{PANCREATOR_P
     - Use the launch arguments in the procedure for the active host. Record the handle and launch time of every background worker with the watch command in the procedure.
     - When the platform detaches a blocking call, run `{{PANCREATOR_PAN_COMMAND}} watch --attach <ledger>` at once. Name the watch session record it wrote. Rerun the same attach command on each `attach_wake` return (exit 7 at the 300-second backstop). Give every blocking `pan watch` call a 330-second block bound (330000 ms). Never call `AwaitShell`.
     - When the watch exits `unverified`, inspect the launched agent and re-run it with `--agent-state running` or `--agent-state completed`.
-    - Before you act on `stalled`, `unverified`, or `timed_out`, read the linked `bin/pan-run` record's `heartbeat.json` as **Worker delivery** in the persona requires. A fresh heartbeat means rearm with `--agent-state running`, never interrupt.
+    - Before you act on `stalled`, `unverified`, or `timed_out`, read the `heartbeat.json` of the linked `bin/pan-run` record, when the verdict names one, as **Worker delivery** in the persona requires. A fresh heartbeat means rearm with `--agent-state running`, never interrupt.
     - `{{PANCREATOR_PAN_COMMAND}} submit` refuses with `DELEGATION_UNOBSERVED` when neither record exists.
 13. Apply the snapshotted enabled or disabled away-mode branch at each unresolved operator action.
 14. Report to the operator as **Operator communication** in the brief requires.

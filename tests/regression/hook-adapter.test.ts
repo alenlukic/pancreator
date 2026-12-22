@@ -52,40 +52,44 @@ function runAdapter(
   }
 }
 
-test('projected Codex startup commands pass the shell monitor', () => {
+test('projected startup commands pass the shell monitor, and Codex gets them unwrapped', () => {
   for (const skill of ['pan-start', 'pan-goal']) {
     const source = `library/cursor/commands/${skill}.md`
-    const rendered = renderCommandSkill(
-      skill,
-      projectCursorContent(readFileSync(source, 'utf8'), source, 'embedded'),
-    )
-    const command = /^   (.+ --request runtime\/inbox\/queue\/.+)$/mu.exec(
-      rendered,
-    )?.[1]
-    assert.ok(command, rendered)
-    const expanded =
-      command
-        .replace('<id>', 'smoke')
-        .replace('<workflow>', 'standard')
-        .replace('<request>', 'smoke') + ' --worktree smoke'
-
-    for (const [tool, arg] of [
-      ['exec_command', 'cmd'],
-      ['Bash', 'command'],
-    ] as const) {
-      const monitor = (line: string) =>
-        runAdapter(
-          ['beforeShellExecution', 'pan-hook-shell-monitor'],
-          { tool_name: tool, tool_input: { [arg]: line } },
-          BIN,
-          'codex',
-        )
-
-      const wrapped = monitor(expanded)
-      assert.equal(wrapped.status, 0, wrapped.stderr)
-      assert.equal(wrapped.stdout, '')
-      assertDenied(monitor(expanded.split(' -- ', 2)[1] ?? ''))
+    const startup = (target: string) => {
+      const rendered = renderCommandSkill(
+        skill,
+        projectCursorContent(readFileSync(source, 'utf8'), target, 'embedded'),
+      )
+      const command = /^   (.+ --request runtime\/inbox\/queue\/.+)$/mu.exec(
+        rendered,
+      )?.[1]
+      assert.ok(command, rendered)
+      return (
+        command
+          .replace('<id>', 'smoke')
+          .replace('<workflow>', 'standard')
+          .replace('<request>', 'smoke') + ' --worktree smoke'
+      )
     }
+    const monitor = (line: string, tool: string, host?: string) =>
+      runAdapter(
+        ['beforeShellExecution', 'pan-hook-shell-monitor'],
+        { tool_name: tool, tool_input: { command: line } },
+        BIN,
+        host,
+      )
+
+    const wrapped = startup(`.github/skills/${skill}/SKILL.md`)
+    const direct = startup(`.agents/skills/${skill}/SKILL.md`)
+    assert.equal(wrapped, `./.pancreator/bin/pan-run -- ${direct}`)
+
+    const allowed = monitor(wrapped, 'run_in_terminal')
+    assert.equal(allowed.status, 0, allowed.stderr)
+    assert.equal(allowed.stdout, '')
+    assertDenied(monitor(direct, 'run_in_terminal'))
+
+    // An older Codex projection still calls the monitor.
+    assert.equal(monitor(direct, 'Bash', 'codex').stdout, '')
   }
 })
 

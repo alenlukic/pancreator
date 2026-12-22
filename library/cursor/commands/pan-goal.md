@@ -21,7 +21,7 @@ Finishing a goal does not authorize a commit, push, publication, or release. Do 
 
 ## Other requests
 
-Run every goal command through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. For a multiline argument that needs stdin, put the command and a quoted heredoc in the `script` field of a JSON request with a `label` under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/`. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
+In Claude Code and Codex, run every goal command directly with the native shell tool. In Cursor and Visual Studio Code, run it through `{{PANCREATOR_PAN_RUN_COMMAND}} --`. There, for a multiline argument that needs stdin, put the command and a quoted heredoc in the `script` field of a JSON request with a `label` under `{{PANCREATOR_HARNESS_PATH}}runtime/commands/`. Submit only `{{PANCREATOR_PAN_RUN_COMMAND}} --request @harness/runtime/commands/<request>.json`.
 
 - `status <id>`: run `{{PANCREATOR_PAN_COMMAND}} goal status <id> --worktree <name>`, report it, and change nothing. Omit the worktree option when the goal has none.
 - `resume <id>`: read the status first. When the goal is paused, run `{{PANCREATOR_PAN_COMMAND}} goal resume <id> --note <reason>`. Then continue at step 2. Do not continue a canceled or accepted goal.

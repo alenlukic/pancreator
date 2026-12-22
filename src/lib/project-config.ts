@@ -51,6 +51,7 @@ export {
   isTargetInstallation,
   harnessPathPrefix,
   panCommand,
+  usesShellWrapper,
   wrapPanCommand,
   HANDOFF_LABEL_MAX_BYTES,
   resolveHandoffConfig,

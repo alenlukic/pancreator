@@ -57,6 +57,7 @@ import {
   launchedLean,
   PENDING_START,
   startedSupervisedRun,
+  supervisionEnded,
 } from './run-roles.js'
 
 interface ConversationRecord {
@@ -489,7 +490,11 @@ function resolveRole(
       stored.role === 'cohort-supervisor'
     ) {
       if (!inferred) {
-        return { role: 'unbound', mode: 'unbound' }
+        // An approved plan can route into a lean run, which needs no supervisor.
+        return {
+          role: 'unbound',
+          mode: runs.some(launchedLean) ? LEAN_MODE : 'unbound',
+        }
       }
 
       return { role: inferred, mode: 'supervisor' }
@@ -580,6 +585,10 @@ function defersPolicyText(
         payload.host !== 'codex' &&
         !startedSupervisedRun(payload, record, liveRuns(root))
       )
+    }
+
+    if (record && !worker && supervisionEnded(record, liveRuns(root))) {
+      return true
     }
 
     return (

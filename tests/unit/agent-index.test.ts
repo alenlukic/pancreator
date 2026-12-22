@@ -514,6 +514,22 @@ test('AC-004: an open shell call suppresses a stall only while its pan-run heart
   assert.equal(stale?.stall_suppressed, false)
 })
 
+test('an open Claude Code or Codex command suppresses a stall without a heartbeat', () => {
+  const root = makeRoot()
+  childStarts(root)
+  handlePreToolUse(root, {
+    event: 'preToolUse',
+    conversation_id: CHILD,
+    tool_name: 'Bash',
+    tool_use_id: 'tu-bash',
+    tool_input: { command: 'npm test' },
+  })
+
+  const activity = readAgentActivity(root, CHILD, Date.now(), 60)
+  assert.equal(activity?.open_call?.shell_heartbeat, null)
+  assert.equal(activity?.stall_suppressed, true)
+})
+
 test('an allowlisted unwrapped shell suppresses a stall without a pan-run heartbeat', () => {
   const root = makeRoot()
   childStarts(root)

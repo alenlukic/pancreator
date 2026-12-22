@@ -295,7 +295,7 @@ read-only output is needed, including allowlisted pipeline segments. The
 monitor still refuses `rtk bypass npm test`, `rtk run ...`, and other
 unwrapped mutations. Its approval does not authorize a blocked action.
 
-`bin/pan-run` must be the **outermost executable**. Invoke it directly to preserve
+In Cursor and VS Code, `bin/pan-run` must be the **outermost executable**. Invoke it directly to preserve
 full redacted logs, heartbeats, exit status, and shell records.
 
 ### Supervisor continuation contract
@@ -316,8 +316,9 @@ Each wake also reads the hook-fed agent index under `runtime/logs/agents/` for
 the worker the launch `--handle` names, else the agent whose task text named
 the invocation. The wake records that agent's latest event, any open call, and
 its stop. A new agent event counts as progress. An open call holds off a stall
-verdict, but an open shell call does so only while its linked `bin/pan-run`
-heartbeat is younger than two cadences. A `stalled` or `unverified` wake names
+verdict, but an open Cursor shell call does so only while its linked `bin/pan-run`
+heartbeat is younger than two cadences. Claude Code and Codex commands carry no
+heartbeat, so their open shell call holds it off until the call returns. A `stalled` or `unverified` wake names
 the open shell call, the linked `runtime/logs/shell/` record, its heartbeat
 age, and its last output line, so the supervisor can read `heartbeat.json`
 before it acts. `DELEGATE-001` requires that read and permits interruption

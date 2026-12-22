@@ -350,7 +350,8 @@ test('Codex projects canonical personas and commands, retaining operator hooks a
     /Use the launch arguments in the procedure for the active host/u,
   )
   assert.match(readFileSync(goalSkill, 'utf8'), /governance card --mode goal/u)
-  assert.match(readFileSync(hooks, 'utf8'), /pan-hook-shell-monitor/u)
+  assert.match(readFileSync(hooks, 'utf8'), /pan-hook-deferred-clause/u)
+  assert.doesNotMatch(readFileSync(hooks, 'utf8'), /pan-hook-shell-monitor/u)
   assert.equal(
     syncCursorProjection(root).filter((entry) => entry.changed).length,
     0,
@@ -402,6 +403,10 @@ test('Claude Code projections keep operator settings and leave with the host', (
   // placeholder would be rewritten into nonsense.
   const start = read('.claude/skills/pan-start/SKILL.md')
   assert.match(start, /^name: pan-start$/mu)
+  // Claude Code runs commands directly, so neither its hooks nor its commands
+  // carry the wrapper Cursor and VS Code need.
+  assert.match(start, /^ +\.\/bin\/pan start --workflow/mu)
+  assert.doesNotMatch(readFileSync(settings, 'utf8'), /pan-hook-shell-monitor/u)
   assert.doesNotMatch(start, /in these instructions stands for/u)
   assert.match(read('.claude/rules/pancreator.md'), /self-development/u)
   assert.match(read('.claude/rules/pan-claude-host.md'), /AskUserQuestion/u)

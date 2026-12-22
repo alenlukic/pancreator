@@ -418,8 +418,35 @@ export function panCommand(root: string): string {
     : './bin/pan'
 }
 
-/** Use the wrapper that lives beside the rendered Pancreator executable. */
-export function wrapPanCommand(pan: string): string {
+/**
+ * Whether this session runs its shell commands through `bin/pan-run`. The
+ * wrapper covers gaps in the Cursor and VS Code shell tools. Claude Code and
+ * Codex record and bound their own commands, so they run them directly. An
+ * unknown session keeps the wrapper.
+ */
+export function usesShellWrapper(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const named = env.PAN_HOOK_HOST || env.PAN_HOST
+
+  if (named) {
+    return named !== 'claude' && named !== 'codex'
+  }
+
+  return Boolean(
+    env.CURSOR_CONVERSATION_ID || !(env.CLAUDECODE || env.CODEX_THREAD_ID),
+  )
+}
+
+/** The command as this session runs it, wrapped where the host needs that. */
+export function wrapPanCommand(
+  pan: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  if (!usesShellWrapper(env)) {
+    return pan
+  }
+
   return `${pan.replace(/\/pan(?='?$)/u, '/pan-run')} -- ${pan}`
 }
 

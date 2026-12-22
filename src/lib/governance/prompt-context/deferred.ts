@@ -38,7 +38,10 @@ import {
 } from '../../policy-deferred.js'
 import { loadInstallationPolicies } from '../../policies.js'
 import { asInvocationContext } from '../../policy-delivery.js'
-import { readInstallationIdentity } from '../../project-config.js'
+import {
+  readInstallationIdentity,
+  usesShellWrapper,
+} from '../../project-config.js'
 import { listRunStatesWhere, runIsLive } from '../../state.js'
 import type {
   Policy,
@@ -364,7 +367,11 @@ function inlineRecoveryCommand(
     group.trigger,
     shellWord(path.resolve(root, 'bin/pan')),
   )
-  return `${shellWord(path.resolve(root, 'bin/pan-run'))} --stream -- ${command}${group.pullArgs ? ` ${group.pullArgs}` : ''}${delivery.invocationId ? ` --invocation ${shellWord(delivery.invocationId)}` : ''}${delivery.workerId ? ` --worker ${shellWord(delivery.workerId)}` : ''}`
+  const wrapper = usesShellWrapper()
+    ? `${shellWord(path.resolve(root, 'bin/pan-run'))} --stream -- `
+    : ''
+
+  return `${wrapper}${command}${group.pullArgs ? ` ${group.pullArgs}` : ''}${delivery.invocationId ? ` --invocation ${shellWord(delivery.invocationId)}` : ''}${delivery.workerId ? ` --worker ${shellWord(delivery.workerId)}` : ''}`
 }
 
 // Match the shell monitor's UTF-8 display limit. Keep short commands inline;
@@ -388,7 +395,8 @@ function recoveryPlan(
 ): RecoveryPlan | null {
   const command = inlineRecoveryCommand(root, delivery, group)
 
-  if (fitsShellDisplay(command)) {
+  // Only the wrapped hosts limit a command's length.
+  if (!usesShellWrapper() || fitsShellDisplay(command)) {
     return { command }
   }
 
@@ -494,7 +502,9 @@ export function deliverDeferredClauses(
   let base = boundedReminder(options.base ?? '', budget)
   const suffix = options.suffix ?? ''
   const pullInstruction = delivery.capabilities.shell
-    ? 'Read the complete pull output (or its full pan-run log if the host truncates it).'
+    ? usesShellWrapper()
+      ? 'Read the complete pull output (or its full pan-run log if the host truncates it).'
+      : 'Read the complete pull output.'
     : 'Ask the supervisor to execute the scoped pull and relay the complete text; you have no shell.'
 
   const heading = '# Deferred policy clauses'

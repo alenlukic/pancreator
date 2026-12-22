@@ -1,5 +1,24 @@
 # Changelog
 
+## [11.8.0] - 2026-12-22
+
+### Changed
+
+- Start the lean `delivery` graph when the operator approves a single-chunk plan, and print the `next_command` that launches it. A plan with design composition, away mode, or approved execution operations keeps the full graph ([delivery routing](src/lib/cohorts/delivery.ts), [orchestrator](library/personas/orchestrator.md)).
+- Use `pan-run` only in Cursor and Visual Studio Code, including Copilot CLI. Claude Code and Codex run commands with their native shell tools ([DELEGATE-001](governance/policies/DELEGATE-001.json), [OUTPUT-001](governance/policies/OUTPUT-001.json), [operating card](AGENTS.md)).
+- Print and project commands without the wrapper on Claude Code and Codex ([command resolution](src/lib/project-config/resolve.ts), [projection](src/lib/cursor-content.ts)).
+- State the lean continuation steps in `/pan-resume` ([pan-resume](library/cursor/commands/pan-resume.md)).
+
+### Removed
+
+- Remove the shell monitor from the Claude Code and Codex hooks ([Claude Code hooks](library/claude/hooks.json), [Codex hooks](library/codex/hooks.json)).
+
+### Fixed
+
+- Send no deferred supervisor clauses once only lean runs remain live in a conversation ([run roles](src/lib/governance/prompt-context/run-roles.ts)).
+- Accept an absolute output path in `pan submit` for a lean run ([submit](src/lib/engine/submit.ts)).
+- Treat an open Claude Code or Codex command without a wrapper heartbeat as running, not as a stall signal ([agent activity](src/lib/agent-index/activity.ts)).
+
 ## [11.7.0] - 2026-12-22
 
 ### Changed

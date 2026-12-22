@@ -212,7 +212,7 @@
       }
     },
     {
-      "text": "On a host without a background subagent launch, a supervisor MUST launch each stage worker with `pan delegate <run-id> --headless` as a wrapped background command. It MUST observe that worker with `pan watch <run-id>`.",
+      "text": "On a host without a background subagent launch, a supervisor MUST launch each stage worker with `pan delegate <run-id> --headless` as a background command. It MUST observe that worker with `pan watch <run-id>`.",
       "audience": ["supervisor"],
       "excerpt": true,
       "capabilities": {
@@ -339,7 +339,7 @@
       "audience": ["harness"]
     },
     {
-      "text": "Every agent shell command MUST run inside `bin/pan-run`, except commands on the read-only allowlist. Claude Code records every command itself, so the wrapper is optional on that host. The allowlist contains: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file`, `ls`, `rg`, `cat`, `pwd`, `ps`. The `git cat-file` entry covers only `-t` or `-s` with a single full object ID.\n\nAn allowlisted command MUST NOT chain, pipe, or redirect into a command outside the allowlist. Agents MUST run allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.",
+      "text": "In Cursor and Visual Studio Code, including Copilot CLI, every agent shell command MUST run inside `bin/pan-run`, except commands on the read-only allowlist. In Claude Code and Codex, agents MUST run commands with the native shell tool and MUST NOT use the wrapper. The rules on wrapped commands, records, and heartbeats do not apply there. The allowlist contains: `git status`, `git log`, `git diff`, `git show`, `git rev-parse`, `git cat-file`, `ls`, `rg`, `cat`, `pwd`, `ps`. The `git cat-file` entry covers only `-t` or `-s` with a single full object ID.\n\nWhere the wrapper applies, an allowlisted command MUST NOT chain, pipe, or redirect into a command outside the allowlist. Agents MUST run allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist.",
       "audience": ["agent"],
       "excerpt": true,
       "capabilities": {
@@ -434,7 +434,7 @@
       "load": "event:stall"
     },
     {
-      "text": "Before any recovery on a `stalled` verdict, the supervisor MUST inspect the worker's open call and linked `bin/pan-run` record. The verdict line names the open shell call, the linked record, the heartbeat age, and the last line. The supervisor MUST read that record's `heartbeat.json` and `pan worker state` before it acts. A `heartbeat.json` younger than two cadences or a growing `log_bytes` means the worker is inside a live command. The supervisor MUST then rearm the watch with `--agent-state running` and MUST NOT interrupt the worker or the command. No output for minutes with a fresh heartbeat is a silent command, such as a long test or build, and not a stall.",
+      "text": "Before any recovery on a `stalled` verdict, the supervisor MUST inspect the worker's open call and its linked `bin/pan-run` record, when it has one. The verdict line names the open shell call, the linked record, the heartbeat age, and the last line. The supervisor MUST read that record's `heartbeat.json` and `pan worker state` before it acts. A `heartbeat.json` younger than two cadences or a growing `log_bytes` means the worker is inside a live command. The supervisor MUST then rearm the watch with `--agent-state running` and MUST NOT interrupt the worker or the command. No output for minutes with a fresh heartbeat is a silent command, such as a long test or build, and not a stall.",
       "audience": ["supervisor"],
       "excerpt": true,
       "capabilities": {
@@ -520,7 +520,7 @@
       }
     },
     {
-      "text": "Shell-capable workers MUST run shell commands inside `bin/pan-run`, except unchained read-only git status/log/diff/show/rev-parse, ls, rg, cat, pwd, and ps. On Claude Code the wrapper is optional. Workers MUST run those allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist. Long or multiline commands MUST use a JSON request under `runtime/commands/` with label and exactly one of argv or script. Submit only the wrapper request command, within 400 UTF-8 bytes on one line.",
+      "text": "In Cursor and Visual Studio Code, including Copilot CLI, shell-capable workers MUST run shell commands inside `bin/pan-run`, except unchained read-only git status/log/diff/show/rev-parse, ls, rg, cat, pwd, and ps. In Claude Code and Codex, workers MUST run commands with the native shell tool and MUST NOT use the wrapper. The rules on wrapped commands, records, and heartbeats do not apply there. Workers MUST run those allowlisted commands raw and MUST NOT wrap them or observe them with `pan watch`. A host `cd <dir> &&` prefix or a leading `rtk` prefix does not take a command off the allowlist. Long or multiline wrapped commands MUST use a JSON request under `runtime/commands/` with label and exactly one of argv or script. Submit only the wrapper request command, within 400 UTF-8 bytes on one line.",
       "audience": ["agent"],
       "capabilities": {
         "shell": true,
@@ -546,7 +546,7 @@
       }
     },
     {
-      "text": "Workers MUST observe their own background commands every 60 seconds through the exact `pan watch --shell <record>` printed by `bin/pan-run`. Use a 330-second foreground shell bound for watches. On detach, immediately run `pan watch --attach <ledger>` and repeat on every attach_wake. Retain the canonical record identity, read heartbeat.json and recent_lines on each wake, and finish observation before ending the turn. A fresh heartbeat forbids stopping a silent command. Only an operator directive or a heartbeat older than two cadences permits it.",
+      "text": "Workers MUST observe their own wrapped background commands every 60 seconds through the exact `pan watch --shell <record>` printed by `bin/pan-run`. Use a 330-second foreground shell bound for watches. On detach, immediately run `pan watch --attach <ledger>` and repeat on every attach_wake. Retain the canonical record identity, read heartbeat.json and recent_lines on each wake, and finish observation before ending the turn. A fresh heartbeat forbids stopping a silent command. Only an operator directive or a heartbeat older than two cadences permits it.",
       "audience": ["agent"],
       "capabilities": {
         "shell": true,

@@ -32,7 +32,7 @@ This checkout is the Pancreator self-development source (`config.json.installati
 ### Other
 
 - `./bin/pan doctor` diagnoses setup. `./bin/pan repository-check validate --json` checks profile configuration. `configuration` runs `npm run validate`; `static` runs `npm run lint`.
-- Use `bin/pan-run` for agent commands as specified in `AGENTS.md`. Observe asynchronous commands through `pan watch`. For verbose test output see `docs/output-verbosity.md`.
+- In Cursor and VS Code, use `bin/pan-run` for agent commands as specified in `AGENTS.md`. Observe asynchronous commands through `pan watch`. For verbose test output see `docs/output-verbosity.md`.
 
 ## Architecture
 

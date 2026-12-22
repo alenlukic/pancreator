@@ -311,10 +311,47 @@ test('a start that chooses a systematic workflow gains the supervisor reminders'
   assert.equal(reminder('/pan-start Plan a new billing service'), '')
   assert.equal(call(), null)
 
-  createRun(root, { workflowSlug: 'planning', requestPath: 'request.md' })
+  const planning = createRun(root, {
+    workflowSlug: 'planning',
+    requestPath: 'request.md',
+  })
 
   assert.match(call()?.additionalContext ?? '', /DELEGATE-001/u)
   assert.match(reminder('Go on.'), /Role: regular-supervisor/u)
+
+  const launch = () =>
+    invoke(
+      root,
+      path.join(root, 'bin/pan-hook-adapter'),
+      ['preToolUse', 'pan-hook-deferred-clause'],
+      {
+        session_id: 'systematic',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Agent',
+        tool_input: { subagent_type: 'pan-coder', prompt: 'Read the card.' },
+        cwd: root,
+      },
+      { PAN_HOOK_HOST: 'claude' },
+    ).trim()
+
+  // Its approved plan routes into a lean run, and the supervision ends.
+  abortRun(root, planning.run_id, 'Approved.')
+
+  const routed = createRun(root, {
+    workflowSlug: 'delivery',
+    lean: true,
+    requestPath: 'request.md',
+  })
+
+  attestSupervisorCard(
+    root,
+    routed.run_id,
+    routed.supervisor_card?.sha256 ?? '',
+    'launch_packet',
+  )
+  // The session launches the routed run in the turn that approved the plan.
+  assert.equal(launch(), '')
+  assert.equal(reminder('Go on.'), '')
 })
 
 test('Codex prompt hooks recognize a Pan Start skill mention', () => {

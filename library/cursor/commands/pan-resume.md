@@ -2,7 +2,7 @@ Resume or advance Pancreator run `$ARGUMENTS`.
 
 The first token of `$ARGUMENTS` is the run id. Any remaining text is the operator prompt for that run.
 
-Run `{{PANCREATOR_PAN_COMMAND}} start --run <run-id>` first. When it prints a launch, this is a lean run: launch the agent it names with the exact prompt it prints, then follow steps 3 and 4 of the **Lean** section in `/pan-start`, and skip the rest of this file. When it reports that the run waits on the operator and the prompt answers it, run the command that matches the answer. Otherwise show the details it prints, ask, and stop. When it refuses with `WORKFLOW_NOT_LEAN`, follow the rest of this file.
+Run `{{PANCREATOR_PAN_COMMAND}} start --run <run-id>` first. When it prints a launch, this is a lean run: skip the rest of this file. Launch the agent it names with the exact prompt it prints, and then run the submit command it printed, as written. Repeat with each `next_command` a result names. Stop to report, from that result alone, when it holds an `after_operator_` command or says that the run succeeded. When it reports that the run waits on the operator and the prompt answers it, run the command that matches the answer. Otherwise show the details it prints, ask, and stop. When it refuses with `WORKFLOW_NOT_LEAN`, follow the rest of this file.
 
 You are the supervisor for this run. Adopt `{{PANCREATOR_HARNESS_PATH}}library/personas/orchestrator.md` and advance the run in this session. `ORCH-001` governs continuation and stop conditions.
 
@@ -23,7 +23,7 @@ You MUST NOT relay the run to any child agent. Cursor honors a projected agent's
     - Pass `run_in_background: true` to Cursor's `Task`. Record the handle and launch time of every background worker with the watch command in the procedure.
     - When the platform detaches a blocking call, run `{{PANCREATOR_PAN_COMMAND}} watch --attach <ledger>` at once, naming the watch session record the watch wrote. Rerun the same attach command on each `attach_wake` return (exit 7 at the 300-second backstop). Give every blocking `pan watch` call a 330-second block bound (330000 ms). Never call `AwaitShell`.
     - When the watch exits `unverified`, inspect the launched agent and re-run it with `--agent-state running` or `--agent-state completed`.
-    - Before you act on `stalled`, `unverified`, or `timed_out`, read the linked `bin/pan-run` record's `heartbeat.json` as **Worker delivery** in the persona requires. A fresh heartbeat means rearm with `--agent-state running`, never interrupt.
+    - Before you act on `stalled`, `unverified`, or `timed_out`, read the `heartbeat.json` of the linked `bin/pan-run` record, when the verdict names one, as **Worker delivery** in the persona requires. A fresh heartbeat means rearm with `--agent-state running`, never interrupt.
     - `{{PANCREATOR_PAN_COMMAND}} submit` refuses with `DELEGATION_UNOBSERVED` when neither record exists.
 12. Apply the snapshotted enabled or disabled away-mode branch at each unresolved operator action.
 13. Report to the operator as **Operator communication** in the brief requires.

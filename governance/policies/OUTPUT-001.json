@@ -5,11 +5,11 @@
   "summary": "Routine execution output MUST remain quiet on success, and the Cursor SDK invocation logger MUST render normalized stream events as an operator transcript.",
   "instructions": [
     {
-      "text": "Before a long or multiline shell call, agents MUST write a prepared JSON request with a file tool. Store it under runtime/commands/ with label and exactly one of argv or script. Submit only bin/pan-run --request <file.json> to the shell tool. Submitted wrapped commands MUST fit one line and 400 UTF-8 bytes. The shell monitor refuses larger calls (`tests/regression/pan-run-chat-boundary.test.ts::chat boundary: long inline programs and multiline calls are refused before execution`). This guard cannot undo a command already displayed by the host.",
+      "text": "These request rules apply in Cursor and Visual Studio Code, where `DELEGATE-001` requires bin/pan-run. Before a long or multiline shell call, agents MUST write a prepared JSON request with a file tool. Store it under runtime/commands/ with label and exactly one of argv or script. Submit only bin/pan-run --request <file.json> to the shell tool. Submitted wrapped commands MUST fit one line and 400 UTF-8 bytes. The shell monitor refuses larger calls (`tests/regression/pan-run-chat-boundary.test.ts::chat boundary: long inline programs and multiline calls are refused before execution`). This guard cannot undo a command already displayed by the host.",
       "audience": ["agent"]
     },
     {
-      "text": "Agents MUST use prepared requests or --summary for lifecycle calls whose raw output was not requested. Requests default to summary output. Use output: stream or --stream for interactive commands, watch streams, and requested raw output.",
+      "text": "Where bin/pan-run applies, agents MUST use prepared requests or --summary for lifecycle calls whose raw output was not requested. Requests default to summary output. Use output: stream or --stream for interactive commands, watch streams, and requested raw output.",
       "audience": ["agent"]
     },
     {

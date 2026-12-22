@@ -260,7 +260,7 @@ delegation contract unchanged.
 
   | Ratified plan      | The harness starts                                                                                                                                  | Exit                                                                                                                                                                                                                                                                                                                                                                                                                                          |
   | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | one chunk          | one `delivery` run at `implement` in a fresh worktree                                                                                               | `ship`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+  | one chunk          | one lean `delivery` run at `implement` in a fresh worktree                                                                                          | `ship`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
   | two or more chunks | a cohort session: classified XS/S chunks use `one-shot`, M use `standard`, legacy use `delivery-chunk`; each has its own worktree and no ship stage | the harness merges each succeeded chunk and starts ready dependents within the session limit; `pan cohort integrate` retries that advance; when all chunks are integrated the harness starts the release run, a `delivery` run at `verify` in a managed worktree on a `release-<digest>` branch created from the integration head, or on the integration branch itself when `--into-branch` recorded a worktree for it, which exits at `ship` |
 
   A run created before this workflow existed keeps its own snapshotted graph
@@ -271,7 +271,9 @@ delegation contract unchanged.
 ### Lean runs
 
 `pan start` launches `one-shot`, and the lean variants of `standard` and
-`delivery`. `pan init` keeps the full graph for cohort chunks, best-of-N, and
+`delivery`. Approving a single-chunk plan starts the lean `delivery` too, unless
+the plan used design composition or away mode, or declared execution
+operations. `pan init` keeps the full graph for cohort chunks, best-of-N, and
 long-horizon sessions.
 
 - The graph is plan (operator approval), implement, verify, and remediate.
@@ -579,7 +581,7 @@ normal host approvals still apply. Fail-closed adapters reject a child crash,
 invalid output, or a five-second timeout before the host's ten-second limit.
 Large tool arguments travel over stdin rather than environment variables.
 
-The shell guard accepts lifecycle calls through `bin/pan-run`, which already
+The Cursor and VS Code shell guard accepts lifecycle calls through `bin/pan-run`, which already
 selects bounded output. Read-only Git calls may use `--no-pager` and `-C`;
 configuration overrides, executable helpers, and output redirection still
 require the wrapper. Long or multiline shell commands use prepared requests.

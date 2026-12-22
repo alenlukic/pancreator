@@ -28,6 +28,23 @@ export function inferredSupervisorRole(
 }
 
 /**
+ * Whether a supervisor conversation has only lean runs left, as after the
+ * approval of a plan that routes into one. The stored role changes at the next
+ * prompt, and the session launches the routed run before that.
+ */
+export function supervisionEnded(
+  stored: { role: string },
+  runs: RunState[],
+): boolean {
+  return (
+    (stored.role === 'regular-supervisor' ||
+      stored.role === 'cohort-supervisor') &&
+    inferredSupervisorRole(runs) === null &&
+    runs.some(launchedLean)
+  )
+}
+
+/**
  * Whether a supervised run appeared since this conversation's `/pan-start`.
  * Codex is exempt: its CLI records the exact route.
  */

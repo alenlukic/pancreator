@@ -160,6 +160,8 @@ export interface StartedRunHandoff {
   /** Harness-relative workspace the run is bound to. */
   worktree: string
   resume_command: string
+  /** Launches the current stage in this session. Present on a lean run. */
+  next_command?: string
 }
 
 /**

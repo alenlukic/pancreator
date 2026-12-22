@@ -5,18 +5,21 @@
 
 import path from 'node:path'
 
+import { loadRunWorkflow } from '../engine/core.js'
 import { createRun } from '../engine/create-run.js'
 import { invariant, errorMessage, PanError } from '../errors.js'
 import { isGitRepository, gitCurrentBranch } from '../git.js'
+import { attestSupervisorCard } from '../governance/supervisor-card.js'
 import {
   fileExists,
   readText,
   isRecord,
+  readJson,
   sha256,
   withOperationMutex,
   resolveInside,
 } from '../io.js'
-import { panCommand } from '../project-config.js'
+import { panCommand, wrapPanCommand } from '../project-config.js'
 import {
   loadState,
   eventPath,
@@ -450,6 +453,61 @@ function handoffKey(handoff: DeliveryHandoff): string {
 }
 
 /**
+ * Whether the operator approved commands the harness must run as proof. Only
+ * the full graph's verifier collects them.
+ */
+function declaresProofCommands(root: string, planPath: string): boolean {
+  const plan: unknown = readJson(resolveInside(root, planPath))
+  const cases = isRecord(plan) && isRecord(plan.data) ? plan.data.test_plan : []
+
+  return (
+    Array.isArray(cases) &&
+    cases.some(
+      (entry) =>
+        isRecord(entry) &&
+        isRecord(entry.execution) &&
+        Array.isArray(entry.execution.operations) &&
+        entry.execution.operations.length > 0,
+    )
+  )
+}
+
+/**
+ * Whether the routed run takes the short graph. Design evidence, away-mode
+ * decisions, and approved proof commands need the full one.
+ */
+function routesLean(
+  root: string,
+  planState: RunState,
+  planPath: string,
+): boolean {
+  return (
+    !planState.design_composition &&
+    !planState.away_mode?.enabled &&
+    !declaresProofCommands(root, planPath)
+  )
+}
+
+/** How a session continues the routed run, now or in a later conversation. */
+function deliveryLaunch(
+  root: string,
+  run: RunState,
+): { resume_command: string; next_command?: string } {
+  const worktree = run.managed_worktree
+    ? ` --worktree ${run.managed_worktree.name}`
+    : ''
+
+  return {
+    resume_command: `/pan-resume ${run.run_id}`,
+    ...(loadRunWorkflow(root, run).lean && runIsLive(run)
+      ? {
+          next_command: `${wrapPanCommand(panCommand(root))} start --run ${run.run_id}${worktree}`,
+        }
+      : {}),
+  }
+}
+
+/**
  * Start the one `delivery` run a single-chunk plan hands off to.
  *
  * The run is bound to a fresh worktree exactly as a cohort chunk is, reads the
@@ -474,7 +532,9 @@ function startSingleDeliveryRun(
       kind: 'delivery',
       run_id: recorded.run_id,
       worktree: recorded.worktree,
-      resume_command: `/pan-resume ${recorded.run_id}`,
+      ...(fileExists(statePath(root, recorded.run_id))
+        ? deliveryLaunch(root, loadState(root, recorded.run_id))
+        : { resume_command: `/pan-resume ${recorded.run_id}` }),
     }
   }
 
@@ -540,10 +600,12 @@ function startSingleDeliveryRun(
       repositoryRoot,
     })
   const adopted = existingDeliveryRun(root, chunk.child_spec_path, record.path)
+  const approvedPlan = ratifiedPlanReference(root, planState.run_id)
   const run =
     adopted ??
     createRun(root, {
       workflowSlug: DELIVERY_WORKFLOW_SLUG,
+      lean: routesLean(root, planState, approvedPlan.output_path),
       requestPath: chunk.child_spec_path,
       title: `${chunk.id} · ${chunk.title}`,
       workspace: record.path,
@@ -553,10 +615,25 @@ function startSingleDeliveryRun(
         branch: record.branch,
       },
       contextReferencePath: plan.parent_spec_path,
-      approvedPlan: ratifiedPlanReference(root, planState.run_id),
+      approvedPlan,
       involvement: planState.operator_involvement?.profile,
       design: planState.design_composition,
     })
+
+  // No session supervises a lean run, so its launch packet stands in for the
+  // card from the start. The hooks read this before the first launch.
+  if (
+    loadRunWorkflow(root, run).lean &&
+    run.supervisor_card &&
+    !run.supervisor_card.attested_sha256
+  ) {
+    attestSupervisorCard(
+      root,
+      run.run_id,
+      run.supervisor_card.sha256,
+      'launch_packet',
+    )
+  }
 
   recordDeliveryHandoff(root, planState, {
     kind: 'delivery',
@@ -570,7 +647,7 @@ function startSingleDeliveryRun(
     kind: 'delivery',
     run_id: run.run_id,
     worktree: record.path,
-    resume_command: `/pan-resume ${run.run_id}`,
+    ...deliveryLaunch(root, run),
   }
 }
 
