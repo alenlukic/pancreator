@@ -47,6 +47,43 @@
             <p id="description"></p>
           </div>
         </div>
+        <div id="installation-context">
+          <label for="installation">Installation</label>
+          <select id="installation"></select>
+          <p id="installation-error" role="status"></p>
+        </div>
+        <section id="installations" aria-label="Installation status" hidden>
+          <div class="row">
+            <h2>Installation status</h2>
+            <button id="refresh-installation" type="button">
+              Refresh status
+            </button>
+            <button id="browse" type="button">Register a folder</button>
+          </div>
+          <div id="installation-status" aria-live="polite"></div>
+          <dialog id="folder-picker" aria-labelledby="folder-title">
+            <h2 id="folder-title">Select an embedded target folder</h2>
+            <label for="folder-path">Local folder</label>
+            <div class="row">
+              <input
+                id="folder-path"
+                type="text"
+                placeholder="/path/to/project"
+              />
+              <button id="open-folder" type="button">Open</button>
+              <button id="parent-folder" type="button">Parent folder</button>
+            </div>
+            <ul id="folder-list" aria-label="Subfolders"></ul>
+            <p id="folder-result" role="status"></p>
+            <div class="row">
+              <button id="check-folder" type="button">Check folder</button>
+              <button id="register-folder" type="button" disabled>
+                Register folder
+              </button>
+              <button id="close-folder" type="button">Cancel</button>
+            </div>
+          </dialog>
+        </section>
         <form>
           <div class="params">
             <div class="row">
@@ -57,6 +94,13 @@
             </div>
             <div id="fields"></div>
           </div>
+          <section class="execution" aria-labelledby="execution-title">
+            <h2 id="execution-title">Execution steps</h2>
+            <ol id="execution-steps"></ol>
+            <label id="dry-run-control" hidden
+              ><input id="dry-run" type="checkbox" /> Dry run</label
+            >
+          </section>
           <div class="example">
             <h2>Example usage</h2>
             <div class="snippet">
@@ -72,8 +116,8 @@
             </div>
           </div>
           <footer>
-            <details>
-              <summary>Command preview</summary>
+            <details open>
+              <summary>Command line</summary>
               <code id="preview" tabindex="-1"></code>
             </details>
             <button id="run" type="submit" disabled>

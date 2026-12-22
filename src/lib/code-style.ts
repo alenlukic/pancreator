@@ -439,6 +439,7 @@ export function scanStyleArtifacts(
 export function checkpointStyleArtifacts(
   harnessRoot: string,
   options: StyleScanOptions,
+  dryRun = false,
 ): StyleCheckpointResult {
   const checkedAt = new Date().toISOString()
   const workspaceRoot = path.resolve(options.workspace_root)
@@ -493,15 +494,20 @@ export function checkpointStyleArtifacts(
     }
   }
 
-  writeJsonAtomic(
-    path.join(harnessRoot, checkpointRelativePath(harnessRoot, workspaceRoot)),
-    {
-      schema_version: 1,
-      head,
-      checked_at: checkedAt,
-      files,
-    } satisfies StyleCheckpointFile,
-  )
+  if (!dryRun) {
+    writeJsonAtomic(
+      path.join(
+        harnessRoot,
+        checkpointRelativePath(harnessRoot, workspaceRoot),
+      ),
+      {
+        schema_version: 1,
+        head,
+        checked_at: checkedAt,
+        files,
+      } satisfies StyleCheckpointFile,
+    )
+  }
 
   return {
     schema_version: 1,
@@ -511,7 +517,7 @@ export function checkpointStyleArtifacts(
     head,
     languages: scan.languages,
     checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
-    wrote_checkpoint: true,
+    wrote_checkpoint: !dryRun,
     files: scan.files,
     summary: { ...summary, checkpoint_entries: Object.keys(files).length },
   }

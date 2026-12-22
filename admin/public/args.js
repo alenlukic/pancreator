@@ -36,12 +36,54 @@ function expandTrackIds(value) {
   return ids
 }
 
-// Shared by the preview and the server. Only the server's catalog can supply flags.
-export function build(command, values) {
-  const fields = command.fields ?? []
+function selectedOption(field, value) {
+  return field?.options?.find(
+    (entry) => entry.label === (value || field.options[0].label),
+  )
+}
 
+export function flow(command, values, dryRun = false) {
+  const fields = command.fields ?? []
+  const selector = fields.find((field) => field.key === 'action')
+  const selected = selectedOption(selector, values.action)
+
+  if (selector && !selected) {
+    throw new Error('Unknown action.')
+  }
+
+  const preview = selected?.preview ?? command.preview
+  const visible = fields.filter(
+    (field) =>
+      (!field.when || field.when.includes(selected?.label)) &&
+      (!field.requires ||
+        Object.entries(field.requires).every(([key, required]) => {
+          const dependency = fields.find((entry) => entry.key === key)
+          return selectedOption(dependency, values[key])?.label === required
+        })),
+  )
+  const summary =
+    (dryRun && preview?.steps) || selected?.steps || command.steps || []
+  const steps = summary.flatMap((step) => {
+    if (typeof step === 'string') {
+      return [step]
+    }
+    const present =
+      typeof values[step.field] === 'string' &&
+      Boolean(values[step.field].trim())
+    return present === step.present ? [step.text] : []
+  })
+  return { fields: visible, selected, preview, steps }
+}
+
+// Shared by the browser and the server. Only trusted context supplies target paths.
+export function build(command, values, { dryRun = false, target } = {}) {
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
     throw new Error('Unexpected parameters.')
+  }
+
+  const { fields, selected, preview, steps } = flow(command, values, dryRun)
+  if (typeof dryRun !== 'boolean' || (dryRun && !preview)) {
+    throw new Error('This action has no dry run.')
   }
 
   const extra = Object.keys(values).filter(
@@ -54,7 +96,15 @@ export function build(command, values) {
 
   const argv = [...command.argv]
   const env = {}
-  let confirmation = command.confirm
+  let confirmation = dryRun ? undefined : (selected?.confirm ?? command.confirm)
+
+  if (command.targetFlag) {
+    if (!target) {
+      throw new Error('Select a registered embedded installation.')
+    }
+
+    argv.push(command.targetFlag, target)
+  }
 
   for (const field of fields) {
     const raw = values[field.key] ?? ''
@@ -70,16 +120,19 @@ export function build(command, values) {
     const value = raw.trim()
 
     if (field.options) {
-      const option = field.options.find(
-        (entry) => entry.label === (value || field.options[0].label),
-      )
+      const option = selectedOption(field, value)
 
       if (!option) {
         throw new Error(`Unknown option for ${field.label}`)
       }
 
-      argv.push(...option.args)
-      confirmation ||= option.confirm
+      argv.push(
+        ...((dryRun && field.key === 'action' && preview.replace) ||
+          option.args),
+      )
+      if (!dryRun) {
+        confirmation ||= option.confirm
+      }
     } else if (!value) {
       if (field.required) {
         throw new Error(`Enter a value for ${field.label}.`)
@@ -87,6 +140,20 @@ export function build(command, values) {
     } else {
       if (value.startsWith('-')) {
         throw new Error(`${field.label} cannot start with a dash.`)
+      }
+
+      if (field.integer) {
+        const [min, max] = field.integer
+        if (
+          !/^\d+$/.test(value) ||
+          !Number.isSafeInteger(Number(value)) ||
+          Number(value) < min ||
+          Number(value) > max
+        ) {
+          throw new Error(
+            `${field.label} must be a whole number between ${min} and ${max}.`,
+          )
+        }
       }
 
       if (field.env) {
@@ -111,6 +178,10 @@ export function build(command, values) {
     }
   }
 
+  if (dryRun && preview.add) {
+    argv.push(...preview.add)
+  }
+
   const line = [
     ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
     ...argv.map((arg) =>
@@ -120,5 +191,5 @@ export function build(command, values) {
     ),
   ].join(' ')
 
-  return { argv, line, confirmation, env }
+  return { argv, line, confirmation, env, steps }
 }

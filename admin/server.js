@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node-pty'
 import { WebSocketServer } from 'ws'
-import { commands } from './catalog.js'
+import { commands, installationUpdate } from './catalog.js'
 import { build } from './public/args.js'
+import { commandEnvironment, installationRegistry } from './installations.js'
 
 const loopback = '127.0.0.1'
 const defaultPort = 4311
@@ -130,7 +131,27 @@ function size({ cols, rows }) {
   return [cols, rows]
 }
 
-export function consoleServer(catalog = commands) {
+async function requestData(req) {
+  let bytes = 0
+  const chunks = []
+  for await (const chunk of req) {
+    bytes += chunk.length
+    if (bytes > 16_384) {
+      throw new Error('Request is too large.')
+    }
+    chunks.push(chunk)
+  }
+  const result = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    throw new Error('Expected a request object.')
+  }
+  return result
+}
+
+export function consoleServer(
+  catalog = [...commands, installationUpdate],
+  { source = root, registry = installationRegistry(source) } = {},
+) {
   let active
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
   const local = (req) => {
@@ -139,6 +160,48 @@ export function consoleServer(catalog = commands) {
     return value === `${loopback}:${port}` || value === `localhost:${port}`
   }
   const server = createServer(async (req, res) => {
+    if (req.url.startsWith('/api/')) {
+      if (
+        !local(req) ||
+        req.method !== 'POST' ||
+        req.headers.origin !== `http://${req.headers.host}` ||
+        req.headers['content-type'] !== 'application/json'
+      ) {
+        return res.writeHead(403).end()
+      }
+      const respond = (code, data) =>
+        res
+          .writeHead(code, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          })
+          .end(JSON.stringify(data))
+      try {
+        const data = await requestData(req)
+        switch (req.url) {
+          case '/api/installations':
+            return respond(200, registry.list())
+          case '/api/browse':
+            return respond(200, await registry.browse(data.path))
+          case '/api/register':
+            if (typeof data.dryRun !== 'boolean') {
+              throw new Error(
+                'Specify whether to check or register this folder.',
+              )
+            }
+            return respond(200, registry.register(data.path, data.dryRun))
+          case '/api/installation-status':
+            return respond(200, await registry.status(data.id))
+          default:
+            return respond(404, { error: 'Unknown endpoint.' })
+        }
+      } catch (error) {
+        return respond(400, {
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+
     const file = files.get(req.url)
 
     if (!local(req) || !file || req.method !== 'GET') {
@@ -262,17 +325,57 @@ export function consoleServer(catalog = commands) {
             throw new Error('Unknown command.')
           }
 
-          const { argv, confirmation, env } = build(command, msg.values)
+          const selected = registry.resolve(msg.installation ?? 'local')
+          if (command.installation === 'self' && selected.id !== 'local') {
+            throw new Error(
+              'This command runs on the local console installation.',
+            )
+          }
+          if (
+            command.installation === 'embedded' &&
+            selected.kind !== 'embedded'
+          ) {
+            throw new Error('Select a registered embedded installation.')
+          }
+          if (command.targetFlag && registry.resolve('local').kind !== 'self') {
+            throw new Error(
+              'Start the console from the source checkout to update installations.',
+            )
+          }
+
+          const { argv, confirmation, env } = build(command, msg.values, {
+            dryRun: msg.dryRun,
+            target: selected.target,
+          })
 
           if (confirmation && msg.confirmed !== true) {
             throw new Error('Confirmation required.')
           }
 
-          const [cols, rows] = size(msg)
-          const options = { cwd: root, cols, rows, name: 'xterm-256color' }
+          if (command.targetFlag && !msg.dryRun) {
+            const { from, to } = msg.update ?? {}
+            if (
+              ![from, to].every(
+                (commit) =>
+                  typeof commit === 'string' &&
+                  /^[a-f0-9]{40,64}$/.test(commit),
+              )
+            ) {
+              throw new Error(
+                'Check update eligibility before applying an update.',
+              )
+            }
+            argv.push('--expect-from', from, '--expect-to', to)
+          }
 
-          if (Object.keys(env).length) {
-            options.env = { ...process.env, ...env }
+          const [cols, rows] = size(msg)
+          const cwd = command.targetFlag ? source : selected.harness
+          const options = {
+            cwd,
+            cols,
+            rows,
+            name: 'xterm-256color',
+            env: commandEnvironment(cwd, env),
           }
 
           child = spawn(argv[0], argv.slice(1), options)

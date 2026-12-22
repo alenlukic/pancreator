@@ -7,242 +7,601 @@ const worktree = {
   flag: '--worktree',
   placeholder: 'name',
 }
+const dryRun = (...steps) => ({ add: ['--dry-run'], steps })
+const readOnly = { readOnly: true }
+const inspect = (
+  id,
+  category,
+  name,
+  icon,
+  args,
+  steps,
+  fields = [],
+  installation = 'any',
+) => ({
+  id,
+  category,
+  name,
+  icon,
+  description: typeof steps[0] === 'string' ? steps[0] : steps[0].text,
+  argv: ['./bin/pan', ...args],
+  fields,
+  steps,
+  preview: readOnly,
+  installation,
+})
+const action = (label, args, steps, options = {}) => ({
+  label,
+  args,
+  steps,
+  ...options,
+})
+const actions = (options) => ({ key: 'action', label: 'Action', options })
 
-function scanFields() {
-  return [
-    {
-      key: 'action',
-      label: 'Action',
-      options: [
-        {
-          label: 'Repair',
-          args: ['repair'],
-          confirm: 'Launch cursor-agent to edit the listed files?',
-        },
-        { label: 'Scan', args: ['scan'] },
-        { label: 'Checkpoint', args: ['checkpoint'] },
-      ],
-    },
-    {
-      key: 'scope',
-      label: 'Scope',
-      options: [
-        { label: 'Since last checkpoint', args: [] },
-        { label: 'All files', args: ['--all'] },
-      ],
-    },
-    {
-      key: 'since',
-      label: 'Since ref',
-      flag: '--since',
-      placeholder: 'HEAD~1',
-    },
-    worktree,
-  ]
-}
-
-function command(id, category, name, icon, description, args, fields = []) {
+function maintenance(name, prose) {
+  const scan = prose
+    ? 'Scan eligible operator prose in the workspace and runtime.'
+    : 'Detect languages and scan eligible workspace source files.'
   return {
-    id,
-    category,
-    name,
-    icon,
-    description,
-    argv: ['./bin/pan', ...args],
-    fields,
+    id: name,
+    category: 'Utilities',
+    name: prose ? 'Prose cleanup' : 'Code style',
+    icon: prose ? 'type' : 'sparkles',
+    description: scan,
+    argv: ['./bin/pan', name],
+    installation: 'self',
+    fields: [
+      actions([
+        action(
+          'Repair',
+          ['repair'],
+          [
+            'Resolve the workspace and scan the requested scope for editable findings.',
+            'If editable findings exist, run cursor-agent using the librarian model mapping and allow it to edit the scoped files.',
+            prose
+              ? 'After repair, or when no agent is needed, inspect the full scope and record a checkpoint if it passes.'
+              : 'After a successful agent repair, inspect the full scope and record a checkpoint if it passes.',
+          ],
+          {
+            confirm: 'Allow cursor-agent to edit files in this workspace?',
+            preview: {
+              replace: ['scan'],
+              steps: [scan, 'Report findings in the requested scope.'],
+            },
+          },
+        ),
+        action(
+          'Scan',
+          ['scan'],
+          [scan, 'Report findings in the requested scope.'],
+          { preview: readOnly },
+        ),
+        action(
+          'Checkpoint',
+          ['checkpoint'],
+          [
+            'Resolve the selected workspace and scan the full eligible set.',
+            'Refuse the checkpoint if editable findings remain. Otherwise save file digests and HEAD in the runtime checkpoint.',
+          ],
+          {
+            confirm: 'Record the checkpoint if the full scan passes?',
+            preview: dryRun(
+              'Scan the full checkpoint scope and report whether and where a checkpoint would be written.',
+            ),
+          },
+        ),
+      ]),
+      {
+        key: 'scope',
+        label: 'Scope',
+        when: ['Repair', 'Scan'],
+        options: [
+          { label: 'Since last checkpoint', args: [] },
+          { label: 'All files', args: ['--all'] },
+          { label: 'Since a Git ref', args: [] },
+        ],
+      },
+      {
+        key: 'since',
+        label: 'Since ref',
+        flag: '--since',
+        placeholder: 'HEAD~1',
+        when: ['Repair', 'Scan'],
+        requires: { scope: 'Since a Git ref' },
+        required: true,
+        example: 'HEAD',
+      },
+      worktree,
+    ],
   }
 }
 
+const debloat = {
+  id: 'debloat',
+  category: 'Utilities',
+  name: 'Debloat',
+  icon: 'scissors',
+  description:
+    'Inventory facilities, record the operator’s selection, and verify its removal.',
+  argv: ['./bin/pan', 'debloat'],
+  installation: 'self',
+  fields: [
+    actions([
+      action(
+        'Scan',
+        ['scan'],
+        [
+          'Build the facility and reference graph, collect usage evidence for the selected window, and assess candidates.',
+          'Write candidates.json and report.md in a new runtime session.',
+        ],
+        {
+          confirm: 'Create a Debloat scan session?',
+          preview: dryRun(
+            'Compute the candidate list and show the proposed session paths.',
+          ),
+        },
+      ),
+      action(
+        'Apply selection',
+        ['apply'],
+        [
+          'Validate the recorded selection and its workspace. Rebuild the reference graph and write closure.json.',
+          'Launch cursor-agent using the librarian model mapping to remove the listed facilities and repair references.',
+          'If the agent succeeds, check for surviving paths and references and write verification.json.',
+        ],
+        {
+          confirm:
+            'Remove the selected facilities and repair their references?',
+          preview: dryRun(
+            'Validate the recorded selection and compute the closure, including proposed removals and edits.',
+          ),
+        },
+      ),
+      action(
+        'Impact',
+        ['impact'],
+        [
+          'Read the recorded scan and selection and rebuild the reference graph in the session workspace.',
+          'Compute the removal closure and write closure.json.',
+        ],
+        {
+          confirm: 'Record the computed removal closure?',
+          preview: dryRun(
+            'Compute and display the closure for the recorded selection.',
+          ),
+        },
+      ),
+      action(
+        'Verify',
+        ['verify'],
+        [
+          'Read the recorded scan and closure. Check for surviving paths, symbols and references in the session workspace.',
+          'Write verification.json and return failure if the removal is incomplete.',
+        ],
+        {
+          confirm: 'Record the removal verification?',
+          preview: dryRun(
+            'Check surviving paths, symbols and references and report the proposed verification.',
+          ),
+        },
+      ),
+      action(
+        'Select',
+        ['select'],
+        [
+          'Check that each facility is a candidate and that its assessment or adjudication permits selection.',
+          'Add the approved facilities to selection.json.',
+        ],
+        {
+          confirm: 'Record these facilities as selected?',
+          preview: dryRun(
+            'Validate candidates and show the resulting selection and record path.',
+          ),
+        },
+      ),
+      action(
+        'Adjudicate',
+        ['adjudicate'],
+        [
+          'Validate the unclear candidate, verdict, reason and evidence against the scan record.',
+          'Create or replace the candidate’s entry in adjudication.json.',
+        ],
+        {
+          confirm: 'Record this adjudication?',
+          preview: dryRun(
+            'Validate the adjudication and show the resulting record and path.',
+          ),
+        },
+      ),
+    ]),
+    {
+      key: 'days',
+      label: 'Days',
+      flag: '--days',
+      placeholder: '1–365',
+      when: ['Scan'],
+      integer: [1, 365],
+    },
+    { ...worktree, when: ['Scan', 'Apply selection'] },
+    {
+      key: 'session',
+      label: 'Session ID',
+      flag: '--session',
+      required: true,
+      when: ['Apply selection', 'Impact', 'Verify', 'Select', 'Adjudicate'],
+    },
+    {
+      key: 'facility',
+      label: 'Facility ID',
+      flag: '--facility',
+      required: true,
+      when: ['Select', 'Adjudicate'],
+    },
+    {
+      key: 'verdict',
+      label: 'Verdict',
+      when: ['Adjudicate'],
+      options: [
+        { label: 'Remove', args: ['--verdict', 'remove'] },
+        { label: 'Keep', args: ['--verdict', 'keep'] },
+      ],
+    },
+    {
+      key: 'reason',
+      label: 'Reason',
+      flag: '--reason',
+      required: true,
+      when: ['Adjudicate'],
+    },
+    {
+      key: 'evidence',
+      label: 'Evidence',
+      flag: '--evidence',
+      required: true,
+      when: ['Adjudicate'],
+    },
+  ],
+}
+
+export const installationUpdate = {
+  id: 'installation-update',
+  category: 'Installation',
+  name: 'Manage installations',
+  icon: 'hard-drive',
+  description:
+    'Inspect the source checkout and registered embedded installations.',
+  argv: ['./bin/update', '--skip-shell-alias'],
+  installation: 'embedded',
+  targetFlag: '--target',
+  fields: [],
+  confirm: 'Apply the indexed update to this embedded installation?',
+  steps: [
+    'Check the selected installation marker against the source checkout’s VERSION and release index. Refuse an ineligible or changed update.',
+    'Archive the indexed release commit and run its bin/install --update. Stage and build its payload before installing it.',
+    'Reconcile the harness payload and host projections, back up local payload edits, maintain runtime records and write the new installation marker.',
+    'Refresh version, worktrees, diagnostics and update eligibility after the attempt.',
+  ],
+  preview: dryRun(
+    'Check the marker, indexed commits and fast-forward ancestry. Report eligibility and the intended release.',
+  ),
+}
+
 export const commands = [
-  command(
+  inspect(
     'runs',
     'Workflows',
     'List runs',
     'list',
-    'List workflow runs in this installation.',
     ['list'],
+    [
+      'Read the run records for the selected installation and print their status.',
+    ],
   ),
-  command(
+  inspect(
     'status',
     'Workflows',
     'Run status',
     'activity',
-    'Inspect the stage and outstanding actions for a run.',
     ['status'],
+    [
+      'Read the named run and summarize its stage, gate, worker and outstanding actions.',
+    ],
     [run],
   ),
-  command(
+  inspect(
+    'goal-status',
+    'Workflows',
+    'Goal status',
+    'target',
+    ['goal', 'status'],
+    [
+      'Read the foreground goal for the selected workspace and assess the current snapshot against its recorded proof.',
+    ],
+    [
+      { key: 'goal', label: 'Goal ID', required: true, example: 'goal-001' },
+      worktree,
+    ],
+  ),
+  inspect(
     'inbox',
     'Workflows',
     'Operator inbox',
     'inbox',
-    'List queued and archived operator requests.',
     ['inbox'],
-  ),
-  command(
-    'host',
-    'Installation',
-    'Execution environment',
-    'monitor',
-    'View the enabled hosts or switch this installation.',
-    ['host'],
     [
-      {
-        key: 'host',
-        label: 'Environment',
-        options: [
-          { label: 'Show current', args: [] },
-          ...['Codex', 'Cursor', 'VS Code', 'Claude Code'].map(
-            (label, index) => ({
-              label,
-              args: [['codex', 'cursor', 'vscode', 'claude'][index]],
-              confirm: `Switch this installation to ${label}?`,
-            }),
-          ),
-        ],
-      },
+      'Read queued and archived operator requests and render the inbox listing.',
     ],
   ),
-  command(
-    'worktrees',
-    'Installation',
-    'Worktrees',
-    'git-branch',
-    'List managed worktrees and branches.',
-    ['worktree', 'list'],
-  ),
-  command(
+  inspect(
     'context',
     'Workflows',
     'Invocation card',
     'file-text',
-    'Read the active invocation contract.',
     ['context', 'card'],
-    [run],
+    [
+      'Read a recorded invocation contract from the run snapshot.',
+      {
+        field: 'invocation',
+        present: true,
+        text: 'Render the card for the requested invocation ID.',
+      },
+      {
+        field: 'invocation',
+        present: false,
+        text: 'Resolve the active invocation and render its card.',
+      },
+    ],
+    [run, { key: 'invocation', label: 'Invocation ID', flag: '--invocation' }],
   ),
-  command(
+  inspect(
+    'observations',
+    'Workflows',
+    'Review observations',
+    'eye',
+    ['observations'],
+    [
+      'Read test observations and their dispositions across runs and report unresolved observations by default.',
+    ],
+    [
+      {
+        key: 'scope',
+        label: 'Scope',
+        options: [
+          { label: 'Unresolved', args: [] },
+          { label: 'All', args: ['--all'] },
+        ],
+      },
+    ],
+  ),
+  inspect(
+    'involvement',
+    'Workflows',
+    'Operator involvement',
+    'user-round',
+    ['involvement'],
+    [
+      'Read the installation’s involvement settings and list the active profile and available policies.',
+    ],
+  ),
+  inspect(
     'verification',
     'Checks',
     'Verification profile',
     'clipboard-check',
-    'Inspect the verification level for a run.',
     ['verification'],
-    [run],
+    [
+      'Inspect verification settings.',
+      {
+        field: 'run',
+        present: true,
+        text: 'Read the run and report its verification level and gates.',
+      },
+      {
+        field: 'run',
+        present: false,
+        text: 'List the available verification levels and the active default.',
+      },
+    ],
+    [{ ...run, required: false }],
   ),
-  command(
-    'models',
-    'Installation',
-    'Persona models',
-    'users',
-    'Inspect the effective persona mappings.',
-    ['models'],
+  inspect(
+    'repository-checks',
+    'Checks',
+    'Repository check configuration',
+    'file-check',
+    ['repository-check', 'validate'],
+    [
+      'Load and validate the selected installation’s repository check profiles.',
+    ],
   ),
-  command(
-    'doctor',
-    'Installation',
-    'Doctor',
-    'stethoscope',
-    'Check this installation and its tools.',
-    ['doctor'],
-  ),
-  command(
+  inspect(
     'validate',
     'Checks',
     'Validate harness',
     'list-checks',
-    'Validate workflow definitions, governance and projections.',
     ['validate'],
-  ),
-  command(
-    'debloat',
-    'Utilities',
-    'Debloat',
-    'scissors',
-    'Remove the recorded selection and repair its references, then verify.',
-    ['debloat'],
     [
-      {
-        key: 'action',
-        label: 'Action',
-        options: [
-          {
-            label: 'Apply selection',
-            args: ['apply'],
-            confirm:
-              'Remove the selected facilities and repair their references?',
-          },
-          { label: 'Scan', args: ['scan'] },
-          { label: 'Impact', args: ['impact'] },
-          { label: 'Verify', args: ['verify'] },
-          { label: 'Select', args: ['select'] },
-          { label: 'Adjudicate', args: ['adjudicate'] },
-        ],
-      },
-      {
-        key: 'days',
-        label: 'Days',
-        flag: '--days',
-        placeholder: '1-365',
-      },
-      worktree,
-      { key: 'session', label: 'Session ID', flag: '--session' },
-      { key: 'facility', label: 'Facility ID', flag: '--facility' },
-      {
-        key: 'verdict',
-        label: 'Verdict',
-        options: [
-          { label: 'None', args: [] },
-          { label: 'Remove', args: ['--verdict', 'remove'] },
-          { label: 'Keep', args: ['--verdict', 'keep'] },
-        ],
-      },
-      { key: 'reason', label: 'Reason', flag: '--reason' },
-      { key: 'evidence', label: 'Evidence', flag: '--evidence' },
+      'Validate configuration, workflow definitions, governance and host projection drift. Report errors and warnings.',
     ],
   ),
-  command(
-    'style',
-    'Utilities',
-    'Code style',
-    'sparkles',
-    'Repair code style with cursor-agent and checkpoint verified fixes. Scan previews findings.',
-    ['style'],
-    scanFields(),
-  ),
-  command(
-    'conform',
-    'Utilities',
-    'Prose cleanup',
-    'type',
-    'Repair operator prose with cursor-agent, then checkpoint. Scan stays optional.',
-    ['conform'],
-    scanFields(),
-  ),
-  command(
-    'cleanup',
-    'Utilities',
-    'Runtime cleanup',
-    'eraser',
-    'Apply the retention plan after confirmation. Report plan stays optional.',
-    ['cleanup'],
-    [
-      {
-        key: 'action',
-        label: 'Action',
-        options: [
+  {
+    id: 'docs-index',
+    category: 'Checks',
+    name: 'Function index',
+    icon: 'book-text',
+    description:
+      'Check or regenerate the index of Pancreator source functions.',
+    argv: ['./bin/pan', 'docs', 'index'],
+    installation: 'self',
+    fields: [
+      actions([
+        action(
+          'Check',
+          ['--check'],
+          [
+            'Render the expected function index from src/ and compare it with the existing files.',
+          ],
+          { preview: readOnly },
+        ),
+        action(
+          'Regenerate',
+          ['--write'],
+          [
+            'Render the function index from src/, write changed pages and remove obsolete pages, then check the result.',
+          ],
           {
-            label: 'Apply the plan',
-            args: ['--apply'],
-            confirm: 'Apply this cleanup plan?',
+            confirm: 'Regenerate the function index?',
+            preview: {
+              replace: ['--check'],
+              steps: [
+                'Render the expected index and report files that differ or are missing.',
+              ],
+            },
           },
-          { label: 'Report plan', args: [] },
-        ],
-      },
+        ),
+      ]),
+    ],
+  },
+  {
+    id: 'host',
+    category: 'Installation',
+    name: 'Execution environment',
+    icon: 'monitor',
+    description:
+      'Inspect the enabled hosts or switch the source checkout’s execution environment.',
+    argv: ['./bin/pan', 'host'],
+    installation: 'self',
+    fields: [
+      actions([
+        action(
+          'Show current',
+          [],
+          [
+            'Resolve and print the hosts enabled in the installation configuration.',
+          ],
+          { preview: readOnly },
+        ),
+        ...['Codex', 'Cursor', 'VS Code', 'Claude Code'].map((label, index) =>
+          action(
+            label,
+            [['codex', 'cursor', 'vscode', 'claude'][index]],
+            [
+              'Resolve the requested host and its pipeline. Check changed projection paths and local configuration for tracked files or invalid targets.',
+              'Regenerate the host projections and write the host and execution host to local overrides. Restore projection files if the write fails.',
+            ],
+            {
+              confirm: `Switch this installation to ${label}?`,
+              preview: dryRun(
+                'Resolve the requested host and report the local override and projection files the switch would change.',
+              ),
+            },
+          ),
+        ),
+      ]),
+    ],
+  },
+  inspect(
+    'worktrees',
+    'Installation',
+    'Worktrees',
+    'git-branch',
+    ['worktree', 'list'],
+    [
+      'Read the managed worktree index and report Git registration, current commit and dirty state for each entry.',
+    ],
+  ),
+  inspect(
+    'models',
+    'Installation',
+    'Persona models',
+    'users',
+    ['models'],
+    [
+      'Load the active pipeline and report effective persona model mappings and local projection status.',
+    ],
+  ),
+  inspect(
+    'doctor',
+    'Installation',
+    'Doctor',
+    'stethoscope',
+    ['doctor'],
+    [
+      'Validate the installation and resolve its pipeline, then probe the tools and advisory checks relevant to the configured host and executors.',
+    ],
+  ),
+  {
+    id: 'schedule',
+    category: 'Installation',
+    name: 'Schedules',
+    icon: 'calendar-clock',
+    description: 'Inspect configured jobs and schedule alerts.',
+    argv: ['./bin/pan', 'schedule'],
+    installation: 'any',
+    fields: [
+      actions([
+        action(
+          'List jobs',
+          ['list'],
+          [
+            'Resolve local and shared schedule settings and list the configured jobs.',
+          ],
+          { preview: readOnly },
+        ),
+        action(
+          'Status',
+          ['status'],
+          ['Read the schedule alert records and report outstanding alerts.'],
+          { preview: readOnly },
+        ),
+      ]),
+    ],
+  },
+  debloat,
+  maintenance('style', false),
+  maintenance('conform', true),
+  {
+    id: 'cleanup',
+    category: 'Utilities',
+    name: 'Runtime cleanup',
+    icon: 'eraser',
+    description: 'Plan or apply retention rules to local runtime artifacts.',
+    argv: ['./bin/pan', 'cleanup'],
+    installation: 'self',
+    fields: [
+      actions([
+        action(
+          'Report plan',
+          [],
+          [
+            'Resolve the retention rules and list eligible deletions, compactions, worktree removals and runtime migrations.',
+          ],
+          { preview: readOnly },
+        ),
+        action(
+          'Apply the plan',
+          ['--apply'],
+          [
+            'Resolve the retention rules and recompute the plan for the selected classes.',
+            'Delete expired paths, compact eligible shell logs and remove eligible worktrees.',
+            'If inbox history was selected, reconcile and migrate surviving inbox items. Standardize runtime filenames and update references where the selected classes call for it.',
+          ],
+          {
+            confirm: 'Apply this cleanup plan?',
+            preview: {
+              replace: [],
+              steps: [
+                'Resolve the retention rules and list eligible deletions, compactions, worktree removals and runtime migrations.',
+              ],
+            },
+          },
+        ),
+      ]),
       {
         key: 'days',
         label: 'Days',
         flag: '--days',
-        placeholder: 'positive integer',
+        integer: [1, Number.MAX_SAFE_INTEGER],
       },
       {
         key: 'className',
@@ -251,43 +610,13 @@ export const commands = [
         placeholder: 'workflow-runs',
       },
     ],
-  ),
-  command(
-    'spend',
-    'Utilities',
-    'Spend report',
-    'coins',
-    'Write the spend canvas for this instance. Print-only reports stay optional.',
-    ['spend'],
-    [
-      {
-        key: 'action',
-        label: 'Action',
-        options: [
-          {
-            label: 'Write canvas',
-            args: ['--canvas', 'runtime/spend/cursor-spend.canvas.tsx'],
-          },
-          { label: 'This instance', args: [] },
-          { label: 'Combined report', args: ['report'] },
-          { label: 'Sync ledger', args: ['sync'] },
-        ],
-      },
-      {
-        key: 'days',
-        label: 'Days',
-        flag: '--days',
-        example: '14',
-        placeholder: '1-365',
-      },
-    ],
-  ),
-  command(
+  },
+  inspect(
     'help',
     'Reference',
     'Command reference',
     'book-open',
-    'Show the available Pancreator commands.',
     ['help'],
+    ['Print the CLI’s usage and option reference.'],
   ),
 ]

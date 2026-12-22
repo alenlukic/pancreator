@@ -157,7 +157,13 @@ export function worktreeCommand({ root, args }: CliContext): void {
   }
 
   if (sub === 'list') {
-    print({ status: 'listed', worktrees: listWorktrees(root) }, asJson)
+    print(
+      {
+        status: 'listed',
+        worktrees: listWorktrees(root, hasFlag(args, '--unmerged')),
+      },
+      asJson,
+    )
     return
   }
 

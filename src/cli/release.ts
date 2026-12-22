@@ -18,6 +18,7 @@ import { finalizePreparedTuneSession } from '../lib/test-tuning/finalize.js'
 import { prepareTuneSession } from '../lib/test-tuning/inventory.js'
 import {
   applyDebloat,
+  previewDebloatApply,
   computeDebloatImpact,
   recordDebloatAdjudication,
   scanDebloat,
@@ -214,6 +215,8 @@ export async function debloatCommand({
 }: CliContext): Promise<void> {
   const sub = args[0]
   const asJson = hasFlag(args, '--json')
+  const dryRun = hasFlag(args, '--dry-run')
+  const previewMarker = dryRun ? { dry_run: true } : {}
 
   if (sub === 'scan') {
     const days = option(args, '--days')
@@ -222,7 +225,9 @@ export async function debloatCommand({
     print(
       {
         status: 'scanned',
+        ...previewMarker,
         ...(await scanDebloat(root, {
+          dryRun,
           ...(days === null ? {} : { windowDays: Number(days) }),
           worktreeName: option(args, '--worktree'),
           ...(transcripts === null ? {} : { transcriptsRoot: transcripts }),
@@ -237,6 +242,7 @@ export async function debloatCommand({
     print(
       {
         status: 'adjudicated',
+        ...previewMarker,
         ...recordDebloatAdjudication(
           root,
           requiredArgument(option(args, '--session'), '--session'),
@@ -246,6 +252,8 @@ export async function debloatCommand({
             | 'keep',
           requiredArgument(option(args, '--reason'), '--reason'),
           options(args, '--evidence'),
+          new Date(),
+          dryRun,
         ),
       },
       asJson,
@@ -257,12 +265,13 @@ export async function debloatCommand({
     print(
       {
         status: 'selected',
+        ...previewMarker,
         ...selectDebloatFacilities(
           root,
           requiredArgument(option(args, '--session'), '--session'),
           options(args, '--facility'),
           new Date(),
-          { replace: hasFlag(args, '--replace') },
+          { replace: hasFlag(args, '--replace'), dryRun },
         ),
       },
       asJson,
@@ -274,9 +283,12 @@ export async function debloatCommand({
     print(
       {
         status: 'computed',
+        ...previewMarker,
         ...(await computeDebloatImpact(
           root,
           requiredArgument(option(args, '--session'), '--session'),
+          new Date(),
+          dryRun,
         )),
       },
       asJson,
@@ -288,9 +300,11 @@ export async function debloatCommand({
     const result = await verifyDebloat(
       root,
       requiredArgument(option(args, '--session'), '--session'),
+      new Date(),
+      dryRun,
     )
 
-    print(result, asJson)
+    print({ ...result, ...previewMarker }, asJson)
 
     // A surviving path or a dangling reference means the removal is not
     // finished, so the exit code has to fail the step that ran it.
@@ -302,14 +316,23 @@ export async function debloatCommand({
   }
 
   if (sub === 'apply') {
-    const result = await applyDebloat(
-      root,
-      requiredArgument(option(args, '--session'), '--session'),
-      {
-        worktreeName: option(args, '--worktree'),
-        liveOutput: !asJson && process.stdout.isTTY === true,
-      },
-    )
+    const session = requiredArgument(option(args, '--session'), '--session')
+    const worktreeName = option(args, '--worktree')
+    if (dryRun) {
+      print(
+        {
+          dry_run: true,
+          ...(await previewDebloatApply(root, session, worktreeName)),
+        },
+        asJson,
+      )
+      return
+    }
+
+    const result = await applyDebloat(root, session, {
+      worktreeName,
+      liveOutput: !asJson && process.stdout.isTTY === true,
+    })
 
     print(
       asJson

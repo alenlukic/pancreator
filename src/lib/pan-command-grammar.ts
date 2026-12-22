@@ -86,9 +86,9 @@ export const HELP_BODY = `Usage:
       --role names the evidence-worker role running the profile, which its evidence brief supplies. Two evidence workers of one stage share an invocation id, so the role is what gives each its own recorded pass and log.
       --harness-initiated declares a harness-started execution, which suppresses streaming and spends no agent allowance. It is honored only when the process carries the launch token the harness hands the child it spawns, and a caller that passes it without that token is refused; only the release-profile prefetch passes both.
   pan repository-check validate [--json]
-  pan conform scan|checkpoint|repair [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
+  pan conform scan|checkpoint|repair [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--dry-run] [--json]
       Use --issues-only on a standard scan or checkpoint to omit clean entries from the output. repair gives cursor-agent only editable issue files and then checkpoints. It skips the agent when the scan already passes. A text terminal shows the session live.
-  pan style scan|checkpoint|repair [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--json]
+  pan style scan|checkpoint|repair [--since <ref> | --all | --commit <ref> --base <ref> | --range <base>..<head> | --dirty --base <ref>] [--repair-of <scan-digest>] [--worktree <name>] [--dry-run] [--json]
       Scan detects and reports editable style issues without writing a checkpoint. checkpoint inspects the complete eligible set and records it when clean. repair gives Cursor only editable findings and checkpoints after they are fixed and the full check passes. When the selected scope already passes, repair exits 0 without starting Cursor or writing a checkpoint. Use --issues-only on a standard scan or checkpoint to omit clean entries. Scan, checkpoint, and repair exit 1 on a non-passing status. npm run lint stays authoritative for mechanical style.
   pan tests impacted [--worktree <name>] [--changed <ref> | --staged | --worktree-dirty] [--file <path>]... [--include <glob>]... [--ignore <path>]... [--lane <unit|regression|integration>]... [--depth <n>] [--list] [--verbose] [--json] [--advisory-ratio <0..1>]
       Self-development only. Select and run the lane tests whose import closure reaches the changed files. The default change set is the dirty working tree. An iteration aid, never a gate by itself.
@@ -120,21 +120,21 @@ export const HELP_BODY = `Usage:
       Load validated session files, assemble the benchmark, then atomically write the tune record, report, and latest pointer.
   pan tune validate-audit --record <path> --baseline <ref> --target <ref> [--json]
       Verify a worked audit covers every net-new test identity in the baseline..target range.
-  pan debloat scan [--days <1..365>] [--worktree <name>] [--transcripts <path>] [--json]
+  pan debloat scan [--days <1..365>] [--worktree <name>] [--transcripts <path>] [--dry-run] [--json]
       Self-development only. Inventory the complete functional graph, run the independent orphan check, read every evidence file in the window, and write the operator report. Removes nothing.
-  pan debloat adjudicate --session <id> --facility <id> --verdict <remove|keep> --reason <text> --evidence <reference>... [--json]
+  pan debloat adjudicate --session <id> --facility <id> --verdict <remove|keep> --reason <text> --evidence <reference>... [--dry-run] [--json]
       Record the agentic verdict, reasoning, and evidence for one candidate the deterministic pass marked unclear. A verdict cannot clear a deterministic retention.
-  pan debloat select --session <id> --facility <id>... [--replace] [--json]
+  pan debloat select --session <id> --facility <id>... [--replace] [--dry-run] [--json]
       Add ids to the operator's chosen subset. --replace resets the recorded set. An unadjudicated unclear id and any id outside the candidate list are refused.
-  pan debloat impact --session <id> [--json]
+  pan debloat impact --session <id> [--dry-run] [--json]
       Compute the functional-reference closure of the recorded selection. Writes paths to delete, references to repair, the freed paths and symbols with their stranding referrers, and every near-miss with the survivor that kept it.
-  pan debloat verify --session <id> [--json]
+  pan debloat verify --session <id> [--dry-run] [--json]
       Confirm the workspace matches the closure after removal. Exits 1 while a listed path, freed entry, or reference to a removed facility survives.
-  pan debloat apply --session <id> [--worktree <name>] [--json]
+  pan debloat apply --session <id> [--worktree <name>] [--dry-run] [--json]
       Self-development only. Require a recorded selection, compute its impact, launch cursor-agent to delete the listed paths and repair the listed edits, then verify. Refuses an empty selection. Does not commit or start a release. Exits 1 while verification is incomplete.
   pan worktree create <name> [--from <branch|commit|worktree>] [--description <text>] [--json]
   pan worktree resolve <name> [--description <text>] [--json]
-  pan worktree list [--json]
+  pan worktree list [--unmerged] [--json]
   pan worktree remove <name> [--force] [--delete-branch] [--json]
       --delete-branch deletes the worktree branch when it is an ancestor of the default branch, and reports a refusal when it is not.
   pan worktree reconcile (--into <worktree> | --into-branch <branch>) --source <worktree> --source <worktree> [--json]
@@ -177,7 +177,7 @@ export const HELP_BODY = `Usage:
       Collect this instance's attributed Cursor usage, merge it into runtime/spend/ledger.json, and upload the ledger as this instance's snapshot to the Vercel service at spend.vercel_host. PAN_SPEND_SYNC_TOKEN must exist in the process environment or the installation/workspace .env file. Snapshots carry only hashed event and conversation keys.
   pan spend report [--days <1..365>] [--canvas <path.canvas.tsx> [--trends]] [--brackets <labels>] [--brackets-file <path.json>] [--json]
       Download every instance's latest snapshot from the Vercel service, count each Cursor event once, and report the combined cost computation with a per-instance breakdown. Needs spend.vercel_host and PAN_SPEND_SYNC_TOKEN, and makes no Cursor request. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that path and prints a summary of the written canvas instead of the report. A relative --canvas path resolves against the installation root. --trends and --brackets work as they do for pan spend.
-  pan host [cursor|vscode|codex|claude] [--json]
+  pan host [cursor|vscode|codex|claude] [--dry-run] [--json]
       Show enabled hosts or switch this installation to one host and regenerate its projections.
   pan models [--sync] [--check-live] [--force] [--probe] [--migrate-from <previous-config.json>] [--json]
   pan models evidence --run <run-id> --role supervisor --effective-model <model> --source <source> [--json]

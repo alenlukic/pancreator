@@ -176,6 +176,7 @@ export interface DebloatScanOptions {
   readonly transcriptsRoot?: string | null
   readonly now?: Date
   readonly sessionId?: string
+  readonly dryRun?: boolean
 }
 
 /**
@@ -237,6 +238,7 @@ export interface DebloatScanSummary {
   candidate_count: number
   protected_candidate_count: number
   sources: UsageScanSources
+  candidates?: string[]
 }
 
 interface FunctionalGraph {
@@ -377,25 +379,27 @@ export async function scanDebloat(
     protected_candidates: protectedCandidates.sort(),
   }
 
-  writeJsonAtomic(paths.candidates, record)
-  writeTextAtomic(
-    paths.report,
-    renderScanReport({
-      sessionId,
-      windowDays,
-      windowStart: record.window_start,
-      generatedAt,
-      worktree: workspace.worktree,
-      sources: scan.sources,
-      facilities,
-      usage: scan.usage,
-      candidates: record.candidates,
-      assessments: record.candidate_assessments,
-      previews: record.previews,
-      orphanFindings: record.orphan_findings,
-      protectedCandidates: record.protected_candidates,
-    }),
-  )
+  if (!options.dryRun) {
+    writeJsonAtomic(paths.candidates, record)
+    writeTextAtomic(
+      paths.report,
+      renderScanReport({
+        sessionId,
+        windowDays,
+        windowStart: record.window_start,
+        generatedAt,
+        worktree: workspace.worktree,
+        sources: scan.sources,
+        facilities,
+        usage: scan.usage,
+        candidates: record.candidates,
+        assessments: record.candidate_assessments,
+        previews: record.previews,
+        orphanFindings: record.orphan_findings,
+        protectedCandidates: record.protected_candidates,
+      }),
+    )
+  }
 
   return {
     session_id: sessionId,
@@ -406,6 +410,7 @@ export async function scanDebloat(
     candidate_count: record.candidates.length,
     protected_candidate_count: record.protected_candidates.length,
     sources: scan.sources,
+    ...(options.dryRun ? { candidates } : {}),
   }
 }
 
@@ -469,6 +474,7 @@ export function recordDebloatAdjudication(
   reasoning: string,
   evidence: readonly string[],
   now = new Date(),
+  dryRun = false,
 ): DebloatAdjudicationSummary {
   const paths = sessionPaths(root, sessionId)
   const scan = readScanRecord(paths)
@@ -516,7 +522,9 @@ export function recordDebloatAdjudication(
     ].sort((left, right) => left.facility_id.localeCompare(right.facility_id)),
   }
 
-  writeJsonAtomic(paths.adjudication, updated)
+  if (!dryRun) {
+    writeJsonAtomic(paths.adjudication, updated)
+  }
 
   return {
     session_id: sessionId,
@@ -538,7 +546,7 @@ export function selectDebloatFacilities(
   sessionId: string,
   facilityIds: readonly string[],
   now = new Date(),
-  options: { replace?: boolean } = {},
+  options: { replace?: boolean; dryRun?: boolean } = {},
 ): DebloatSelectSummary {
   const paths = sessionPaths(root, sessionId)
   const record = readScanRecord(paths)
@@ -599,7 +607,9 @@ export function selectDebloatFacilities(
     selected: [...new Set([...previous, ...facilityIds])].sort(),
   }
 
-  writeJsonAtomic(paths.selection, selection)
+  if (!options.dryRun) {
+    writeJsonAtomic(paths.selection, selection)
+  }
 
   return {
     session_id: sessionId,
@@ -630,6 +640,7 @@ export interface DebloatImpactSummary {
   edit_count: number
   freed_count: number
   retained_count: number
+  closure?: ClosureRecord
 }
 
 /**
@@ -643,6 +654,7 @@ export async function computeDebloatImpact(
   root: string,
   sessionId: string,
   now = new Date(),
+  dryRun = false,
 ): Promise<DebloatImpactSummary> {
   const paths = sessionPaths(root, sessionId)
   const scan = readScanRecord(paths)
@@ -665,7 +677,9 @@ export async function computeDebloatImpact(
     usage: scan.usage,
   })
 
-  writeJsonAtomic(paths.closure, closure)
+  if (!dryRun) {
+    writeJsonAtomic(paths.closure, closure)
+  }
 
   return {
     session_id: sessionId,
@@ -676,6 +690,7 @@ export async function computeDebloatImpact(
     edit_count: closure.edit.length,
     freed_count: closure.freed.length,
     retained_count: closure.retained_because.length,
+    ...(dryRun ? { closure } : {}),
   }
 }
 
@@ -711,6 +726,7 @@ export async function verifyDebloat(
   root: string,
   sessionId: string,
   now = new Date(),
+  dryRun = false,
 ): Promise<DebloatVerifySummary> {
   const paths = sessionPaths(root, sessionId)
   const scan = readScanRecord(paths)
@@ -776,7 +792,9 @@ export async function verifyDebloat(
     surviving_freed: survivingFreed,
   }
 
-  writeJsonAtomic(paths.verification, record)
+  if (!dryRun) {
+    writeJsonAtomic(paths.verification, record)
+  }
 
   return {
     session_id: sessionId,
@@ -801,11 +819,11 @@ export interface DebloatApplySummary {
  * Refuses an empty or missing selection so a scan inventory cannot become a
  * whole-tree delete. Does not commit or start a release.
  */
-export async function applyDebloat(
+function debloatApplyWorkspace(
   root: string,
   sessionId: string,
-  options: { worktreeName?: string | null; liveOutput?: boolean } = {},
-): Promise<DebloatApplySummary> {
+  worktreeName?: string | null,
+) {
   const paths = sessionPaths(root, sessionId)
   const selection = readSelectionRecord(paths)
   invariant(
@@ -817,11 +835,29 @@ export async function applyDebloat(
 
   const scan = readScanRecord(paths)
   invariant(
-    !options.worktreeName || options.worktreeName === scan.workspace.worktree,
-    `Debloat session ${sessionId} targets ${scan.workspace.worktree ?? 'the installation checkout'}, not ${options.worktreeName}.`,
+    !worktreeName || worktreeName === scan.workspace.worktree,
+    `Debloat session ${sessionId} targets ${scan.workspace.worktree ?? 'the installation checkout'}, not ${worktreeName}.`,
     { code: 'WORKSPACE_MISMATCH' },
   )
-  const workspace = resolveDebloatWorkspace(root, scan.workspace.worktree)
+  return resolveDebloatWorkspace(root, scan.workspace.worktree)
+}
+
+export async function previewDebloatApply(
+  root: string,
+  sessionId: string,
+  worktreeName?: string | null,
+) {
+  debloatApplyWorkspace(root, sessionId, worktreeName)
+  return computeDebloatImpact(root, sessionId, new Date(), true)
+}
+
+export async function applyDebloat(
+  root: string,
+  sessionId: string,
+  options: { worktreeName?: string | null; liveOutput?: boolean } = {},
+): Promise<DebloatApplySummary> {
+  const paths = sessionPaths(root, sessionId)
+  const workspace = debloatApplyWorkspace(root, sessionId, options.worktreeName)
   const impact = await computeDebloatImpact(root, sessionId)
   const agent = runUtilityCursorAgent({
     installationRoot: root,

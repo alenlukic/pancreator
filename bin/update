@@ -7,6 +7,9 @@ TARGET_DIR=""
 HARNESS_DIR=""
 SKIP_DEPENDENCIES=0
 SKIP_SHELL_ALIAS=0
+DRY_RUN=0
+EXPECT_FROM=""
+EXPECT_TO=""
 
 usage() {
   cat <<'USAGE'
@@ -20,6 +23,9 @@ Options:
                        <target>/.pancreator for an embedded installation.
   --skip-dependencies  Skip npm install/build (test harness only)
   --skip-shell-alias   Do not append the guarded pan shell function to rc files
+  --dry-run            Report the indexed update plan without installing
+  --expect-from <id>   Refuse if the installed commit differs from the preview
+  --expect-to <id>     Refuse if the destination commit differs from the preview
 USAGE
 }
 
@@ -44,6 +50,18 @@ while [[ $# -gt 0 ]]; do
     --skip-shell-alias)
       SKIP_SHELL_ALIAS=1
       shift
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    --expect-from)
+      EXPECT_FROM="${2:?Missing --expect-from commit}"
+      shift 2
+      ;;
+    --expect-to)
+      EXPECT_TO="${2:?Missing --expect-to commit}"
+      shift 2
       ;;
     -h | --help)
       usage
@@ -167,8 +185,25 @@ for commit in "$INSTALLED_COMMIT" "$TARGET_COMMIT"; do
   fi
 done
 
+if [[ -n "$EXPECT_FROM" && "$EXPECT_FROM" != "$INSTALLED_COMMIT" ]] ||
+   [[ -n "$EXPECT_TO" && "$EXPECT_TO" != "$TARGET_COMMIT" ]]; then
+  echo "Error: the indexed update has changed since it was previewed." >&2
+  exit 1
+fi
+
+print_plan() {
+  node -e '
+    const [status, target, installed_version, available_version, from, to] = process.argv.slice(1)
+    console.log(JSON.stringify({ status, target, installed_version, available_version, from, to }, null, 2))
+  ' "$1" "$TARGET_DIR" "$INSTALLED_VERSION" "$TARGET_VERSION" "$INSTALLED_COMMIT" "$TARGET_COMMIT"
+}
+
 if [[ "$INSTALLED_COMMIT" == "$TARGET_COMMIT" ]]; then
-  echo "Pancreator $INSTALLED_VERSION is already current."
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    print_plan current
+  else
+    echo "Pancreator $INSTALLED_VERSION is already current."
+  fi
   exit 0
 fi
 
@@ -176,6 +211,45 @@ if ! git -C "$PANCREATOR_ROOT" merge-base --is-ancestor \
   "$INSTALLED_COMMIT" "$TARGET_COMMIT"; then
   echo "Error: update is not a fast-forward from $INSTALLED_VERSION to $TARGET_VERSION." >&2
   exit 1
+fi
+
+if [[ -z "$HARNESS_DIR" ]]; then
+  if [[ -L "$INSTALLED_DIR" ]]; then
+    echo "Error: embedded harness directory is a symbolic link." >&2
+    exit 1
+  fi
+
+  if git -C "$TARGET_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    TRACKED="$(git -C "$TARGET_DIR" ls-files -- .pancreator)"
+    if [[ -n "$TRACKED" ]] || git -C "$TARGET_DIR" cat-file -e HEAD:./.pancreator 2>/dev/null; then
+      echo "Error: updating would replace target-tracked harness files." >&2
+      exit 1
+    fi
+  fi
+fi
+
+INSTALLED_CONFIG="$INSTALLED_DIR/config.json"
+if [[ ! -f "$INSTALLED_CONFIG" ]]; then
+  INSTALLED_CONFIG="$INSTALLED_DIR/project.json"
+fi
+
+if [[ ! -x "$INSTALLED_DIR/bin/pan" || ! -f "$INSTALLED_CONFIG" ||
+      ! -d "$INSTALLED_DIR/runtime/inbox" || ! -L "$INSTALLED_DIR/.cursor" ]] ||
+   ! node "$SCRIPT_DIR/install-support" check-host-entrypoints \
+     --target-root "$TARGET_DIR" --persona-config "$INSTALLED_CONFIG"; then
+  echo "Error: partial installation requires repair before updating." >&2
+  exit 1
+fi
+
+if [[ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]] ||
+   { [[ "$SKIP_DEPENDENCIES" -eq 0 ]] && ! command -v npm >/dev/null 2>&1; }; then
+  echo "Error: updating requires Node.js 22 or newer and npm." >&2
+  exit 1
+fi
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  print_plan eligible
+  exit 0
 fi
 
 PAYLOAD_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/pancreator-release.XXXXXX")"

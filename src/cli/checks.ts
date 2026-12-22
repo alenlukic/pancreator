@@ -6,7 +6,7 @@
 import path from 'node:path'
 
 import { getRunState } from '../lib/engine/run-status.js'
-import { PanError } from '../lib/errors.js'
+import { invariant, PanError } from '../lib/errors.js'
 import { configuredWorkspaceRoot } from '../lib/project-config/resolve.js'
 import { gitWorkspaceSnapshot } from '../lib/git.js'
 import { liveRunsBoundToWorktree } from '../lib/state.js'
@@ -122,6 +122,11 @@ function scopedMaintenanceCommand(
     return false
   }
 
+  invariant(
+    !hasFlag(args, '--dry-run'),
+    '--dry-run is available for the full checkpoint only.',
+  )
+
   if (
     Number(!!commit) + Number(!!range) + Number(dirty) !== 1 ||
     hasFlag(args, '--since') ||
@@ -215,6 +220,11 @@ function onlyIssueFiles<T extends { files: Array<{ issues: unknown[] }> }>(
 
 export function conformCommand({ root, args }: CliContext): void {
   const subcommand = requiredArgument(args[0], 'conform subcommand')
+  const dryRun = hasFlag(args, '--dry-run')
+  invariant(
+    !dryRun || subcommand === 'checkpoint',
+    '--dry-run requires checkpoint.',
+  )
   const asJson = hasFlag(args, '--json')
   const issuesOnly = hasFlag(args, '--issues-only')
 
@@ -287,21 +297,27 @@ export function conformCommand({ root, args }: CliContext): void {
   }
 
   if (subcommand === 'checkpoint') {
-    const checkpoint = checkpointConformArtifacts(root, {
-      workspace_root: workspaceRoot,
-      since_ref: sinceRef,
-      all,
-    })
+    const checkpoint = checkpointConformArtifacts(
+      root,
+      {
+        workspace_root: workspaceRoot,
+        since_ref: sinceRef,
+        all,
+      },
+      dryRun,
+    )
     const result = issuesOnly ? onlyIssueFiles(checkpoint) : checkpoint
 
     print(
       asJson
-        ? result
+        ? { ...result, ...(dryRun ? { dry_run: true } : {}) }
         : [
             `Conform checkpoint: ${result.status}`,
             `Head: ${result.head}`,
             `Checkpoint: ${result.checkpoint_path}`,
-            `Wrote checkpoint: ${result.wrote_checkpoint ? 'yes' : 'no'}`,
+            dryRun
+              ? `Would write checkpoint: ${result.status === 'passed' ? 'yes' : 'no'}`
+              : `Wrote checkpoint: ${result.wrote_checkpoint ? 'yes' : 'no'}`,
             '',
             formatResultFiles(result.files),
           ].join('\n'),
@@ -358,6 +374,11 @@ export function conformCommand({ root, args }: CliContext): void {
 /** `pan style`. */
 export function styleCommand({ root, args }: CliContext): void {
   const subcommand = requiredArgument(args[0], 'style subcommand')
+  const dryRun = hasFlag(args, '--dry-run')
+  invariant(
+    !dryRun || subcommand === 'checkpoint',
+    '--dry-run requires checkpoint.',
+  )
   const asJson = hasFlag(args, '--json')
   const issuesOnly = hasFlag(args, '--issues-only')
 
@@ -431,21 +452,27 @@ export function styleCommand({ root, args }: CliContext): void {
   }
 
   if (subcommand === 'checkpoint') {
-    const checkpoint = checkpointStyleArtifacts(root, {
-      workspace_root: workspaceRoot,
-      since_ref: sinceRef,
-      all,
-    })
+    const checkpoint = checkpointStyleArtifacts(
+      root,
+      {
+        workspace_root: workspaceRoot,
+        since_ref: sinceRef,
+        all,
+      },
+      dryRun,
+    )
     const result = issuesOnly ? onlyIssueFiles(checkpoint) : checkpoint
 
     print(
       asJson
-        ? result
+        ? { ...result, ...(dryRun ? { dry_run: true } : {}) }
         : [
             `Style checkpoint: ${result.status}`,
             `Head: ${result.head}`,
             `Checkpoint: ${result.checkpoint_path}`,
-            `Wrote checkpoint: ${result.wrote_checkpoint ? 'yes' : 'no'}`,
+            dryRun
+              ? `Would write checkpoint: ${result.status === 'passed' ? 'yes' : 'no'}`
+              : `Wrote checkpoint: ${result.wrote_checkpoint ? 'yes' : 'no'}`,
             '',
             formatStyleFiles(result.files),
           ].join('\n'),

@@ -46,9 +46,11 @@ function assertLocalFile(target: string): void {
  * Code surfaces.
  */
 export function hostCommand({ root, args, json }: CliContext): void {
-  const hosts = args.filter((arg) => arg !== '--json')
+  const dryRun = args.includes('--dry-run')
+  const hosts = args.filter((arg) => arg !== '--json' && arg !== '--dry-run')
 
   if (!hosts.length) {
+    invariant(!dryRun, '--dry-run requires a host to switch to.')
     print(json ? { hosts: enabledHosts(root) } : enabledHosts(root).join(', '))
     return
   }
@@ -58,58 +60,74 @@ export function hostCommand({ root, args, json }: CliContext): void {
     'Choose one host: cursor, vscode, codex, or claude.',
     { code: 'INVALID_HOST' },
   )
-  const changed = withOperationMutex(
-    path.join(root, 'runtime', 'host-switch.lock'),
-    () => {
-      const config = path.join(root, localConfigName(root))
-      assertLocalFile(config)
-      const overrides = fileExists(config) ? readJson(config) : {}
-      invariant(isRecord(overrides), 'Local configuration must be an object.', {
-        code: 'INVALID_PROJECT_CONFIG',
-      })
-      const options = {
-        hosts: [host],
-        pipeline: loadPipelineConfig(root, undefined, host),
+  const applyOrPlan = () => {
+    const config = path.join(root, localConfigName(root))
+    assertLocalFile(config)
+    const overrides = fileExists(config) ? readJson(config) : {}
+    invariant(isRecord(overrides), 'Local configuration must be an object.', {
+      code: 'INVALID_PROJECT_CONFIG',
+    })
+    const options = {
+      hosts: [host],
+      pipeline: loadPipelineConfig(root, undefined, host),
+    }
+    const changes = syncCursorProjection(root, options).filter(
+      (entry) => entry.changed,
+    )
+    const originals = changes.map((entry) => {
+      const target = projectionTargetPath(root, entry.path)
+      assertLocalFile(target)
+      return {
+        target,
+        original: fileExists(target) ? readText(target) : null,
       }
-      const changes = syncCursorProjection(root, options).filter(
-        (entry) => entry.changed,
-      )
-      const originals = changes.map((entry) => {
-        const target = projectionTargetPath(root, entry.path)
-        assertLocalFile(target)
-        return {
-          target,
-          original: fileExists(target) ? readText(target) : null,
-        }
-      })
+    })
 
-      try {
-        syncCursorProjection(root, { ...options, write: true })
-        writeJsonAtomic(config, {
-          ...overrides,
-          hosts: [host],
-          model_config: {
-            ...(isRecord(overrides.model_config) ? overrides.model_config : {}),
-            execution_host: host,
-          },
-        })
-      } catch (error) {
-        for (const { target, original } of originals) {
-          if (original === null) {
-            rmSync(target, { force: true })
-          } else if (!fileExists(target) || readText(target) !== original) {
-            mkdirSync(path.dirname(target), { recursive: true })
-            writeFileSync(target, original)
-          }
-        }
-        throw error
+    if (dryRun) {
+      return {
+        config: localConfigName(root),
+        projections: changes.map((entry) => entry.path),
       }
-      return changes.length
-    },
-  )
+    }
+
+    try {
+      syncCursorProjection(root, { ...options, write: true })
+      writeJsonAtomic(config, {
+        ...overrides,
+        hosts: [host],
+        model_config: {
+          ...(isRecord(overrides.model_config) ? overrides.model_config : {}),
+          execution_host: host,
+        },
+      })
+    } catch (error) {
+      for (const { target, original } of originals) {
+        if (original === null) {
+          rmSync(target, { force: true })
+        } else if (!fileExists(target) || readText(target) !== original) {
+          mkdirSync(path.dirname(target), { recursive: true })
+          writeFileSync(target, original)
+        }
+      }
+      throw error
+    }
+    return { changed: changes.length }
+  }
+  const result = dryRun
+    ? applyOrPlan()
+    : withOperationMutex(
+        path.join(root, 'runtime', 'host-switch.lock'),
+        applyOrPlan,
+      )
+
+  if (dryRun) {
+    print({ dry_run: true, hosts: [host], ...result }, json)
+    return
+  }
+
   print(
     json
-      ? { hosts: [host], changed }
-      : `Selected ${host}. Updated ${changed} projections.`,
+      ? { hosts: [host], changed: result.changed }
+      : `Selected ${host}. Updated ${result.changed} projections.`,
   )
 }

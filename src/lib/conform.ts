@@ -803,6 +803,7 @@ export function scanConformArtifacts(
 export function checkpointConformArtifacts(
   harnessRoot: string,
   options: ConformScanOptions,
+  dryRun = false,
 ): ConformCheckpointResult {
   const checkedAt = new Date().toISOString()
   const workspaceRoot = path.resolve(options.workspace_root)
@@ -883,12 +884,14 @@ export function checkpointConformArtifacts(
     }
   }
 
-  writeJsonAtomic(checkpointPath, {
-    schema_version: 1,
-    head,
-    checked_at: checkedAt,
-    files,
-  } satisfies ConformCheckpointFile)
+  if (!dryRun) {
+    writeJsonAtomic(checkpointPath, {
+      schema_version: 1,
+      head,
+      checked_at: checkedAt,
+      files,
+    } satisfies ConformCheckpointFile)
+  }
 
   return {
     schema_version: 1,
@@ -897,7 +900,7 @@ export function checkpointConformArtifacts(
     workspace_root: workspaceRoot,
     head,
     checkpoint_path: checkpointRelativePath(harnessRoot, workspaceRoot),
-    wrote_checkpoint: true,
+    wrote_checkpoint: !dryRun,
     files: scan.files,
     summary: {
       ...summary,

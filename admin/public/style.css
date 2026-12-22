@@ -290,6 +290,77 @@ small,
 .params {
   padding: var(--lg) 0 var(--xl);
 }
+.execution,
+#installation-context,
+#installations {
+  padding: var(--lg) 0;
+}
+.execution ol,
+#installation-status ul {
+  padding-left: var(--xl);
+}
+.execution li + li,
+#installation-status li + li {
+  margin-top: var(--xs);
+}
+#dry-run-control {
+  display: inline-flex;
+  gap: var(--sm);
+  align-items: center;
+}
+#dry-run {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+#installation-context select {
+  max-width: 540px;
+}
+#installation-error {
+  color: var(--danger);
+}
+#installations .row,
+#folder-picker .row {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+#installations button,
+#folder-picker button {
+  border: 1px solid var(--border);
+}
+#installation-status {
+  overflow-wrap: anywhere;
+}
+#installation-status h3 {
+  margin: var(--lg) 0 var(--xs);
+  font-size: var(--body);
+}
+#folder-picker {
+  width: min(560px, calc(100% - 24px));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: var(--xl);
+  color: var(--text);
+}
+#folder-picker::backdrop {
+  background: #17192288;
+}
+#folder-picker h2,
+#folder-result {
+  margin-bottom: var(--md);
+}
+#folder-list {
+  padding: 0;
+  list-style: none;
+  max-height: 30vh;
+  overflow: auto;
+}
+#folder-list button {
+  width: 100%;
+  justify-content: start;
+  margin-bottom: var(--xs);
+}
 h2 {
   font-size: var(--heading);
   gap: var(--sm);

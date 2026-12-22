@@ -1,5 +1,5 @@
-import { project, commands } from './catalog.js'
-import { build } from './args.js'
+import { project, commands, installationUpdate } from './catalog.js'
+import { build, flow } from './args.js'
 
 const $ = (id) => document.getElementById(id)
 const icon = (name) =>
@@ -16,6 +16,21 @@ const terminals = new Map()
 
 let current
 let active
+let installations = []
+let selectedId = 'local'
+let selectedStatus
+let statusRequest = 0
+let checkedFolder
+let folderRequest = 0
+
+const terminalKey = () => JSON.stringify([current?.id, selectedId])
+const selectedInstallation = () =>
+  installations.find(({ id }) => id === selectedId)
+const managing = () => current === installationUpdate
+const buildOptions = (dryRun = $('dry-run').checked) => ({
+  dryRun,
+  target: selectedInstallation()?.target,
+})
 
 lucide.createIcons()
 $('project').textContent = project
@@ -65,7 +80,7 @@ function idle(view) {
 }
 
 function syncTerminal() {
-  const view = terminals.get(current?.id)
+  const view = terminals.get(terminalKey())
 
   if (!view) {
     return
@@ -76,15 +91,20 @@ function syncTerminal() {
   $('status').className = view.state
   $('stop').hidden = !running || view.label === 'Connecting…'
   $('stop').disabled = view.label === 'Stopping…'
-  $('run').disabled = !!active
+  $('run').disabled =
+    !!active ||
+    form.hidden ||
+    $('preview').className === 'invalid' ||
+    (managing() &&
+      !($('dry-run').checked || selectedStatus?.update.status === 'eligible'))
   $('run').title = active && !running ? `${active.name} is running` : ''
 }
 
-new ResizeObserver(() => terminals.get(current?.id)?.fit.fit()).observe(
+new ResizeObserver(() => terminals.get(terminalKey())?.fit.fit()).observe(
   $('screen'),
 )
 $('clear').onclick = () => {
-  const view = terminals.get(current.id)
+  const view = terminals.get(terminalKey())
 
   if (active?.view === view) {
     view.term.clear()
@@ -122,13 +142,14 @@ document.addEventListener('keydown', (event) => {
   }
 })
 
-for (const category of new Set(commands.map((c) => c.category))) {
+const navigation = [installationUpdate, ...commands]
+for (const category of new Set(navigation.map((c) => c.category))) {
   const group = document.createElement('section')
   const heading = document.createElement('h2')
   heading.textContent = category
   group.append(heading)
 
-  for (const command of commands.filter((c) => c.category === category)) {
+  for (const command of navigation.filter((c) => c.category === category)) {
     const button = document.createElement('button')
     button.dataset.id = command.id
     button.dataset.search = [category, command.name, ...command.argv]
@@ -168,41 +189,79 @@ $('search').oninput = () => {
 const values = () => Object.fromEntries(new FormData(form))
 
 function update() {
-  drafts.set(current.id, values())
+  const raw = Object.fromEntries(
+    Array.from(form.elements)
+      .filter((input) => input.name)
+      .map((input) => [input.name, input.value]),
+  )
+  const activeFlow = flow(current, raw)
+  const visible = new Set(activeFlow.fields.map(({ key }) => key))
 
   for (const field of current.fields ?? []) {
-    const input = form.elements.namedItem(field.key)
+    const input = $('fields').querySelector(`[name="${field.key}"]`)
+    input.disabled = !visible.has(field.key)
+    input.parentElement.hidden = input.disabled
     const hint = field.options?.[input.selectedIndex]?.hint ?? field.hint
     $(`${field.key}-hint`).textContent = hint ?? ''
   }
 
+  const params = values()
+  drafts.set(current.id, raw)
+  $('dry-run-control').hidden =
+    !activeFlow.preview || !!activeFlow.preview.readOnly
+  if ($('dry-run-control').hidden) {
+    $('dry-run').checked = false
+  }
+  const options = buildOptions()
+  $('run').lastChild.textContent =
+    managing() && !options.dryRun
+      ? 'Apply update'
+      : options.dryRun || activeFlow.preview?.readOnly
+        ? 'Run preview'
+        : 'Run command'
+  const { steps } = flow(current, params, options.dryRun)
+  $('execution-steps').replaceChildren(
+    ...steps.map((step) => {
+      const item = document.createElement('li')
+      item.textContent = step
+      return item
+    }),
+  )
+
   try {
-    $('preview').textContent = build(current, values()).line
+    $('preview').textContent = build(current, params, options).line
     $('preview').className = ''
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     $('preview').textContent = message
     $('preview').className = 'invalid'
   }
+  const example = { ...params }
+  for (const field of activeFlow.fields) {
+    if (!example[field.key] && field.example) {
+      example[field.key] = field.example
+    }
+  }
+  try {
+    $('example').textContent = build(current, example, options).line
+  } catch {
+    $('example').textContent = ''
+  }
+  $('example').closest('.example').hidden =
+    !$('example').textContent ||
+    $('example').textContent === $('preview').textContent
+  updateAvailability()
 }
 
 function select(command) {
-  const previous = terminals.get(current?.id)
+  const wasManaging = managing()
   current = command
 
-  if (!terminals.has(command.id)) {
-    terminals.set(command.id, createTerminal())
+  if (command.installation === 'self' && selectedId !== 'local') {
+    selectedId = 'local'
+    $('installation').value = selectedId
   }
-
-  const view = terminals.get(command.id)
-
-  if (previous && previous !== view) {
-    previous.host.hidden = true
-  }
-
-  view.host.hidden = false
-  view.fit.fit()
-  syncTerminal()
+  showTerminal()
 
   for (const button of $('list').querySelectorAll('button')) {
     button.setAttribute(
@@ -217,11 +276,8 @@ function select(command) {
   $('fields').replaceChildren()
   $('reset').hidden = !command.fields?.length
 
-  if (!command.fields?.length) {
-    $('fields').textContent = 'No parameters required.'
-  }
-
-  const example = {}
+  $('fields').closest('.params').hidden = !command.fields?.length
+  $('dry-run').checked = false
 
   for (const field of command.fields ?? []) {
     const label = document.createElement('label')
@@ -248,8 +304,9 @@ function select(command) {
       input.add(new Option(option.label, option.label))
     }
 
-    if (drafts.get(command.id)) {
-      input.value = drafts.get(command.id)[field.key]
+    const saved = drafts.get(command.id)?.[field.key]
+    if (saved) {
+      input.value = saved
     }
 
     const hint = document.createElement('small')
@@ -257,14 +314,24 @@ function select(command) {
     input.setAttribute('aria-describedby', hint.id)
     label.append(input, hint)
     $('fields').append(label)
-
-    if (field.example) {
-      example[field.key] = field.example
-    }
   }
 
-  $('example').textContent = build(command, example).line
   update()
+  if (managing() && !wasManaging) {
+    refreshStatus()
+  }
+}
+
+function showTerminal() {
+  const key = terminalKey()
+  if (!terminals.has(key)) {
+    terminals.set(key, createTerminal())
+  }
+  for (const [id, view] of terminals) {
+    view.host.hidden = key !== id
+  }
+  terminals.get(key).fit.fit()
+  syncTerminal()
 }
 
 form.oninput = update
@@ -282,8 +349,6 @@ $('copy').onclick = async () => {
     window.prompt('Copy the example', $('example').textContent)
   }
 }
-select(commands[0])
-
 function status(view, label, state) {
   view.label = label
   view.state = state
@@ -299,22 +364,32 @@ form.onsubmit = (event) => {
 
   update()
   const params = values()
+  const options = buildOptions()
+  const installation = selectedId
+  const updatePlan = selectedStatus?.update
   let spec
 
   try {
-    spec = build(current, params)
+    spec = build(current, params, options)
   } catch {
     document.querySelector('details').open = true
     $('preview').focus()
     return
   }
 
-  if (spec.confirmation && !confirm(`${spec.confirmation}\n\n${spec.line}`)) {
+  const updateSummary =
+    managing() && !options.dryRun
+      ? `\n${updatePlan?.installed_version} → ${updatePlan?.available_version}`
+      : ''
+  if (
+    spec.confirmation &&
+    !confirm(`${spec.confirmation}${updateSummary}\n\n${spec.line}`)
+  ) {
     return
   }
 
   const { id, name } = current
-  const view = terminals.get(id)
+  const view = terminals.get(terminalKey())
   const { term, fit } = view
   const socket = new WebSocket(`ws://${location.host}/run`)
 
@@ -331,6 +406,9 @@ form.onsubmit = (event) => {
       type: 'run',
       id,
       values: params,
+      installation,
+      dryRun: options.dryRun,
+      update: id === installationUpdate.id ? updatePlan : undefined,
       confirmed: !!spec.confirmation,
       cols: term.cols,
       rows: term.rows,
@@ -346,7 +424,7 @@ form.onsubmit = (event) => {
         term.writeln(`\x1bc\x1b[38;5;147m❯\x1b[0m ${spec.line}`)
         term.options.disableStdin = false
 
-        if (current.id === id) {
+        if (terminals.get(terminalKey()) === view) {
           term.focus()
         }
       }
@@ -363,7 +441,7 @@ form.onsubmit = (event) => {
     if (msg.type === 'error') {
       status(view, 'Failed', 'error')
 
-      if (started) {
+      if (started || terminals.get(terminalKey()) !== view) {
         term.writeln(`\r\n${msg.message}`)
       } else {
         $('preview').textContent = msg.message
@@ -394,11 +472,257 @@ form.onsubmit = (event) => {
     }
 
     syncTerminal()
+    if (
+      id === installationUpdate.id &&
+      managing() &&
+      selectedId === installation
+    ) {
+      refreshStatus()
+    }
   }
 }
 
 $('stop').onclick = () => {
-  const view = terminals.get(current.id)
+  const view = terminals.get(terminalKey())
   status(view, 'Stopping…', 'running')
   send(view, { type: 'stop' })
 }
+
+async function api(endpoint, data = {}) {
+  const response = await fetch(`/api/${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  const result = await response.json()
+  if (!response.ok) {
+    throw new Error(
+      result.error || 'The console could not complete the request.',
+    )
+  }
+  return result
+}
+
+function updateAvailability() {
+  const selected = selectedInstallation()
+  $('installations').hidden = !managing()
+  $('installation').disabled = current.installation === 'self'
+  form.hidden =
+    !!selected?.unavailable ||
+    (managing() &&
+      (selected?.kind !== 'embedded' || installations[0]?.kind !== 'self'))
+  $('installation-error').textContent = selected?.unavailable ?? ''
+  syncTerminal()
+}
+
+function textItem(parent, tag, text) {
+  const element = document.createElement(tag)
+  element.textContent = text
+  parent.append(element)
+  return element
+}
+
+function renderStatus(entry) {
+  const report = $('installation-status')
+  report.replaceChildren()
+  textItem(report, 'p', entry.target)
+  textItem(
+    report,
+    'p',
+    entry.version
+      ? `Installed version ${entry.version}`
+      : `Version unavailable · ${entry.versionError}`,
+  )
+
+  textItem(report, 'h3', 'Managed worktrees with unmerged work')
+  if (entry.worktrees.state === 'unavailable') {
+    textItem(
+      report,
+      'p',
+      `Worktree inspection unavailable · ${entry.worktrees.message}`,
+    )
+  } else {
+    const { pending, unavailable } = entry.worktrees
+    if (!pending.length && !unavailable.length) {
+      textItem(report, 'p', 'No managed worktrees have unmerged work.')
+    }
+    const list = textItem(report, 'ul', '')
+    for (const tree of pending) {
+      const details = [
+        tree.dirty && 'working changes',
+        tree.merge_status.state === 'unmerged' &&
+          `commits outside ${tree.merge_status.base}`,
+      ]
+        .filter(Boolean)
+        .join(', ')
+      textItem(list, 'li', `${tree.name} (${tree.branch}) · ${details}`)
+    }
+    for (const tree of unavailable) {
+      textItem(list, 'li', `${tree.name} · merge status unavailable`)
+    }
+  }
+
+  textItem(report, 'h3', 'Diagnostics')
+  const diagnostics = entry.diagnostics
+  const messages = [
+    ...entry.missing.map((file) => `Missing configuration · ${file}`),
+    ...(diagnostics.errors ?? []),
+    ...(diagnostics.warnings ?? []),
+  ]
+  if (diagnostics.state === 'unavailable') {
+    textItem(report, 'p', `Validation unavailable · ${diagnostics.message}`)
+  } else if (!messages.length) {
+    textItem(report, 'p', 'No issues found.')
+  }
+  if (messages.length) {
+    const list = textItem(report, 'ul', '')
+    messages.forEach((message) => textItem(list, 'li', message))
+  }
+
+  if (entry.kind === 'embedded') {
+    const labels = {
+      eligible: 'Eligible for a fast-forward update',
+      current: 'Already current',
+      unavailable: 'Update eligibility unavailable',
+      refused: 'Update refused',
+    }
+    textItem(report, 'h3', 'Indexed update')
+    textItem(
+      report,
+      'p',
+      `Available version ${entry.update.available_version ?? 'unknown'} · ${labels[entry.update.status]}`,
+    )
+    if (entry.update.message) {
+      textItem(report, 'p', entry.update.message)
+    }
+  }
+}
+
+async function refreshStatus() {
+  const request = ++statusRequest
+  selectedStatus = undefined
+  syncTerminal()
+  $('installation-status').textContent = 'Inspecting installation…'
+  try {
+    const result = await api('installation-status', { id: selectedId })
+    if (request === statusRequest) {
+      selectedStatus = result
+      renderStatus(result)
+    }
+  } catch (error) {
+    if (request === statusRequest) {
+      $('installation-status').textContent =
+        `Inspection unavailable · ${error.message}`
+    }
+  } finally {
+    syncTerminal()
+  }
+}
+
+async function loadInstallations() {
+  installations = await api('installations')
+  $('installation').replaceChildren(
+    ...installations.map(
+      (entry) =>
+        new Option(
+          entry.kind === 'self'
+            ? 'Self-development'
+            : `${entry.target}${entry.unavailable ? ' (unavailable)' : ''}`,
+          entry.id,
+        ),
+    ),
+  )
+  $('installation').value = selectedId
+}
+
+$('installation').onchange = () => {
+  selectedId = $('installation').value
+  selectedStatus = undefined
+  $('dry-run').checked = false
+  showTerminal()
+  update()
+  if (managing()) {
+    refreshStatus()
+  }
+}
+$('refresh-installation').onclick = refreshStatus
+
+function resetFolder() {
+  folderRequest++
+  checkedFolder = undefined
+  $('register-folder').disabled = true
+  $('folder-result').textContent = ''
+}
+
+async function openFolder(path) {
+  resetFolder()
+  const request = folderRequest
+  try {
+    const result = await api('browse', { path })
+    if (request !== folderRequest) {
+      return
+    }
+    $('folder-path').value = result.directory
+    $('parent-folder').disabled = result.parent === result.directory
+    $('parent-folder').onclick = () => openFolder(result.parent)
+    const list = $('folder-list')
+    list.replaceChildren()
+    for (const name of result.folders) {
+      const button = textItem(textItem(list, 'li', ''), 'button', name)
+      button.onclick = () => openFolder(`${result.directory}/${name}`)
+    }
+  } catch (error) {
+    if (request === folderRequest) {
+      $('folder-result').textContent = error.message
+    }
+  }
+}
+
+$('browse').onclick = () => {
+  $('folder-picker').showModal()
+  openFolder()
+}
+$('open-folder').onclick = () => openFolder($('folder-path').value)
+$('folder-path').oninput = resetFolder
+$('close-folder').onclick = () => $('folder-picker').close()
+$('folder-picker').onclose = resetFolder
+$('check-folder').onclick = async () => {
+  resetFolder()
+  const request = folderRequest
+  const path = $('folder-path').value
+  try {
+    const result = await api('register', { path, dryRun: true })
+    if (request === folderRequest) {
+      $('folder-result').textContent =
+        result.status === 'duplicate'
+          ? 'This installation is already registered.'
+          : `Ready to register Pancreator ${result.installation.version} in ${result.installation.target}.`
+      if (result.status === 'eligible') {
+        checkedFolder = result.installation.target
+        $('register-folder').disabled = false
+      }
+    }
+  } catch (error) {
+    if (request === folderRequest) {
+      $('folder-result').textContent = error.message
+    }
+  }
+}
+$('register-folder').onclick = async () => {
+  const path = checkedFolder
+  resetFolder()
+  try {
+    const result = await api('register', { path, dryRun: false })
+    selectedId = result.installation.id
+    await loadInstallations()
+    $('folder-picker').close()
+    $('installation').onchange()
+  } catch (error) {
+    $('folder-result').textContent = error.message
+  }
+}
+
+select(commands[0])
+loadInstallations().then(update, (error) => {
+  $('installation-error').textContent = error.message
+})

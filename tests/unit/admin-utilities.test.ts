@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import { applyDebloat, sessionPaths } from '../../src/lib/debloat.js'
 import { PanError } from '../../src/lib/errors.js'
+import { validatePanInvocation } from '../../src/lib/pan-command-grammar.js'
 import { spawnSyncWithStdinFile } from '../../src/lib/executors/spawn-prompt-stdin.js'
 import { createTestTempDirectory } from '../temp.js'
 
@@ -24,6 +25,9 @@ interface CatalogField {
   key: string
   example?: string
   options?: CatalogOption[]
+  when?: string[]
+  required?: boolean
+  requires?: Record<string, string>
 }
 
 interface CatalogCommand {
@@ -36,6 +40,7 @@ interface BuildResult {
   argv: string[]
   line: string
   confirmation?: string
+  steps: string[]
 }
 
 const { commands } = (await import(path.join(ADMIN_ROOT, 'catalog.js'))) as {
@@ -45,6 +50,7 @@ const { build } = (await import(path.join(ADMIN_ROOT, 'public/args.js'))) as {
   build: (
     command: CatalogCommand,
     values: Record<string, string>,
+    options?: { dryRun: boolean },
   ) => BuildResult
 }
 
@@ -65,49 +71,65 @@ function actionOptions(id: string): CatalogOption[] {
   return options
 }
 
-test('admin utility defaults mutate rather than only report', () => {
+test('admin utility defaults and confirmation follow the selected action', () => {
   assert.deepEqual(build(command('style'), {}).argv, [
     './bin/pan',
     'style',
     'repair',
   ])
-  assert.equal(
-    build(command('style'), {}).confirmation,
-    'Launch cursor-agent to edit the listed files?',
-  )
+  assert.match(build(command('style'), {}).confirmation ?? '', /cursor-agent/)
   assert.deepEqual(build(command('conform'), {}).argv, [
     './bin/pan',
     'conform',
     'repair',
   ])
-  assert.deepEqual(build(command('debloat'), {}).argv, [
-    './bin/pan',
-    'debloat',
-    'apply',
-  ])
+  assert.deepEqual(
+    build(command('debloat'), { action: 'Apply selection', session: 'demo' })
+      .argv,
+    ['./bin/pan', 'debloat', 'apply', '--session', 'demo'],
+  )
   assert.equal(
-    build(command('debloat'), {}).confirmation,
+    build(command('debloat'), { action: 'Apply selection', session: 'demo' })
+      .confirmation,
     'Remove the selected facilities and repair their references?',
   )
-  assert.deepEqual(build(command('cleanup'), {}).argv, [
-    './bin/pan',
-    'cleanup',
-    '--apply',
-  ])
+  assert.deepEqual(build(command('cleanup'), {}).argv, ['./bin/pan', 'cleanup'])
   assert.equal(
-    build(command('cleanup'), {}).confirmation,
+    build(command('cleanup'), { action: 'Apply the plan' }).confirmation,
     'Apply this cleanup plan?',
   )
-  assert.deepEqual(build(command('spend'), {}).argv, [
-    './bin/pan',
-    'spend',
-    '--canvas',
-    'runtime/spend/cursor-spend.canvas.tsx',
-  ])
+  assert.ok(!commands.some(({ id }) => id === 'spend'))
   assert.equal(actionOptions('style')[0]?.label, 'Repair')
-  assert.equal(actionOptions('debloat')[0]?.label, 'Apply selection')
-  assert.equal(actionOptions('cleanup')[0]?.label, 'Apply the plan')
-  assert.equal(actionOptions('spend')[0]?.label, 'Write canvas')
+  assert.equal(actionOptions('debloat')[0]?.label, 'Scan')
+  assert.equal(actionOptions('cleanup')[0]?.label, 'Report plan')
+})
+
+test('all admin actions and previews conform to the documented grammar', () => {
+  for (const entry of commands) {
+    const actions = entry.fields?.find(({ key }) => key === 'action')
+      ?.options ?? [{ label: '' }]
+    for (const { label } of actions) {
+      const args: Record<string, string> = label ? { action: label } : {}
+      for (const field of entry.fields ?? []) {
+        if (
+          field.required &&
+          !field.requires &&
+          (!field.when || field.when.includes(label))
+        ) {
+          args[field.key] = field.example ?? 'demo'
+        }
+      }
+      for (const dryRun of [false, true]) {
+        const result = build(entry, args, { dryRun })
+        const verdict = validatePanInvocation(result.argv.slice(1))
+        assert.ok(verdict.valid, verdict.error ?? 'Invalid admin invocation')
+        assert.ok(result.steps.length > 0, `${entry.id} ${label}`)
+        if (dryRun) {
+          assert.equal(result.confirmation, undefined)
+        }
+      }
+    }
+  }
 })
 
 test('inherited spawn output is not piped back to the parent', () => {

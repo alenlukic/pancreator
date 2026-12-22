@@ -1,5 +1,23 @@
 # Changelog
 
+## [11.5.0] - 2026-12-22
+
+### Changed
+
+- Add `--dry-run` to `style checkpoint`, `conform checkpoint`, `debloat`, and `host` so a preview skips the write ([pan-command-grammar](src/lib/pan-command-grammar.ts), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+- Bind an embedded update to the previewed commits and refuse a partial install ([update](bin/update), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+
+### Added
+
+- Add Manage installations for local embedded targets and indexed updates ([admin catalog](admin/catalog.js), [installations](admin/installations.js), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+- Add Goal status, Observations, Involvement, Function index, Schedules, and `repository-check validate` to the admin console ([admin catalog](admin/catalog.js), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+- Add `--unmerged` to `pan worktree list` ([worktree](src/lib/worktree/create.ts), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+- Add `--dry-run`, `--expect-from`, and `--expect-to` to `bin/update` ([update](bin/update), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+
+### Removed
+
+- Remove Spend, Spend report, and Spend sync from the admin console ([admin catalog](admin/catalog.js), [b638e321](https://github.com/alenlukic/pancreator/commit/b638e321)).
+
 ## [11.4.0] - 2026-12-22
 
 ### Added

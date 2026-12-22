@@ -46,17 +46,20 @@ test('every command has a runnable example and unique ID', () => {
   for (const command of commands) {
     assert.ok(command.description && command.category && command.name)
     const values = Object.fromEntries(
-      (command.fields ?? []).map((field) => [field.key, field.example ?? '']),
+      (command.fields ?? [])
+        .filter((field) => !field.when && !field.requires)
+        .map((field) => [field.key, field.example ?? '']),
     )
     assert.ok(build(command, values).line)
   }
 
-  for (const id of ['debloat', 'style', 'conform', 'cleanup', 'spend']) {
+  for (const id of ['debloat', 'style', 'conform', 'cleanup']) {
     assert.ok(
       commands.some((command) => command.id === id),
       id,
     )
   }
+  assert.ok(!commands.some(({ id }) => id === 'spend'))
   assert.deepEqual(
     build(
       commands.find(({ id }) => id === 'style'),
@@ -69,7 +72,7 @@ test('every command has a runnable example and unique ID', () => {
       commands.find(({ id }) => id === 'debloat'),
       {},
     ).argv,
-    ['./bin/pan', 'debloat', 'apply'],
+    ['./bin/pan', 'debloat', 'scan'],
   )
 })
 async function fixture(t, extraCommands = []) {

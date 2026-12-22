@@ -9,6 +9,7 @@ import { invariant } from '../errors.js'
 import {
   gitBranchNameIsValid,
   gitCurrentBranch,
+  gitDefaultBranch,
   gitSwitchBranch,
 } from '../git/branches.js'
 import {
@@ -16,6 +17,7 @@ import {
   gitRevParse,
   gitBranchExists,
   gitCommonDir,
+  runGit,
 } from '../git/core.js'
 import {
   gitWorktreeAddOnBranch,
@@ -275,7 +277,15 @@ function adoptableWorktree(
  * whether its record resolves to no repository (orphaned), and, when
  * registered, its HEAD commit and whether it has uncommitted work. Read-only.
  */
-export function listWorktrees(root: string): ListedWorktree[] {
+export function listWorktrees(
+  root: string,
+  inspectMerge = false,
+): (ListedWorktree & {
+  merge_status?: {
+    base: string | null
+    state: 'merged' | 'unmerged' | 'unavailable'
+  }
+})[] {
   const registrations = new Map<string, Set<string>>()
   const registeredFor = (repositoryRoot: string): Set<string> => {
     let known = registrations.get(repositoryRoot)
@@ -297,14 +307,45 @@ export function listWorktrees(root: string): ListedWorktree[] {
       resolved.repositoryRoot !== null &&
       isPresent(registeredFor(resolved.repositoryRoot), worktreePath)
 
+    const currentCommit = present ? gitHead(worktreePath) : null
+    const repository = resolved.repositoryRoot
+    const base =
+      inspectMerge && repository ? gitDefaultBranch(repository) : null
+    const ancestry =
+      base && repository && currentCommit
+        ? runGit(
+            repository,
+            [
+              'merge-base',
+              '--is-ancestor',
+              currentCommit,
+              `refs/heads/${base}`,
+            ],
+            { allowFailure: true },
+          ).status
+        : null
+
     return {
       ...record,
       registered: present,
       // A record that resolves against no repository is orphaned, which is a
       // different state from a worktree Git no longer registers.
       orphaned: resolved.kind === 'orphaned',
-      current_commit: present ? gitHead(worktreePath) : null,
+      current_commit: currentCommit,
       dirty: present ? gitWorktreeIsDirty(worktreePath) : null,
+      ...(inspectMerge
+        ? {
+            merge_status: {
+              base,
+              state:
+                ancestry === 0
+                  ? ('merged' as const)
+                  : ancestry === 1
+                    ? ('unmerged' as const)
+                    : ('unavailable' as const),
+            },
+          }
+        : {}),
     }
   })
 }
