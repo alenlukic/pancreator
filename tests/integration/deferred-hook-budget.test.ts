@@ -80,7 +80,7 @@ function invoke(
 
 function hook(
   root: string,
-  host: 'cursor' | 'vscode' | 'copilot-cli' | 'codex',
+  host: 'cursor' | 'vscode' | 'copilot-cli' | 'codex' | 'claude',
   event: string,
   id: string,
   tool: string,
@@ -109,7 +109,7 @@ function hook(
           path.join(root, 'bin/pan-hook-adapter'),
           [event, script],
           payload,
-          host === 'codex' ? { PAN_HOOK_HOST: host } : {},
+          host === 'codex' || host === 'claude' ? { PAN_HOOK_HOST: host } : {},
         )
   return raw.trim()
     ? (JSON.parse(raw) as {
@@ -133,6 +133,7 @@ test('host shell hooks deliver the same deferred policy in a fresh session', () 
     ['vscode', 'run_in_terminal'],
     ['copilot-cli', 'bash'],
     ['codex', 'Bash'],
+    ['claude', 'Bash'],
   ] as const) {
     const pre = () =>
       hook(root, host, 'preToolUse', host, tool, {

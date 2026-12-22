@@ -872,6 +872,11 @@ ensure_target_git_exclude() {
 /.github/agents/pan-*.agent.md
 /.codex/agents/pan-*.toml
 /.codex/hooks.json
+/.claude/agents/pan-*.md
+/.claude/rules/pan-*.md
+/.claude/rules/pancreator.md
+/.claude/settings.local.json
+/.claude/skills/pan-*/
 /.github/hooks/pan-*.json
 /.github/instructions/pan-*.instructions.md
 /.github/instructions/pancreator.instructions.md

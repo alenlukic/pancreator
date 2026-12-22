@@ -1,5 +1,5 @@
 /**
- * Renderers for VS Code, Copilot CLI, and Codex projection targets. Each one
+ * Renderers for VS Code, Copilot CLI, Codex, and Claude Code projection targets. Each one
  * converts a canonical source that Cursor also projects, so every host keeps
  * one source.
  *
@@ -88,20 +88,26 @@ export function renderVscodeInstructions(content: string): string {
 /**
  * Render an operator command as a slash-only skill. The skill `name` MUST
  * equal its folder name, or VS Code and Copilot CLI skip it without an error.
+ * A host that substitutes `$ARGUMENTS` itself needs no note explaining it.
  */
-export function renderCommandSkill(name: string, content: string): string {
+export function renderCommandSkill(
+  name: string,
+  content: string,
+  substitutesArguments = false,
+): string {
   invariant(
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(name),
     `skill name '${name}' MUST be lowercase alphanumeric with single hyphens`,
     { code: 'INVALID_PROJECTION_MANIFEST' },
   )
 
-  const arguments_ = content.includes('$ARGUMENTS')
-    ? [
-        `\`$ARGUMENTS\` in these instructions stands for the text the operator typed after \`/${name}\`.`,
-        '',
-      ]
-    : []
+  const arguments_ =
+    !substitutesArguments && content.includes('$ARGUMENTS')
+      ? [
+          `\`$ARGUMENTS\` in these instructions stands for the text the operator typed after \`/${name}\`.`,
+          '',
+        ]
+      : []
 
   return [
     '---',
@@ -146,6 +152,37 @@ export function renderCodexAgent(
       : []),
     `developer_instructions = ${JSON.stringify(body)}`,
     '',
+  ].join('\n')
+}
+
+/**
+ * Render a persona as a Claude Code project agent. Read-only workers receive
+ * file tools only; every other worker inherits the session's tools.
+ */
+export function renderClaudeAgent(
+  persona: string,
+  content: string,
+  readOnly = false,
+  model?: string,
+  effort?: string,
+): string {
+  const { description, body } = splitFrontmatter(content)
+
+  invariant(
+    description !== null,
+    `persona ${persona} agent source MUST carry a description`,
+    { code: 'INVALID_CURSOR_AGENT' },
+  )
+
+  return [
+    '---',
+    `name: pan-${persona}`,
+    `description: ${yamlString(limitDescription(description))}`,
+    ...(model ? [`model: ${yamlString(model)}`] : []),
+    ...(effort ? [`effort: ${effort}`] : []),
+    ...(readOnly ? ['tools: Read, Grep, Glob, Write, Edit'] : []),
+    '---',
+    body,
   ].join('\n')
 }
 

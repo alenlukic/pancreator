@@ -1,5 +1,4 @@
 import { readdirSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 
 import {
@@ -36,12 +35,14 @@ import { gitTracksFile } from './git/core.js'
 import { hostToolTranslations, loadHostToolRegistry } from './host-tools.js'
 import {
   renderCommandSkill,
+  renderClaudeAgent,
   renderCodexAgent,
   renderVscodeAgent,
   renderVscodeInstructions,
   translateHostToolNames,
 } from './projection/host-content.js'
 import {
+  HOST_OWNED_HOOK_FILES,
   SKILLS_ROOTS,
   expandProjection,
   projectionOwnedName,
@@ -49,6 +50,7 @@ import {
   projectsForHosts,
   readProjectionManifest,
 } from './projection/manifest.js'
+import { mergeHostHooks } from './projection/host-hooks.js'
 import { sweepableCandidates } from './projection/sweep.js'
 import {
   VARIANT_SEPARATOR,
@@ -94,6 +96,9 @@ const PANCREATOR_OWNED_DIRECTORIES = [
   '.github/instructions',
   '.github/skills',
   '.agents/skills',
+  '.claude/agents',
+  '.claude/rules',
+  '.claude/skills',
 ] as const
 
 function isSkillsDirectory(relativeDirectory: string): boolean {
@@ -355,7 +360,10 @@ function renderProjections(
     if (
       !projection.installation_modes.includes(manifestMode) ||
       (!projectsForHosts(projection, hosts) &&
-        !(projection.id === 'codex-hooks' && options.mergeHooks !== false))
+        !(
+          HOST_OWNED_HOOK_FILES.has(projection.target) &&
+          options.mergeHooks !== false
+        ))
     ) {
       continue
     }
@@ -366,7 +374,7 @@ function renderProjections(
 
     for (const entry of expandProjection(root, projection)) {
       if (
-        projection.host === 'codex' &&
+        (projection.host === 'codex' || projection.host === 'claude') &&
         gitTracksFile(projectionTargetPath(root, entry.target))
       ) {
         continue
@@ -389,7 +397,7 @@ function renderProjections(
       // Cursor fixes some filenames (`mcp.json`) that cannot be namespaced.
       invariant(
         !projection.installation_modes.includes('embedded') ||
-          entry.target === '.codex/hooks.json' ||
+          HOST_OWNED_HOOK_FILES.has(entry.target) ||
           PANCREATOR_OWNED_BASENAME.test(projectionOwnedName(entry.target)) ||
           projection.transforms.includes('hooks-merge'),
         `projection ${projection.id} target MUST use a pan-namespaced filename: ${entry.target}`,
@@ -452,27 +460,21 @@ function renderProjections(
         )
       }
 
-      if (
-        entry.target === '.codex/hooks.json' &&
-        options.mergeHooks !== false
-      ) {
-        const target = projectionTargetPath(root, entry.target)
-        const previous = fileExists(target) ? readText(target) : null
-        const enabled = hosts.includes('codex')
+      const hookHost = HOST_OWNED_HOOK_FILES.get(entry.target)
 
-        if (!enabled && !previous?.includes('PAN_HOOK_HOST=codex ')) {
+      if (hookHost && options.mergeHooks !== false) {
+        const merged = mergeHostHooks(
+          root,
+          hookHost,
+          entry.target,
+          hosts.includes(hookHost) ? content : null,
+        )
+
+        if (merged === 'unchanged') {
           continue
         }
 
-        const merge = createRequire(import.meta.url)(
-          path.join(root, 'library/codex/merge-hooks.cjs'),
-        ) as (
-          previous: string | null,
-          canonical: string | null,
-        ) => string | null
-        const merged = merge(previous, enabled ? content : null)
-
-        if (merged === null) {
+        if (merged.content === null) {
           removals.push({
             id: projection.id,
             source: entry.source,
@@ -480,7 +482,7 @@ function renderProjections(
           })
           continue
         }
-        content = merged
+        content = merged.content
       }
 
       if (projection.transforms.includes('vscode-instructions')) {
@@ -488,8 +490,13 @@ function renderProjections(
       }
 
       const codexAgent = projection.transforms.includes('codex-agent')
+      const claudeAgent = projection.transforms.includes('claude-agent')
 
-      if (codexAgent || projection.transforms.includes('vscode-agent')) {
+      if (
+        codexAgent ||
+        claudeAgent ||
+        projection.transforms.includes('vscode-agent')
+      ) {
         const persona = variableFor(projection.id, entry.variable)
         const readOnly = projection.transforms.includes('readonly-agent')
         const spec = pipeline.config.personas[persona]
@@ -499,12 +506,17 @@ function renderProjections(
           mapping?.executor === projection.host && mapping.model !== 'inherit'
             ? mapping.model
             : undefined
-        const renderAgent = codexAgent ? renderCodexAgent : renderVscodeAgent
+        const renderAgent: typeof renderClaudeAgent = codexAgent
+          ? renderCodexAgent
+          : claudeAgent
+            ? renderClaudeAgent
+            : renderVscodeAgent
         content = renderAgent(
           readOnly ? `${persona}-readonly` : persona,
           content,
           readOnly,
           model,
+          mapping?.executor === 'claude' ? mapping.options.effort : undefined,
         )
       }
 
@@ -512,6 +524,7 @@ function renderProjections(
         content = renderCommandSkill(
           variableFor(projection.id, entry.variable),
           content,
+          projection.host === 'claude',
         )
       }
 

@@ -58,7 +58,9 @@ export function renderSupervisorProcedureBody(
       ? `Call \`spawn_agent\` with \`agent_type: ${namedAgent}\`.`
       : client === 'vscode'
         ? `In the VS Code Copilot Agent Host, call \`task\` with \`agent_type: ${namedAgent}\` and \`mode: background\`.`
-        : null
+        : client === 'claude'
+          ? `Call \`Agent\` with \`subagent_type: ${namedAgent}\`. Omit \`model\`, and set \`run_in_background: true\` when the tool offers it.`
+          : null
   const deliverySteps = clientLaunch
     ? [
         `2. ${clientLaunch} Send the full contents of \`${referencedDelivery ?? delegation.canonical_markdown_path}\` as the prompt. Use the same tool for any evidence launches listed in step 1a.`,

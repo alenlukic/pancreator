@@ -140,7 +140,7 @@ export function projectCursorContent(
   relativePath: string,
   installationMode: CursorInstallationMode,
   harnessPrefix: string = EMBEDDED_HARNESS_PREFIX,
-  codexHookRoot?: string,
+  hookRoot?: string,
 ): string {
   const targetInstallation = installationMode !== 'self_development'
   const harnessPath = targetInstallation ? `${harnessPrefix}/` : ''
@@ -160,14 +160,16 @@ export function projectCursorContent(
   // whitespace and shell metacharacters in a detached WSL/Linux install path.
   // Ordinary {{PANCREATOR_HARNESS_PATH}} references are filesystem paths,
   // not commands, and must remain unquoted.
-  const hooks =
+  // Codex and Claude Code run hooks from the session's current directory, so
+  // their commands name the harness by absolute path.
+  const rootedHooks =
     relativePath === '.codex/hooks.json' ||
+    relativePath === '.claude/settings.local.json'
+  const hooks =
+    rootedHooks ||
     relativePath === '.cursor/hooks.json' ||
     relativePath.startsWith('.github/hooks/')
-  const hookPath =
-    relativePath === '.codex/hooks.json' && codexHookRoot
-      ? `${codexHookRoot}/`
-      : harnessPath
+  const hookPath = rootedHooks && hookRoot ? `${hookRoot}/` : harnessPath
   const source = hooks
     ? content.replaceAll(HOOK_EXECUTABLE_TOKEN, (_, name: string) =>
         JSON.stringify(shellQuoteCommandPath(`${hookPath}bin/${name}`)).slice(

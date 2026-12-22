@@ -406,7 +406,7 @@ function createRunUnderAdmission(
       (supervisor.executor === 'cursor' ||
         enabledHosts(root).includes(supervisor.executor))) ||
       copilotSupervisor,
-    `Persona 'orchestrator' MUST use the active in-host executor: cursor, codex or vscode with its host enabled, or the copilot executor with the vscode host enabled; ` +
+    `Persona 'orchestrator' MUST use the active in-host executor: cursor, codex, claude or vscode with its host enabled, or the copilot executor with the vscode host enabled; ` +
       `'${supervisor.raw}' routes it to '${supervisor.executor}'.`,
     { code: 'INVALID_PIPELINE_CONFIG' },
   )

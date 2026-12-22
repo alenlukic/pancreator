@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -577,6 +584,44 @@ test('both hosts feed the agent index a launch, a linked child, and its stop', a
     })
 
     assert.deepEqual(readIndex(root).agents, [])
+  })
+
+  await t.test('a Claude Code child owns the calls it makes', () => {
+    const root = indexRoot()
+    const child = {
+      session_id: 'parent-claude',
+      transcript_path: '/transcripts/parent-claude.jsonl',
+      agent_id: 'claude-child',
+      agent_type: 'pan-coder',
+    }
+    const call = {
+      tool_name: 'Bash',
+      tool_input: { command: 'ls' },
+      tool_use_id: 'toolu_1',
+    }
+
+    feed(root, 'subagentStart', child, 'claude')
+    feed(root, 'preToolUse', { ...child, ...call }, 'claude')
+    feed(
+      root,
+      'preToolUse',
+      { session_id: child.session_id, ...call, tool_use_id: 'toolu_2' },
+      'claude',
+    )
+
+    const caller = (toolUseId: string) =>
+      readdirSync(path.join(root, 'runtime/logs/agents'))
+        .filter((name) => /^(?:claude-child|parent-claude)\.jsonl$/u.test(name))
+        .flatMap((name) =>
+          readFileSync(path.join(root, 'runtime/logs/agents', name), 'utf8')
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line)),
+        )
+        .find((event) => event.tool_use_id === toolUseId)?.agent_id
+
+    assert.equal(caller('toolu_1'), 'claude-child')
+    assert.equal(caller('toolu_2'), 'parent-claude')
   })
 
   await t.test(

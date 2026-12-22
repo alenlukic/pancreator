@@ -92,6 +92,12 @@ const GUIDANCE_DIGEST_OWNERSHIP =
   'Harness-computed; do not rehash. Read the source directly; if unavailable, ' +
   'use the invocation snapshot when present, otherwise report the missing source.'
 
+// Mirrors HOST_OWNED_HOOK_FILES in src/lib/projection/manifest.ts.
+const HOST_OWNED_HOOK_FILES = new Map([
+  ['.codex/hooks.json', 'codex'],
+  ['.claude/settings.local.json', 'claude'],
+])
+
 // Installer-time mirror of src/lib/cursor-content.ts. The installer runs before
 // the staged payload is built, so it cannot import the compiled module.
 // `tests/integration/projection.test.ts` pins the compiled behavior and
@@ -101,7 +107,7 @@ function projectCursorContent(
   content,
   relative,
   harnessPrefix = EMBEDDED_HARNESS_PREFIX,
-  codexHookRoot,
+  hookRoot,
 ) {
   const panCommand = shellQuoteCommandPath(
     harnessPrefix === EMBEDDED_HARNESS_PREFIX
@@ -109,14 +115,12 @@ function projectCursorContent(
       : `${harnessPrefix}/bin/pan`,
   )
   const harnessPath = `${harnessPrefix}/`
+  const rootedHooks = HOST_OWNED_HOOK_FILES.has(relative)
   const hooks =
-    relative === '.codex/hooks.json' ||
+    rootedHooks ||
     relative === '.cursor/hooks.json' ||
     relative.startsWith('.github/hooks/')
-  const hookPath =
-    relative === '.codex/hooks.json' && codexHookRoot
-      ? `${codexHookRoot}/`
-      : harnessPath
+  const hookPath = rootedHooks && hookRoot ? `${hookRoot}/` : harnessPath
   const source = hooks
     ? content.replaceAll(HOOK_EXECUTABLE_TOKEN, (_, name) =>
         JSON.stringify(shellQuoteCommandPath(`${hookPath}bin/${name}`)).slice(
@@ -655,7 +659,7 @@ function expandProjection(sourceRoot, projection) {
 // harness is built, so it cannot import that module. Keep the two in step.
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/u
 const DESCRIPTION_LIMIT = 1024
-const SKILLS_ROOTS = ['.agents/skills/', '.github/skills/']
+const SKILLS_ROOTS = ['.agents/skills/', '.github/skills/', '.claude/skills/']
 
 function unquoteYaml(value) {
   const trimmed = value.trim()
@@ -715,19 +719,20 @@ function renderVscodeInstructions(content) {
   ].join('\n')
 }
 
-function renderCommandSkill(name, content) {
+function renderCommandSkill(name, content, substitutesArguments = false) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(name)) {
     fail(
       `skill name '${name}' MUST be lowercase alphanumeric with single hyphens`,
     )
   }
 
-  const argumentsLine = content.includes('$ARGUMENTS')
-    ? [
-        `\`$ARGUMENTS\` in these instructions stands for the text the operator typed after \`/${name}\`.`,
-        '',
-      ]
-    : []
+  const argumentsLine =
+    !substitutesArguments && content.includes('$ARGUMENTS')
+      ? [
+          `\`$ARGUMENTS\` in these instructions stands for the text the operator typed after \`/${name}\`.`,
+          '',
+        ]
+      : []
 
   return [
     '---',
@@ -761,6 +766,25 @@ function renderCodexAgent(persona, content, readOnly = false, model) {
       : []),
     `developer_instructions = ${JSON.stringify(body)}`,
     '',
+  ].join('\n')
+}
+
+function renderClaudeAgent(persona, content, readOnly = false, model, effort) {
+  const { description, body } = splitFrontmatter(content)
+
+  if (description === null) {
+    fail(`persona ${persona} agent source MUST carry a description`)
+  }
+
+  return [
+    '---',
+    `name: pan-${persona}`,
+    `description: ${JSON.stringify(limitDescription(description))}`,
+    ...(model ? [`model: ${JSON.stringify(model)}`] : []),
+    ...(effort ? [`effort: ${effort}`] : []),
+    ...(readOnly ? ['tools: Read, Grep, Glob, Write, Edit'] : []),
+    '---',
+    body,
   ].join('\n')
 }
 
@@ -827,8 +851,14 @@ const HOST_TARGET_PREFIXES = {
   cursor: ['.cursor/'],
   vscode: ['.github/', '.vscode/'],
   codex: ['.codex/hooks.json', '.codex/agents/', '.agents/skills/'],
+  claude: [
+    '.claude/settings.local.json',
+    '.claude/agents/',
+    '.claude/skills/',
+    '.claude/rules/',
+  ],
 }
-const PROJECT_HOSTS = ['cursor', 'vscode', 'codex']
+const PROJECT_HOSTS = ['cursor', 'vscode', 'codex', 'claude']
 const DEFAULT_PROJECT_HOSTS = ['cursor']
 
 /**
@@ -867,6 +897,7 @@ function checkHostEntrypoints() {
     cursor: '.cursor/commands/pan-start.md',
     vscode: '.github/skills/pan-start/SKILL.md',
     codex: '.agents/skills/pan-start/SKILL.md',
+    claude: '.claude/skills/pan-start/SKILL.md',
   }
 
   if (
@@ -931,7 +962,7 @@ function cursorSourceFiles(sourceRoot, hosts = DEFAULT_PROJECT_HOSTS) {
   for (const entry of expanded) {
     if (
       !/^pan(-|creator\.)/u.test(projectionOwnedName(entry.relative)) &&
-      entry.relative !== '.codex/hooks.json' &&
+      !HOST_OWNED_HOOK_FILES.has(entry.relative) &&
       !entry.transforms.includes('hooks-merge')
     ) {
       fail(
@@ -1151,7 +1182,9 @@ function modelConfigFromLegacy(config) {
         continue
       }
 
-      tiers[tier] = /^(copilot|cursor|cursor-cli|codex|vscode):/u.test(spec)
+      tiers[tier] = /^(copilot|cursor|cursor-cli|codex|vscode|claude):/u.test(
+        spec,
+      )
         ? spec
         : `cursor:${spec}`
     }
@@ -2226,7 +2259,7 @@ function projectCursor() {
   for (const entry of cursorSourceFiles(sourceRoot, hosts)) {
     const destination = path.join(targetRoot, entry.relative)
     if (
-      entry.host === 'codex' &&
+      (entry.host === 'codex' || entry.host === 'claude') &&
       targetTracksCursorHooks(targetRoot, entry.relative)
     ) {
       currentPaths.add(entry.relative)
@@ -2305,24 +2338,41 @@ function projectCursor() {
     }
 
     const codexAgent = entry.transforms.includes('codex-agent')
-    if (codexAgent || entry.transforms.includes('vscode-agent')) {
+    const claudeAgent = entry.transforms.includes('claude-agent')
+    if (
+      codexAgent ||
+      claudeAgent ||
+      entry.transforms.includes('vscode-agent')
+    ) {
       const readOnly = entry.transforms.includes('readonly-agent')
       const spec = personaModels[entry.variable]
       const prefix = `${entry.host}:`
       const model = spec?.startsWith(prefix)
         ? spec.slice(prefix.length).split('[', 1)[0].trim()
         : undefined
-      const renderAgent = codexAgent ? renderCodexAgent : renderVscodeAgent
+      const effort = claudeAgent
+        ? /\[effort=([a-z]+)\]$/u.exec(spec ?? '')?.[1]
+        : undefined
+      const renderAgent = codexAgent
+        ? renderCodexAgent
+        : claudeAgent
+          ? renderClaudeAgent
+          : renderVscodeAgent
       content = renderAgent(
         readOnly ? `${entry.variable}-readonly` : entry.variable,
         content,
         readOnly,
         model === 'inherit' ? undefined : model,
+        model === undefined ? undefined : effort,
       )
     }
 
     if (entry.transforms.includes('skill-command')) {
-      content = renderCommandSkill(entry.variable, content)
+      content = renderCommandSkill(
+        entry.variable,
+        content,
+        entry.host === 'claude',
+      )
     }
 
     if (entry.host === 'vscode') {
@@ -2340,13 +2390,15 @@ function projectCursor() {
       )
     }
 
-    if (entry.relative === '.codex/hooks.json') {
+    const hookHost = HOST_OWNED_HOOK_FILES.get(entry.relative)
+    if (hookHost) {
       const merge = createRequire(import.meta.url)(
         path.join(sourceRoot, 'library/codex/merge-hooks.cjs'),
       )
       content = merge(
         existsSync(destination) ? readFileSync(destination, 'utf8') : null,
         content,
+        hookHost,
       )
     }
     const digest = sha256(content)
@@ -2392,11 +2444,12 @@ function projectCursor() {
     }
 
     if (targetTracksCursorHooks(targetRoot, relative)) continue
-    if (relative === '.codex/hooks.json') {
+    const hookHost = HOST_OWNED_HOOK_FILES.get(relative)
+    if (hookHost) {
       const merge = createRequire(import.meta.url)(
         path.join(sourceRoot, 'library/codex/merge-hooks.cjs'),
       )
-      const merged = merge(readFileSync(destination, 'utf8'), null)
+      const merged = merge(readFileSync(destination, 'utf8'), null, hookHost)
       if (merged === null) rmSync(destination)
       else writeFileSync(destination, merged)
       continue
@@ -2834,6 +2887,8 @@ const HOST_ENTRY_GROUPS = [
   { directory: '.cursor/rules', label: 'target-owned Cursor file' },
   { directory: '.agents/skills', label: 'target-owned skill', skill: true },
   { directory: '.github/skills', label: 'target-owned skill', skill: true },
+  { directory: '.claude/skills', label: 'target-owned skill', skill: true },
+  { directory: '.claude/agents', label: 'target-owned Claude Code agent' },
   { directory: '.github/agents', label: 'target-owned VS Code agent' },
   { directory: '.github/hooks', label: 'target-owned hook file' },
   {

@@ -13,6 +13,7 @@ export const PERSONA_EXECUTOR_KINDS: readonly PersonaExecutorKind[] = [
   'cursor-cli',
   'codex',
   'vscode',
+  'claude',
   'claude-code',
   'openai',
   'copilot',
@@ -22,8 +23,13 @@ export const DEFAULT_PERSONA_EXECUTOR: PersonaExecutorKind = 'cursor'
 
 export function isNativeExecutor(
   executor: string,
-): executor is 'cursor' | 'vscode' | 'codex' {
-  return executor === 'cursor' || executor === 'vscode' || executor === 'codex'
+): executor is 'cursor' | 'vscode' | 'codex' | 'claude' {
+  return (
+    executor === 'cursor' ||
+    executor === 'vscode' ||
+    executor === 'codex' ||
+    executor === 'claude'
+  )
 }
 
 export interface ParsedPersonaMapping {
@@ -163,6 +169,23 @@ function parseBracketOptions(
   }
 
   return options
+}
+
+/** Effort levels a Claude Code agent definition accepts in frontmatter. */
+const CLAUDE_AGENT_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max'])
+
+function validateClaudeAgentOptions(
+  options: Record<string, string>,
+  source: string,
+): void {
+  for (const [key, value] of Object.entries(options)) {
+    invariant(
+      key === 'effort' && CLAUDE_AGENT_EFFORTS.has(value),
+      `${source} uses unsupported claude option '${key}=${value}'. ` +
+        `Supported: effort=${[...CLAUDE_AGENT_EFFORTS].join('|')}.`,
+      { code: 'INVALID_PIPELINE_CONFIG' },
+    )
+  }
 }
 
 function validateClaudeCodeOptions(
@@ -359,6 +382,10 @@ export function parsePersonaMapping(
 
   const model = specMatch.groups.model.trim()
   const options = parseBracketOptions(specMatch.groups.options, source)
+
+  if (executor === 'claude') {
+    validateClaudeAgentOptions(options, source)
+  }
 
   if (executor === 'claude-code') {
     validateClaudeCodeOptions(options, source)

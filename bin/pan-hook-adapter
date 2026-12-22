@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run a Cursor-shaped Pancreator hook for a VS Code, Copilot CLI, or Codex event.
+# Run a Cursor-shaped Pancreator hook for a VS Code, Copilot CLI, Codex, or
+# Claude Code event.
 # Usage: pan-hook-adapter [--fail-closed] <event> <pan-hook-script> [args...]
 # <event> is the Cursor event name the script expects: preToolUse,
 # postToolUse, postToolUseFailure, beforeShellExecution, beforeSubmitPrompt,
@@ -146,7 +147,7 @@ import subprocess
 import sys
 
 # Used only when the registry is unreadable; mirrors its `shell` term.
-FALLBACK_SHELL_TOOLS = {"vscode": ["run_in_terminal"], "copilot-cli": ["bash"], "codex": ["Bash", "exec_command"]}
+FALLBACK_SHELL_TOOLS = {"vscode": ["run_in_terminal"], "copilot-cli": ["bash"], "codex": ["Bash", "exec_command"], "claude": ["Bash"]}
 COPILOT_KEYS = ("toolName", "toolArgs", "toolResult", "sessionId", "transcriptPath")
 
 event = os.environ.get("PAN_HOOK_EVENT", "")
@@ -226,6 +227,10 @@ def normalize(payload, dialect):
         cursor["loop_count"] = 1 if payload.get("stop_hook_active") is True else 0
     if event in ("subagentStart", "subagentStop"):
         subagent_fields(payload, dialect, cursor)
+    elif dialect == "claude" and cursor.get("subagent_id") is not None:
+        # Claude Code reports a subagent's own tool calls under the parent's
+        # session and names the caller in `agent_id`.
+        cursor["conversation_id"] = cursor["subagent_id"]
     return {key: value for key, value in cursor.items() if value is not None}
 
 
@@ -267,8 +272,8 @@ if not isinstance(payload, dict):
     finish_without_output()
 
 dialect = "copilot-cli" if any(key in payload for key in COPILOT_KEYS) else "vscode"
-if os.environ.get("PAN_HOOK_HOST") == "codex":
-    dialect = "codex"
+if os.environ.get("PAN_HOOK_HOST") in ("codex", "claude"):
+    dialect = os.environ["PAN_HOOK_HOST"]
 cursor_payload = normalize(payload, dialect)
 
 if os.path.basename(os.environ["PAN_HOOK_SCRIPT"]) == "pan-hook-deny-await-shell":

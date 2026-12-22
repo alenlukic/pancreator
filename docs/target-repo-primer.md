@@ -8,7 +8,7 @@
 
 ## Summary
 
-This checkout is the Pancreator self-development source (`config.json.installation_mode: self_development`, version `10.36.0`). Cursor, VS Code, or Codex supplies the agent environment. Pancreator's Node.js CLI records decisions, validates work and controls workflow transitions. Foreground goals use a separate journal. Read the governance card and `AGENTS.md` for operating rules. Browser inspection follows `BROWSER-001`.
+This checkout is the Pancreator self-development source (`config.json.installation_mode: self_development`, version `10.36.0`). Cursor, VS Code, Codex, or Claude Code supplies the agent environment. Pancreator's Node.js CLI records decisions, validates work and controls workflow transitions. Foreground goals use a separate journal. Read the governance card and `AGENTS.md` for operating rules. Browser inspection follows `BROWSER-001`.
 
 ## Administrative commands
 

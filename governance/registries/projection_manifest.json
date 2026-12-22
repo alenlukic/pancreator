@@ -252,6 +252,76 @@
       "installation_modes": ["self_development", "embedded"],
       "generated_fields": [],
       "transforms": ["installation-paths", "vscode-agent", "readonly-agent"]
+    },
+    {
+      "id": "claude-hooks",
+      "host": "claude",
+      "format_difference": "Claude Code reads nested lifecycle hook groups from its settings files. The local settings file is personal and untracked, so a target's shared .claude/settings.json stays untouched.",
+      "source": "library/claude/hooks.json",
+      "target": ".claude/settings.local.json",
+      "installation_modes": ["self_development", "embedded"],
+      "generated_fields": [],
+      "transforms": ["installation-paths"]
+    },
+    {
+      "id": "claude-command-skills",
+      "host": "claude",
+      "format_difference": "Claude Code discovers command skills under .claude/skills and substitutes $ARGUMENTS itself.",
+      "source": "library/cursor/commands/{command}.md",
+      "target": ".claude/skills/{command}/SKILL.md",
+      "installation_modes": ["self_development", "embedded"],
+      "generated_fields": [],
+      "transforms": ["installation-paths", "skill-command"]
+    },
+    {
+      "id": "claude-agents",
+      "host": "claude",
+      "format_difference": "Claude Code discovers project agents as .claude/agents Markdown files whose frontmatter carries a Claude model, effort, and tools list.",
+      "source": "library/cursor/agents/{persona}.md",
+      "target": ".claude/agents/pan-{persona}.md",
+      "installation_modes": ["self_development", "embedded"],
+      "generated_fields": [],
+      "transforms": ["installation-paths", "claude-agent"]
+    },
+    {
+      "id": "claude-readonly-agents",
+      "host": "claude",
+      "format_difference": "Claude Code discovers project agents as .claude/agents Markdown files whose frontmatter carries a Claude model, effort, and tools list.",
+      "source": "library/cursor/agents/{persona}.md",
+      "target": ".claude/agents/pan-{persona}-readonly.md",
+      "installation_modes": ["self_development", "embedded"],
+      "generated_fields": [],
+      "transforms": ["installation-paths", "claude-agent", "readonly-agent"]
+    },
+    {
+      "id": "claude-self-development-rule",
+      "host": "claude",
+      "format_difference": "Claude Code loads always-apply project rules from .md files under .claude/rules.",
+      "source": "library/cursor/rules/pancreator-self-development.mdc",
+      "target": ".claude/rules/pancreator.md",
+      "installation_modes": ["self_development"],
+      "generated_fields": [],
+      "transforms": []
+    },
+    {
+      "id": "claude-embedded-rule",
+      "host": "claude",
+      "format_difference": "Claude Code loads always-apply project rules from .md files under .claude/rules.",
+      "source": "library/cursor/rules/pancreator-embedded.mdc",
+      "target": ".claude/rules/pancreator.md",
+      "installation_modes": ["embedded"],
+      "generated_fields": [],
+      "transforms": ["installation-paths"]
+    },
+    {
+      "id": "claude-host-rule",
+      "host": "claude",
+      "format_difference": "Claude Code loads always-apply project rules from .md files under .claude/rules.",
+      "source": "library/claude/rules/host.md",
+      "target": ".claude/rules/pan-claude-host.md",
+      "installation_modes": ["self_development", "embedded"],
+      "generated_fields": [],
+      "transforms": ["installation-paths"]
     }
   ]
 }

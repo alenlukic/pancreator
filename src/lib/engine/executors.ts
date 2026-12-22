@@ -202,6 +202,7 @@ export function ensureExecutorReady(
   switch (executor) {
     case 'codex':
     case 'vscode':
+    case 'claude':
       return {
         ok: false,
         error: 'Launch the named agent in the selected client.',
@@ -229,6 +230,7 @@ export function ensureExecutorReady(
 const EXECUTOR_PREFLIGHT_REMEDY: Record<PersonaExecutorKind, string> = {
   codex: 'Open the workspace in Codex.',
   vscode: 'Open the workspace in VS Code.',
+  claude: 'Open the workspace in Claude Code.',
   cursor:
     'Install cursor-agent and provide CURSOR_API_KEY in the process environment or repository-local .env file',
   'cursor-cli':

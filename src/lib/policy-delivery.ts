@@ -206,7 +206,7 @@ export function resolvePolicyCoverage(
   expected: {
     invocationId: string
     executor: string
-    host: 'cursor' | 'vscode' | 'codex' | null
+    host: 'cursor' | 'vscode' | 'codex' | 'claude' | null
   },
 ): { diagnostic: string | null; covered: string[] } {
   const invalid = (diagnostic: string) => ({ diagnostic, covered: [] })

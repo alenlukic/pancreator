@@ -17,8 +17,8 @@ export const VARIANT_SEPARATOR = '--'
 
 /**
  * The host whose projected instructions an in-host worker reads, or null
- * when the session cannot tell. `PAN_HOST` names it outright, a Cursor
- * conversation id marks a Cursor session, and a single enabled host leaves
+ * when the session cannot tell. `PAN_HOST` names it outright, `CLAUDECODE`
+ * marks a Claude Code session, a Cursor conversation id marks a Cursor session, and a single enabled host leaves
  * no doubt.
  */
 export function workerCardHost(
@@ -37,6 +37,10 @@ export function workerCardHost(
 
   if (env.CODEX_THREAD_ID) {
     return 'codex'
+  }
+
+  if (env.CLAUDECODE) {
+    return 'claude'
   }
 
   if ((env.CURSOR_CONVERSATION_ID ?? '') !== '') {
@@ -74,8 +78,8 @@ export function cursorAgentTarget(
 
 /**
  * Root-relative projected agent path for a native executor. Cursor uses the
- * cursor-agents manifest entry. VS Code and Codex use the matching host
- * agents or readonly-agents entry.
+ * cursor-agents manifest entry. VS Code, Codex, and Claude Code use the
+ * matching host agents or readonly-agents entry.
  */
 export function nativeAgentTarget(
   root: string,
@@ -84,7 +88,7 @@ export function nativeAgentTarget(
   readOnly: boolean,
   suffix?: string,
 ): string {
-  if (executor !== 'codex' && executor !== 'vscode') {
+  if (executor !== 'codex' && executor !== 'vscode' && executor !== 'claude') {
     return cursorAgentTarget(root, persona, suffix)
   }
 
@@ -101,7 +105,7 @@ export function nativeAgentTarget(
 }
 
 /**
- * The agent name a projected Cursor, VS Code, or Codex agent path launches
+ * The agent name a projected Cursor, VS Code, Codex, or Claude Code agent path launches
  * under: the file's basename without its extension. Every surface that labels
  * a delegation derives it this way, so the label and the launch always agree.
  */

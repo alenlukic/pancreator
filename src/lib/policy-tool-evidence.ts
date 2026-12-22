@@ -30,6 +30,7 @@ const READ_TOOLS = new Set([
   'grep_search',
 ])
 const DELEGATION_TOOLS = new Set([
+  'Agent',
   'Task',
   'Subagent',
   'task',
@@ -47,7 +48,8 @@ function questionToolClass(toolName: string): boolean {
   return (
     compact === 'askquestion' ||
     compact === 'askquestions' ||
-    compact === 'askuser'
+    compact === 'askuser' ||
+    compact === 'askuserquestion'
   )
 }
 

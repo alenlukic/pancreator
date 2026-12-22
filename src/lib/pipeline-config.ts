@@ -31,6 +31,7 @@ const MODEL_ALIAS_EXECUTORS: readonly string[] = [
   ...MODEL_CONFIG_EXECUTORS,
   'codex',
   'vscode',
+  'claude',
 ]
 type ModelConfigMap = Partial<
   Record<ModelAliasFamily, Partial<Record<ModelAliasTier, string>>>
@@ -134,7 +135,7 @@ export interface PipelineConfigFile {
   executor: Array<(typeof MODEL_CONFIG_EXECUTORS)[number]>
   provider: ModelAliasFamily[]
   tier: ModelAliasTier[]
-  execution_host?: 'cursor' | 'vscode' | 'codex'
+  execution_host?: 'cursor' | 'vscode' | 'codex' | 'claude'
   active_config: string
   model_config: ModelConfigMap
   anthropic: ModelAliasMap
@@ -241,7 +242,10 @@ function parseModelConfig(value: unknown, source: string): ModelConfigMap {
   for (const [provider, rawTiers] of Object.entries(value)) {
     if (provider === 'execution_host') {
       invariant(
-        rawTiers === 'codex' || rawTiers === 'vscode' || rawTiers === 'cursor',
+        rawTiers === 'codex' ||
+          rawTiers === 'vscode' ||
+          rawTiers === 'cursor' ||
+          rawTiers === 'claude',
         'Unknown model_config.execution_host',
         { code: 'INVALID_PIPELINE_CONFIG' },
       )
@@ -545,7 +549,8 @@ export function parsePipelineConfig(
     ...(isRecord(value.model_config) &&
     (value.model_config.execution_host === 'cursor' ||
       value.model_config.execution_host === 'vscode' ||
-      value.model_config.execution_host === 'codex')
+      value.model_config.execution_host === 'codex' ||
+      value.model_config.execution_host === 'claude')
       ? { execution_host: value.model_config.execution_host }
       : {}),
     active_config: value.active_config,

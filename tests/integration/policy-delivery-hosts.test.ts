@@ -25,23 +25,25 @@ test('unbound and goal cards resolve the same policies on each host', () => {
   const cli = path.resolve('dist/src/cli.js')
 
   for (const mode of ['unbound', 'goal']) {
-    const cards = ['cursor', 'vscode', 'copilot-cli', 'codex'].map((host) => {
-      const result = spawnSync(
-        process.execPath,
-        [cli, 'governance', 'card', '--mode', mode, '--json'],
-        {
-          cwd: root,
-          encoding: 'utf8',
-          timeout: 15_000,
-          env: { ...process.env, PANCREATOR_ROOT: root, PAN_HOST: host },
-        },
-      )
-      assert.equal(result.status, 0, result.stderr || result.stdout)
-      const { sha256, policies } = JSON.parse(result.stdout)
-      assert.ok(policies.includes('DELEGATE-001'))
-      assert.equal(policies.includes('GOAL-001'), mode === 'goal')
-      return { sha256, policies }
-    })
+    const cards = ['cursor', 'vscode', 'copilot-cli', 'codex', 'claude'].map(
+      (host) => {
+        const result = spawnSync(
+          process.execPath,
+          [cli, 'governance', 'card', '--mode', mode, '--json'],
+          {
+            cwd: root,
+            encoding: 'utf8',
+            timeout: 15_000,
+            env: { ...process.env, PANCREATOR_ROOT: root, PAN_HOST: host },
+          },
+        )
+        assert.equal(result.status, 0, result.stderr || result.stdout)
+        const { sha256, policies } = JSON.parse(result.stdout)
+        assert.ok(policies.includes('DELEGATE-001'))
+        assert.equal(policies.includes('GOAL-001'), mode === 'goal')
+        return { sha256, policies }
+      },
+    )
 
     for (const card of cards.slice(1)) {
       assert.deepEqual(card, cards[0])
@@ -118,6 +120,11 @@ test('the worker card host follows PAN_HOST, a Cursor id, then one enabled host'
     'codex',
   )
   assert.equal(workerCardHost(root, { PAN_HOST: 'codex' }), 'codex')
+  assert.equal(workerCardHost(root, { CLAUDECODE: '1' }), 'claude')
+  assert.equal(
+    workerCardHost(root, { PAN_HOST: 'cursor', CLAUDECODE: '1' }),
+    'cursor',
+  )
   assert.equal(workerCardHost(root, {}), 'cursor')
 })
 

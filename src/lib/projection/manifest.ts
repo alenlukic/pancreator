@@ -27,7 +27,23 @@ export const HOST_TARGET_PREFIXES: Record<ProjectionHost, readonly string[]> = {
   cursor: ['.cursor/'],
   vscode: ['.github/', '.vscode/'],
   codex: ['.codex/hooks.json', '.codex/agents/', '.agents/skills/'],
+  claude: [
+    '.claude/settings.local.json',
+    '.claude/agents/',
+    '.claude/skills/',
+    '.claude/rules/',
+  ],
 }
+
+/**
+ * Hook files the host also writes, keyed by target. Projection merges its own
+ * handlers into them, marked `PAN_HOOK_HOST=<host>`, and removes only those
+ * handlers when the host is disabled.
+ */
+export const HOST_OWNED_HOOK_FILES: ReadonlyMap<string, ProjectHost> = new Map([
+  ['.codex/hooks.json', 'codex'],
+  ['.claude/settings.local.json', 'claude'],
+])
 
 /**
  * `installation-paths` resolves harness path tokens, `policy-rule` renders a
@@ -43,12 +59,17 @@ export const PROJECTION_TRANSFORMS = [
   'vscode-instructions',
   'vscode-agent',
   'codex-agent',
+  'claude-agent',
   'readonly-agent',
   'skill-command',
 ] as const
 
 /** Skill folders hold the projected name; every other target is a file. */
-export const SKILLS_ROOTS = ['.agents/skills/', '.github/skills/'] as const
+export const SKILLS_ROOTS = [
+  '.agents/skills/',
+  '.github/skills/',
+  '.claude/skills/',
+] as const
 
 /**
  * The name a target claims in its host directory: the skill folder under a

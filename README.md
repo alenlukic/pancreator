@@ -1,6 +1,6 @@
 # Pancreator
 
-Pancreator is a workflow harness that helps teams use Cursor, VS Code with GitHub Copilot, or Codex as an engineering workflow. It brings structure, repeatability, and operator control to planning, implementation, review, QA, and release preparation without asking you to leave your repository.
+Pancreator is a workflow harness that helps teams use Cursor, VS Code with GitHub Copilot, Codex, or Claude Code as an engineering workflow. It brings structure, repeatability, and operator control to planning, implementation, review, QA, and release preparation without asking you to leave your repository.
 
 It is built for teams that want faster agent-assisted delivery without turning approvals, validation, or release decisions into a black box.
 
@@ -30,7 +30,7 @@ Pancreator adds a set of commands, supporting agents, and repository-aware workf
 - Node.js 22 or newer
 - Git
 - Cursor with project commands and subagents enabled, VS Code with GitHub
-  Copilot agent mode, Codex, or any combination
+  Copilot agent mode, Codex, Claude Code, or any combination
 - Optional MCP servers configured in Cursor for teams that want them
 - Optional external stage executors, each needed only when the active persona
   mapping routes a persona to one: the Claude Code CLI for `claude-code:`, an
@@ -120,6 +120,22 @@ Remove `vscode` from `hosts` and sync again to remove those files. See [Choose e
 
 See [Choose editor hosts](docs/operator-guide.md#choose-editor-hosts) for the projected surfaces.
 
+## Use In Claude Code
+
+1. Switch this installation to Claude Code:
+
+   ```sh
+   ./bin/pan host claude
+   ```
+
+   From an embedded target, use `./.pancreator/bin/pan host claude`.
+
+2. Open the workspace in Claude Code and accept the workspace trust prompt. Review projected hooks with `/hooks`. Start a run with `/pan-start <request>` or `/pan-resume <run-id>`.
+
+3. Switch back with `./bin/pan host <host>`. Reopen that client before resuming a run that recorded its executor there.
+
+The `claude` host launches workers as subagents of your session. The separate `claude-code:` executor starts the Claude Code CLI from another host.
+
 ## Install Into Another Repository
 
 Use Pancreator from this source checkout to install the workflow harness into a target repository:
@@ -163,8 +179,8 @@ For indexed release updates:
 ## Execution environments and admin console
 
 Run `./bin/pan host` to see the enabled hosts. Use `./bin/pan host codex`,
-`./bin/pan host cursor`, or `./bin/pan host vscode` to select a host for
-this installation. From an embedded target, use `./.pancreator/bin/pan host`.
+`./bin/pan host cursor`, `./bin/pan host vscode`, or `./bin/pan host claude` to
+select a host for this installation. From an embedded target, use `./.pancreator/bin/pan host`.
 Open the workspace in the selected client to pick up its agents and skills.
 In Codex, review the projected hooks with `/hooks` and invoke command skills with
 `$pan-start` or `$pan-resume`. New runs dispatch their stage and evidence workers in the selected client.

@@ -533,16 +533,17 @@ one catalog across hosts. The startup rules in `AGENTS.md` apply to ordinary
 questions and bounded local reads regardless of host.
 
 Canonical Cursor sources live under `library/cursor/`; VS Code-only sources
-live under `library/vscode/`. The projection manifest declares every
+live under `library/vscode/`, and Claude Code-only sources live under
+`library/claude/`. The projection manifest declares every
 Pancreator-owned target. Each entry is shared or bound to one `host`, and a
 host-bound entry states its `format_difference` and writes only under that
 host's roots: `.cursor/` for Cursor, `.github/` and `.vscode/` for VS Code, and
-`.codex/` and `.agents/skills/` for Codex. A shared command in `.agents/skills/`
+`.codex/` and `.agents/skills/` for Codex, and `.claude/` for Claude Code. A shared command in `.agents/skills/`
 must not also appear in `.cursor/commands/`. Projection uses the enabled hosts
 from the effective project configuration.
 
-Cursor hooks call the shared scripts directly. VS Code, Copilot CLI, and Codex
-use `bin/pan-hook-adapter` to translate host payloads and responses. Host
+Cursor hooks call the shared scripts directly. VS Code, Copilot CLI, Codex,
+and Claude Code use `bin/pan-hook-adapter` to translate host payloads and responses. Host
 permissions and tool availability still apply to each call. Use
 `governance/registries/host_tools.json` for registered tool terms.
 

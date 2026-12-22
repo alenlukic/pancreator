@@ -36,6 +36,11 @@ const HOOK_PROJECTIONS = [
     target: '.codex/hooks.json',
   },
   {
+    host: 'claude',
+    source: 'library/claude/hooks.json',
+    target: '.claude/settings.local.json',
+  },
+  {
     host: 'vscode',
     source: 'library/vscode/hooks.json',
     target: '.github/hooks/pan-hooks.json',

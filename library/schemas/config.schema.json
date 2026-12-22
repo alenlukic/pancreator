@@ -433,7 +433,7 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {
-        "enum": ["cursor", "vscode"]
+        "enum": ["cursor", "vscode", "codex", "claude"]
       },
       "default": ["cursor"]
     },

@@ -455,7 +455,7 @@ test('pipeline aliases preserve Copilot mappings and validate their options', ()
 })
 
 test('model aliases pin the selected native host and inherit for other hosts', () => {
-  for (const host of ['codex', 'vscode'] as const) {
+  for (const host of ['codex', 'vscode', 'claude'] as const) {
     const spec = `${host}:gpt-6-luna`
     const file = parsePipelineConfig({
       schema_version: 1,

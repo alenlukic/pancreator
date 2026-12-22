@@ -80,6 +80,13 @@ test('a plain model string parses as a cursor mapping', () => {
       options: {},
     },
     {
+      spec: 'claude:opus[effort=high]',
+      executor: 'claude',
+      model: 'opus',
+      model_spec: 'opus[effort=high]',
+      options: { effort: 'high' },
+    },
+    {
       spec: 'vscode:inherit',
       executor: 'vscode',
       model: 'inherit',
@@ -105,8 +112,21 @@ test('a plain model string parses as a cursor mapping', () => {
 test('unknown executor prefixes are rejected against the closed set', () => {
   assert.throws(
     () => parsePersonaMapping('bogus:gpt-5.6-sol'),
-    /unknown executor 'bogus'.*cursor, cursor-cli, codex, vscode, claude-code, openai, copilot/su,
+    /unknown executor 'bogus'.*cursor, cursor-cli, codex, vscode, claude, claude-code, openai, copilot/su,
   )
+})
+
+test('claude options are limited to what an agent definition accepts', () => {
+  for (const spec of [
+    'claude:opus[effort=extreme]',
+    'claude:opus[fast=true]',
+  ]) {
+    assert.throws(
+      () => parsePersonaMapping(spec),
+      /unsupported claude option/u,
+      spec,
+    )
+  }
 })
 
 test('claude-code options are validated because the harness consumes them', () => {

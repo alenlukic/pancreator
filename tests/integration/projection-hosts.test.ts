@@ -361,6 +361,65 @@ test('Codex projects canonical personas and commands, retaining operator hooks a
   assert.equal(existsSync(agent), false)
 })
 
+test('Claude Code projections keep operator settings and leave with the host', () => {
+  const root = createFixture()
+  const settings = path.join(root, '.claude/settings.local.json')
+  const read = (relative: string) =>
+    readFileSync(path.join(root, relative), 'utf8')
+  const user = {
+    permissions: { allow: ['Bash(ls:*)'] },
+    hooks: {
+      PreToolUse: [{ hooks: [{ type: 'command', command: 'custom-hook' }] }],
+    },
+  }
+  const ownSkill = path.join(root, '.claude/skills/deploy/SKILL.md')
+
+  mkdirSync(path.dirname(ownSkill), { recursive: true })
+  writeFileSync(ownSkill, 'mine\n')
+  writeFileSync(settings, JSON.stringify(user))
+  pinFixturePersonaModel(root, 'coder', 'claude:opus[effort=high]')
+  setHosts(root, ['claude'])
+  syncCursorProjection(root, { write: true })
+
+  const merged = JSON.parse(readFileSync(settings, 'utf8'))
+  assert.deepEqual(merged.permissions, user.permissions)
+  assert.deepEqual(merged.hooks.PreToolUse[0], user.hooks.PreToolUse[0])
+  assert.ok(
+    merged.hooks.PreToolUse[1].hooks[0].command.startsWith(
+      `PAN_HOOK_HOST=claude ${path.join(root, 'bin/pan-hook-adapter')} `,
+    ),
+  )
+  assert.match(
+    read('.claude/agents/pan-coder.md'),
+    /^---\nname: pan-coder\ndescription: .+\nmodel: "opus"\neffort: high\n---\n/u,
+  )
+  assert.match(
+    read('.claude/agents/pan-coder-readonly.md'),
+    /^tools: Read, Grep, Glob, Write, Edit$/mu,
+  )
+
+  // Claude Code substitutes $ARGUMENTS everywhere, so a note about the
+  // placeholder would be rewritten into nonsense.
+  const start = read('.claude/skills/pan-start/SKILL.md')
+  assert.match(start, /^name: pan-start$/mu)
+  assert.doesNotMatch(start, /in these instructions stands for/u)
+  assert.match(read('.claude/rules/pancreator.md'), /self-development/u)
+  assert.match(read('.claude/rules/pan-claude-host.md'), /AskUserQuestion/u)
+  assert.deepEqual(
+    syncCursorProjection(root).filter((entry) => entry.changed),
+    [],
+  )
+
+  setHosts(root, ['cursor'])
+  syncCursorProjection(root, { write: true })
+  assert.deepEqual(JSON.parse(readFileSync(settings, 'utf8')), user)
+  assert.equal(readFileSync(ownSkill, 'utf8'), 'mine\n')
+
+  for (const gone of ['agents', 'rules', 'skills/pan-start']) {
+    assert.equal(existsSync(path.join(root, '.claude', gone)), false, gone)
+  }
+})
+
 test('Codex Pan Goal and Pan Start load their governance through the CLI', () => {
   const root = createFixture()
   const cli = path.resolve('dist/src/cli.js')
@@ -430,7 +489,7 @@ test('Codex Pan Goal and Pan Start load their governance through the CLI', () =>
   assert.match(procedure, /spawn_agent.*agent_type: pan-planner/u)
 })
 
-for (const host of ['codex', 'vscode'] as const) {
+for (const host of ['codex', 'vscode', 'claude'] as const) {
   test('host command routes stage and evidence workers into ' + host, () => {
     const root = createFixture()
     pinFixturePersonaModel(root, 'verifier', `${host}:gpt-6-luna`)
@@ -471,7 +530,13 @@ for (const host of ['codex', 'vscode'] as const) {
       'utf8',
     )
     assert.ok(
-      procedure.includes(host === 'codex' ? 'spawn_agent' : 'mode: background'),
+      procedure.includes(
+        {
+          codex: 'spawn_agent',
+          vscode: 'mode: background',
+          claude: 'Call `Agent` with `subagent_type: pan-verifier-readonly`',
+        }[host],
+      ),
     )
     assert.ok(
       state.model_evidence?.some(
@@ -485,13 +550,14 @@ for (const host of ['codex', 'vscode'] as const) {
 
     for (const worker of invocation.evidence_workers) {
       assert.match(worker.agent, /-readonly$/u)
-      const agentPath =
-        host === 'codex'
-          ? '.codex/agents/' + worker.agent + '.toml'
-          : '.github/agents/' + worker.agent + '.agent.md'
+      const agentPath = {
+        codex: `.codex/agents/${worker.agent}.toml`,
+        vscode: `.github/agents/${worker.agent}.agent.md`,
+        claude: `.claude/agents/${worker.agent}.md`,
+      }[host]
       assert.match(
         readFileSync(path.join(root, agentPath), 'utf8'),
-        /features.shell_tool = false|tools: \[read, search, edit\]/u,
+        /features.shell_tool = false|tools: \[read, search, edit\]|tools: Read, Grep, Glob, Write, Edit$/mu,
       )
     }
     assert.match(

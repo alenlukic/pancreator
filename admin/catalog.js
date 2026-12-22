@@ -92,11 +92,13 @@ export const commands = [
         label: 'Environment',
         options: [
           { label: 'Show current', args: [] },
-          ...['Codex', 'Cursor', 'VS Code'].map((label, index) => ({
-            label,
-            args: [['codex', 'cursor', 'vscode'][index]],
-            confirm: `Switch this installation to ${label}?`,
-          })),
+          ...['Codex', 'Cursor', 'VS Code', 'Claude Code'].map(
+            (label, index) => ({
+              label,
+              args: [['codex', 'cursor', 'vscode', 'claude'][index]],
+              confirm: `Switch this installation to ${label}?`,
+            }),
+          ),
         ],
       },
     ],

@@ -54,7 +54,7 @@
           "id": "momentum-no-permission",
           "type": "policy",
           "policy_id": "MOMENTUM-001",
-          "instruction_sha256": "2ceb8df25b2e7d11a68615dd507543092f0db9879e1957e7c48afaff13ec689d"
+          "instruction_sha256": "58c7b0879adbc8a6cb22db621c7634ddd7d88bb739c516ba6dfec21ddb6897bb"
         },
         {
           "id": "momentum-verdict",
@@ -95,7 +95,7 @@
           "id": "delegate-turn",
           "type": "policy",
           "policy_id": "DELEGATE-001",
-          "instruction_sha256": "923edeff40aae5a2f79126ea4d7458d8abd51a0e4c76f6d61bcdec24625c1737"
+          "instruction_sha256": "5fc725f9df3155d7881a005098db74c68f0b70202a4ff76fc5bac463c2e48aa5"
         },
         {
           "id": "delegate-outcome",
@@ -124,7 +124,7 @@
           "id": "orch-watch",
           "type": "policy",
           "policy_id": "ORCH-001",
-          "instruction_sha256": "3d594e00afc6ef3fe6b32953a5bc2a64e8ff66077afd22e6e47e132dcc408132"
+          "instruction_sha256": "1ff7d805bbff75e2931247601b169ba7c8e46e0b764ca3eb5be907149d622c2f"
         },
         {
           "id": "orch-delivery-proof",
@@ -281,7 +281,7 @@
           "id": "shepherd-review",
           "type": "policy",
           "policy_id": "SHEPHERD-001",
-          "instruction_sha256": "8becb40203ffc7c24d77ba808e0360e3e05eae3120ed16b091fea4a8c8a07d89"
+          "instruction_sha256": "f6602af459c2d6d98f2f07b30bf3b2ce194895b79eb15efb1ff7a1ed67a19f07"
         },
         {
           "id": "shepherd-branch",

@@ -2,7 +2,7 @@
 
 The terms **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** use RFC 2119 and RFC 8174 meanings.
 
-Pancreator runs workflows across Cursor, Visual Studio Code, and Codex. The host supplies model execution and tools. Pancreator resolves governance and owns workflow state, validation, retries, and audit records.
+Pancreator runs workflows across Cursor, Visual Studio Code, Codex, and Claude Code. The host supplies model execution and tools. Pancreator resolves governance and owns workflow state, validation, retries, and audit records.
 
 ## Mission and operating principles
 

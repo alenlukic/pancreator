@@ -27,8 +27,9 @@ export type StageExecutor = 'agent' | 'harness'
 
 /**
  * Which harness runs a persona's worker process. `cursor` delegates to a
- * projected Cursor subagent; `cursor-cli` invokes the Cursor CLI; `claude-code`
- * spawns the operator-installed Claude Code CLI; `openai` runs a bounded
+ * projected Cursor subagent; `codex`, `vscode`, and `claude` delegate to the
+ * named agent of that host session; `cursor-cli` invokes the Cursor CLI;
+ * `claude-code` spawns the operator-installed Claude Code CLI; `openai` runs a bounded
  * Responses API tool loop in a harness-owned child process; `copilot` spawns
  * the GitHub Copilot CLI. Distinct from `StageExecutor`, which says whether a
  * stage is performed by an agent at all — this says which agent runtime
@@ -38,6 +39,7 @@ export type PersonaExecutorKind =
   | 'cursor'
   | 'codex'
   | 'vscode'
+  | 'claude'
   | 'cursor-cli'
   | 'claude-code'
   | 'openai'
@@ -46,7 +48,7 @@ export type PersonaExecutorKind =
 /** Persona executors the harness itself dispatches through `pan delegate`. */
 export type ExternalPersonaExecutorKind = Exclude<
   PersonaExecutorKind,
-  'cursor' | 'codex' | 'vscode'
+  'cursor' | 'codex' | 'vscode' | 'claude'
 >
 
 /**

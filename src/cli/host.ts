@@ -42,7 +42,8 @@ function assertLocalFile(target: string): void {
 /**
  * Show enabled hosts, or switch this installation to one host and rewrite its
  * projections. The switch writes `hosts` and `model_config.execution_host` in
- * local overrides, then regenerates Cursor, VS Code, or Codex surfaces.
+ * local overrides, then regenerates Cursor, VS Code, Codex, or Claude
+ * Code surfaces.
  */
 export function hostCommand({ root, args, json }: CliContext): void {
   const hosts = args.filter((arg) => arg !== '--json')
@@ -54,7 +55,7 @@ export function hostCommand({ root, args, json }: CliContext): void {
   const host = hosts[0] as ProjectHost
   invariant(
     hosts.length === 1 && PROJECT_HOSTS.includes(host),
-    'Choose one host: cursor, vscode, or codex.',
+    'Choose one host: cursor, vscode, codex, or claude.',
     { code: 'INVALID_HOST' },
   )
   const changed = withOperationMutex(

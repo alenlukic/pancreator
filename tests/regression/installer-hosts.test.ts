@@ -15,6 +15,7 @@ import {
 } from '../../src/lib/host-tools.js'
 import { loadPolicyCatalog } from '../../src/lib/policies.js'
 import {
+  renderClaudeAgent,
   renderCodexAgent,
   renderCommandSkill,
   renderVscodeAgent,
@@ -300,6 +301,114 @@ test('installer and compiled Codex renderers stay byte-identical', () => {
       path.join(hookRoot, 'bin/pan-hook-adapter'),
     ),
   )
+})
+
+test('installer and compiled Claude Code renderers stay byte-identical', () => {
+  const source = createFixture()
+  const work = createTestTempDirectory('pancreator-installer-claude-')
+  const target = path.join(work, 'target')
+  const config = path.join(work, 'config.json')
+  const manifest = path.join(work, 'cursor-manifest.json')
+  const settings = path.join(target, '.claude/settings.local.json')
+  const user = { permissions: { allow: ['Bash(ls:*)'] } }
+
+  mkdirSync(path.dirname(settings), { recursive: true })
+  writeFileSync(settings, JSON.stringify(user))
+
+  const project = (hosts: string[], extra: string[] = []) => {
+    writeFileSync(
+      config,
+      JSON.stringify({
+        ...readJson(path.join(source, 'config.json')),
+        hosts,
+        configs: {
+          default: {
+            coder: 'claude:opus[effort=high]',
+            planner: 'claude:inherit',
+          },
+        },
+        active_config: 'default',
+      }),
+    )
+    installSupport([
+      'project-cursor',
+      '--source-root',
+      source,
+      '--target-root',
+      target,
+      '--manifest-out',
+      manifest,
+      '--persona-config',
+      config,
+      ...extra,
+    ])
+  }
+
+  const read = (root: string, relative: string) =>
+    readFileSync(path.join(root, relative), 'utf8')
+  const projected = (from: string, to: string) =>
+    projectCursorContent(
+      read(source, from),
+      to,
+      'embedded',
+      '.pancreator',
+      path.join(target, '.pancreator'),
+    )
+
+  project(['claude'])
+
+  const start = '.claude/skills/pan-start/SKILL.md'
+  assert.equal(
+    read(target, start),
+    renderCommandSkill(
+      'pan-start',
+      projected('library/cursor/commands/pan-start.md', start),
+      true,
+    ),
+  )
+
+  for (const [name, persona, readOnly, model, effort] of [
+    ['coder', 'coder', false, 'opus', 'high'],
+    ['coder-readonly', 'coder', true, 'opus', 'high'],
+    ['planner', 'planner', false, undefined, undefined],
+  ] as const) {
+    const agent = `.claude/agents/pan-${name}.md`
+
+    assert.equal(
+      read(target, agent),
+      renderClaudeAgent(
+        name,
+        projected(`library/cursor/agents/${persona}.md`, agent),
+        readOnly,
+        model,
+        effort,
+      ),
+    )
+  }
+
+  for (const [from, to] of [
+    [
+      'library/cursor/rules/pancreator-embedded.mdc',
+      '.claude/rules/pancreator.md',
+    ],
+    ['library/claude/rules/host.md', '.claude/rules/pan-claude-host.md'],
+  ] as const) {
+    assert.equal(read(target, to), projected(from, to))
+  }
+
+  assert.deepEqual(readJson(settings), {
+    ...user,
+    ...JSON.parse(
+      projected('library/claude/hooks.json', '.claude/settings.local.json'),
+    ),
+  })
+
+  const marker = path.join(work, 'previous.json')
+  writeFileSync(marker, read(work, 'cursor-manifest.json'))
+  project(['cursor'], ['--previous-marker', marker])
+  assert.deepEqual(readJson(settings).permissions, user.permissions)
+  assert.doesNotMatch(read(target, '.claude/settings.local.json'), /PAN_HOOK/u)
+  assert.equal(existsSync(path.join(target, start)), false)
 })
 
 test('an update keeps the operator host selection', () => {

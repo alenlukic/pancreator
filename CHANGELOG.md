@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.4.0] - 2026-12-22
+
+### Added
+
+- Add Claude Code as an execution host: `pan host claude` generates skills, agents, rules, and hooks under `.claude/` ([operator guide](docs/operator-guide.md)).
+- Add `claude:<model>` and `claude:inherit` executor mappings for native Claude Code subagents ([mapping](src/lib/executors/mapping.ts)).
+
+### Fixed
+
+- Restore the per-turn governance reminder by refreshing four stale policy digests ([turn reminder profiles](governance/registries/turn_reminder_profiles.json)).
+
 ## [11.3.1] - 2026-12-21
 
 ### Changed
