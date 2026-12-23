@@ -250,3 +250,126 @@ test('TAP rendering echoes retain one occurrence while separate indices retain m
   assert.deepEqual(duplicate.delta.new, [{ ...carried, count: 1 }])
   assert.deepEqual(duplicate.delta.fixed, [])
 })
+
+function failedPytest(stdout: string): RepositoryCheckResult {
+  return checkResult(stdout, 'failed')
+}
+
+/** A default-verbosity pytest transcript with one failure that a mock reports. */
+function pytestTranscript(options: {
+  progress: string[]
+  address: string
+  mockId: string
+  summary?: string[]
+}): string {
+  return [
+    '============================= test session starts ==============================',
+    'platform darwin -- Python 3.9.21, pytest-8.4.2, pluggy-1.6.0',
+    `rootdir: ${WORKSPACE_ROOT}`,
+    'plugins: anyio-4.12.1',
+    '',
+    ...options.progress,
+    '',
+    '=================================== FAILURES ===================================',
+    '______________________________ test_stops_backend ______________________________',
+    '',
+    `monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x${options.address}>`,
+    `self = <MagicMock name='mock.stop' id='${options.mockId}'>`,
+    "E       AssertionError: Expected 'stop' to have been called once.",
+    '------------------------------ Captured log call -------------------------------',
+    'ERROR    root:backend.py:307 backend failed',
+    ...(options.summary ?? []),
+  ].join('\n')
+}
+
+const INHERITED_PYTEST_FAILURE = {
+  progress: [
+    'tests/test_delete.py ....                                                [ 17%]',
+    'tests/test_lanes.py .................................................... [ 60%]',
+    '............                                                             [ 88%]',
+    'tests/test_search.py ....F..                                             [100%]',
+  ],
+  address: '11950eb80',
+  mockId: '4728880624',
+  summary: [
+    '=========================== short test summary info ============================',
+    'FAILED tests/test_search.py::test_stops_backend',
+  ],
+}
+
+/** The same failure after a change added a passing test file. */
+const SHIFTED_PYTEST_FAILURE = {
+  ...INHERITED_PYTEST_FAILURE,
+  progress: [
+    'tests/test_delete.py ....                                                [ 16%]',
+    'tests/test_lanes.py .................................................... [ 58%]',
+    '............                                                             [ 84%]',
+    'tests/test_search.py ....F..                                             [ 91%]',
+    'tests/test_waveform.py ......                                            [100%]',
+  ],
+  address: '118c26280',
+  mockId: '4708868832',
+}
+
+test('an inherited pytest failure stays inherited when added tests shift the progress output', () => {
+  const comparison = compareRepositoryCheckToBaseline(
+    failedPytest(pytestTranscript(INHERITED_PYTEST_FAILURE)),
+    failedPytest(pytestTranscript(SHIFTED_PYTEST_FAILURE)),
+  )
+
+  assert.deepEqual(comparison.delta.new, [])
+  assert.deepEqual(comparison.delta.fixed, [])
+  assert.equal(comparison.passed, true)
+})
+
+test('a second pytest failure is still new when the progress output shifts', () => {
+  const comparison = compareRepositoryCheckToBaseline(
+    failedPytest(pytestTranscript(INHERITED_PYTEST_FAILURE)),
+    failedPytest(
+      pytestTranscript({
+        ...SHIFTED_PYTEST_FAILURE,
+        summary: [
+          ...INHERITED_PYTEST_FAILURE.summary,
+          'FAILED tests/test_waveform.py::test_peaks - assert 0 == 1',
+        ],
+      }),
+    ),
+  )
+
+  assert.equal(comparison.passed, false)
+  assert.deepEqual(
+    comparison.delta.new.map((entry) => entry.diagnostic),
+    ['FAILED tests/test_waveform.py::test_peaks - assert 0 == 1'],
+  )
+})
+
+test('pytest progress marks remain evidence when no summary names the failure', () => {
+  const withoutSummary = { ...SHIFTED_PYTEST_FAILURE, summary: [] }
+  const inherited = compareRepositoryCheckToBaseline(
+    failedPytest(
+      pytestTranscript({ ...INHERITED_PYTEST_FAILURE, summary: [] }),
+    ),
+    failedPytest(pytestTranscript(withoutSummary)),
+  )
+
+  assert.deepEqual(inherited.delta.new, [])
+
+  const regressed = compareRepositoryCheckToBaseline(
+    failedPytest(pytestTranscript(withoutSummary)),
+    failedPytest(
+      pytestTranscript({
+        ...withoutSummary,
+        progress: [
+          ...withoutSummary.progress.slice(0, -1),
+          'tests/test_waveform.py ..F...                                            [100%]',
+        ],
+      }),
+    ),
+  )
+
+  assert.equal(regressed.passed, false)
+  assert.deepEqual(
+    regressed.delta.new.map((entry) => entry.diagnostic),
+    ['tests/test_waveform.py F'],
+  )
+})

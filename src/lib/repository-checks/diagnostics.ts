@@ -260,6 +260,42 @@ function isPytestFailureLine(line: string): boolean {
   )
 }
 
+/** Outcome characters pytest prints per test: `.`, F, E, s, x, X, and R (rerun). */
+const PYTEST_PROGRESS_LINE =
+  /^(?:([\w./-]+\.py) ([.FEsxXR]+)(?: \[ ?\d+%\])?|([.FEsxXR]+) \[ ?\d+%\])$/u
+
+/**
+ * Reduce a pytest progress line to its failure evidence, or null when it holds
+ * none. Adding one test shifts every later percentage and wrap position, so a
+ * whole progress line is never a stable identity. A named failure record
+ * already carries the evidence. Without one, the failure marks are kept.
+ */
+function pytestProgressEvidence(
+  line: string,
+  failuresAreNamed: boolean,
+): string | null {
+  const match = PYTEST_PROGRESS_LINE.exec(line)
+
+  if (!match) {
+    return line
+  }
+
+  const marks = (match[2] ?? match[3] ?? '').replaceAll(/[^FE]/gu, '')
+
+  if (failuresAreNamed || marks.length === 0) {
+    return null
+  }
+
+  return match[1] ? `${match[1]} ${marks}` : marks
+}
+
+/** Replace the object identities Python prints, which differ on every run. */
+function normalizePythonObjectIdentity(line: string): string {
+  return line
+    .replaceAll(/\bat 0x[\da-f]+(?=>)/giu, 'at 0x<address>')
+    .replaceAll(/(<\w*Mock\b[^>]*?\bid=['"])\d+(?=['"])/gu, '$1<id>')
+}
+
 function isPytestWarningLine(line: string): boolean {
   return /^[\w./<>-]+:(?:\d+|<line>): \w+Warning:/u.test(line)
 }
@@ -493,9 +529,18 @@ function diagnosticCounts(
   let diagnostics = lines
 
   if (isPytestTranscript(normalizedLines)) {
-    const withoutSessionNoise = lines.filter(
-      (line) => isPytestFailureLine(line) || !isPytestSessionNoiseLine(line),
+    // Requires a test path, so a captured `ERROR logger:file.py` log line does
+    // not pass for a failure record.
+    const failuresAreNamed = lines.some((line) =>
+      /^(?:FAILED|ERROR) [\w./-]+\.py(?:::| - |$)/u.test(line),
     )
+    const withoutSessionNoise = lines
+      .filter(
+        (line) => isPytestFailureLine(line) || !isPytestSessionNoiseLine(line),
+      )
+      .map((line) => pytestProgressEvidence(line, failuresAreNamed))
+      .filter((line) => line !== null)
+      .map(normalizePythonObjectIdentity)
 
     // Exclude recognized warning reports and their source context; unknown
     // output remains evidence even when pytest has already named a failure.

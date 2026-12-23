@@ -1,5 +1,11 @@
 # Changelog
 
+## [11.9.1] - 2026-12-23
+
+### Fixed
+
+- Drop pytest progress-line noise from check deltas, and replace Python object identities that change on each run ([diagnostics](src/lib/repository-checks/diagnostics.ts)).
+
 ## [11.9.0] - 2026-12-23
 
 ### Added
