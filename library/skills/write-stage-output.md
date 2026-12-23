@@ -36,6 +36,7 @@ harness checks.
    claims in `evaluation.self` and the stage history's `self_criteria`.
    Missing results and unauthorized skips cannot settle pending checks.
    Explicitly disabled gates retain their disabled evidence.
+
 5. Populate every required `data` field with the declared type.
 6. State risks and unknowns honestly. An empty list means you checked, not that
    you skipped.
@@ -52,6 +53,7 @@ harness checks.
    Read every referenced guidance selection the card lists from its source
    file. Read the exact selected bytes from the invocation JSON snapshot only
    when the source file is absent or unreadable.
+
 9. On a retry, you may submit a revision rather than the whole document.
    A revision is a JSON file of the form
    `{ "revises": "<prior-invocation-id>", "patch": { ... } }`, where `patch` is

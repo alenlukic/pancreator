@@ -1,0 +1,268 @@
+/* Tokens, controls and the shell that both modes share. */
+
+/* Registered so that the overview map, a canvas, can read resolved colors. */
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: gray;
+}
+@property --soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: gray;
+}
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: gray;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces, from furthest back to nearest */
+  --ground: light-dark(#eef1ef, #14191a);
+  --surface: light-dark(#ffffff, #1e2526);
+  --raised: light-dark(#f3f6f4, #293233);
+  --rule: light-dark(#d3dad7, #374243);
+  --edge: light-dark(#93a19c, #6f807c);
+
+  /* Text and emphasis */
+  --ink: light-dark(#17211f, #e6ecea);
+  --soft: light-dark(#56625f, #9daba7);
+  --accent: light-dark(#0b6e63, #52c7b5);
+  --on-accent: light-dark(#ffffff, #0d1b19);
+
+  /* Kinds of component */
+  --operation: light-dark(#46605b, #8fa9a3);
+  --decision: light-dark(#7a4fb0, #b795e4);
+  --store: light-dark(#1c6fa8, #6bb4e6);
+  --artifact: light-dark(#8a5a06, #ddac52);
+  --external: light-dark(#6b6862, #a9a59d);
+  --interface: light-dark(#b0405f, #ec8ba4);
+
+  /* Lines: the main path leads, everything else stays readable behind it */
+  --line-main: light-dark(#34524c, #b4cbc5);
+  --line-side: light-dark(#7c8b87, #6d7e7a);
+
+  /* Kinds of connection */
+  --control: light-dark(#7a4fb0, #b795e4);
+  --failure: light-dark(#c03a2b, #f08373);
+
+  /* Spacing: 4 8 12 16 24 32 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Type: note, body, subheading, title */
+  --text-1: 12px;
+  --text-2: 13px;
+  --text-3: 15px;
+  --text-4: 20px;
+
+  --control-height: 32px;
+  --radius: 6px;
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+
+  font:
+    var(--text-2) / 1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--ground);
+}
+
+/* Controls */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bar button,
+.bar select,
+.zoom button,
+.actions button,
+#blank button {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  white-space: nowrap;
+}
+.bar button:hover:enabled,
+.zoom button:hover,
+.actions button:hover,
+#blank button:hover {
+  background: var(--raised);
+}
+.bar button.primary,
+.actions .primary,
+#blank button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.bar button.primary:hover,
+.actions .primary:hover,
+#blank button:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+code,
+kbd {
+  font:
+    0.92em/1.4 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+}
+
+/* Top bar */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+  z-index: 5;
+}
+.slot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+.grow {
+  flex: 1;
+}
+.switch {
+  display: flex;
+  padding: 2px;
+  margin-right: var(--space-2);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--ground);
+}
+.bar .switch button {
+  height: calc(var(--control-height) - 4px);
+  border-color: transparent;
+  background: none;
+  color: var(--soft);
+}
+.bar .switch button[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--rule);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Canvas and side pane */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  min-height: 0;
+}
+#canvas {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+#canvas > section {
+  position: absolute;
+  inset: 0;
+}
+.zoom {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.zoom output {
+  min-width: 40px;
+  color: var(--soft);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#toast {
+  position: absolute;
+  left: 50%;
+  top: var(--space-4);
+  translate: -50% 0;
+  max-width: 80%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--ground);
+  z-index: 5;
+}
+#panel {
+  overflow: auto;
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  background: var(--surface);
+  border-left: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1080px) {
+  main {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (max-width: 720px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 42%;
+  }
+  #panel {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 1080px) {
+  .slot {
+    flex-wrap: wrap;
+  }
+}

@@ -58,6 +58,7 @@ The engine evaluates submissions against the recorded invocation and configurati
 - `library/` holds workflows, personas, skills, templates and host commands. `governance/` holds policies, registries and handbooks. See `docs/workflow-authoring.md` and `docs/validation-framework.md`.
 - `runtime/` holds local state, logs and evidence. `worktrees/` isolates checkouts. `tests/` contains TypeScript tests; `evals/` holds separate scenarios and fixtures (`docs/evals.md`).
 - `services/spend-sync/` has its own dependencies. `release/index.json` maps versions to payload commits.
+- `utilities/` holds standalone tools that no workflow uses and no installation includes. `utilities/interactive-architecture/` draws software as a zoomable diagram, including this repository's workflow engine. See `utilities/README.md`.
 
 ## Public interfaces
 

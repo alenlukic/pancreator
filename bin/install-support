@@ -897,22 +897,44 @@ function enabledHostsFromConfig(configPath) {
   return hosts
 }
 
+/**
+ * An enabled host the marker records no file for was enabled after the last
+ * install, so the next refresh projects it. Only a recorded host with a missing
+ * entrypoint is damaged. A marker that records no file at all proves nothing,
+ * so every enabled host MUST then have its entrypoint.
+ */
 function checkHostEntrypoints() {
   const targetRoot = requiredOption('--target-root')
   const hosts = enabledHostsFromConfig(requiredOption('--persona-config'))
-  const entrypoints = {
-    cursor: '.cursor/commands/pan-start.md',
-    vscode: '.github/skills/pan-start/SKILL.md',
-    codex: '.agents/skills/pan-start/SKILL.md',
-    claude: '.claude/skills/pan-start/SKILL.md',
+  const recorded = [...previousCursorFiles(requiredOption('--marker')).keys()]
+  // `root` is exclusive to its host. `.agents/skills/` is not a Codex root here
+  // because shared projections land there for every host.
+  const surfaces = {
+    cursor: { root: '.cursor/', entrypoint: '.cursor/commands/pan-start.md' },
+    vscode: {
+      root: '.github/',
+      entrypoint: '.github/skills/pan-start/SKILL.md',
+    },
+    codex: { root: '.codex/', entrypoint: '.agents/skills/pan-start/SKILL.md' },
+    claude: {
+      root: '.claude/',
+      entrypoint: '.claude/skills/pan-start/SKILL.md',
+    },
   }
 
   if (
-    !hosts.every((host) =>
-      statSync(path.join(targetRoot, entrypoints[host]), {
-        throwIfNoEntry: false,
-      })?.isFile(),
-    )
+    !hosts.every((host) => {
+      const { root, entrypoint } = surfaces[host]
+      const pending =
+        recorded.length > 0 && !recorded.some((file) => file.startsWith(root))
+
+      return (
+        pending ||
+        statSync(path.join(targetRoot, entrypoint), {
+          throwIfNoEntry: false,
+        })?.isFile()
+      )
+    })
   ) {
     process.exitCode = 1
   }

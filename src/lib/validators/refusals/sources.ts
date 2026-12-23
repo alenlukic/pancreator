@@ -37,6 +37,7 @@ const MARSHAL_MODULE = `${STAGE_MODULE_DIRECTORY}/marshal.ts`
 
 const INTAKE_MODULE = `${STAGE_MODULE_DIRECTORY}/intake.ts`
 const PLAN_TRACE_MODULE = `${STAGE_MODULE_DIRECTORY}/plan-trace.ts`
+const PLAN_OPEN_QUESTIONS_MODULE = `${STAGE_MODULE_DIRECTORY}/plan-open-questions.ts`
 const VERIFY_MODULE = `${STAGE_MODULE_DIRECTORY}/verify.ts`
 
 const RELEASE_MODULE = `${STAGE_MODULE_DIRECTORY}/release.ts`
@@ -135,9 +136,12 @@ export function stageValidatorRefusals(
             'testScenarioIssues',
             'interfaceContractIssues',
             'criterionProducerIssues',
-            'openQuestionDispositionIssues',
             'verificationRecommendationIssues',
           ],
+        },
+        {
+          file: PLAN_OPEN_QUESTIONS_MODULE,
+          functions: ['openQuestionDispositionIssues'],
         },
       ],
       refusals: PLAN_REFUSALS,

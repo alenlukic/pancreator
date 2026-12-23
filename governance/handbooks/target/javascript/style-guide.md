@@ -17,10 +17,11 @@ JavaScript is a small, deliberate part of this repository. The harness and its t
 - `prettier.config.js` is the only tracked `.js` file at the repository root. It declares `const config = { ... }` and ends with `export default config`, and it carries the annotation `/** @type {import('prettier').Config} */` so editors type-check the object without a build step.
 - `bin/install-support` is the substantive installer JavaScript: a `#!/usr/bin/env node` ESM script with no file extension, invoked by `bin/install` and `bin/update`. Because it has no extension, the language detector does not list it and `pan style` does not scan it; it is still JavaScript and this handbook still governs it.
 - `services/spend-sync/` is the deployed Vercel service behind `pan spend sync` and `pan spend report`. `api/snapshots/upload.js` and `api/snapshots/index.js` are route modules that export `POST` and `GET`; `lib/handlers.js` holds the request logic and `lib/blob-deps.js` wires it to `@vercel/blob`.
+- `utilities/` holds standalone tools that are started by hand and never installed. `utilities/interactive-architecture/` is a local server (`serve.js`), a reference checker (`check.js`) and a browser app under `src/` made of native ES modules. `utilities/README.md` states what belongs there.
 - `library/vscode/relay-extension.cjs` is the entry module of the VS Code reminder relay extension, beside its manifest `library/vscode/relay-extension.json`. `bin/package-vscode-relay` runs `dist/src/vscode-relay-package.js` to stage it as `extension.cjs` with the compiled relay under `runtime/`. The relay logic lives in TypeScript at `src/vscode-relay.ts`.
 - `evals/fixtures/toy-node/` holds `src/greet.mjs` and `tests/greet.test.mjs`. That tree is a toy target repository the harness evals copy and drive. It is fixture content governed by its own `AGENTS.fixture.md`, not harness code.
 
-Agents SHOULD keep new harness logic in TypeScript under `src/`. JavaScript is appropriate where a script MUST run before the TypeScript payload is built, which is the reason `bin/install-support` exists, and where a deployed runtime consumes the files directly, which is the reason `services/spend-sync/` exists.
+Agents SHOULD keep new harness logic in TypeScript under `src/`. JavaScript is appropriate where a script MUST run before the TypeScript payload is built, which is the reason `bin/install-support` exists, where a deployed runtime consumes the files directly, which is the reason `services/spend-sync/` exists, and in a utility, whose browser modules load without a build step.
 
 ## Module and runtime rules
 
@@ -57,19 +58,19 @@ Some installer functions deliberately mirror compiled TypeScript, because the in
 
 ## Formatting
 
-`prettier.config.js` governs JavaScript as well: 80-column print width, two-space indentation, no semicolons, single quotes, `trailingComma: 'all'`, bracket spacing, always-parenthesized arrow parameters, and LF line endings. `npm run format` and `npm run format:check` cover `services` among their explicit top-level paths. Run `npm run format:check` or `npm run lint` before completion and treat Prettier output as authoritative.
+`prettier.config.js` governs JavaScript as well: 80-column print width, two-space indentation, no semicolons, single quotes, `trailingComma: 'all'`, bracket spacing, always-parenthesized arrow parameters, and LF line endings. `npm run format` and `npm run format:check` cover `services` and `utilities` among their explicit top-level paths. Run `npm run format:check` or `npm run lint` before completion and treat Prettier output as authoritative.
 
 `./bin/pan style scan|checkpoint` also covers `.js`, `.cjs`, `.mjs`, and `.jsx` paths for judgment-level issues. It is a batch pass, not a gate.
 
 ## Type checking gap
 
-`tsconfig.json` includes only `src/**/*.ts` and `tests/**/*.ts`. JavaScript is therefore **not** covered by `npm run typecheck`, and neither `bin/install-support`, `services/spend-sync/`, nor `library/vscode/relay-extension.cjs` reaches it. Correctness rests on review and on tests written in TypeScript: the installer suites under `tests/secondary/` pin the installer behavior, `tests/integration/install-language-bundle.test.ts` pins the language-bundle preservation, and `tests/unit/spend-sync-service.test.ts` pins the service handlers. Agents changing either surface MUST run those suites through `npm run test:secondary` or the profiles in `runtime/repository-checks.json`, which is the command authority.
+`tsconfig.json` includes only `src/**/*.ts` and `tests/**/*.ts`. JavaScript is therefore **not** covered by `npm run typecheck`, and neither `bin/install-support`, `services/spend-sync/`, `utilities/`, nor `library/vscode/relay-extension.cjs` reaches it. Correctness rests on review and on tests written in TypeScript: the installer suites under `tests/secondary/` pin the installer behavior, `tests/integration/install-language-bundle.test.ts` pins the language-bundle preservation, and `tests/unit/spend-sync-service.test.ts` pins the service handlers. `tests/integration/utilities.test.ts` runs each utility's own `node --test` suite. Agents changing either surface MUST run those suites through `npm run test:secondary`, `npm run test:integration` or the profiles in `runtime/repository-checks.json`, which is the command authority.
 
 ## No target-specific convention found
 
 Bounded inspection found no target-specific convention for these areas, so agents MUST NOT invent one:
 
-- No separate JavaScript harness test convention was found. `evals/fixtures/toy-node/tests/greet.test.mjs` belongs to the toy target. The shared `runHostFixture` helper in `library/templates/host-command-fixture.mjs` uses named exports and `node:` imports.
+- Outside `utilities/*/test/`, no separate JavaScript harness test convention was found. `evals/fixtures/toy-node/tests/greet.test.mjs` belongs to the toy target. The shared `runHostFixture` helper in `library/templates/host-command-fixture.mjs` uses named exports and `node:` imports.
 - No ESLint or other JavaScript lint-rule configuration exists.
 - No JSDoc coverage requirement applies beyond the single editor-typing annotation in `prettier.config.js` and the descriptive blocks in `services/spend-sync/`.
-- No `.jsx` file exists, and no convention exists for browser or bundled JavaScript, because this repository ships none.
+- No `.jsx` file exists, and no convention exists for bundled JavaScript, because this repository ships none. The browser modules in `utilities/interactive-architecture/src/` use the module and formatting rules above.

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Interactive Architecture</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="src/shared/base.css" />
+    <link rel="stylesheet" href="src/architecture/architecture.css" />
+    <link rel="stylesheet" href="src/sketch/sketch.css" />
+    <script type="module" src="src/app.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="switch" role="group" aria-label="Mode">
+        <button data-mode="architecture">Architecture</button>
+        <button data-mode="sketch">Sketch</button>
+      </div>
+      <div class="slot" data-in="architecture">
+        <select id="doc" aria-label="Architecture"></select>
+        <div class="search">
+          <input
+            id="search"
+            type="search"
+            placeholder="Find a component, symbol or file"
+            aria-label="Find"
+            autocomplete="off"
+          />
+          <ul id="results" hidden></ul>
+        </div>
+      </div>
+      <div
+        id="tools"
+        class="slot"
+        data-in="sketch"
+        role="toolbar"
+        aria-label="Drawing tools"
+        hidden
+      ></div>
+      <span class="grow"></span>
+      <div id="actions" class="slot"></div>
+      <button id="open">Open</button>
+      <button id="save">Save</button>
+      <input id="file" type="file" accept=".json,application/json" hidden />
+    </header>
+    <main>
+      <div id="canvas">
+        <section
+          id="stage"
+          data-in="architecture"
+          aria-label="Architecture diagram"
+        >
+          <div id="world">
+            <div id="frames"></div>
+            <svg id="lines" aria-hidden="true">
+              <defs id="markers"></defs>
+              <g id="paths"></g>
+            </svg>
+            <div id="cards"></div>
+            <div id="labels"></div>
+          </div>
+          <nav id="crumbs" aria-label="Location"></nav>
+          <div id="flowbar" hidden></div>
+          <canvas id="map" width="200" height="130" aria-hidden="true"></canvas>
+        </section>
+        <section id="desk" data-in="sketch" aria-label="Sketch" hidden>
+          <svg id="board" aria-label="Sketch canvas" tabindex="0">
+            <defs>
+              <pattern
+                id="dots"
+                width="24"
+                height="24"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="1" cy="1" r="1" />
+              </pattern>
+              <g id="arrowheads"></g>
+            </defs>
+            <rect class="paper" width="100%" height="100%" />
+            <rect width="100%" height="100%" fill="url(#dots)" />
+            <g id="drawing">
+              <g id="drawn-links"></g>
+              <g id="drawn-shapes"></g>
+              <g id="handles"></g>
+            </g>
+          </svg>
+          <div id="blank">
+            <h1>Start with a box</h1>
+            <p>Drop a shape, add a label, and connect it to the next step.</p>
+            <button id="example">Try an example</button>
+          </div>
+          <p id="hint" role="status"></p>
+        </section>
+        <div class="zoom" role="group" aria-label="View">
+          <button id="overview" data-in="architecture">Overview</button>
+          <button id="fit">Fit</button>
+          <button id="out" aria-label="Zoom out">−</button>
+          <output id="zoom">100%</output>
+          <button id="in" aria-label="Zoom in">+</button>
+          <button
+            id="show-key"
+            data-in="architecture"
+            aria-expanded="false"
+            aria-controls="key"
+          >
+            Key
+          </button>
+        </div>
+        <div id="key" role="group" aria-label="Key" hidden></div>
+        <div id="toast" role="status" hidden></div>
+      </div>
+      <aside id="panel" aria-label="Details">
+        <div id="details" data-in="architecture"></div>
+        <div id="inspector" data-in="sketch" hidden></div>
+      </aside>
+    </main>
+    <div id="popup" role="dialog" aria-label="Shape controls" hidden></div>
+  </body>
+</html>

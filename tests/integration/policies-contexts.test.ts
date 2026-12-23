@@ -157,7 +157,7 @@ test('VERIFY-001 binds the blast-radius rule to every verify evidence worker', (
   )
   assert.ok(
     texts.some((text) =>
-      /Read-only evidence workers and the verifier MUST NOT execute shell commands or repository-check profiles/u.test(
+      /Read-only evidence workers and the verifier MUST NOT run shell commands or repository-check profiles/u.test(
         text,
       ),
     ),

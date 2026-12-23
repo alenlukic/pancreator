@@ -26,12 +26,12 @@ import {
   elapsed,
   sleep,
   step,
-  type BridgePreflight,
   type BridgeSnapshot,
   type DriverOptions,
   type DriverProgress,
   type HandoffResult,
 } from './bridge.js'
+import { checkBridgePreflight } from './preflight.js'
 
 /**
  * Drive the Cursor Agents window through the bridge: open a new chat, pick the
@@ -73,67 +73,10 @@ export async function driveSequence(
   }
 
   // 1. Preflight
-  {
-    const s = Date.now()
-    let preflight: BridgePreflight
+  const refusal = await checkBridgePreflight(options, progress)
 
-    try {
-      preflight = await bridge.preflight()
-    } catch (err) {
-      const e = err as { code?: string; message?: string }
-      steps.push(step('preflight', s, false, e.message, e.code))
-      return abort(
-        e.code ?? 'HANDOFF_HELPER_PROTOCOL',
-        e.message ?? 'Preflight failed',
-      )
-    }
-    steps.push(step('preflight', s, true))
-    progress.frontmostBefore = preflight.frontmost_pid
-
-    if (!preflight.accessibility_trusted) {
-      steps.push(
-        step(
-          'accessibility_check',
-          s,
-          false,
-          'Accessibility not trusted',
-          'HANDOFF_ACCESSIBILITY_DENIED',
-        ),
-      )
-      return abort(
-        'HANDOFF_ACCESSIBILITY_DENIED',
-        'The process lacks the Accessibility permission.',
-      )
-    }
-
-    if (preflight.cursor_pid === null) {
-      steps.push(
-        step(
-          'cursor_check',
-          s,
-          false,
-          'No Cursor process',
-          'HANDOFF_CURSOR_NOT_RUNNING',
-        ),
-      )
-      return abort('HANDOFF_CURSOR_NOT_RUNNING', 'No Cursor process found.')
-    }
-
-    if (!preflight.agents_window_present) {
-      steps.push(
-        step(
-          'agents_window_check',
-          s,
-          false,
-          'No Agents window',
-          'HANDOFF_AGENTS_WINDOW_MISSING',
-        ),
-      )
-      return abort(
-        'HANDOFF_AGENTS_WINDOW_MISSING',
-        'No window titled Cursor Agents.',
-      )
-    }
+  if (refusal) {
+    return refusal
   }
 
   checkDeadline()

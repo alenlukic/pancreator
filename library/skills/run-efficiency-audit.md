@@ -46,6 +46,7 @@ work it served, and file it only when a trigger fires.
    audit already inspects, add an evidence worker that reads the stage card,
    two roles that run the same check or reproduction, and reads of guidance
    the role never applies.
+
 4. Apply the proportionality test to every stage visit. A finding needs all
    three conditions:
    - a cost signal measured from at least two independent sources.

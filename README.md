@@ -174,6 +174,7 @@ For indexed release updates:
 - [`docs/operator-brief-system.md`](docs/operator-brief-system.md) for brief composition, semantics, rendering, and theming
 - [`docs/embedded-installation.md`](docs/embedded-installation.md) for installation boundaries and update behavior
 - [`docs/workflow-authoring.md`](docs/workflow-authoring.md) for defining or extending workflows
+- [`utilities/README.md`](utilities/README.md) for standalone tools, including an interactive map of the workflow engine
 - [`CHANGELOG.md`](CHANGELOG.md) for release history
 
 ## Execution environments and admin console

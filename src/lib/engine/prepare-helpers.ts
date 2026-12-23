@@ -22,7 +22,8 @@ import {
   resolveInside,
   writeTextAtomic,
 } from '../io.js'
-import { panCommand } from '../project-config.js'
+import { isNativeExecutor } from '../executors/mapping.js'
+import { enabledHosts, panCommand } from '../project-config.js'
 import { loadVerificationFile } from '../verification.js'
 import {
   recordAgentRepositoryCheckForRuns,
@@ -50,6 +51,7 @@ import {
   workspaceDirectory,
   workspaceSnapshotForRun,
 } from './core.js'
+import { repositoryCheckBaselineGaps } from './baselines.js'
 import { collectStageRepositoryCheckProfiles } from './profiles.js'
 import { applyTransition } from './transition.js'
 
@@ -569,4 +571,41 @@ export function scheduleEvidenceWorkers(
   })
 
   return { workers, skips }
+}
+
+/**
+ * VERIFY-001: a baseline gap is unavailable evidence, never a reason to
+ * stop the run. The gate records the gap instead of failing on it, so
+ * preparation records it here and delegates the stage.
+ */
+export function recordBaselineGaps(
+  root: string,
+  state: RunState,
+  stage: StageDefinition,
+): void {
+  const baselineGaps = repositoryCheckBaselineGaps(root, state, stage)
+
+  if (baselineGaps.length > 0) {
+    recordRunAdvisories(
+      state,
+      { kind: 'evidence_gap', source: 'prepare', stage: stage.slug },
+      baselineGaps,
+    )
+    persistRun(root, state, 'repository_check_baseline_gap', {
+      stage: stage.slug,
+      gaps: baselineGaps,
+    })
+  }
+}
+
+/** Refuse a run whose executor names a host this installation has turned off. */
+export function assertRunHostAvailable(root: string, executor: string): void {
+  if (!isNativeExecutor(executor)) {
+    return
+  }
+  invariant(
+    enabledHosts(root).includes(executor),
+    `This run uses ${executor}. Run ${panCommand(root)} host ${executor} and reopen that client to continue.`,
+    { code: 'RUN_HOST_UNAVAILABLE' },
+  )
 }

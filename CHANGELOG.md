@@ -1,5 +1,24 @@
 # Changelog
 
+## [11.10.0] - 2026-12-23
+
+### Changed
+
+- Name the inbox folder in the installer's hint for direct CLI use ([installer](bin/install)).
+- State in the projected rules that hidden reasoning, a Thinking block, and raw tool output do not satisfy `COMMS-001` ([embedded rule](library/cursor/rules/pancreator-embedded.mdc), [self-development rule](library/cursor/rules/pancreator-self-development.mdc)).
+- Format and check `admin/` and `utilities/` with the format scripts ([package.json](package.json)).
+- Split source and test files that exceeded the line limit, without a change in behavior ([goal facts](src/lib/goals/facts.ts), [shell records](src/lib/watch/shell-record.ts), [preflight probes](src/lib/engine/preflight-probe-support.ts)).
+
+### Added
+
+- Add `utilities/` for standalone tools that no workflow uses and no installation includes ([utilities](utilities/README.md)).
+- Add Interactive Architecture, a local tool that shows software as one zoomable diagram with source references, traces, and prepared walkthroughs. A Sketch mode draws boxes and arrows ([guide](utilities/interactive-architecture/README.md)).
+- Add an architecture map of the Pancreator workflow engine ([map](utilities/interactive-architecture/architectures/pancreator-workflows.json)).
+
+### Fixed
+
+- Refresh and update an installation after another host is enabled, instead of reporting a partial installation. A recorded host with a missing entrypoint is still refused ([install-support](bin/install-support), [embedded installation](docs/embedded-installation.md)).
+
 ## [11.9.2] - 2026-12-23
 
 ### Changed

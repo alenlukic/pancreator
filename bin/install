@@ -1041,7 +1041,8 @@ is_complete_install() {
     && -d "$INBOX_DIR" \
     && -L "$PANCREATOR_DIR/.cursor" ]] &&
     node "$SCRIPT_DIR/install-support" check-host-entrypoints \
-      --target-root "$TARGET_DIR" --persona-config "$CONFIG_JSON"
+      --target-root "$TARGET_DIR" --persona-config "$CONFIG_JSON" \
+      --marker "$INSTALL_MARKER"
 }
 
 is_partial_install() {
@@ -1377,7 +1378,8 @@ install_payload() {
     echo "  ./.pancreator/bin/pan doctor"
     echo "  ./.pancreator/bin/pan inbox"
     echo "To start new work, use /pan-start (\$pan-start in Codex) with your request."
-    echo "For direct CLI use, pass an existing request to pan init --request."
+    echo "For direct CLI use, save your request in .pancreator/runtime/inbox/queue/"
+    echo "and pass its path to pan init --request."
   fi
 
   configure_install_shell_aliases

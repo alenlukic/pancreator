@@ -246,6 +246,21 @@ test('indexed update fast-forwards the embedded harness and preserves target sta
     )
     writeFileSync(path.join(project, '.cursor', 'custom.md'), 'preserve\n')
 
+    // A host enabled since the install is projected by the update.
+    const overridesPath = path.join(
+      project,
+      '.pancreator',
+      'config_overrides.json',
+    )
+
+    writeFileSync(
+      overridesPath,
+      JSON.stringify({
+        ...readJson<Record<string, unknown>>(overridesPath),
+        hosts: ['cursor', 'vscode'],
+      }),
+    )
+
     writeFileSync(path.join(source, 'VERSION'), '0.2.0\n')
     writeFileSync(
       path.join(source, 'README.md'),
@@ -279,6 +294,12 @@ test('indexed update fast-forwards the embedded harness and preserves target sta
     assert.match(
       update.stdout,
       /Pancreator fast-forwarded: 0\.1\.0 .* -> 0\.2\.0/,
+    )
+    assert.equal(
+      existsSync(
+        path.join(project, '.github', 'skills', 'pan-start', 'SKILL.md'),
+      ),
+      true,
     )
 
     const updated = readJson<InstallMarker>(

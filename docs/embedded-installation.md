@@ -632,6 +632,10 @@ reconcile the installed payload against that manifest before the payload swap:
 Installations whose marker predates the manifest are replaced wholesale once,
 with a notice, and tracked from then on.
 
+An installation is incomplete when a harness file is missing, or when a host
+recorded in `install.json` has lost its `pan-start` entrypoint. A host you
+enabled after the last install is not damage: `--yes` and an update project it.
+
 If `.pancreator/` exists but is incomplete, an interactive install offers:
 
 - `r` — repair in place
@@ -651,7 +655,7 @@ blanket-deleted.
 
 ## Harness versioning
 
-`VERSION` is the operator-facing harness version and MUST use complete Semantic Versioning. `VERSION`, `package.json`, and the root package in `package-lock.json` currently agree on `11.9.2`. `CHANGELOG.md` records curated release history in Common Changelog format.
+`VERSION` is the operator-facing harness version and MUST use complete Semantic Versioning. `VERSION`, `package.json`, and the root package in `package-lock.json` currently agree on `11.10.0`. `CHANGELOG.md` records curated release history in Common Changelog format.
 
 `release/index.json` is the internal mapping from harness version to immutable
 Git commit. Because a commit cannot contain its own hash, release publication is

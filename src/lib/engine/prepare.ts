@@ -10,9 +10,6 @@ import {
 } from '../integration-evidence.js'
 import { sameWorkspaceRepository } from '../repository-checks/paths.js'
 import { proceduralExceptionContext } from '../procedural-exceptions.js'
-import { initialPolicyReminder } from '../policy-delivery.js'
-import { recordClauseReceipt } from '../policy-clause.js'
-import { writeTextAtomic, resolveInside } from '../io.js'
 import { prepareVerificationExecution } from './verification-execution.js'
 import { scaffoldStageOutput } from '../requirements/scaffold.js'
 import {
@@ -45,7 +42,6 @@ import {
   requestStageOperatorArtifacts,
 } from '../operator-artifacts.js'
 import {
-  enabledHosts,
   harnessPathPrefix,
   isSelfDevelopmentInstallation,
   isTargetInstallation,
@@ -80,7 +76,6 @@ import {
   persistRun,
   readInvocation,
   readInvocationRecord,
-  recordRunAdvisories,
   workspaceDirectory,
   workspaceSnapshotForRun,
 } from './core.js'
@@ -90,7 +85,6 @@ import {
   ensureWorkflowRepositoryCheckBaselines,
   ensureWorkspaceProvisioned,
   ensureWorktreeLocalFiles,
-  repositoryCheckBaselineGaps,
 } from './baselines.js'
 import { pauseForLimit } from './limits.js'
 import { executeHarnessPreflightStage } from './preflight.js'
@@ -100,6 +94,8 @@ import {
   runUsesModelEvidenceContract,
 } from './model-evidence.js'
 import {
+  assertRunHostAvailable,
+  recordBaselineGaps,
   harnessBaseline,
   pauseForVerificationRecommendation,
   pendingVerificationRecommendation,
@@ -117,6 +113,7 @@ import {
 } from './dispatch-reuse.js'
 import {
   buildInvocationDelegation,
+  attachInitialPolicyReminder,
   installationModeOf,
   writeInvocationArtifacts,
 } from './prepare-artifacts.js'
@@ -319,22 +316,7 @@ export function prepareInvocation(
       return { state, invocation: null, advisories }
     }
 
-    // VERIFY-001: a baseline gap is unavailable evidence, never a reason to
-    // stop the run. The gate records the gap instead of failing on it, so
-    // preparation records it here and delegates the stage.
-    const baselineGaps = repositoryCheckBaselineGaps(root, state, stage)
-
-    if (baselineGaps.length > 0) {
-      recordRunAdvisories(
-        state,
-        { kind: 'evidence_gap', source: 'prepare', stage: stage.slug },
-        baselineGaps,
-      )
-      persistRun(root, state, 'repository_check_baseline_gap', {
-        stage: stage.slug,
-        gaps: baselineGaps,
-      })
-    }
+    recordBaselineGaps(root, state, stage)
 
     // INDEX-001: regenerate orientation only in a Pancreator checkout.
     if (
@@ -905,29 +887,10 @@ export function prepareInvocation(
     }
 
     if (stage.persona !== 'orchestrator') {
-      const { reminder, coverage, inlined } = initialPolicyReminder(
-        invocation,
-        jsonPath.replace(/\.json$/u, '.initial-reminder.md'),
-        { inlineDeferred: Boolean(externalExecutor) },
-      )
-
-      for (const { group } of inlined) {
-        recordClauseReceipt(root, invocationId, group, 'inline')
-      }
-
-      const host = workerCardHost(root)
-
-      for (const receipt of Object.values(coverage)) {
-        receipt.host = host
-      }
-      invocation.initial_policy_reminder = reminder
-      writeTextAtomic(resolveInside(root, reminder.source), reminder.content)
-      invocation.policy_delivery = policyDeliveryPlan(root, policies, {
-        invocationId,
+      attachInitialPolicyReminder(root, invocation, {
+        source: jsonPath.replace(/\.json$/u, '.initial-reminder.md'),
         executor: mapping.executor,
-        host,
-        coverage,
-        mode: installationModeOf(root),
+        policies,
       })
     }
 
@@ -1009,15 +972,4 @@ export function prepareInvocation(
   }
 
   return finishDelegation(root, runId, result, options)
-}
-
-function assertRunHostAvailable(root: string, executor: string): void {
-  if (!isNativeExecutor(executor)) {
-    return
-  }
-  invariant(
-    enabledHosts(root).includes(executor),
-    `This run uses ${executor}. Run ${panCommand(root)} host ${executor} and reopen that client to continue.`,
-    { code: 'RUN_HOST_UNAVAILABLE' },
-  )
 }

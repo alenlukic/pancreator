@@ -236,7 +236,8 @@ fi
 if [[ ! -x "$INSTALLED_DIR/bin/pan" || ! -f "$INSTALLED_CONFIG" ||
       ! -d "$INSTALLED_DIR/runtime/inbox" || ! -L "$INSTALLED_DIR/.cursor" ]] ||
    ! node "$SCRIPT_DIR/install-support" check-host-entrypoints \
-     --target-root "$TARGET_DIR" --persona-config "$INSTALLED_CONFIG"; then
+     --target-root "$TARGET_DIR" --persona-config "$INSTALLED_CONFIG" \
+     --marker "$MARKER"; then
   echo "Error: partial installation requires repair before updating." >&2
   exit 1
 fi

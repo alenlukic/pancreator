@@ -6,6 +6,7 @@ import { captureMarshalBaseline } from '../standard-marshal.js'
 import { writeInvocationSnapshot } from '../artifact-storage.js'
 import { scaffoldOperatorBrief } from '../briefs/scaffold.js'
 import { initializeDelegationCustody } from '../executors/delegation-live.js'
+import { isNativeExecutor } from '../executors/mapping.js'
 import {
   ensureDir,
   fileExists,
@@ -24,7 +25,13 @@ import {
   panCommand,
 } from '../project-config.js'
 import { resolvePolicies } from '../policies.js'
-import { nativeAgentTarget } from '../projection.js'
+import { recordClauseReceipt } from '../policy-clause.js'
+import { initialPolicyReminder } from '../policy-delivery.js'
+import {
+  nativeAgentTarget,
+  policyDeliveryPlan,
+  workerCardHost,
+} from '../projection.js'
 import { renderLeanLaunchPrompt } from '../render/lean-card.js'
 import {
   buildInvocationContractManifest,
@@ -38,6 +45,7 @@ import type {
   Invocation,
   InvocationDelegationContract,
   InvocationEvidenceWorker,
+  PersonaExecutorKind,
   RunState,
   StageDefinition,
   WorkflowDefinition,
@@ -396,4 +404,43 @@ export function writeInvocationArtifacts(
       scaffoldStageOutput(root, invocation, invocation.output.path)
     }
   }
+}
+
+/**
+ * Write the policy reminder a worker reads first, receipt every clause it
+ * carries inline, and record on the card how each policy reaches the worker.
+ */
+export function attachInitialPolicyReminder(
+  root: string,
+  invocation: Invocation,
+  options: {
+    source: string
+    executor: PersonaExecutorKind
+    policies: ReturnType<typeof resolvePolicies>
+  },
+): void {
+  const { reminder, coverage, inlined } = initialPolicyReminder(
+    invocation,
+    options.source,
+    { inlineDeferred: !isNativeExecutor(options.executor) },
+  )
+
+  for (const { group } of inlined) {
+    recordClauseReceipt(root, invocation.invocation_id, group, 'inline')
+  }
+
+  const host = workerCardHost(root)
+
+  for (const receipt of Object.values(coverage)) {
+    receipt.host = host
+  }
+  invocation.initial_policy_reminder = reminder
+  writeTextAtomic(resolveInside(root, reminder.source), reminder.content)
+  invocation.policy_delivery = policyDeliveryPlan(root, options.policies, {
+    invocationId: invocation.invocation_id,
+    executor: options.executor,
+    host,
+    coverage,
+    mode: installationModeOf(root),
+  })
 }

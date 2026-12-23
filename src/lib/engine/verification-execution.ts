@@ -4,14 +4,11 @@
  */
 import {
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   statSync,
 } from 'node:fs'
-import path from 'node:path'
 
 import { collectSecrets, redact } from '../agent-index/store.js'
 import { runAcceptanceProofs } from '../acceptance-proof.js'
@@ -37,7 +34,6 @@ import type {
   VerificationExecutionSource,
 } from '../types/verification-execution.js'
 import {
-  relativePath,
   fingerprint,
   definitionDigest,
   isOperation,
@@ -57,6 +53,7 @@ import {
   isLauncherExecutionFailure,
   resolveVerificationExecutionLauncher,
 } from './verification-execution-launcher.js'
+import { confinedPath, inside } from './verification-execution-paths.js'
 import { runVerificationExecutionProcess } from './verification-execution-process.js'
 
 export type {
@@ -68,75 +65,6 @@ const MAX_TIMEOUT_MS = 120_000
 const MAX_OUTPUT_BYTES = 1024 * 1024
 const MISSING_REQUEST =
   'No authorized operation definition. Source-authorized recovery must supply it before grading.'
-
-function inside(root: string, target: string): boolean {
-  const relative = path.relative(root, target)
-  return (
-    relative === '' ||
-    (!relative.startsWith(`..${path.sep}`) &&
-      relative !== '..' &&
-      !path.isAbsolute(relative))
-  )
-}
-
-/** Check existing ancestors too: a missing leaf does not hide a symlink escape. */
-function confinedPath(
-  workspace: string,
-  relative: string,
-  ceiling?: string,
-): string {
-  if (!relativePath(relative)) {
-    throw new Error(`Invalid relative path: ${relative}`)
-  }
-
-  const target = path.resolve(workspace, relative)
-  const boundary = path.resolve(workspace, ceiling ?? '.')
-
-  if (!inside(boundary, target)) {
-    throw new Error(`Path escapes collector root: ${relative}`)
-  }
-
-  let ancestor = target
-
-  while (!existsSync(ancestor)) {
-    if (lstatExists(ancestor)) {
-      throw new Error(`Dangling symlink: ${relative}`)
-    }
-
-    ancestor = path.dirname(ancestor)
-  }
-
-  if (!inside(realpathSync(workspace), realpathSync(ancestor))) {
-    throw new Error(`Symlink escapes workspace: ${relative}`)
-  }
-
-  // No symlink in a write grant may redirect authority, even within runtime.
-  if (ceiling) {
-    let current = workspace
-
-    for (const part of path.relative(workspace, target).split(path.sep)) {
-      current = path.join(current, part)
-
-      if (lstatExists(current) && lstatSync(current).isSymbolicLink()) {
-        throw new Error(`Symlink in collector write path: ${relative}`)
-      }
-    }
-  }
-
-  return target
-}
-
-function lstatExists(target: string): boolean {
-  try {
-    lstatSync(target)
-    return true
-  } catch (error) {
-    if (isRecord(error) && error.code === 'ENOENT') {
-      return false
-    }
-    throw error
-  }
-}
 
 /**
  * Only successful, declared source-stage records and the effective approved

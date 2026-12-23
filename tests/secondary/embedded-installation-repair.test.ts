@@ -68,6 +68,57 @@ test('embedded installer requires an explicit partial-install decision', () => {
   }
 })
 
+test('embedded installer projects a newly enabled host and still refuses a damaged one', () => {
+  const project = cloneInstalledProject()
+  const entrypoints = {
+    cursor: '.cursor/commands/pan-start.md',
+    vscode: '.github/skills/pan-start/SKILL.md',
+    codex: '.agents/skills/pan-start/SKILL.md',
+    claude: '.claude/skills/pan-start/SKILL.md',
+  }
+
+  try {
+    const overridesPath = path.join(
+      project,
+      '.pancreator',
+      'config_overrides.json',
+    )
+
+    writeFileSync(
+      overridesPath,
+      JSON.stringify({
+        ...readJson<Record<string, unknown>>(overridesPath),
+        hosts: Object.keys(entrypoints),
+      }),
+    )
+
+    // Nothing is recorded for the three new hosts, so they are not damage.
+    const refresh = runInstaller(project, ['--yes'])
+
+    assert.equal(refresh.status, 0, refresh.stderr)
+
+    for (const entrypoint of Object.values(entrypoints)) {
+      assert.equal(existsSync(path.join(project, entrypoint)), true, entrypoint)
+    }
+
+    // The marker now records all four, so a missing entrypoint is damage.
+    for (const entrypoint of Object.values(entrypoints)) {
+      const file = path.join(project, entrypoint)
+      const content = readFileSync(file)
+
+      rmSync(file)
+
+      const refused = runInstaller(project, ['--yes'])
+
+      assert.notEqual(refused.status, 0, entrypoint)
+      assert.match(refused.stderr, /partial installation requires --repair/u)
+      writeFileSync(file, content)
+    }
+  } finally {
+    rmSync(project, { recursive: true, force: true })
+  }
+})
+
 test('embedded installer supports deterministic clean and abort choices', () => {
   for (const choice of ['c', 'a']) {
     const project = makeSkeletonProject()

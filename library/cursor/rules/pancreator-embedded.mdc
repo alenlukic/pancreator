@@ -9,7 +9,7 @@ Follow the startup rules in `{{PANCREATOR_HARNESS_PATH}}AGENTS.md` and applicabl
 
 For broader unbound work or supervisor intake, run `{{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} governance card --mode unbound`. Read the returned `card_absolute_path` before that work. Resolve and attest the supervisor card once a run ID exists.
 
-When a card is required, orientation files do not satisfy this step. `COMMS-001` governs every report before you resolve any card. Keep updates focused on the task.
+When a card is required, orientation files do not satisfy this step. `COMMS-001` governs every report before you resolve any card. Hidden reasoning, a Thinking block, and raw tool output do not satisfy it. Keep updates focused on the task.
 
 Read `{{PANCREATOR_HARNESS_PATH}}runtime/repository-checks.json` before setup or verification. Read available orientation in `{{PANCREATOR_HARNESS_PATH}}docs/target-repo-primer.md` before broad discovery under `PRIMER-001`.
 

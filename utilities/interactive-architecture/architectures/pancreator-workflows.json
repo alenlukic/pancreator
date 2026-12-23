@@ -1,0 +1,3382 @@
+{
+  "format": "interactive-architecture",
+  "version": 1,
+  "title": "Pancreator workflow engine",
+  "description": "How a request becomes a run, how each stage is prepared, worked and judged, and what decides the next step. Goals and standalone modes are not shown.",
+  "source": {
+    "name": "pancreator",
+    "commit": "56ebc798",
+    "root": "../../.."
+  },
+  "nodes": [
+    {
+      "id": "operator",
+      "kind": "interface",
+      "label": "Operator commands",
+      "brief": "Start, decide, recover",
+      "description": "Every lifecycle change enters through the pan command line. The host session runs these commands on the operator's behalf, but decisions and recovery stay with the operator.",
+      "refs": [
+        {
+          "path": "src/cli.ts",
+          "symbol": "main",
+          "line": 98
+        }
+      ]
+    },
+    {
+      "id": "operator.start",
+      "parent": "operator",
+      "kind": "interface",
+      "label": "Start a run",
+      "brief": "pan start, pan init",
+      "description": "pan start launches a lean workflow in one step and prints the two actions the session still owes. pan init creates any other workflow.",
+      "refs": [
+        {
+          "path": "src/cli/start.ts",
+          "symbol": "startCommand",
+          "line": 129
+        },
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "initCommand",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "id": "operator.decide",
+      "parent": "operator",
+      "kind": "interface",
+      "label": "Decide at a gate",
+      "brief": "pan decide",
+      "description": "Approve, reject, revise or landed. A revise needs a note, and the note becomes required input for the next attempt.",
+      "refs": [
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "decideCommand",
+          "line": 367
+        }
+      ]
+    },
+    {
+      "id": "operator.recover",
+      "parent": "operator",
+      "kind": "interface",
+      "label": "Recover a run",
+      "brief": "resume, set-stage, waive-gate, abort",
+      "description": "Commands that move a run outside its normal transitions. Each one is recorded with the operator's note.",
+      "refs": [
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "resumeCommand",
+          "line": 562
+        },
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "setStageCommand",
+          "line": 585
+        },
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "waiveGateCommand",
+          "line": 616
+        },
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "abortCommand",
+          "line": 655
+        }
+      ]
+    },
+    {
+      "id": "defs",
+      "kind": "store",
+      "label": "Workflow definitions",
+      "brief": "Stages, policies, models",
+      "description": "Tracked files that say what a workflow is. A run copies what it needs when it is created, so later edits do not change a run in progress.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ],
+      "supporting": true
+    },
+    {
+      "id": "defs.standard",
+      "parent": "defs",
+      "kind": "artifact",
+      "label": "Standard workflow",
+      "brief": "Plan through release",
+      "description": "The full delivery graph. The lines between its stages are the declared transitions; every stage can also pause the run when it reports blocked.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/workflow.json",
+          "text": "\"slug\": \"standard\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.plan",
+      "parent": "defs.standard",
+      "kind": "operation",
+      "label": "Plan",
+      "brief": "Planner, operator gate",
+      "description": "One proportionate plan with acceptance criteria. The operator approves it before any source changes.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/plan.json",
+          "text": "\"slug\": \"plan\"",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.preflight",
+      "parent": "defs.standard",
+      "kind": "operation",
+      "label": "Preflight",
+      "brief": "Run by the harness",
+      "description": "The harness runs this stage itself. When its probes pass, the run moves on without a worker or an approval.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/preflight.json",
+          "text": "\"slug\": \"preflight\"",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.implement",
+      "parent": "defs.standard",
+      "kind": "operation",
+      "label": "Implement",
+      "brief": "Coder and test author, then join",
+      "description": "The coder and the test author work in parallel as evidence workers. The join coder then combines their work.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/implement.json",
+          "text": "\"slug\": \"implement\"",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.verify",
+      "parent": "defs.standard",
+      "kind": "operation",
+      "label": "Verify",
+      "brief": "Reviewer and QA, then verifier",
+      "description": "Read-only. The reviewer and QA tester report first; the verifier consolidates them into one graded verdict.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/verify.json",
+          "text": "\"slug\": \"verify\"",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.remediate",
+      "parent": "defs.standard",
+      "kind": "operation",
+      "label": "Remediate",
+      "brief": "Repair a failed verdict",
+      "description": "A fail_severe verdict selects the remediator-severe persona, which may amend the plan within bounds.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/remediate.json",
+          "text": "\"slug\": \"remediate\"",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.ship",
+      "parent": "defs.standard",
+      "kind": "operation",
+      "label": "Ship",
+      "brief": "Release steward, operator gate",
+      "description": "Prepares release metadata and nothing else. The operator gate cannot be relaxed by an involvement profile.",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/ship.json",
+          "text": "\"slug\": \"ship\"",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "defs.others",
+      "parent": "defs",
+      "kind": "artifact",
+      "label": "Other workflows",
+      "brief": "Same engine, other stages",
+      "description": "Nine more definitions share the engine. They differ in which stages they declare and where the operator decides.",
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "listWorkflowSlugs",
+          "line": 344
+        }
+      ]
+    },
+    {
+      "id": "defs.others.planning",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Planning",
+      "brief": "The default for pan init",
+      "description": "Produces an approved specification. Approval starts delivery unless the operator opted out.",
+      "refs": [
+        {
+          "path": "library/workflows/planning/workflow.json",
+          "text": "\"slug\": \"planning\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.delivery",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Delivery",
+      "brief": "Implement, verify, ship",
+      "description": "Delivers a plan that is already approved.",
+      "refs": [
+        {
+          "path": "library/workflows/delivery/workflow.json",
+          "text": "\"slug\": \"delivery\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.one-shot",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "One-shot",
+      "brief": "One worker, small change",
+      "description": "One worker plans, builds and tests. The repository checks then run. A run in a target repository ends at the verified change.",
+      "refs": [
+        {
+          "path": "library/workflows/one-shot/workflow.json",
+          "text": "\"slug\": \"one-shot\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.delivery-chunk",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Delivery chunk",
+      "brief": "One part of a cohort",
+      "description": "Implements and verifies one part. Release preparation stays with the combined result.",
+      "refs": [
+        {
+          "path": "library/workflows/delivery-chunk/workflow.json",
+          "text": "\"slug\": \"delivery-chunk\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.delivery-candidate",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Delivery candidate",
+      "brief": "One best-of-N attempt",
+      "description": "Runs without operator gates and without release preparation.",
+      "refs": [
+        {
+          "path": "library/workflows/delivery-candidate/workflow.json",
+          "text": "\"slug\": \"delivery-candidate\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.metacritic",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Metacritic",
+      "brief": "Consolidate candidates",
+      "description": "Evaluates every best-of-N candidate and writes one implementation.",
+      "refs": [
+        {
+          "path": "library/workflows/metacritic/workflow.json",
+          "text": "\"slug\": \"metacritic\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.design",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Design",
+      "brief": "Intake to handoff",
+      "description": "Design, independent review and design QA, ending in an approved handoff package.",
+      "refs": [
+        {
+          "path": "library/workflows/design/workflow.json",
+          "text": "\"slug\": \"design\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.prototype",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Prototype",
+      "brief": "Answer a question quickly",
+      "description": "A thin approach and a fast build, then an operator decision on what it proved.",
+      "refs": [
+        {
+          "path": "library/workflows/prototype/workflow.json",
+          "text": "\"slug\": \"prototype\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.others.prototype-trace",
+      "parent": "defs.others",
+      "kind": "artifact",
+      "label": "Prototype trace",
+      "brief": "Agree an interface first",
+      "description": "Writes skeletons, trace tests and an interface schema for the operator to approve.",
+      "refs": [
+        {
+          "path": "library/workflows/prototype-trace/workflow.json",
+          "text": "\"slug\": \"prototype-trace\"",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "defs.prompts",
+      "parent": "defs",
+      "kind": "artifact",
+      "label": "Stage prompts",
+      "brief": "What each stage asks for",
+      "description": "Markdown instructions, one per stage. The run snapshot stores the text and its hash.",
+      "refs": [
+        {
+          "path": "src/lib/workflow/lookup.ts",
+          "symbol": "loadStagePrompt",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "defs.policies",
+      "parent": "defs",
+      "kind": "store",
+      "label": "Policies",
+      "brief": "Rules by persona, stage, workflow",
+      "description": "Each policy is one JSON file. A lookup table says which apply to a persona, workflow and stage.",
+      "refs": [
+        {
+          "path": "src/lib/policies.ts",
+          "symbol": "resolvePolicies",
+          "line": 905
+        },
+        {
+          "path": "governance/registries/policy_lookup_table.json",
+          "text": "{",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "defs.config",
+      "parent": "defs",
+      "kind": "store",
+      "label": "config.json",
+      "brief": "Models, involvement, checks",
+      "description": "Maps each persona to an executor and model, names the operator involvement profile, and sets the verification level.",
+      "config": [
+        {
+          "name": "active_config",
+          "note": "The persona-to-model map a run snapshots."
+        },
+        {
+          "name": "operator_involvement",
+          "note": "Which gates wait for the operator."
+        },
+        {
+          "name": "verification",
+          "note": "Which repository checks gate a run."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/pipeline-config.ts",
+          "symbol": "loadPipelineConfig",
+          "line": 576
+        },
+        {
+          "path": "config.json",
+          "text": "\"active_config\"",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "kind": "operation",
+      "label": "Create the run",
+      "brief": "Check everything, then snapshot",
+      "description": "Every check that can fail runs before any run state exists, so a refusal leaves nothing behind.",
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "symbol": "createRun",
+          "line": 288
+        }
+      ]
+    },
+    {
+      "id": "create.load",
+      "parent": "create",
+      "kind": "operation",
+      "label": "Load the workflow",
+      "brief": "Apply lean or design variants",
+      "description": "Composes the lean variant or the design stages when asked. A cohort part, and a lean run in a target repository, drop the ship stage.",
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "let workflow = loadWorkflow(root, workflowSlug)",
+          "line": 339
+        }
+      ]
+    },
+    {
+      "id": "create.executors",
+      "parent": "create",
+      "kind": "decision",
+      "label": "Can every persona run?",
+      "brief": "Executors and agent files",
+      "description": "Resolves every persona a stage may use. A missing executor or an out-of-date agent file stops creation instead of falling back to another model.",
+      "failures": [
+        {
+          "when": "An external executor is unavailable",
+          "then": "EXECUTOR_PREFLIGHT_FAILED; no run is created."
+        },
+        {
+          "when": "Agent files do not match config.json",
+          "then": "PIPELINE_CONFIG_NOT_SYNCED; run pan models --sync."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "stagePersonaCandidates(stage)",
+          "line": 429
+        }
+      ]
+    },
+    {
+      "id": "create.claim",
+      "parent": "create",
+      "kind": "operation",
+      "label": "Claim the request",
+      "brief": "Inbox: queue to active",
+      "description": "Moves the request out of the inbox queue. If a later step fails, the claim is rolled back.",
+      "refs": [
+        {
+          "path": "src/lib/inbox.ts",
+          "symbol": "claimInboxRequest",
+          "line": 256
+        }
+      ]
+    },
+    {
+      "id": "create.gates",
+      "parent": "create",
+      "kind": "operation",
+      "label": "Apply operator involvement",
+      "brief": "Decide which gates wait",
+      "description": "Resolved once, here. Editing config.json later cannot change a run in flight.",
+      "refs": [
+        {
+          "path": "src/lib/operator-involvement.ts",
+          "symbol": "applyOperatorInvolvement",
+          "line": 302
+        }
+      ]
+    },
+    {
+      "id": "create.snapshot",
+      "parent": "create",
+      "kind": "operation",
+      "label": "Write the snapshots",
+      "brief": "Workflow, prompts, models",
+      "description": "Writes the workflow with its prompt text, and the model map, each with a hash. Then saves the first state, waiting to prepare a stage.",
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "const workflowSnapshot = layout.workflowSnapshot.relative",
+          "line": 604
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "kind": "store",
+      "label": "Run record",
+      "brief": "The only shared memory",
+      "description": "One directory per run under runtime/logs/workflows. Workers never pass data to each other directly; each stage reads what earlier ones left here.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/run-layout.ts",
+          "symbol": "resolveRunLayout",
+          "line": 230
+        }
+      ]
+    },
+    {
+      "id": "run.state",
+      "parent": "run",
+      "kind": "store",
+      "label": "state.json",
+      "brief": "Stage, status, next action",
+      "description": "A run has one current stage or a final status, and exactly one pending action. The file is replaced atomically under a lock for that run.",
+      "passthrough": true,
+      "fields": [
+        {
+          "name": "status",
+          "note": "running, awaiting_supervisor, awaiting_operator, paused, or final."
+        },
+        {
+          "name": "pending_action",
+          "note": "The single thing that may happen next."
+        },
+        {
+          "name": "attempts",
+          "note": "Attempts used by the current stage."
+        },
+        {
+          "name": "stage_history",
+          "note": "One entry for each submitted output."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/state.ts",
+          "symbol": "persist",
+          "line": 706
+        },
+        {
+          "path": "src/lib/engine/core.ts",
+          "symbol": "persistRun",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "id": "run.events",
+      "parent": "run",
+      "kind": "store",
+      "label": "events.jsonl",
+      "brief": "Append-only history",
+      "description": "One line per state change. Nothing rewrites it while the run is open.",
+      "refs": [
+        {
+          "path": "src/lib/state.ts",
+          "symbol": "eventPath",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "id": "run.snapshots",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Snapshots",
+      "brief": "Workflow and models, frozen",
+      "description": "The stage graph, prompts and persona-to-model map this run will use to the end.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/engine/core.ts",
+          "symbol": "loadRunWorkflow",
+          "line": 130
+        },
+        {
+          "path": "src/lib/engine/core.ts",
+          "symbol": "loadRunPipelineConfig",
+          "line": 145
+        }
+      ]
+    },
+    {
+      "id": "run.card",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Invocation card",
+      "brief": "Everything a worker is told",
+      "description": "Goal, inputs, policies, checks and output contract for one attempt.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare-artifacts.ts",
+          "symbol": "writeInvocationArtifacts",
+          "line": 242
+        }
+      ]
+    },
+    {
+      "id": "run.reports",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Evidence reports",
+      "brief": "Review and QA findings",
+      "description": "Written by evidence workers and read by the stage worker.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "evidenceWorkerAttemptPaths(",
+          "line": 510
+        }
+      ]
+    },
+    {
+      "id": "run.output",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Stage output",
+      "brief": "The worker's structured claim",
+      "description": "JSON at one path fixed by the card. Output that names any other invocation is rejected.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/engine/submit-helpers.ts",
+          "symbol": "materializeOutputSubmission",
+          "line": 277
+        }
+      ]
+    },
+    {
+      "id": "run.records",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Task records",
+      "brief": "What the harness concluded",
+      "description": "Outcome, check results, risks and the next state for each submitted attempt.",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const record: TaskRecord",
+          "line": 913
+        }
+      ]
+    },
+    {
+      "id": "run.feedback",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Operator feedback",
+      "brief": "Notes that bind the next attempt",
+      "description": "A revise, reject or set-stage note, stored so the next card lists it as required input.",
+      "passthrough": true,
+      "refs": [
+        {
+          "path": "src/lib/engine/recovery.ts",
+          "symbol": "recordOperatorFeedback",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "id": "run.decisions",
+      "parent": "run",
+      "kind": "artifact",
+      "label": "Decision requests",
+      "brief": "Why the run stopped",
+      "description": "Written whenever the run pauses for the operator, with the commands that would continue it.",
+      "refs": [
+        {
+          "path": "src/lib/state.ts",
+          "symbol": "writeDecision",
+          "line": 817
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "kind": "operation",
+      "label": "Prepare the stage",
+      "brief": "Check, then write the card",
+      "description": "Turns the current stage into one invocation. Calling it again while an invocation is pending returns the same one.",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "symbol": "prepareInvocation",
+          "line": 144
+        }
+      ],
+      "supporting": true
+    },
+    {
+      "id": "prepare.budget",
+      "parent": "prepare",
+      "kind": "decision",
+      "label": "Attempts left?",
+      "brief": "Limit plus granted revisions",
+      "description": "A new attempt starts only after the previous one was submitted. Each operator revision adds one to the limit.",
+      "config": [
+        {
+          "name": "max_stage_attempts",
+          "value": "3",
+          "note": "Declared by each workflow."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const attemptCeiling =",
+          "line": 268
+        }
+      ]
+    },
+    {
+      "id": "prepare.workspace",
+      "parent": "prepare",
+      "kind": "operation",
+      "label": "Provision the workspace",
+      "brief": "Run setup once",
+      "description": "A fresh worktree has no dependencies or build output, so the target's setup commands run once per run.",
+      "failures": [
+        {
+          "when": "A setup command fails",
+          "then": "The run pauses. No stage attempt is spent."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/baselines.ts",
+          "symbol": "ensureWorkspaceProvisioned",
+          "line": 254
+        }
+      ]
+    },
+    {
+      "id": "prepare.baselines",
+      "parent": "prepare",
+      "kind": "operation",
+      "label": "Record a baseline",
+      "brief": "Checks before any edit",
+      "description": "Runs the repository checks before the first source change, so later failures can be judged as new or already there.",
+      "refs": [
+        {
+          "path": "src/lib/engine/baselines.ts",
+          "symbol": "ensureWorkflowRepositoryCheckBaselines",
+          "line": 425
+        }
+      ]
+    },
+    {
+      "id": "prepare.entry",
+      "parent": "prepare",
+      "kind": "decision",
+      "label": "Entry gate passes?",
+      "brief": "Check before delegating",
+      "description": "A stage can require a check before its worker starts. A failure sends the run to a repair stage, or pauses it when the repair budget is spent.",
+      "notes": [
+        {
+          "type": "finding",
+          "text": "No workflow in library/workflows declares entry_gate, so this step always passes today. The engine and the stage schema still support it.",
+          "refs": [
+            {
+              "path": "src/lib/engine/entry-gate.ts",
+              "text": "stage.persona === 'release-steward' || !gate",
+              "line": 339
+            },
+            {
+              "path": "library/schemas/stage.schema.json",
+              "text": "entry_gate",
+              "line": 302
+            }
+          ]
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/entry-gate.ts",
+          "symbol": "runStageEntryGate",
+          "line": 331
+        }
+      ]
+    },
+    {
+      "id": "prepare.workers",
+      "parent": "prepare",
+      "kind": "operation",
+      "label": "Schedule evidence workers",
+      "brief": "Reuse reports that still apply",
+      "description": "Picks the parallel workers for this visit. Reports whose inputs have not changed are reused.",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare-helpers.ts",
+          "symbol": "scheduleEvidenceWorkers",
+          "line": 534
+        },
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "resolveReusablePriorEvidenceWorkers(",
+          "line": 392
+        }
+      ]
+    },
+    {
+      "id": "prepare.rules",
+      "parent": "prepare",
+      "kind": "operation",
+      "label": "Resolve the rules",
+      "brief": "Policies and required checks",
+      "description": "Selects policies and validators for this persona, workflow, stage and involvement profile.",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const policies = resolvePolicies(root",
+          "line": 546
+        },
+        {
+          "path": "src/lib/requirements/resolve.ts",
+          "symbol": "resolveRequirements",
+          "line": 196
+        }
+      ]
+    },
+    {
+      "id": "prepare.card",
+      "parent": "prepare",
+      "kind": "operation",
+      "label": "Write the card",
+      "brief": "Render, then validate it",
+      "description": "Writes the card, the delivery prompt, one brief per evidence worker and the supervisor procedure. A card that fails its own validation is never delegated.",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare-artifacts.ts",
+          "symbol": "writeInvocationArtifacts",
+          "line": 242
+        },
+        {
+          "path": "src/lib/validation/invocation-markdown.ts",
+          "symbol": "validateInvocationMarkdown",
+          "line": 186
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "kind": "operation",
+      "label": "Run the worker",
+      "brief": "One card, one worker",
+      "description": "A worker is either a host agent the supervisor launches or an external process the harness starts itself.",
+      "refs": [
+        {
+          "path": "library/personas/orchestrator.md",
+          "text": "pan submit",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "id": "deliver.supervisor",
+      "parent": "deliver",
+      "kind": "external",
+      "label": "Supervisor session",
+      "brief": "The operator's chat",
+      "description": "Launches agents, watches them and submits their output. It holds no authority over gates.",
+      "refs": [
+        {
+          "path": "library/personas/orchestrator.md",
+          "text": "pan watch",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "id": "deliver.evidence",
+      "parent": "deliver",
+      "kind": "external",
+      "label": "Evidence workers",
+      "brief": "Parallel and independent",
+      "description": "Each has its own brief and report. The stage worker starts only after the reports exist.",
+      "refs": [
+        {
+          "path": "src/lib/engine/evidence-workers.ts",
+          "symbol": "delegateEvidenceWorkers",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "id": "deliver.gate",
+      "parent": "deliver",
+      "kind": "decision",
+      "label": "Did every report pass?",
+      "brief": "Verify stages",
+      "description": "When any report states a verdict other than pass, the harness records the failure itself and the verifier never runs.",
+      "refs": [
+        {
+          "path": "src/lib/engine/evidence-gate.ts",
+          "symbol": "recordEvidenceGateFailure",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "deliver.native",
+      "parent": "deliver",
+      "kind": "external",
+      "label": "Host agent",
+      "brief": "Cursor, Codex, Claude Code, VS Code",
+      "description": "A named agent in the host. It reads the card and writes the one output file.",
+      "refs": [
+        {
+          "path": "src/lib/types/executors.ts",
+          "symbol": "PersonaExecutorKind",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "id": "deliver.process",
+      "parent": "deliver",
+      "kind": "operation",
+      "label": "External executor",
+      "brief": "Started by the harness",
+      "description": "The harness sends the card unchanged to a separate process, enforces its tool policy and records the session.",
+      "notes": [
+        {
+          "type": "docs",
+          "text": "docs/runtime-protocol.md lists cursor, claude-code and openai as the closed set of executors. The code also accepts cursor-cli and copilot, plus the codex, claude and vscode hosts.",
+          "refs": [
+            {
+              "path": "docs/runtime-protocol.md",
+              "text": "from a closed set",
+              "line": 157
+            },
+            {
+              "path": "src/lib/types/executors.ts",
+              "symbol": "PersonaExecutorKind",
+              "line": 38
+            }
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "when": "The executor is not ready",
+          "then": "The run pauses. No other executor is substituted."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/delegate.ts",
+          "symbol": "delegateInvocation",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "id": "deliver.watch",
+      "parent": "deliver",
+      "kind": "operation",
+      "label": "Watch the worker",
+      "brief": "A fixed cadence, on record",
+      "description": "Sleeps, inspects the output and evidence paths, and writes a line for every wake. Submission looks for this record.",
+      "refs": [
+        {
+          "path": "src/lib/watch/focused.ts",
+          "symbol": "watchInvocation",
+          "line": 63
+        }
+      ]
+    },
+    {
+      "id": "workspace",
+      "kind": "store",
+      "label": "Target workspace",
+      "brief": "The code being changed",
+      "description": "The repository or worktree the run is bound to. Only stages that allow source changes may write here.",
+      "refs": [
+        {
+          "path": "src/lib/engine/core.ts",
+          "symbol": "workspaceDirectory",
+          "line": 278
+        },
+        {
+          "path": "src/lib/git/workspace.ts",
+          "symbol": "gitWorkspaceSnapshot",
+          "line": 315
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "kind": "operation",
+      "label": "Judge the output",
+      "brief": "The harness decides, not the worker",
+      "description": "A worker's claim of success is only an input. The harness checks who ran, validates the output and reruns the checks itself.",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "symbol": "submitOutput",
+          "line": 139
+        }
+      ]
+    },
+    {
+      "id": "submit.identity",
+      "parent": "submit",
+      "kind": "decision",
+      "label": "Right worker and model?",
+      "brief": "Delegation and model evidence",
+      "description": "A recorded model that contradicts the run snapshot rejects the submission without spending an attempt.",
+      "failures": [
+        {
+          "when": "The model contradicts the snapshot",
+          "then": "MODEL_EVIDENCE_MISMATCH; the output is not accepted."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/model-evidence.ts",
+          "symbol": "settleSubmissionModelEvidence",
+          "line": 576
+        },
+        {
+          "path": "src/lib/engine/submit-checks.ts",
+          "symbol": "observeSubmissionDelegation",
+          "line": 180
+        }
+      ]
+    },
+    {
+      "id": "submit.output",
+      "parent": "submit",
+      "kind": "decision",
+      "label": "Output fits its contract?",
+      "brief": "Shape, criteria, artifacts",
+      "description": "Checks required fields, criterion states and cited artifacts.",
+      "refs": [
+        {
+          "path": "src/lib/validation/stage-output.ts",
+          "symbol": "validateStageOutput",
+          "line": 294
+        }
+      ]
+    },
+    {
+      "id": "submit.validators",
+      "parent": "submit",
+      "kind": "operation",
+      "label": "Policy validators",
+      "brief": "Bound by the resolved rules",
+      "description": "Runs each validator the policies require. An advisory failure is a warning; any other failure decides the outcome.",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit-validators.ts",
+          "symbol": "runHarnessAuthoritativeValidators",
+          "line": 214
+        }
+      ]
+    },
+    {
+      "id": "submit.checks",
+      "parent": "submit",
+      "kind": "operation",
+      "label": "Repository checks",
+      "brief": "Rerun by the harness",
+      "description": "Compares each check with its baseline, so only new or worse problems fail. Also fails a read-only stage that changed the workspace.",
+      "notes": [
+        {
+          "type": "finding",
+          "text": "When an earlier step has already decided the outcome, these checks are recorded as skipped with the reason. A failed attempt may therefore hold no check results.",
+          "refs": [
+            {
+              "path": "src/lib/engine/submit-helpers.ts",
+              "symbol": "submissionGateSkipReason",
+              "line": 190
+            }
+          ]
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/validation/deterministic-criteria.ts",
+          "symbol": "evaluateDeterministicCriteria",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome",
+      "parent": "submit",
+      "kind": "decision",
+      "label": "Success, failure or blocked?",
+      "brief": "First decisive answer wins",
+      "description": "In order: validation errors, a validator's route, the worker's own failure, a failed hard criterion, a failed hard check. Otherwise success.",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit-helpers.ts",
+          "symbol": "effectiveOutcome",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "id": "submit.record",
+      "parent": "submit",
+      "kind": "operation",
+      "label": "Record the attempt",
+      "brief": "History and task record",
+      "description": "Adds the attempt to the stage history and writes its task record. Submitting the same invocation again returns that record.",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "state.stage_history.push(historyItem)",
+          "line": 791
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "kind": "decision",
+      "label": "Route the run",
+      "brief": "Next stage, wait, or stop",
+      "description": "Turns an outcome into the next stage, a wait for a person, or an end.",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "let nextState: string | null",
+          "line": 798
+        }
+      ]
+    },
+    {
+      "id": "route.ladder",
+      "parent": "route",
+      "kind": "decision",
+      "label": "Same failure again?",
+      "brief": "Stop repeated attempts",
+      "description": "Two failures in a row for the same reason pause the run. Long-horizon runs first retry, then change strategy.",
+      "refs": [
+        {
+          "path": "src/lib/engine/failure-route.ts",
+          "symbol": "routeLadderedFailure",
+          "line": 27
+        },
+        {
+          "path": "src/lib/engine/limits.ts",
+          "symbol": "recordSameReasonFailure",
+          "line": 387
+        }
+      ]
+    },
+    {
+      "id": "route.assess",
+      "parent": "route",
+      "kind": "operation",
+      "label": "Supervisor assessment",
+      "brief": "For supervisor gates",
+      "description": "The supervisor passes, fails or escalates the stage. An escalation becomes an operator decision.",
+      "refs": [
+        {
+          "path": "src/lib/engine/decide.ts",
+          "symbol": "assessStage",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "id": "route.approve",
+      "parent": "route",
+      "kind": "decision",
+      "label": "Operator approval",
+      "brief": "For operator gates",
+      "description": "Holds failures as well as successes, so a failed review cannot use up the operator's decision without asking.",
+      "refs": [
+        {
+          "path": "src/lib/engine/decide.ts",
+          "symbol": "decideRun",
+          "line": 413
+        },
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "stage.gate === 'operator'",
+          "line": 885
+        }
+      ]
+    },
+    {
+      "id": "route.transition",
+      "parent": "route",
+      "kind": "operation",
+      "label": "Take the transition",
+      "brief": "Follow the stage graph",
+      "description": "Moves to the stage declared for this outcome. Leaving a stage resets its attempts, because the limit bounds retries and not visits.",
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "symbol": "applyTransition",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "route.limits",
+      "parent": "route",
+      "kind": "decision",
+      "label": "Limits exceeded?",
+      "brief": "Transitions and failures",
+      "description": "Stops a run that loops, however the loop arose. An operator-directed move is exempt.",
+      "config": [
+        {
+          "name": "max_total_transitions",
+          "value": "16",
+          "note": "Standard workflow."
+        },
+        {
+          "name": "max_consecutive_failures",
+          "value": "3",
+          "note": "Standard workflow."
+        }
+      ],
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "state.limits.max_total_transitions",
+          "line": 86
+        },
+        {
+          "path": "src/lib/engine/limits.ts",
+          "symbol": "pauseForLimit",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "id": "route.pause",
+      "parent": "route",
+      "kind": "operation",
+      "label": "Pause for the operator",
+      "brief": "Say why and what next",
+      "description": "Saves the reason and the commands that would continue the run.",
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "if (target === 'paused')",
+          "line": 138
+        },
+        {
+          "path": "src/lib/state.ts",
+          "symbol": "writeDecision",
+          "line": 817
+        }
+      ]
+    },
+    {
+      "id": "route.finish",
+      "parent": "route",
+      "kind": "operation",
+      "label": "Finish the run",
+      "brief": "Succeeded, failed or canceled",
+      "description": "Moves the request to its final inbox folder, records uncommitted changes left behind and renumbers the artifacts.",
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "if (target === 'succeeded' || target === 'failed'",
+          "line": 100
+        },
+        {
+          "path": "src/lib/workflow-artifacts/layout.ts",
+          "symbol": "finalizeWorkflowArtifacts",
+          "line": 487
+        }
+      ]
+    },
+    {
+      "id": "fan",
+      "kind": "operation",
+      "label": "Deliver an approved plan",
+      "brief": "One run or several",
+      "description": "Runs after a planning approval is saved, so a routing failure cannot undo the approval.",
+      "refs": [
+        {
+          "path": "src/lib/cohorts/delivery.ts",
+          "symbol": "maybeStartDelivery",
+          "line": 112
+        }
+      ]
+    },
+    {
+      "id": "fan.route",
+      "parent": "fan",
+      "kind": "decision",
+      "label": "How many parts?",
+      "brief": "Read the approved plan",
+      "description": "One part becomes a delivery run. More become a cohort.",
+      "refs": [
+        {
+          "path": "src/lib/cohorts/delivery.ts",
+          "symbol": "routeDelivery",
+          "line": 240
+        }
+      ]
+    },
+    {
+      "id": "fan.single",
+      "parent": "fan",
+      "kind": "operation",
+      "label": "Start one delivery",
+      "brief": "The plan has one part",
+      "description": "Creates a delivery run that reads the approved specification by reference.",
+      "refs": [
+        {
+          "path": "src/lib/cohorts/delivery.ts",
+          "symbol": "startSingleDeliveryRun",
+          "line": 521
+        }
+      ]
+    },
+    {
+      "id": "fan.cohort",
+      "parent": "fan",
+      "kind": "operation",
+      "label": "Start a cohort",
+      "brief": "One worktree per part",
+      "description": "Creates a session and starts the first group of independent parts, each in its own worktree.",
+      "refs": [
+        {
+          "path": "src/lib/cohorts/start.ts",
+          "symbol": "initCohortSession",
+          "line": 81
+        },
+        {
+          "path": "src/lib/cohorts/start.ts",
+          "symbol": "startCohort",
+          "line": 215
+        }
+      ]
+    },
+    {
+      "id": "fan.advance",
+      "parent": "fan",
+      "kind": "operation",
+      "label": "Integrate and advance",
+      "brief": "When a group finishes",
+      "description": "When the last run of a group closes, combines that group and starts the next one.",
+      "refs": [
+        {
+          "path": "src/lib/cohorts/integration.ts",
+          "symbol": "maybeAdvanceCohort",
+          "line": 157
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "operator>create",
+      "from": "operator",
+      "to": "create",
+      "kind": "data",
+      "label": "request"
+    },
+    {
+      "id": "defs>create",
+      "from": "defs",
+      "to": "create",
+      "kind": "data",
+      "label": "workflow and models"
+    },
+    {
+      "id": "create>run",
+      "from": "create",
+      "to": "run",
+      "kind": "data",
+      "label": "snapshots and first state"
+    },
+    {
+      "id": "run>prepare",
+      "from": "run",
+      "to": "prepare",
+      "kind": "data",
+      "label": "current stage"
+    },
+    {
+      "id": "defs>prepare",
+      "from": "defs",
+      "to": "prepare",
+      "kind": "data",
+      "label": "policies"
+    },
+    {
+      "id": "prepare>run",
+      "from": "prepare",
+      "to": "run",
+      "kind": "data",
+      "label": "invocation card"
+    },
+    {
+      "id": "run>deliver",
+      "from": "run",
+      "to": "deliver",
+      "kind": "data",
+      "label": "card"
+    },
+    {
+      "id": "deliver>workspace",
+      "from": "deliver",
+      "to": "workspace",
+      "kind": "data",
+      "label": "source changes"
+    },
+    {
+      "id": "deliver>run",
+      "from": "deliver",
+      "to": "run",
+      "kind": "data",
+      "label": "output and reports"
+    },
+    {
+      "id": "run>submit",
+      "from": "run",
+      "to": "submit",
+      "kind": "data",
+      "label": "output to judge"
+    },
+    {
+      "id": "submit>route",
+      "from": "submit",
+      "to": "route",
+      "kind": "data",
+      "label": "outcome"
+    },
+    {
+      "id": "route>run",
+      "from": "route",
+      "to": "run",
+      "kind": "data",
+      "label": "next stage"
+    },
+    {
+      "id": "operator>route",
+      "from": "operator",
+      "to": "route",
+      "kind": "data",
+      "label": "decision"
+    },
+    {
+      "id": "workspace>submit",
+      "from": "workspace",
+      "to": "submit",
+      "kind": "data",
+      "label": "changed files"
+    },
+    {
+      "id": "submit>run",
+      "from": "submit",
+      "to": "run",
+      "kind": "data",
+      "label": "attempt record"
+    },
+    {
+      "id": "route>fan",
+      "from": "route",
+      "to": "fan",
+      "kind": "data",
+      "label": "approved plan"
+    },
+    {
+      "id": "fan>create",
+      "from": "fan",
+      "to": "create",
+      "kind": "data",
+      "label": "delivery request"
+    },
+    {
+      "id": "prepare>workspace",
+      "from": "prepare",
+      "to": "workspace",
+      "kind": "data",
+      "label": "setup"
+    },
+    {
+      "id": "operator.start>create.load",
+      "from": "operator.start",
+      "to": "create.load",
+      "kind": "data",
+      "label": "workflow and options",
+      "carries": ["options"],
+      "refs": [
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "initCommand",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "id": "operator.start>create.claim",
+      "from": "operator.start",
+      "to": "create.claim",
+      "kind": "data",
+      "label": "request file",
+      "carries": ["request"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "const sourceAbsolute = resolveInside(root, requestPath)",
+          "line": 531
+        }
+      ]
+    },
+    {
+      "id": "operator.decide>route.approve",
+      "from": "operator.decide",
+      "to": "route.approve",
+      "kind": "data",
+      "label": "approve, reject or revise",
+      "carries": ["decision", "note"],
+      "refs": [
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "symbol": "decideCommand",
+          "line": 367
+        }
+      ]
+    },
+    {
+      "id": "operator.recover>run.state",
+      "from": "operator.recover",
+      "to": "run.state",
+      "kind": "data",
+      "label": "chosen stage",
+      "carries": ["stage"],
+      "refs": [
+        {
+          "path": "src/lib/engine/set-stage.ts",
+          "symbol": "setRunStage",
+          "line": 246
+        }
+      ]
+    },
+    {
+      "id": "operator.recover>run.feedback",
+      "from": "operator.recover",
+      "to": "run.feedback",
+      "kind": "data",
+      "label": "repair note",
+      "carries": ["note"],
+      "refs": [
+        {
+          "path": "src/lib/engine/set-stage.ts",
+          "text": "state.operator_feedback = feedback",
+          "line": 205
+        }
+      ]
+    },
+    {
+      "id": "operator.recover>route.finish",
+      "from": "operator.recover",
+      "to": "route.finish",
+      "kind": "control",
+      "label": "abort",
+      "refs": [
+        {
+          "path": "src/lib/engine/run-status.ts",
+          "symbol": "abortRun",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.plan>defs.standard.preflight",
+      "from": "defs.standard.plan",
+      "to": "defs.standard.preflight",
+      "kind": "control",
+      "label": "approved",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/plan.json",
+          "text": "\"success\": \"preflight\"",
+          "line": 74
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.preflight>defs.standard.implement",
+      "from": "defs.standard.preflight",
+      "to": "defs.standard.implement",
+      "kind": "control",
+      "label": "ready",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/preflight.json",
+          "text": "\"success\": \"implement\"",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.implement>defs.standard.verify",
+      "from": "defs.standard.implement",
+      "to": "defs.standard.verify",
+      "kind": "control",
+      "label": "done",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/implement.json",
+          "text": "\"success\": \"verify\"",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.verify>defs.standard.ship",
+      "from": "defs.standard.verify",
+      "to": "defs.standard.ship",
+      "kind": "control",
+      "label": "pass",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/verify.json",
+          "text": "\"success\": \"ship\"",
+          "line": 108
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.verify>defs.standard.remediate",
+      "from": "defs.standard.verify",
+      "to": "defs.standard.remediate",
+      "kind": "failure",
+      "label": "fail",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/verify.json",
+          "text": "\"failure\": \"remediate\"",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.remediate>defs.standard.verify",
+      "from": "defs.standard.remediate",
+      "to": "defs.standard.verify",
+      "kind": "control",
+      "label": "repaired",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/remediate.json",
+          "text": "\"success\": \"verify\"",
+          "line": 93
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.ship>defs.standard.remediate",
+      "from": "defs.standard.ship",
+      "to": "defs.standard.remediate",
+      "kind": "failure",
+      "label": "rejected",
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/ship.json",
+          "text": "\"failure\": \"remediate\"",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "id": "defs.standard>create.load",
+      "from": "defs.standard",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.plan>create.load",
+      "from": "defs.standard.plan",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage definition",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.preflight>create.load",
+      "from": "defs.standard.preflight",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage definition",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.implement>create.load",
+      "from": "defs.standard.implement",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage definition",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.verify>create.load",
+      "from": "defs.standard.verify",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage definition",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.remediate>create.load",
+      "from": "defs.standard.remediate",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage definition",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.standard.ship>create.load",
+      "from": "defs.standard.ship",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage definition",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others>create.load",
+      "from": "defs.others",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "defs.others.planning>create.load",
+      "from": "defs.others.planning",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.delivery>create.load",
+      "from": "defs.others.delivery",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.one-shot>create.load",
+      "from": "defs.others.one-shot",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.delivery-chunk>create.load",
+      "from": "defs.others.delivery-chunk",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.delivery-candidate>create.load",
+      "from": "defs.others.delivery-candidate",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.metacritic>create.load",
+      "from": "defs.others.metacritic",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.design>create.load",
+      "from": "defs.others.design",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.prototype>create.load",
+      "from": "defs.others.prototype",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.others.prototype-trace>create.load",
+      "from": "defs.others.prototype-trace",
+      "to": "create.load",
+      "kind": "data",
+      "label": "stage graph",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/workflow/load.ts",
+          "symbol": "loadWorkflow",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "id": "defs.prompts>create.snapshot",
+      "from": "defs.prompts",
+      "to": "create.snapshot",
+      "kind": "data",
+      "label": "prompt text",
+      "carries": ["prompts"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "stage.prompt = loadStagePrompt(root, stage)",
+          "line": 608
+        }
+      ]
+    },
+    {
+      "id": "defs.config>create.executors",
+      "from": "defs.config",
+      "to": "create.executors",
+      "kind": "data",
+      "label": "persona models",
+      "carries": ["models"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "loadPipelineConfig(root, options.pipelineConfigName ?? undefined)",
+          "line": 404
+        }
+      ]
+    },
+    {
+      "id": "defs.config>create.gates",
+      "from": "defs.config",
+      "to": "create.gates",
+      "kind": "data",
+      "label": "involvement profile",
+      "carries": ["involvement"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "loadOperatorInvolvementFile(root)",
+          "line": 616
+        }
+      ]
+    },
+    {
+      "id": "defs.config>create.snapshot",
+      "from": "defs.config",
+      "to": "create.snapshot",
+      "kind": "data",
+      "label": "verification level",
+      "carries": ["verification"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "const verification = resolveVerification(root, options.verification)",
+          "line": 651
+        }
+      ]
+    },
+    {
+      "id": "defs.policies>prepare.rules",
+      "from": "defs.policies",
+      "to": "prepare.rules",
+      "kind": "data",
+      "label": "matching policies",
+      "carries": ["policies"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const policies = resolvePolicies(root",
+          "line": 546
+        }
+      ]
+    },
+    {
+      "id": "create.load>create.executors",
+      "from": "create.load",
+      "to": "create.executors",
+      "kind": "data",
+      "label": "stages to staff",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "for (const stage of workflow.stages)",
+          "line": 426
+        }
+      ]
+    },
+    {
+      "id": "create.executors>create.claim",
+      "from": "create.executors",
+      "to": "create.claim",
+      "kind": "control",
+      "label": "all can run",
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "claimInboxRequest(root, sourceRelative)",
+          "line": 553
+        }
+      ]
+    },
+    {
+      "id": "create.load>create.gates",
+      "from": "create.load",
+      "to": "create.gates",
+      "kind": "data",
+      "label": "stages and gates",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "const workflowSnapshotValue = structuredClone(workflow)",
+          "line": 605
+        }
+      ]
+    },
+    {
+      "id": "create.gates>create.snapshot",
+      "from": "create.gates",
+      "to": "create.snapshot",
+      "kind": "data",
+      "label": "gates to wait at",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "applyOperatorInvolvement(workflowSnapshotValue, involvementSelection)",
+          "line": 626
+        }
+      ]
+    },
+    {
+      "id": "create.executors>create.snapshot",
+      "from": "create.executors",
+      "to": "create.snapshot",
+      "kind": "data",
+      "label": "model map",
+      "carries": ["models"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "makePipelineConfigSnapshot(pipelineConfig)",
+          "line": 660
+        }
+      ]
+    },
+    {
+      "id": "create.claim>create.snapshot",
+      "from": "create.claim",
+      "to": "create.snapshot",
+      "kind": "data",
+      "label": "stored request",
+      "carries": ["request"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "copyFileSync(source, resolveInside(root, storedRequest))",
+          "line": 596
+        }
+      ]
+    },
+    {
+      "id": "create.snapshot>run.snapshots",
+      "from": "create.snapshot",
+      "to": "run.snapshots",
+      "kind": "data",
+      "label": "workflow, prompts, models",
+      "carries": ["stage graph", "prompts", "models"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "resolveInside(root, pipelineConfigSnapshot),",
+          "line": 663
+        }
+      ]
+    },
+    {
+      "id": "create.snapshot>run.state",
+      "from": "create.snapshot",
+      "to": "run.state",
+      "kind": "data",
+      "label": "first stage",
+      "carries": ["stage", "request", "verification"],
+      "refs": [
+        {
+          "path": "src/lib/engine/create-run.ts",
+          "text": "const state: RunState = {",
+          "line": 679
+        }
+      ]
+    },
+    {
+      "id": "run.state>prepare.budget",
+      "from": "run.state",
+      "to": "prepare.budget",
+      "kind": "data",
+      "label": "stage and attempts",
+      "carries": ["stage", "attempts"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const recordedAttempt = state.attempts[stage.slug] ?? 0",
+          "line": 255
+        }
+      ]
+    },
+    {
+      "id": "prepare.budget>prepare.workspace",
+      "from": "prepare.budget",
+      "to": "prepare.workspace",
+      "kind": "control",
+      "label": "attempt allowed",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "ensureWorkspaceProvisioned(root, state, workflow, options.onProgress)",
+          "line": 304
+        }
+      ]
+    },
+    {
+      "id": "prepare.workspace>workspace",
+      "from": "prepare.workspace",
+      "to": "workspace",
+      "kind": "data",
+      "label": "dependencies",
+      "carries": ["setup"],
+      "refs": [
+        {
+          "path": "src/lib/engine/baselines.ts",
+          "symbol": "ensureWorkspaceProvisioned",
+          "line": 254
+        }
+      ]
+    },
+    {
+      "id": "prepare.workspace>prepare.baselines",
+      "from": "prepare.workspace",
+      "to": "prepare.baselines",
+      "kind": "control",
+      "label": "ready",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "ensureWorkflowRepositoryCheckBaselines(",
+          "line": 305
+        }
+      ]
+    },
+    {
+      "id": "workspace>prepare.baselines",
+      "from": "workspace",
+      "to": "prepare.baselines",
+      "kind": "data",
+      "label": "code before any edit",
+      "carries": ["files"],
+      "refs": [
+        {
+          "path": "src/lib/engine/baselines.ts",
+          "symbol": "ensureWorkflowRepositoryCheckBaselines",
+          "line": 425
+        }
+      ]
+    },
+    {
+      "id": "prepare.baselines>run.state",
+      "from": "prepare.baselines",
+      "to": "run.state",
+      "kind": "data",
+      "label": "known failures",
+      "carries": ["baseline"],
+      "refs": [
+        {
+          "path": "src/lib/engine/baselines.ts",
+          "symbol": "ensureWorkflowRepositoryCheckBaselines",
+          "line": 425
+        }
+      ]
+    },
+    {
+      "id": "prepare.baselines>prepare.entry",
+      "from": "prepare.baselines",
+      "to": "prepare.entry",
+      "kind": "control",
+      "label": "baseline exists",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "runStageEntryGate(root, state, stage, options.onProgress)",
+          "line": 337
+        }
+      ]
+    },
+    {
+      "id": "prepare.entry>prepare.workers",
+      "from": "prepare.entry",
+      "to": "prepare.workers",
+      "kind": "control",
+      "label": "passed",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const initialSchedule = scheduleEvidenceWorkers(root, state, stage)",
+          "line": 389
+        }
+      ]
+    },
+    {
+      "id": "run.snapshots>prepare.workers",
+      "from": "run.snapshots",
+      "to": "prepare.workers",
+      "kind": "data",
+      "label": "declared workers",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare-helpers.ts",
+          "symbol": "scheduleEvidenceWorkers",
+          "line": 534
+        }
+      ]
+    },
+    {
+      "id": "run.snapshots>prepare.rules",
+      "from": "run.snapshots",
+      "to": "prepare.rules",
+      "kind": "data",
+      "label": "persona and stage",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "persona: stage.persona,",
+          "line": 547
+        }
+      ]
+    },
+    {
+      "id": "run.snapshots>prepare.card",
+      "from": "run.snapshots",
+      "to": "prepare.card",
+      "kind": "data",
+      "label": "prompt and model",
+      "carries": ["prompts", "models"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const mapping = resolvePersonaMapping(pipelineConfig, stage.persona)",
+          "line": 244
+        }
+      ]
+    },
+    {
+      "id": "prepare.workers>prepare.card",
+      "from": "prepare.workers",
+      "to": "prepare.card",
+      "kind": "data",
+      "label": "workers to brief",
+      "carries": ["workers"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const evidenceWorkers =",
+          "line": 492
+        }
+      ]
+    },
+    {
+      "id": "prepare.rules>prepare.card",
+      "from": "prepare.rules",
+      "to": "prepare.card",
+      "kind": "data",
+      "label": "policies and validators",
+      "carries": ["policies", "validators"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const requirements = resolveRequirements(root",
+          "line": 554
+        }
+      ]
+    },
+    {
+      "id": "run.output>prepare.card",
+      "from": "run.output",
+      "to": "prepare.card",
+      "kind": "data",
+      "label": "earlier stage output",
+      "carries": ["output"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const invocationInputs = buildInvocationInputs(",
+          "line": 378
+        }
+      ]
+    },
+    {
+      "id": "run.feedback>prepare.card",
+      "from": "run.feedback",
+      "to": "prepare.card",
+      "kind": "data",
+      "label": "operator note",
+      "carries": ["note"],
+      "refs": [
+        {
+          "path": "src/lib/engine/recovery.ts",
+          "symbol": "recordOperatorFeedback",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "id": "prepare.card>run.card",
+      "from": "prepare.card",
+      "to": "run.card",
+      "kind": "data",
+      "label": "validated card",
+      "carries": ["card"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare-artifacts.ts",
+          "symbol": "writeInvocationArtifacts",
+          "line": 242
+        }
+      ]
+    },
+    {
+      "id": "prepare.card>run.state",
+      "from": "prepare.card",
+      "to": "run.state",
+      "kind": "data",
+      "label": "waiting for a worker",
+      "carries": ["pending action"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "type: 'invoke_agent',",
+          "line": 931
+        }
+      ]
+    },
+    {
+      "id": "prepare.budget>route.pause",
+      "from": "prepare.budget",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "no attempts left",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const candidateFailed = pauseForLimit(root, state, reason)",
+          "line": 279
+        }
+      ]
+    },
+    {
+      "id": "prepare.workspace>route.pause",
+      "from": "prepare.workspace",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "setup failed",
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "if (environmentBlocked)",
+          "line": 313
+        }
+      ]
+    },
+    {
+      "id": "prepare.entry>route.transition",
+      "from": "prepare.entry",
+      "to": "route.transition",
+      "kind": "failure",
+      "label": "repair first",
+      "refs": [
+        {
+          "path": "src/lib/engine/entry-gate.ts",
+          "symbol": "runStageEntryGate",
+          "line": 331
+        }
+      ]
+    },
+    {
+      "id": "run.card>deliver.supervisor",
+      "from": "run.card",
+      "to": "deliver.supervisor",
+      "kind": "data",
+      "label": "delivery prompt",
+      "carries": ["card"],
+      "refs": [
+        {
+          "path": "src/lib/render/delivery-prompt.ts",
+          "symbol": "renderInvocationDeliveryPrompt",
+          "line": 220
+        }
+      ]
+    },
+    {
+      "id": "run.card>deliver.process",
+      "from": "run.card",
+      "to": "deliver.process",
+      "kind": "data",
+      "label": "card, unchanged",
+      "carries": ["card"],
+      "refs": [
+        {
+          "path": "src/lib/engine/delegate.ts",
+          "text": "readInvocation(",
+          "line": 113
+        }
+      ]
+    },
+    {
+      "id": "deliver.supervisor>deliver.evidence",
+      "from": "deliver.supervisor",
+      "to": "deliver.evidence",
+      "kind": "data",
+      "label": "worker briefs",
+      "carries": ["card"],
+      "refs": [
+        {
+          "path": "library/personas/orchestrator.md",
+          "text": "--until-evidence-complete",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "id": "deliver.evidence>run.reports",
+      "from": "deliver.evidence",
+      "to": "run.reports",
+      "kind": "data",
+      "label": "report",
+      "carries": ["report"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const paths = evidenceWorkerAttemptPaths(",
+          "line": 510
+        }
+      ]
+    },
+    {
+      "id": "run.reports>deliver.gate",
+      "from": "run.reports",
+      "to": "deliver.gate",
+      "kind": "data",
+      "label": "verdicts",
+      "carries": ["report"],
+      "refs": [
+        {
+          "path": "src/lib/engine/evidence-gate.ts",
+          "symbol": "recordEvidenceGateFailure",
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "deliver.gate>deliver.native",
+      "from": "deliver.gate",
+      "to": "deliver.native",
+      "kind": "control",
+      "label": "all passed",
+      "refs": [
+        {
+          "path": "src/lib/engine/evidence-gate.ts",
+          "text": "every declared evidence report states `pass`",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "deliver.gate>route.ladder",
+      "from": "deliver.gate",
+      "to": "route.ladder",
+      "kind": "failure",
+      "label": "a report failed",
+      "refs": [
+        {
+          "path": "src/lib/engine/evidence-gate.ts",
+          "text": "import { routeLadderedFailure }",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "id": "run.reports>deliver.native",
+      "from": "run.reports",
+      "to": "deliver.native",
+      "kind": "data",
+      "label": "findings to consolidate",
+      "carries": ["report"],
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/verify.json",
+          "text": "evidence_workers",
+          "line": 5
+        }
+      ]
+    },
+    {
+      "id": "deliver.supervisor>deliver.native",
+      "from": "deliver.supervisor",
+      "to": "deliver.native",
+      "kind": "data",
+      "label": "named agent",
+      "carries": ["card"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "the named Cursor agent for persona",
+          "line": 597
+        }
+      ]
+    },
+    {
+      "id": "deliver.supervisor>deliver.watch",
+      "from": "deliver.supervisor",
+      "to": "deliver.watch",
+      "kind": "control",
+      "label": "start watching",
+      "refs": [
+        {
+          "path": "library/personas/orchestrator.md",
+          "text": "pan watch",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "id": "deliver.watch>run.state",
+      "from": "deliver.watch",
+      "to": "run.state",
+      "kind": "data",
+      "label": "watch record",
+      "carries": ["observation"],
+      "refs": [
+        {
+          "path": "src/lib/watch/focused.ts",
+          "symbol": "watchInvocation",
+          "line": 63
+        }
+      ]
+    },
+    {
+      "id": "deliver.native>workspace",
+      "from": "deliver.native",
+      "to": "workspace",
+      "kind": "data",
+      "label": "source changes",
+      "carries": ["files"],
+      "refs": [
+        {
+          "path": "library/workflows/standard/stages/implement.json",
+          "text": "source_allowed",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "id": "deliver.native>run.output",
+      "from": "deliver.native",
+      "to": "run.output",
+      "kind": "data",
+      "label": "structured output",
+      "carries": ["output"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const outputPath = layout.output(invocationId).relative",
+          "line": 362
+        }
+      ]
+    },
+    {
+      "id": "deliver.process>workspace",
+      "from": "deliver.process",
+      "to": "workspace",
+      "kind": "data",
+      "label": "source changes",
+      "carries": ["files"],
+      "refs": [
+        {
+          "path": "src/lib/engine/executors.ts",
+          "symbol": "claudeCodeToolPolicy",
+          "line": 303
+        }
+      ]
+    },
+    {
+      "id": "deliver.process>run.output",
+      "from": "deliver.process",
+      "to": "run.output",
+      "kind": "data",
+      "label": "structured output",
+      "carries": ["output"],
+      "refs": [
+        {
+          "path": "src/lib/engine/prepare.ts",
+          "text": "const outputPath = layout.output(invocationId).relative",
+          "line": 362
+        }
+      ]
+    },
+    {
+      "id": "deliver.process>route.pause",
+      "from": "deliver.process",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "executor not ready",
+      "refs": [
+        {
+          "path": "src/lib/engine/executors.ts",
+          "symbol": "pauseForExecutorPreflight",
+          "line": 256
+        }
+      ]
+    },
+    {
+      "id": "run.output>submit.output",
+      "from": "run.output",
+      "to": "submit.output",
+      "kind": "data",
+      "label": "claimed result",
+      "carries": ["output"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const validation = validateStageOutput(",
+          "line": 509
+        }
+      ]
+    },
+    {
+      "id": "run.state>submit.identity",
+      "from": "run.state",
+      "to": "submit.identity",
+      "kind": "data",
+      "label": "watch and launch evidence",
+      "carries": ["observation"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit-checks.ts",
+          "symbol": "observeSubmissionDelegation",
+          "line": 180
+        }
+      ]
+    },
+    {
+      "id": "run.snapshots>submit.identity",
+      "from": "run.snapshots",
+      "to": "submit.identity",
+      "kind": "data",
+      "label": "declared model",
+      "carries": ["models"],
+      "refs": [
+        {
+          "path": "src/lib/engine/model-evidence.ts",
+          "symbol": "settleSubmissionModelEvidence",
+          "line": 576
+        }
+      ]
+    },
+    {
+      "id": "submit.identity>submit.output",
+      "from": "submit.identity",
+      "to": "submit.output",
+      "kind": "control",
+      "label": "accepted",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const validation = validateStageOutput(",
+          "line": 509
+        }
+      ]
+    },
+    {
+      "id": "run.card>submit.validators",
+      "from": "run.card",
+      "to": "submit.validators",
+      "kind": "data",
+      "label": "required validators",
+      "carries": ["card"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit-validators.ts",
+          "symbol": "resolveSubmitValidators",
+          "line": 82
+        }
+      ]
+    },
+    {
+      "id": "submit.output>submit.validators",
+      "from": "submit.output",
+      "to": "submit.validators",
+      "kind": "data",
+      "label": "normalized output",
+      "carries": ["output"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const harnessValidation = runHarnessAuthoritativeValidators(",
+          "line": 573
+        }
+      ]
+    },
+    {
+      "id": "submit.validators>submit.checks",
+      "from": "submit.validators",
+      "to": "submit.checks",
+      "kind": "control",
+      "label": "nothing decided yet",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const gateSkipReason = submissionGateSkipReason(",
+          "line": 614
+        }
+      ]
+    },
+    {
+      "id": "workspace>submit.checks",
+      "from": "workspace",
+      "to": "submit.checks",
+      "kind": "data",
+      "label": "changed files",
+      "carries": ["files"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const workspaceAfter = gitWorkspaceSnapshot(",
+          "line": 557
+        }
+      ]
+    },
+    {
+      "id": "run.state>submit.checks",
+      "from": "run.state",
+      "to": "submit.checks",
+      "kind": "data",
+      "label": "baseline",
+      "carries": ["baseline"],
+      "refs": [
+        {
+          "path": "src/lib/validation/deterministic-criteria.ts",
+          "symbol": "evaluateDeterministicCriteria",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "submit.output>submit.outcome",
+      "from": "submit.output",
+      "to": "submit.outcome",
+      "kind": "data",
+      "label": "contract errors",
+      "carries": ["errors"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const outcome = effectiveOutcome(",
+          "line": 696
+        }
+      ]
+    },
+    {
+      "id": "submit.validators>submit.outcome",
+      "from": "submit.validators",
+      "to": "submit.outcome",
+      "kind": "data",
+      "label": "validator route",
+      "carries": ["errors"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "harnessValidation.validatorOutcome,",
+          "line": 701
+        }
+      ]
+    },
+    {
+      "id": "submit.checks>submit.outcome",
+      "from": "submit.checks",
+      "to": "submit.outcome",
+      "kind": "data",
+      "label": "check results",
+      "carries": ["results"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "evaluated.results,",
+          "line": 646
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome>submit.record",
+      "from": "submit.outcome",
+      "to": "submit.record",
+      "kind": "data",
+      "label": "outcome",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const historyItem: StageHistoryItem = {",
+          "line": 750
+        }
+      ]
+    },
+    {
+      "id": "submit.record>run.records",
+      "from": "submit.record",
+      "to": "run.records",
+      "kind": "data",
+      "label": "task record",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "const record: TaskRecord",
+          "line": 913
+        }
+      ]
+    },
+    {
+      "id": "submit.record>run.state",
+      "from": "submit.record",
+      "to": "run.state",
+      "kind": "data",
+      "label": "stage history",
+      "carries": ["history"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "state.stage_history.push(historyItem)",
+          "line": 791
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome>route.ladder",
+      "from": "submit.outcome",
+      "to": "route.ladder",
+      "kind": "data",
+      "label": "failure",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "? routeLadderedFailure(",
+          "line": 870
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome>route.assess",
+      "from": "submit.outcome",
+      "to": "route.assess",
+      "kind": "data",
+      "label": "success at a supervisor gate",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "outcome === 'success' && stage.gate === 'supervisor'",
+          "line": 825
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome>route.approve",
+      "from": "submit.outcome",
+      "to": "route.approve",
+      "kind": "data",
+      "label": "any outcome at an operator gate",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "} else if (stage.gate === 'operator') {",
+          "line": 885
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome>route.transition",
+      "from": "submit.outcome",
+      "to": "route.transition",
+      "kind": "data",
+      "label": "outcome at any other gate",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "applyTransition(root, state, stage, outcome)",
+          "line": 907
+        }
+      ]
+    },
+    {
+      "id": "submit.outcome>route.pause",
+      "from": "submit.outcome",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "environment is broken",
+      "refs": [
+        {
+          "path": "src/lib/engine/submit.ts",
+          "text": "if (environmentBlocked && outcome !== 'success') {",
+          "line": 806
+        }
+      ]
+    },
+    {
+      "id": "route.ladder>route.transition",
+      "from": "route.ladder",
+      "to": "route.transition",
+      "kind": "data",
+      "label": "first occurrence",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/failure-route.ts",
+          "text": "applyTransition(root, state, stage, 'failure')",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "id": "route.ladder>route.pause",
+      "from": "route.ladder",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "repeated",
+      "refs": [
+        {
+          "path": "src/lib/engine/failure-route.ts",
+          "text": "pauseForSameReasonFailure(root, state, stage)",
+          "line": 77
+        }
+      ]
+    },
+    {
+      "id": "route.assess>route.transition",
+      "from": "route.assess",
+      "to": "route.transition",
+      "kind": "data",
+      "label": "pass or fail",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/decide.ts",
+          "text": "assessment.verdict === 'pass' ? 'success' : 'failure'",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "id": "route.assess>route.pause",
+      "from": "route.assess",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "escalate",
+      "refs": [
+        {
+          "path": "src/lib/engine/decide.ts",
+          "text": "'Supervisor escalated a judgment'",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "id": "route.approve>route.transition",
+      "from": "route.approve",
+      "to": "route.transition",
+      "kind": "data",
+      "label": "approved or rejected",
+      "carries": ["outcome"],
+      "refs": [
+        {
+          "path": "src/lib/engine/decide.ts",
+          "text": "applyTransition(root, state, stage, approvedOutcome)",
+          "line": 295
+        }
+      ]
+    },
+    {
+      "id": "route.approve>run.feedback",
+      "from": "route.approve",
+      "to": "run.feedback",
+      "kind": "data",
+      "label": "operator note",
+      "carries": ["note"],
+      "refs": [
+        {
+          "path": "src/lib/engine/decide.ts",
+          "text": "recordOperatorFeedback(",
+          "line": 328
+        }
+      ]
+    },
+    {
+      "id": "route.transition>route.limits",
+      "from": "route.transition",
+      "to": "route.limits",
+      "kind": "control",
+      "label": "one more transition",
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "state.transition_count += 1",
+          "line": 63
+        }
+      ]
+    },
+    {
+      "id": "route.limits>route.pause",
+      "from": "route.limits",
+      "to": "route.pause",
+      "kind": "failure",
+      "label": "limit exceeded",
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "'Maximum workflow transitions exceeded.'",
+          "line": 88
+        }
+      ]
+    },
+    {
+      "id": "run.snapshots>route.transition",
+      "from": "run.snapshots",
+      "to": "route.transition",
+      "kind": "data",
+      "label": "declared transitions",
+      "carries": ["stage graph"],
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "stage.transitions[outcome]",
+          "line": 78
+        }
+      ]
+    },
+    {
+      "id": "route.transition>run.state",
+      "from": "route.transition",
+      "to": "run.state",
+      "kind": "data",
+      "label": "next stage",
+      "carries": ["stage"],
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "state.current_stage = target",
+          "line": 176
+        }
+      ]
+    },
+    {
+      "id": "route.transition>route.finish",
+      "from": "route.transition",
+      "to": "route.finish",
+      "kind": "control",
+      "label": "no stage left",
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "const destination =",
+          "line": 102
+        }
+      ]
+    },
+    {
+      "id": "route.pause>run.decisions",
+      "from": "route.pause",
+      "to": "run.decisions",
+      "kind": "data",
+      "label": "reason and options",
+      "carries": ["reason"],
+      "refs": [
+        {
+          "path": "src/lib/state.ts",
+          "symbol": "writeDecision",
+          "line": 817
+        }
+      ]
+    },
+    {
+      "id": "route.pause>run.state",
+      "from": "route.pause",
+      "to": "run.state",
+      "kind": "data",
+      "label": "paused",
+      "carries": ["stage"],
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "state.status = 'paused'",
+          "line": 146
+        }
+      ]
+    },
+    {
+      "id": "route.finish>run.state",
+      "from": "route.finish",
+      "to": "run.state",
+      "kind": "data",
+      "label": "final status",
+      "carries": ["stage"],
+      "refs": [
+        {
+          "path": "src/lib/engine/transition.ts",
+          "text": "state.status = target",
+          "line": 115
+        }
+      ]
+    },
+    {
+      "id": "run.state>run.events",
+      "from": "run.state",
+      "to": "run.events",
+      "kind": "data",
+      "label": "one line per change",
+      "carries": ["event"],
+      "refs": [
+        {
+          "path": "src/lib/engine/core.ts",
+          "symbol": "persistRun",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "id": "run.decisions>operator.recover",
+      "from": "run.decisions",
+      "to": "operator.recover",
+      "kind": "data",
+      "label": "why it stopped",
+      "carries": ["reason"],
+      "refs": [
+        {
+          "path": "src/lib/state.ts",
+          "symbol": "writeDecision",
+          "line": 817
+        }
+      ]
+    },
+    {
+      "id": "route.approve>fan.route",
+      "from": "route.approve",
+      "to": "fan.route",
+      "kind": "data",
+      "label": "approved plan",
+      "carries": ["plan"],
+      "refs": [
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "text": "const autostart = maybeStartDelivery(",
+          "line": 381
+        }
+      ]
+    },
+    {
+      "id": "fan.route>fan.single",
+      "from": "fan.route",
+      "to": "fan.single",
+      "kind": "data",
+      "label": "one part",
+      "carries": ["plan"],
+      "refs": [
+        {
+          "path": "src/lib/cohorts/delivery.ts",
+          "text": "if (plan.chunks.length === 1)",
+          "line": 250
+        }
+      ]
+    },
+    {
+      "id": "fan.route>fan.cohort",
+      "from": "fan.route",
+      "to": "fan.cohort",
+      "kind": "data",
+      "label": "several parts",
+      "carries": ["plan"],
+      "refs": [
+        {
+          "path": "src/lib/cohorts/delivery.ts",
+          "text": "kind = 'cohort'",
+          "line": 256
+        }
+      ]
+    },
+    {
+      "id": "fan.single>create.claim",
+      "from": "fan.single",
+      "to": "create.claim",
+      "kind": "data",
+      "label": "delivery request",
+      "carries": ["request"],
+      "refs": [
+        {
+          "path": "src/lib/cohorts/delivery.ts",
+          "symbol": "startSingleDeliveryRun",
+          "line": 521
+        }
+      ]
+    },
+    {
+      "id": "fan.cohort>create.claim",
+      "from": "fan.cohort",
+      "to": "create.claim",
+      "kind": "data",
+      "label": "one request per part",
+      "carries": ["request"],
+      "refs": [
+        {
+          "path": "src/lib/cohorts/start.ts",
+          "symbol": "startCohort",
+          "line": 215
+        }
+      ]
+    },
+    {
+      "id": "route.approve>fan.advance",
+      "from": "route.approve",
+      "to": "fan.advance",
+      "kind": "control",
+      "label": "a part finished",
+      "refs": [
+        {
+          "path": "src/cli/run-lifecycle.ts",
+          "text": "const advance = maybeAdvanceCohort(root, state)",
+          "line": 389
+        }
+      ]
+    },
+    {
+      "id": "fan.advance>fan.cohort",
+      "from": "fan.advance",
+      "to": "fan.cohort",
+      "kind": "control",
+      "label": "next group",
+      "refs": [
+        {
+          "path": "src/lib/cohorts/integration.ts",
+          "symbol": "maybeAdvanceCohort",
+          "line": 157
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "stage",
+      "label": "One stage, start to finish",
+      "description": "How a stage becomes a card, a card becomes an output, and the output becomes the next stage.",
+      "steps": [
+        "run.state>prepare.budget",
+        "prepare.budget>prepare.workspace",
+        "prepare.workspace>prepare.baselines",
+        "prepare.baselines>prepare.entry",
+        "prepare.entry>prepare.workers",
+        "prepare.workers>prepare.card",
+        "prepare.card>run.card",
+        "run.card>deliver.supervisor",
+        "deliver.supervisor>deliver.native",
+        "deliver.native>run.output",
+        "run.output>submit.output",
+        "submit.output>submit.validators",
+        "submit.validators>submit.checks",
+        "submit.checks>submit.outcome",
+        "submit.outcome>route.transition",
+        "route.transition>run.state"
+      ]
+    },
+    {
+      "id": "plan",
+      "label": "An approved plan becomes delivery",
+      "description": "What happens after the operator approves a planning run.",
+      "steps": [
+        "operator.decide>route.approve",
+        "route.approve>fan.route",
+        "fan.route>fan.cohort",
+        "fan.cohort>create.claim",
+        "create.claim>create.snapshot",
+        "create.snapshot>run.state"
+      ]
+    },
+    {
+      "id": "failure",
+      "label": "A stage that keeps failing",
+      "description": "Where a failed check goes, and what stops the run from looping.",
+      "steps": [
+        "workspace>submit.checks",
+        "submit.checks>submit.outcome",
+        "submit.outcome>route.ladder",
+        "route.ladder>route.pause",
+        "route.pause>run.decisions",
+        "run.decisions>operator.recover",
+        "operator.recover>run.feedback",
+        "run.feedback>prepare.card"
+      ]
+    },
+    {
+      "id": "create",
+      "label": "A request becomes a run",
+      "description": "The checks that pass before any run state exists.",
+      "steps": [
+        "operator.start>create.load",
+        "create.load>create.executors",
+        "create.executors>create.claim",
+        "create.claim>create.snapshot",
+        "create.snapshot>run.snapshots"
+      ]
+    }
+  ]
+}

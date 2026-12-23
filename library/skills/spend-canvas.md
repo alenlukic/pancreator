@@ -43,6 +43,7 @@ a number that a model copied, rounded, or summed by hand.
    Treat any reported error as a
    template defect. Report it with the error text, and do not hand-edit report
    data to silence it.
+
 4. Open each canvas beside the chat with the `cursor-app-control`
    `open_resource` tool and a `file://` URI of the absolute path. When that tool
    is unavailable, link the path and say that it did not open automatically.
@@ -79,6 +80,7 @@ integrations that date them.
 
    A one-day period may omit
    `end`. Record nothing else: no message text, people, email addresses, or ids.
+
 5. Pass `--brackets <labels> --brackets-file <path>`. A label may instead carry
    its period inline as `label@YYYY-MM-DD..YYYY-MM-DD`, which records source
    `operator`. A label without a period is skipped and reported, and periods are
