@@ -1,5 +1,11 @@
 # Changelog
 
+## [11.9.2] - 2026-12-23
+
+### Changed
+
+- Tell lean implement workers to read ranges in large files, and keep command output under about 25,000 characters ([implement prompt](library/workflows/lean/prompts/implement.md)).
+
 ## [11.9.1] - 2026-12-23
 
 ### Fixed

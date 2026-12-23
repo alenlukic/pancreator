@@ -8,6 +8,10 @@ elaborate.
 
 1. Read the request and the plan on this card, then the code they touch. Read any
    target instruction file the card lists for the files you edit.
+   In a file over about 300 lines, search for the parts you need and read those
+   ranges with enough context to edit safely. Read the whole file only when the
+   change depends on all of it. Keep each command's output under about 25,000
+   characters, because hosts cut off longer output and you must read it again.
 2. Implement it. Follow the conventions around the code. The plan sets the
    behavior and the interfaces. Everything inside them is your call, and where the
    plan is wrong about the code, do what works and say so in `summary`.
