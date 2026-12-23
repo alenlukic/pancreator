@@ -12,6 +12,7 @@ export type {
   WorktreeRecord,
   WorktreeIndex,
   CreatedWorktree,
+  ResolvedWorktree,
   ListedWorktree,
   CreateWorktreeOptions,
   RemoveWorktreeResult,
@@ -32,6 +33,16 @@ export type {
   WorktreeReadinessGap,
   WorktreeReadinessReport,
 } from './worktree/registry.js'
+export {
+  copyPlannedLocalFiles,
+  describeLocalFiles,
+  fillLocalFiles,
+  planLocalFiles,
+} from './worktree/local-files.js'
+export type {
+  LocalFileCopyResult,
+  LocalFilePlan,
+} from './worktree/local-files.js'
 export {
   createWorktree,
   listWorktrees,

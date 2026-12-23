@@ -45,6 +45,8 @@ test('worktree config uses defaults and local overrides', () => {
     branch_prefix: 'worktree/',
     setup: [],
     readiness_paths: [],
+    copy_env_files: false,
+    local_files: [],
   })
 
   writeJson(path.join(root, 'config_overrides.json'), {
@@ -53,6 +55,8 @@ test('worktree config uses defaults and local overrides', () => {
       branch_prefix: 'task/',
       setup: ['node -e "process.exit(0)"'],
       readiness_paths: ['build'],
+      copy_env_files: true,
+      local_files: ['config/local.json'],
     },
   })
 
@@ -61,6 +65,8 @@ test('worktree config uses defaults and local overrides', () => {
     branch_prefix: 'task/',
     setup: ['node -e "process.exit(0)"'],
     readiness_paths: ['build'],
+    copy_env_files: true,
+    local_files: ['config/local.json'],
   })
 })
 
@@ -106,6 +112,19 @@ test('project config rejects malformed worktree settings', () => {
       { readiness_paths: ['../escape'] },
       /worktrees\.readiness_paths\[0\] MUST be a non-empty worktree-relative path/u,
     ],
+    [{ copy_env_files: 'yes' }, /worktrees\.copy_env_files MUST be a boolean/u],
+    [{ local_files: '.env' }, /worktrees\.local_files MUST be an array/u],
+    ...[
+      '',
+      '/etc/hosts',
+      '../outside',
+      'certs/',
+      '.pancreator/config.json',
+      'client/node_modules/a.json',
+    ].map((entry): [unknown, RegExp] => [
+      { local_files: ['ok.json', entry] },
+      /worktrees\.local_files\[1\] MUST be a repository-relative file path/u,
+    ]),
   ]
 
   for (const [worktrees, message] of rejected) {

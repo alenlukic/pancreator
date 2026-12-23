@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -279,6 +285,69 @@ test('a worktree creation already provisioned is not provisioned twice', () => {
     existsSync(path.join(root, stripped.path, repositorySetupMarker)),
     true,
   )
+})
+
+// A worktree that predates the local-file copy, or lost a file, must not fail
+// its checks for a reason that has nothing to do with the change under test.
+test('a run resumed in a worktree without its local files receives them before setup', () => {
+  const root = createFixture()
+  const secret = 'fake-value-7f3a'
+
+  writeJson(path.join(root, 'config_overrides.json'), {
+    ...(JSON.parse(
+      readFileSync(path.join(root, 'config_overrides.json'), 'utf8'),
+    ) as Record<string, unknown>),
+    worktrees: { copy_env_files: true },
+  })
+  writeJson(path.join(root, 'runtime', 'repository-checks.json'), {
+    ...loadRepositoryChecks(root),
+    setup: ['test -s .env'],
+  })
+
+  const record = createWorktreeRecord(root, 'resumed')
+  const copy = path.join(root, record.path, '.env')
+  const run = createRun(root, {
+    workflowSlug: 'delivery',
+    requestPath: 'request.md',
+    workspace: record.path,
+    worktree: record,
+    startStage: 'verify',
+  })
+
+  assert.equal(existsSync(copy), false)
+  writeFileSync(path.join(root, '.env'), `VALUE=${secret}\n`)
+
+  const progress: string[] = []
+  const prepared = prepareInvocation(root, run.run_id, {
+    onProgress: (message) => progress.push(message),
+  })
+
+  assert.equal(prepared.state.workspace_setup?.status, 'passed')
+  assert.ok(
+    progress.includes('copied local files into the worktree: .env'),
+    progress.join('\n'),
+  )
+  assert.equal(existsSync(copy), true)
+
+  // The stage is prepared but not submitted, so this call resumes it.
+  rmSync(copy)
+  assert.equal(
+    prepareInvocation(root, run.run_id).invocation?.invocation_id,
+    prepared.invocation?.invocation_id,
+  )
+  assert.equal(existsSync(copy), true)
+
+  // Run records name the path at most, never the value.
+  for (const entry of readdirSync(path.join(root, 'runtime'), {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (entry.isFile()) {
+      const file = path.join(entry.parentPath, entry.name)
+
+      assert.equal(readFileSync(file).includes(secret), false, file)
+    }
+  }
 })
 
 test('repository-check --worktree refuses missing names and runs in an existing worktree', () => {

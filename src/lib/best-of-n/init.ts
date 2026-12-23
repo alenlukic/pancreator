@@ -25,6 +25,11 @@ import { keywordRunSuffixFrom } from '../naming.js'
 import { makeUniqueRunId, now } from '../state.js'
 import { loadWorkflow, workflowPersonaNames } from '../workflow.js'
 import {
+  copyPlannedLocalFiles,
+  planLocalFiles,
+  type LocalFilePlan,
+} from '../worktrees.js'
+import {
   agentSuffix,
   type BestOfNConfigsFile,
   bestOfNDir,
@@ -55,6 +60,7 @@ interface SessionPlan {
   defaults: Record<string, string>
   candidatePersonas: string[]
   operatorArtifacts: boolean
+  localFiles: LocalFilePlan
 }
 
 /**
@@ -156,6 +162,7 @@ export function initBestOfN(
     )
   }
 
+  const localFiles = planLocalFiles(root, root)
   const bonId = makeUniqueRunId(
     path.join(root, 'runtime', 'logs', 'best-of-n'),
     keywordRunSuffixFrom(
@@ -205,6 +212,7 @@ export function initBestOfN(
     defaults,
     candidatePersonas,
     operatorArtifacts: options.operatorArtifacts ?? false,
+    localFiles,
   }
 
   // The record does not exist yet, so the mutex is taken directly rather than
@@ -249,6 +257,7 @@ function createSessionCandidates(
     const worktreePath = resolveInside(root, pending.worktree_path)
 
     gitWorktreeAdd(root, worktreePath, plan.head)
+    copyPlannedLocalFiles(plan.localFiles, worktreePath)
     runSetupCommands(plan.configs.setup, worktreePath, {
       label: `candidate '${pending.slot}'`,
       code: 'BEST_OF_N_SETUP_FAILED',

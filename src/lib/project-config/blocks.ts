@@ -14,7 +14,8 @@ import { AWAY_MODE_ACTIONS, PROJECT_CONFIG_PATH } from './files.js'
 /**
  * Validate the optional `worktrees` block of `config.json`: a
  * repository-relative `root`, a whitespace-free `branch_prefix`,
- * worktree-relative `readiness_paths`, and non-empty `setup` commands. Throws
+ * worktree-relative `readiness_paths`, a boolean `copy_env_files`, copyable
+ * `local_files`, and non-empty `setup` commands. Throws
  * `PanError` `INVALID_PROJECT_CONFIG` on the first violation; an absent block
  * passes.
  */
@@ -48,6 +49,13 @@ export function assertWorktreesBlock(value: unknown): void {
   )
 
   assertWorktreeReadinessPaths(value.readiness_paths)
+  invariant(
+    value.copy_env_files === undefined ||
+      typeof value.copy_env_files === 'boolean',
+    `${PROJECT_CONFIG_PATH}.worktrees.copy_env_files MUST be a boolean when present.`,
+    { code: 'INVALID_PROJECT_CONFIG' },
+  )
+  assertWorktreeLocalFiles(value.local_files)
 
   if (value.setup === undefined) {
     return
@@ -88,6 +96,57 @@ function assertWorktreeReadinessPaths(value: unknown): void {
         !path.isAbsolute(entry) &&
         !path.normalize(entry).startsWith('..'),
       `${source} MUST be a non-empty worktree-relative path.`,
+      { code: 'INVALID_PROJECT_CONFIG' },
+    )
+  }
+}
+
+/** Directories whose contents a worktree must build or own itself. */
+const UNCOPYABLE_DIRECTORIES = new Set([
+  '.git',
+  '.pancreator',
+  '.venv',
+  'venv',
+  'site-packages',
+  'node_modules',
+  '.cache',
+  '__pycache__',
+])
+
+/** Whether a repository-relative path may be copied into a worktree. */
+export function isCopyableLocalFile(relative: string): boolean {
+  const normalized = path.posix.normalize(relative)
+
+  return (
+    relative.trim().length > 0 &&
+    !path.isAbsolute(relative) &&
+    normalized !== '.' &&
+    !normalized.endsWith('/') &&
+    !normalized
+      .split('/')
+      .some(
+        (segment) => segment === '..' || UNCOPYABLE_DIRECTORIES.has(segment),
+      )
+  )
+}
+
+function assertWorktreeLocalFiles(value: unknown): void {
+  if (value === undefined) {
+    return
+  }
+
+  invariant(
+    Array.isArray(value),
+    `${PROJECT_CONFIG_PATH}.worktrees.local_files MUST be an array when present.`,
+    { code: 'INVALID_PROJECT_CONFIG' },
+  )
+
+  for (const [index, entry] of value.entries()) {
+    invariant(
+      typeof entry === 'string' && isCopyableLocalFile(entry),
+      `${PROJECT_CONFIG_PATH}.worktrees.local_files[${index}] MUST be a ` +
+        'repository-relative file path outside dependency, cache, and ' +
+        'Pancreator directories.',
       { code: 'INVALID_PROJECT_CONFIG' },
     )
   }

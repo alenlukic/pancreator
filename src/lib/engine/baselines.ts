@@ -24,6 +24,7 @@ import {
   toRepoRelative,
   writeJsonAtomic,
 } from '../io.js'
+import { isGitRepository } from '../git.js'
 import { resolveRunLayout } from '../run-layout.js'
 import {
   appendTargetFastWallRun,
@@ -52,7 +53,11 @@ import {
   loadRepositoryCheckBaseline,
   repositoryCheckBaselinesCaptured,
 } from '../validation.js'
-import { worktreeReadiness } from '../worktrees.js'
+import {
+  describeLocalFiles,
+  fillLocalFiles,
+  worktreeReadiness,
+} from '../worktrees.js'
 
 import { recordRunAdvisories, workspaceSnapshotForRun } from './core.js'
 import {
@@ -197,6 +202,32 @@ export function workflowNeedsProvisionedWorkspace(
       stage.criteria.some((criterion) => criterion.type === 'shell') ||
       (stage.evidence_workers?.length ?? 0) > 0,
   )
+}
+
+/**
+ * Copy the untracked local files, such as `.env`, that a run's worktree lacks.
+ *
+ * Every prepare does this, so a run resumed in a worktree that predates the
+ * copy works, and setup and baseline checks see the files. A run in the
+ * configured workspace needs nothing.
+ */
+export function ensureWorktreeLocalFiles(
+  root: string,
+  state: RunState,
+  onProgress?: (message: string) => void,
+): void {
+  const workspace = path.resolve(root, state.workspace_root || '.')
+
+  if (
+    workspace === path.resolve(root, configuredWorkspaceRoot(root)) ||
+    !isGitRepository(workspace)
+  ) {
+    return
+  }
+
+  for (const message of describeLocalFiles(fillLocalFiles(root, workspace))) {
+    onProgress?.(message)
+  }
 }
 
 /**

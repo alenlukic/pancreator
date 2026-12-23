@@ -129,7 +129,14 @@ export interface CreatedWorktree extends WorktreeRecord {
    * rather than the worktree's durable identity.
    */
   carried_paths: string[]
+  /** Untracked local files, such as `.env`, copied from the target checkout. */
+  copied_local_files: string[]
+  /** One line for each local file that needs operator attention. */
+  local_file_notices: string[]
 }
+
+/** A record with what resolving it copied into the worktree. */
+export type ResolvedWorktree = Omit<CreatedWorktree, 'carried_paths'>
 
 export interface ListedWorktree extends WorktreeRecord {
   registered: boolean

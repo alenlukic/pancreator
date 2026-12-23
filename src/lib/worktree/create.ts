@@ -42,6 +42,11 @@ import {
   cleanTreeRefusal,
 } from '../workspace-attribution.js'
 import {
+  copyPlannedLocalFiles,
+  fillLocalFiles,
+  planLocalFiles,
+} from './local-files.js'
+import {
   carryAttributedInputs,
   handoffSelfDevelopmentLocalConfig,
   isWorktreeName,
@@ -51,6 +56,7 @@ import {
   type CreateWorktreeOptions,
   type CreatedWorktree,
   type ListedWorktree,
+  type ResolvedWorktree,
   type WorktreeIndex,
   type WorktreeRecord,
 } from './store.js'
@@ -117,10 +123,11 @@ function sourceCommit(
  * Under the worktree index mutex, add a Git worktree on a new branch named
  * after it (from `from` or the repository HEAD), or adopt an existing
  * registered checkout already on that branch. Records it in the index before
- * handing off local configuration, carrying attributed inputs, and running the
- * configured setup commands. Throws `PanError` `INVALID_WORKTREE_NAME`,
- * `WORKTREE_EXISTS`, `WORKTREE_PATH_EXISTS`, `WORKTREE_BRANCH_EXISTS`, or
- * `WORKTREE_SETUP_FAILED`, among others.
+ * handing off local configuration, carrying attributed inputs, copying
+ * untracked local files such as `.env`, and running the configured setup
+ * commands. Throws `PanError` `INVALID_WORKTREE_NAME`, `WORKTREE_EXISTS`,
+ * `WORKTREE_PATH_EXISTS`, `WORKTREE_BRANCH_EXISTS`,
+ * `WORKTREE_LOCAL_FILE_UNAVAILABLE`, or `WORKTREE_SETUP_FAILED`, among others.
  */
 export function createWorktree(
   root: string,
@@ -202,6 +209,14 @@ function addWorktree(
   const commit =
     adoptedHead ?? sourceCommit(root, repositoryRoot, index, options.from)
 
+  // Checked before Git creates anything, so an unreadable file leaves no
+  // half-made worktree behind.
+  const localFilePlan = planLocalFiles(
+    root,
+    repositoryRoot,
+    adoptable ? worktreePath : undefined,
+  )
+
   if (!adoptable) {
     ensureDir(path.dirname(worktreePath))
     gitWorktreeAddOnBranch(repositoryRoot, worktreePath, branch, commit)
@@ -231,6 +246,7 @@ function addWorktree(
   handoffSelfDevelopmentLocalConfig(root, worktreePath)
 
   const carriedPaths = carryAttributedInputs(root, worktreePath)
+  const localFiles = copyPlannedLocalFiles(localFilePlan, worktreePath)
 
   runSetupCommands(config.setup, worktreePath, {
     label: `worktree '${name}'`,
@@ -241,7 +257,12 @@ function addWorktree(
     syncSelfDevelopmentWorktreeProjection(worktreePath)
   }
 
-  return { ...record, carried_paths: carriedPaths }
+  return {
+    ...record,
+    carried_paths: carriedPaths,
+    copied_local_files: localFiles.copied,
+    local_file_notices: localFiles.notices,
+  }
 }
 
 /**
@@ -422,7 +443,8 @@ export function resolveWorktreeWorkspace(root: string, name: string): string {
 
 /**
  * Worktree a `--worktree <name>` option names, created when the index does
- * not hold it yet. Run, utility, and standalone surfaces that create or
+ * not hold it yet. An existing worktree receives the local files it lacks.
+ * Run, utility, and standalone surfaces that create or
  * resolve a workspace use this function. Release surfaces use
  * `resolveReleaseWorktree` instead: they name an existing candidate and
  * must not create one.
@@ -431,7 +453,7 @@ export function resolveOrCreateWorktree(
   root: string,
   name: string,
   description: string,
-): WorktreeRecord {
+): ResolvedWorktree {
   const host = worktreeIndexHost(root, name)
   const existing = indexedWorktree(host, name)
 
@@ -439,10 +461,14 @@ export function resolveOrCreateWorktree(
     return createWorktree(root, name, { description })
   }
 
-  const workspace = resolveWorktreeWorkspace(host, name)
+  const workspace = path.resolve(host, resolveWorktreeWorkspace(host, name))
+  const localFiles = fillLocalFiles(host, workspace)
+
   return {
     ...existing,
-    path: path.relative(root, path.resolve(host, workspace)) || '.',
+    path: path.relative(root, workspace) || '.',
+    copied_local_files: localFiles.copied,
+    local_file_notices: localFiles.notices,
   }
 }
 

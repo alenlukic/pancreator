@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.9.0] - 2026-12-23
+
+### Added
+
+- Copy untracked `.env` files into each worktree before setup ([local files](src/lib/worktree/local-files.ts), [operator guide](docs/operator-guide.md)).
+- Accept extra worktree files in `worktrees.local_files`, and turn the `.env` copy off with `worktrees.copy_env_files` ([config schema](library/schemas/config.schema.json)).
+
 ## [11.8.0] - 2026-12-22
 
 ### Changed

@@ -20,6 +20,7 @@ import { HELP_BODY, validatePanInvocation } from '../lib/pan-command-grammar.js'
 import {
   readWorktreeIndex,
   worktreeIndexHost,
+  describeLocalFiles,
   resolveOrCreateWorktree,
   resolveExistingWorktree,
   resolveWorktreeWorkspace,
@@ -325,6 +326,13 @@ export function sharedWorktreeWorkspace(
     name,
     description ?? `Worktree '${name}'`,
   )
+
+  for (const message of describeLocalFiles({
+    copied: record.copied_local_files,
+    notices: record.local_file_notices,
+  })) {
+    process.stderr.write(`[pan worktree:${name}] ${message}\n`)
+  }
 
   return record
 }

@@ -13,6 +13,8 @@ import { sha256 } from '../io.js'
 interface RunGitOptions {
   allowFailure?: boolean
   env?: NodeJS.ProcessEnv
+  /** Text for the standard input of `git`. */
+  input?: string
 }
 
 /**
@@ -29,6 +31,7 @@ export function runGit(
     cwd: root,
     encoding: 'utf8',
     env: options.env,
+    input: options.input,
     maxBuffer: 20 * 1024 * 1024,
   })
 

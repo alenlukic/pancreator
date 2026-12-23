@@ -27,6 +27,7 @@ export {
   harnessConfigName,
 } from './project-config/files.js'
 export {
+  isCopyableLocalFile,
   isLoopbackHostname,
   resolveSpendSyncOrigin,
   DEFAULT_HANDOFF_MODEL,

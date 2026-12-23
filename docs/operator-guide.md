@@ -1614,6 +1614,33 @@ An installation that declares no `worktrees.readiness_paths` cannot have its pro
 
 Best-of-N candidate worktrees are separate. They live under `worktrees/<bon-id>/` and remain owned by `./bin/pan best-of-n`, so `pan worktree` neither lists nor removes them. Existing sessions may still reference legacy paths under `runtime/worktrees/<bon-id>/`; those paths remain authoritative until the operator removes the session.
 
+### Local files in worktrees
+
+Git checks out only tracked files, so a worktree starts without an ignored `.env`. Pancreator copies these files from the target checkout before the setup commands and the baseline checks run. It needs no configuration for `.env` and its variants, such as `client/.env.local`.
+
+- Every worktree that Pancreator creates gets the files: `worktree create`, `--worktree <name>`, cohort chunk and release runs, best-of-N candidates, and the target that `reconcile --into-branch` creates.
+- A worktree that already exists gets the files it lacks when you select it with `--worktree <name>`, and each time a run prepares a stage in it. A run that you resume in an older worktree therefore works.
+- Pancreator copies only untracked files. It never replaces a file in the worktree. It keeps the file permissions, and it copies the content of a linked file.
+- A copy is independent. When you change the original later, update or delete the copy in each worktree. The next prepare replaces a deleted copy.
+- Pancreator does not search ignored directories, dependency directories, or `.pancreator/`. It also skips templates and backups, such as `.env.example` and `.env.backup`.
+- When Git does not ignore a file, Pancreator adds its path to `.git/info/exclude`. The copy then never shows as a workspace change. That file applies to every checkout of the clone, so `git status` no longer lists the original either. When a `.gitignore` rule keeps the file visible, Pancreator does not copy it and says so.
+- When a file cannot be read, the command stops with `WORKTREE_LOCAL_FILE_UNAVAILABLE` before it creates the worktree. The message names the path. Output and run records show paths only, never file contents.
+
+Declare more files, or turn off the `.env` copy, in `config.json` or `config_overrides.json`:
+
+```json
+{
+  "worktrees": {
+    "local_files": ["config/local.yaml"],
+    "copy_env_files": false
+  }
+}
+```
+
+`local_files` lists exact repository-relative file paths. Each one must exist in the target checkout. The two settings are independent: `copy_env_files` controls only the `.env` search, and it defaults to `false` in Pancreator self-development, where Pancreator reads `.env` from the main checkout.
+
+A worktree with these files uses the same services as the main checkout, such as the same database. If a test suite writes to a service that `.env` names, use a separate `.env` in the worktree or set `copy_env_files` to `false`.
+
 ### Reconciling worktrees
 
 ```sh

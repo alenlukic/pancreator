@@ -85,6 +85,9 @@ scaffolding step.
 - `setup` commands run once in every fresh worktree. A worktree starts without
   installed dependencies, so declare whatever the repository checks need. A
   failed setup command fails `init`.
+- Each candidate worktree receives the target's untracked `.env` files before
+  the `setup` commands run. See
+  [local files in worktrees](operator-guide.md#local-files-in-worktrees).
 - Every persona key must name a persona the candidate or consolidation workflow
   declares, or one `config.json` maps a default for. A misspelled key fails
   `init` instead of silently running the default model.

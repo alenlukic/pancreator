@@ -29,6 +29,7 @@ import {
   workspaceCleanliness,
   cleanTreeRefusal,
 } from '../workspace-attribution.js'
+import { copyPlannedLocalFiles, planLocalFiles } from './local-files.js'
 import {
   isWorktreeName,
   newWorktreeRoot,
@@ -273,6 +274,8 @@ function resolveReconcileTarget(
     { code: 'WORKTREE_PATH_EXISTS' },
   )
 
+  const localFilePlan = planLocalFiles(root, repositoryRoot)
+
   ensureDir(path.dirname(worktreePath))
 
   gitWorktreeAddOnExistingBranch(repositoryRoot, worktreePath, branch)
@@ -290,6 +293,7 @@ function resolveReconcileTarget(
     schema_version: 1,
     worktrees: [...index.worktrees, record],
   })
+  copyPlannedLocalFiles(localFilePlan, worktreePath)
 
   return worktreeReconcileTarget(root, record)
 }

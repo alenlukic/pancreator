@@ -89,6 +89,7 @@ import { stageFieldContract } from '../validation/stage-field-contract.js'
 import {
   ensureWorkflowRepositoryCheckBaselines,
   ensureWorkspaceProvisioned,
+  ensureWorktreeLocalFiles,
   repositoryCheckBaselineGaps,
 } from './baselines.js'
 import { pauseForLimit } from './limits.js'
@@ -178,6 +179,8 @@ export function prepareInvocation(
         })
       }
     }
+
+    ensureWorktreeLocalFiles(root, state, options.onProgress)
 
     if (
       state.pending_action.type === 'invoke_agent' &&

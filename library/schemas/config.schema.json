@@ -460,6 +460,18 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "copy_env_files": {
+          "type": "boolean",
+          "description": "Copy the untracked .env files of the target checkout, such as .env and client/.env.local, into its worktrees. Defaults to true in a target installation and to false in Pancreator self-development."
+        },
+        "local_files": {
+          "type": "array",
+          "description": "More untracked files to copy into worktrees, as repository-relative file paths. Dependency, cache, and Pancreator directories are refused.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }

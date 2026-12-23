@@ -41,6 +41,13 @@ export interface WorktreesConfig {
    * provision reports what it is missing by name.
    */
   readiness_paths?: string[]
+  /**
+   * Copy untracked `.env` files into worktrees. Defaults to true in a target
+   * installation and to false in Pancreator self-development.
+   */
+  copy_env_files?: boolean
+  /** Extra untracked files to copy, as repository-relative paths. */
+  local_files?: string[]
 }
 
 export interface ResolvedWorktreesConfig {
@@ -48,6 +55,8 @@ export interface ResolvedWorktreesConfig {
   branch_prefix: string
   setup: string[]
   readiness_paths: string[]
+  copy_env_files: boolean
+  local_files: string[]
 }
 
 /**

@@ -308,13 +308,20 @@ export function resolveRegisteredInstallation(
 
 /** Worktree defaults for this installation, with code defaults applied. */
 export function worktreesConfig(root: string): ResolvedWorktreesConfig {
-  const configured = loadProjectConfig(root).worktrees
+  const project = loadProjectConfig(root)
+  const configured = project.worktrees
 
   return {
     root: configured?.root ?? DEFAULT_WORKTREE_ROOT,
     branch_prefix: configured?.branch_prefix ?? DEFAULT_WORKTREE_BRANCH_PREFIX,
     setup: configured?.setup ?? [],
     readiness_paths: configured?.readiness_paths ?? [],
+    // Pancreator reads its own `.env` from the main checkout, so only a target
+    // repository needs copies.
+    copy_env_files:
+      configured?.copy_env_files ??
+      project.installation_mode !== 'self_development',
+    local_files: configured?.local_files ?? [],
   }
 }
 
