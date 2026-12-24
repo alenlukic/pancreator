@@ -702,7 +702,7 @@ Exceeding a limit pauses the run and writes a decision record. The operator may 
 - Resume chosen stage: `./bin/pan resume <run-id> --stage implement`
 - Repair directly to any stage: `./bin/pan set-stage <run-id> --stage <stage> --note "reason"`
 - Waive or bypass a stage/gate: `./bin/pan waive-gate <run-id> --note "directive" [--stage <stage>] [--to <stage>] [--criteria <ids>]`
-- Abort: `./bin/pan abort <run-id> --note "reason"`
+- Abort: `./bin/pan abort <run-id> --note "reason"`. This also ends a run whose workspace directory no longer exists.
 
 ### Operator pause
 

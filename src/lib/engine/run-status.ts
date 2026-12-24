@@ -13,7 +13,7 @@ import { operationMutexPath, loadState } from '../state.js'
 import type { RunState } from '../types.js'
 import { loadInvocationValidationStatus } from '../validation.js'
 
-import { dirtyWorkspaceExit, persistRun } from './core.js'
+import { dirtyWorkspaceExit, persistRun, runWorkspaceIsGone } from './core.js'
 import { recordStoppedPrefetches } from './prefetch.js'
 
 interface StatusOptions {
@@ -24,8 +24,9 @@ interface StatusOptions {
  * Cancels a non-terminal run under its operation mutex: moves its inbox request
  * to canceled, clears the stage and invocation, records any uncommitted
  * workspace changes it leaves behind as `dirty_exit`, persists `run_canceled`,
- * and stops surviving prefetch processes. Throws `RUN_TERMINAL` when the run
- * already finished.
+ * and stops surviving prefetch processes. A run whose workspace is gone leaves
+ * nothing to record there, so it ends with `workspace_gone` on the event.
+ * Throws `RUN_TERMINAL` when the run already finished.
  */
 export function abortRun(root: string, runId: string, note = ''): RunState {
   return withOperationMutex(operationMutexPath(root, runId), () => {
@@ -38,6 +39,11 @@ export function abortRun(root: string, runId: string, note = ''): RunState {
       'Run is already terminal.',
       { code: 'RUN_TERMINAL' },
     )
+
+    // Read before anything changes: a workspace that cannot be inspected must
+    // not leave the request canceled under a run that is still open.
+    const workspaceGone = runWorkspaceIsGone(root, state)
+    const leftBehind = workspaceGone ? null : dirtyWorkspaceExit(root, state)
 
     const moved = finishInboxRequest(
       root,
@@ -56,8 +62,6 @@ export function abortRun(root: string, runId: string, note = ''): RunState {
     state.current_invocation = null
     state.operator_pause = null
 
-    const leftBehind = dirtyWorkspaceExit(root, state)
-
     if (leftBehind) {
       state.dirty_exit = leftBehind
     }
@@ -65,6 +69,7 @@ export function abortRun(root: string, runId: string, note = ''): RunState {
     persistRun(root, state, 'run_canceled', {
       note,
       ...(leftBehind ? { dirty_exit: leftBehind } : {}),
+      ...(workspaceGone ? { workspace_gone: true } : {}),
     })
     recordStoppedPrefetches(root, state)
 

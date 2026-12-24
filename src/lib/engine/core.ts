@@ -44,7 +44,7 @@ import type {
 } from '../types.js'
 import { loadWorkflowFile, workflowPersonaNames } from '../workflow.js'
 import { gitWorkspaceSnapshot } from '../git.js'
-import { resolveRoots } from '../workspace/roots.js'
+import { recordedWorkspace, resolveRoots } from '../workspace/roots.js'
 
 /**
  * Appends each message to the run's governance and artifact issues with a
@@ -279,7 +279,35 @@ export function workspaceDirectory(root: string, state: RunState): string {
   return path.resolve(root, state.workspace_root || '.')
 }
 
+/** Whether the directory this run is bound to no longer exists. */
+export function runWorkspaceIsGone(root: string, state: RunState): boolean {
+  return (
+    recordedWorkspace(
+      workspaceDirectory(root, state),
+      `run '${state.run_id}'`,
+    ) === null
+  )
+}
+
+/**
+ * Throws `WORKSPACE_NOT_FOUND` naming the run and its way out when the run's
+ * workspace is gone.
+ */
+export function assertRunWorkspace(root: string, state: RunState): void {
+  const workspace = workspaceDirectory(root, state)
+
+  invariant(
+    !runWorkspaceIsGone(root, state),
+    `The workspace of run '${state.run_id}' no longer exists: ${workspace}. ` +
+      'Restore it to continue the run, or end the run with ' +
+      `${panCommand(root)} abort ${state.run_id}.`,
+    { code: 'WORKSPACE_NOT_FOUND', details: { workspace_root: workspace } },
+  )
+}
+
 function rootsForRun(root: string, state: RunState) {
+  assertRunWorkspace(root, state)
+
   return resolveRoots({
     installation_root: root,
     workspace_root: workspaceDirectory(root, state),

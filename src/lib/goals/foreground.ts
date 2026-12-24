@@ -11,7 +11,7 @@ import { loadRepositoryChecks } from '../repository-checks/config.js'
 import { runRepositoryCheck } from '../repository-checks/runner.js'
 import { listRunIds, loadState, runIsLive } from '../state.js'
 import { resolveExistingWorktree } from '../worktrees.js'
-import { resolveRoots } from '../workspace/roots.js'
+import { recordedWorkspace, resolveRoots } from '../workspace/roots.js'
 import { activeAttempt, readSupervision } from '../supervision/store.js'
 import { selectChanges } from './change-scope.js'
 import { changeReviewObligations } from './routed.js'
@@ -22,6 +22,7 @@ import { appendGoalEvents, goalPath, readGoal } from './store.js'
 import {
   assertNoForegroundGoal,
   withGoalAdmission,
+  withWorkspaceLock,
 } from './foreground-custody.js'
 import type {
   ForegroundGoalSpec,
@@ -54,6 +55,8 @@ const harness: GoalActor = { id: 'foreground-check-runner', role: 'harness' }
  * scope, current proof, and completion. No caller-supplied evidence receipts. */
 export class ForegroundGoal {
   private readonly roots
+  /** The goal's recorded workspace no longer exists, so it can only end. */
+  private readonly workspaceGone: boolean
   private readonly lead: GoalActor
   constructor(
     private readonly installation: string,
@@ -65,15 +68,47 @@ export class ForegroundGoal {
       identity?.installation_mode && identity.workspace_root,
       'Unresolved installation identity',
     )
-    this.roots = resolveRoots({
+    // The journal sits under the installation, whatever became of the workspace.
+    const installed = resolveRoots({
       installation_root: installation,
-      workspace_root: worktree
-        ? resolveExistingWorktree(installation, worktree).path
-        : identity.workspace_root,
+      workspace_root: installation,
     })
+    const recorded = fileExists(goalPath(installed.state_root, id))
+      ? replayGoal(readGoal(installed.state_root, id)).snapshot
+      : null
+
+    this.workspaceGone =
+      recorded !== null &&
+      recordedWorkspace(recorded.workspaceRoot, `goal '${id}'`) === null
+
+    this.roots =
+      recorded && this.workspaceGone
+        ? {
+            ...installed,
+            workspace_root: recorded.workspaceRoot,
+            workspace_id: recorded.workspaceId,
+          }
+        : resolveRoots({
+            installation_root: installation,
+            workspace_root: worktree
+              ? resolveExistingWorktree(installation, worktree).path
+              : identity.workspace_root,
+          })
     this.lead = { id: `foreground:${id}`, role: 'lead' }
   }
+  private assertWorkspace() {
+    invariant(
+      !this.workspaceGone,
+      `The workspace of goal '${this.id}' no longer exists: ` +
+        `${this.roots.workspace_root}. Restore it to continue the goal, or ` +
+        `end an open goal with ${panCommand(this.installation)} goal cancel ` +
+        `${this.id} --note <reason>.`,
+      { code: 'WORKSPACE_NOT_FOUND' },
+    )
+  }
   private snapshot(paths: string[]) {
+    this.assertWorkspace()
+
     // Git can omit ignored files even when a criterion explicitly names one.
     const files: Record<string, string> = {}
 
@@ -138,16 +173,22 @@ export class ForegroundGoal {
 
     for (const runId of listRunIds(this.installation)) {
       const run = loadState(this.installation, runId)
+      // A run whose workspace is gone holds nothing. One recreated at the same
+      // path resolves again, so its run still refuses the goal.
       invariant(
         !runIsLive(run) ||
-          realpathSync(path.resolve(this.installation, run.workspace_root)) !==
-            this.roots.workspace_root,
+          recordedWorkspace(
+            path.resolve(this.installation, run.workspace_root),
+            `run '${runId}'`,
+          ) !== this.roots.workspace_root,
         `Workspace occupied by legacy run ${runId}; finish it, or end it with ${panCommand(this.installation)} abort ${runId}`,
         { code: 'GOAL_WORKSPACE_OCCUPIED' },
       )
     }
   }
   private withAdmission<T>(work: (hold: () => void) => T): T {
+    this.assertWorkspace()
+
     return withGoalAdmission(
       this.installation,
       this.roots.workspace_root,
@@ -158,12 +199,13 @@ export class ForegroundGoal {
     )
   }
   start(spec: ForegroundRequest) {
+    invariant(
+      !fileExists(goalPath(this.roots.state_root, this.id)),
+      `Goal ${this.id} already exists; choose another id`,
+      { code: 'GOAL_EXISTS' },
+    )
+
     return this.withAdmission(() => {
-      invariant(
-        !fileExists(goalPath(this.roots.state_root, this.id)),
-        `Goal ${this.id} already exists; choose another id`,
-        { code: 'GOAL_EXISTS' },
-      )
       invariant(
         Array.isArray(spec.paths) &&
           spec.paths.every(
@@ -328,7 +370,9 @@ export class ForegroundGoal {
           ...new Set([...view.obligations.values()].map((o) => o.requirement)),
         ],
         check_results: goalChecks(view),
-        ...openGoalChanges(this.roots.workspace_root, foreground.baseline),
+        ...(this.workspaceGone
+          ? {}
+          : openGoalChanges(this.roots.workspace_root, foreground.baseline)),
         assessment,
       }
     }
@@ -669,7 +713,7 @@ export class ForegroundGoal {
     state: 'active' | 'paused' | 'canceled',
     reason: string,
   ) {
-    return this.withAdmission(() => {
+    const apply = () => {
       const record = this.record()
       invariant(
         record.events.length === expected,
@@ -682,6 +726,15 @@ export class ForegroundGoal {
           operator,
         ),
       )
-    })
+    }
+
+    // Canceling only releases the reservation, so it needs no workspace.
+    return this.workspaceGone && state === 'canceled'
+      ? withWorkspaceLock(
+          this.roots.state_root,
+          this.roots.workspace_root,
+          apply,
+        )
+      : this.withAdmission(apply)
   }
 }

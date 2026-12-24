@@ -17,11 +17,20 @@ export function withGoalAdmission<T>(
     installation_root: root,
     workspace_root: workspace,
   })
-  ensureDir(roots.state_root)
-  const lock = path.join(
-    roots.state_root,
-    `direct-${sha256(roots.workspace_root)}.lock`,
+
+  return withWorkspaceLock(roots.state_root, roots.workspace_root, (hold) =>
+    work(roots.state_root, hold),
   )
+}
+
+/** The admission mutex alone, for a workspace that may no longer exist. */
+export function withWorkspaceLock<T>(
+  stateRoot: string,
+  workspace: string,
+  work: (hold: () => void) => T,
+): T {
+  ensureDir(stateRoot)
+  const lock = path.join(stateRoot, `direct-${sha256(workspace)}.lock`)
 
   try {
     mkdirSync(lock)
@@ -41,7 +50,7 @@ export function withGoalAdmission<T>(
   let held = false
 
   try {
-    return work(roots.state_root, () => {
+    return work(() => {
       held = true
     })
   } finally {

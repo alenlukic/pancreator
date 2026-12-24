@@ -1,7 +1,13 @@
-import { accessSync, constants, lstatSync, statSync } from 'node:fs'
+import {
+  accessSync,
+  constants,
+  lstatSync,
+  realpathSync,
+  statSync,
+} from 'node:fs'
 import path from 'node:path'
 
-import { invariant } from '../errors.js'
+import { errorMessage, invariant, isNodeError, PanError } from '../errors.js'
 import { canonicalize, ensureDir, fileExists, sha256 } from '../io.js'
 import { readProjectConfig } from '../project-config.js'
 import type { ResolvedRoots } from '../types.js'
@@ -79,6 +85,36 @@ function normalizeRelativeStateRoot(stateRoot: string): string {
   )
 
   return collapsed
+}
+
+/**
+ * Canonical path of a workspace recorded earlier, or null when no directory is
+ * there any more. Only a missing path counts as gone. Any other failure throws
+ * `WORKSPACE_UNREADABLE` naming `owner`, because a workspace nobody can
+ * inspect may still be in use.
+ */
+export function recordedWorkspace(
+  directory: string,
+  owner: string,
+): string | null {
+  try {
+    const canonical = realpathSync.native(directory)
+
+    return statSync(canonical).isDirectory() ? canonical : null
+  } catch (error) {
+    if (
+      isNodeError(error) &&
+      (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+    ) {
+      return null
+    }
+
+    throw new PanError(
+      `Cannot inspect the workspace of ${owner}: ${errorMessage(error)}. ` +
+        `Restore access to ${directory}, then retry.`,
+      { code: 'WORKSPACE_UNREADABLE' },
+    )
+  }
 }
 
 /**

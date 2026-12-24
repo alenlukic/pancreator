@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { assertRunWorkspace } from '../lib/engine/core.js'
 import { getRunState } from '../lib/engine/run-status.js'
 import type { DeliveryRouteOptions } from '../lib/cohorts/state.js'
 import { PanError } from '../lib/errors.js'
@@ -372,6 +373,8 @@ export function assertRunWorktreeBinding(
   if (!binding) {
     return
   }
+
+  assertRunWorkspace(root, state)
 
   const owner = worktreeIndexHost(root, binding.name)
   const record = readWorktreeIndex(owner).worktrees.find(

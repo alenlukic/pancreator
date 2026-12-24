@@ -2,15 +2,18 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { prepareInvocation } from '../../src/lib/engine.js'
+import { abortRun, pauseRun, prepareInvocation } from '../../src/lib/engine.js'
 import {
   AGENT_REPOSITORY_CHECK_RUNS_FILE,
   loadRepositoryChecks,
@@ -18,7 +21,10 @@ import {
 import { resolveRunLayout } from '../../src/lib/run-layout.js'
 import { loadState, statePath } from '../../src/lib/state.js'
 import type { RunState } from '../../src/lib/types.js'
-import { createWorktree as createWorktreeRecord } from '../../src/lib/worktrees.js'
+import {
+  createWorktree as createWorktreeRecord,
+  removeWorktree,
+} from '../../src/lib/worktrees.js'
 import { createFixture, writeJson } from '../helpers.js'
 import { createRun } from '../run-helpers.js'
 
@@ -614,4 +620,181 @@ test('repository-check refuses full for a verify-stage worker before execution',
   assert.notEqual(claimed.status, 0)
   assert.match(claimed.stderr, /HARNESS_INITIATION_UNVERIFIED/u)
   assert.equal(existsSync(marker), false)
+})
+
+function pan(root: string, args: string[], input?: string) {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    cwd: root,
+    env: { ...process.env, PANCREATOR_ROOT: root },
+    encoding: 'utf8',
+    timeout: 60_000,
+    ...(input === undefined ? {} : { input }),
+  })
+
+  return {
+    status: result.status,
+    output: result.stdout + result.stderr,
+    json: () => JSON.parse(result.stdout) as Record<string, unknown>,
+  }
+}
+
+function startGoal(root: string, id: string, worktree: string) {
+  return pan(
+    root,
+    ['goal', 'start', id, '--request', '-', '--worktree', worktree],
+    'Write the notes',
+  )
+}
+
+/** A run on a new worktree, started from a queued inbox request. */
+function runOnWorktree(root: string, name: string) {
+  const worktree = createWorktreeRecord(root, name)
+  const request = `runtime/inbox/queue/${name}.md`
+
+  mkdirSync(path.join(root, 'runtime/inbox/queue'), { recursive: true })
+  writeFileSync(path.join(root, request), `# ${name}\n`)
+
+  const run = createRun(root, {
+    requestPath: request,
+    workspace: worktree.path,
+    worktree,
+  })
+
+  return { runId: run.run_id, workspace: path.join(root, worktree.path) }
+}
+
+test('an open run whose workspace is gone blocks only a goal on that workspace', () => {
+  const root = createFixture()
+  const { runId, workspace } = runOnWorktree(root, 'stale')
+
+  createWorktreeRecord(root, 'fresh')
+  rmSync(workspace, { recursive: true })
+
+  const elsewhere = startGoal(root, 'elsewhere', 'fresh')
+
+  assert.equal(elsewhere.status, 0, elsewhere.output)
+
+  // The run could resume into a worktree recreated at its recorded path.
+  removeWorktree(root, 'stale')
+  spawnSync('git', ['branch', '-D', 'stale'], { cwd: root })
+  createWorktreeRecord(root, 'stale')
+
+  const recreated = startGoal(root, 'recreated', 'stale')
+
+  assert.equal(recreated.status, 1)
+  assert.match(recreated.output, /GOAL_WORKSPACE_OCCUPIED/u)
+  assert.match(recreated.output, new RegExp(`abort ${runId}`, 'u'))
+})
+
+test('a run bound through a symlink still occupies the workspace, and an unreadable workspace is reported', () => {
+  const root = createFixture()
+  const worktree = createWorktreeRecord(root, 'real')
+  const alias = path.join(root, 'runtime', 'alias')
+
+  createWorktreeRecord(root, 'other')
+  symlinkSync(path.join(root, worktree.path), alias)
+
+  const { run_id: runId } = createRun(root, {
+    requestPath: 'request.md',
+    workspace: alias,
+  })
+  const occupied = startGoal(root, 'occupied', 'real')
+
+  assert.equal(occupied.status, 1)
+  assert.match(occupied.output, /GOAL_WORKSPACE_OCCUPIED/u)
+
+  // A link to itself fails with ELOOP, which does not prove absence.
+  unlinkSync(alias)
+  symlinkSync(alias, alias)
+
+  const unreadable = startGoal(root, 'unreadable', 'other')
+
+  assert.equal(unreadable.status, 1)
+  assert.match(unreadable.output, /WORKSPACE_UNREADABLE/u)
+  assert.match(unreadable.output, new RegExp(runId, 'u'))
+  assert.throws(() => abortRun(root, runId), { code: 'WORKSPACE_UNREADABLE' })
+  assert.equal(loadState(root, runId).status, 'running')
+})
+
+test('abort ends a run whose workspace is gone, and other commands name that route', () => {
+  const root = createFixture()
+  const { runId, workspace } = runOnWorktree(root, 'gone')
+
+  rmSync(workspace, { recursive: true })
+
+  assert.throws(() => pauseRun(root, runId), {
+    code: 'WORKSPACE_NOT_FOUND',
+    message: new RegExp(`run '${runId}'.*abort ${runId}`, 'u'),
+  })
+
+  const resumed = pan(root, ['resume', runId])
+
+  assert.equal(resumed.status, 1)
+  assert.match(resumed.output, /WORKSPACE_NOT_FOUND/u)
+  assert.match(resumed.output, new RegExp(`abort ${runId}`, 'u'))
+  assert.equal(pan(root, ['status', runId]).status, 0)
+
+  const aborted = pan(root, ['abort', runId, '--note', 'worktree deleted'])
+
+  assert.equal(aborted.status, 0, aborted.output)
+
+  const state = loadState(root, runId)
+
+  assert.equal(state.status, 'canceled')
+  assert.equal(state.current_stage, null)
+  assert.deepEqual(state.pending_action, { type: 'none' })
+  assert.equal(state.dirty_exit, undefined)
+  assert.deepEqual(readdirSync(path.join(root, 'runtime/inbox/canceled')), [
+    'gone.md',
+  ])
+
+  const events = readFileSync(
+    path.join(resolveRunLayout(root, runId).agent.absolute, 'events.jsonl'),
+    'utf8',
+  )
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+  const canceled = events.find((event) => event.type === 'run_canceled')
+
+  assert.ok(canceled)
+  assert.match(JSON.stringify(canceled), /"note":"worktree deleted"/u)
+  assert.match(JSON.stringify(canceled), /"workspace_gone":true/u)
+})
+
+test('status and cancel reach a goal whose worktree is gone', () => {
+  const root = createFixture()
+  const deleted = createWorktreeRecord(root, 'deleted')
+
+  createWorktreeRecord(root, 'removed')
+
+  for (const name of ['deleted', 'removed']) {
+    const started = startGoal(root, name, name)
+
+    assert.equal(started.status, 0, started.output)
+  }
+
+  rmSync(path.join(root, deleted.path), { recursive: true })
+  removeWorktree(root, 'removed', { force: true })
+
+  for (const name of ['deleted', 'removed']) {
+    const goal = (action: string, ...args: string[]) =>
+      pan(root, ['goal', action, name, '--worktree', name, ...args])
+    const status = goal('status')
+
+    assert.equal(status.status, 0, status.output)
+    assert.equal(status.json().state, 'active')
+
+    const finished = goal('finish', '--note', 'done')
+
+    assert.equal(finished.status, 1)
+    assert.match(finished.output, /WORKSPACE_NOT_FOUND/u)
+    assert.match(finished.output, new RegExp(`goal cancel ${name}`, 'u'))
+
+    const canceled = goal('cancel', '--note', 'worktree deleted')
+
+    assert.equal(canceled.status, 0, canceled.output)
+    assert.equal(canceled.json().state, 'canceled')
+    assert.match(startGoal(root, name, name).output, /GOAL_EXISTS/u)
+  }
 })

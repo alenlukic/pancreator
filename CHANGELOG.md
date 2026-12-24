@@ -1,5 +1,13 @@
 # Changelog
 
+## [11.10.2] - 2026-12-24
+
+### Fixed
+
+- End a run whose workspace directory no longer exists ([abort](src/lib/engine/run-status.ts)).
+- Keep `goal status` and `goal cancel` when the workspace of a goal is gone ([foreground](src/lib/goals/foreground.ts)).
+- Start a goal in another workspace when an open run has no directory ([core](src/lib/engine/core.ts)).
+
 ## [11.10.1] - 2026-12-24
 
 ### Changed
