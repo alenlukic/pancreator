@@ -852,6 +852,10 @@
     {
       "version": "11.10.0",
       "commit": "ffc31a64941546bd146f3dc81c14a251e1eb7234"
+    },
+    {
+      "version": "11.10.1",
+      "commit": "b90c4a53cf7de5ee273b3d41d54d8d82797822e8"
     }
   ]
 }
