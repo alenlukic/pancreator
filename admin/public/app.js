@@ -1,4 +1,4 @@
-import { project, commands, installationUpdate } from './catalog.js'
+import { project, navigationFor, installationUpdate } from './catalog.js'
 import { build, flow } from './args.js'
 
 const $ = (id) => document.getElementById(id)
@@ -142,34 +142,49 @@ document.addEventListener('keydown', (event) => {
   }
 })
 
-const navigation = [installationUpdate, ...commands]
-for (const category of new Set(navigation.map((c) => c.category))) {
-  const group = document.createElement('section')
-  const heading = document.createElement('h2')
-  heading.textContent = category
-  group.append(heading)
+function renderNavigation() {
+  const navigation = navigationFor(selectedInstallation())
+  $('list').replaceChildren()
+  for (const category of new Set(navigation.map((c) => c.category))) {
+    const group = document.createElement('section')
+    const heading = document.createElement('h2')
+    heading.textContent = category
+    group.append(heading)
 
-  for (const command of navigation.filter((c) => c.category === category)) {
-    const button = document.createElement('button')
-    button.dataset.id = command.id
-    button.dataset.search = [category, command.name, ...command.argv]
-      .join(' ')
-      .toLowerCase()
-    button.append(icon(command.icon), command.name)
-    button.onclick = () => {
-      menu(false)
-      select(command)
-      $('title').focus({ preventScroll: true })
-      document.querySelector('main').scrollTop = 0
+    for (const command of navigation.filter((c) => c.category === category)) {
+      const button = document.createElement('button')
+      button.dataset.id = command.id
+      const actions = command.fields?.find(({ key }) => key === 'action')
+      button.dataset.search = [
+        category,
+        command.name,
+        ...command.argv,
+        ...(actions?.options.map(({ label }) => label) ?? []),
+      ]
+        .join(' ')
+        .toLowerCase()
+      button.append(icon(command.icon), command.name)
+      button.onclick = () => {
+        menu(false)
+        select(command)
+        $('title').focus({ preventScroll: true })
+        document.querySelector('main').scrollTop = 0
 
-      if (matchMedia('(max-width: 760px)').matches) {
-        window.scrollTo(0, 0)
+        if (matchMedia('(max-width: 760px)').matches) {
+          window.scrollTo(0, 0)
+        }
       }
+      group.append(button)
     }
-    group.append(button)
+
+    $('list').append(group)
   }
 
-  $('list').append(group)
+  $('search').oninput()
+  const next =
+    navigation.find(({ id }) => id === current?.id) ??
+    navigation.find(({ id }) => id === 'runs')
+  select(next)
 }
 
 $('search').oninput = () => {
@@ -206,7 +221,7 @@ function update() {
   }
 
   const params = values()
-  drafts.set(current.id, raw)
+  drafts.set(terminalKey(), raw)
   $('dry-run-control').hidden =
     !activeFlow.preview || !!activeFlow.preview.readOnly
   if ($('dry-run-control').hidden) {
@@ -257,10 +272,6 @@ function select(command) {
   const wasManaging = managing()
   current = command
 
-  if (command.installation === 'self' && selectedId !== 'local') {
-    selectedId = 'local'
-    $('installation').value = selectedId
-  }
   showTerminal()
 
   for (const button of $('list').querySelectorAll('button')) {
@@ -304,7 +315,9 @@ function select(command) {
       input.add(new Option(option.label, option.label))
     }
 
-    const saved = drafts.get(command.id)?.[field.key]
+    const saved =
+      drafts.get(terminalKey())?.[field.key] ??
+      (field.key === 'action' && command.defaultAction)
     if (saved) {
       input.value = saved
     }
@@ -336,7 +349,7 @@ function showTerminal() {
 
 form.oninput = update
 $('reset').onclick = () => {
-  drafts.delete(current.id)
+  drafts.delete(terminalKey())
   select(current)
 }
 $('copy').onclick = async () => {
@@ -358,7 +371,7 @@ function status(view, label, state) {
 form.onsubmit = (event) => {
   event.preventDefault()
 
-  if (active) {
+  if (active || !current || form.hidden) {
     return
   }
 
@@ -383,7 +396,9 @@ form.onsubmit = (event) => {
       : ''
   if (
     spec.confirmation &&
-    !confirm(`${spec.confirmation}${updateSummary}\n\n${spec.line}`)
+    !confirm(
+      `${spec.confirmation}${updateSummary}\n\n${selectedInstallation().target}\n${spec.line}`,
+    )
   ) {
     return
   }
@@ -506,7 +521,6 @@ async function api(endpoint, data = {}) {
 function updateAvailability() {
   const selected = selectedInstallation()
   $('installations').hidden = !managing()
-  $('installation').disabled = current.installation === 'self'
   form.hidden =
     !!selected?.unavailable ||
     (managing() &&
@@ -638,9 +652,7 @@ async function loadInstallations() {
 $('installation').onchange = () => {
   selectedId = $('installation').value
   selectedStatus = undefined
-  $('dry-run').checked = false
-  showTerminal()
-  update()
+  renderNavigation()
   if (managing()) {
     refreshStatus()
   }
@@ -722,7 +734,6 @@ $('register-folder').onclick = async () => {
   }
 }
 
-select(commands[0])
-loadInstallations().then(update, (error) => {
+loadInstallations().then(renderNavigation, (error) => {
   $('installation-error').textContent = error.message
 })

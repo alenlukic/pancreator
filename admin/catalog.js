@@ -9,6 +9,11 @@ const worktree = {
 }
 const dryRun = (...steps) => ({ add: ['--dry-run'], steps })
 const readOnly = { readOnly: true }
+const runPreview = {
+  replace: ['status'],
+  omit: ['note', 'worktree'],
+  steps: ['Show the current run status without changing it.'],
+}
 const inspect = (
   id,
   category,
@@ -49,7 +54,7 @@ function maintenance(name, prose) {
     icon: prose ? 'type' : 'sparkles',
     description: scan,
     argv: ['./bin/pan', name],
-    installation: 'self',
+    installation: prose ? 'self' : 'any',
     fields: [
       actions([
         action(
@@ -468,9 +473,9 @@ export const commands = [
     name: 'Execution environment',
     icon: 'monitor',
     description:
-      'Inspect the enabled hosts or switch the source checkout’s execution environment.',
+      'Show enabled hosts or switch the selected installation to another client. Existing runs keep their original executor.',
     argv: ['./bin/pan', 'host'],
-    installation: 'self',
+    installation: 'any',
     fields: [
       actions([
         action(
@@ -619,4 +624,120 @@ export const commands = [
     ['help'],
     ['Print the CLI’s usage and option reference.'],
   ),
+  {
+    id: 'lint',
+    category: 'Harness',
+    name: 'Lint checks',
+    icon: 'list-checks',
+    description:
+      'Run the target’s static profile for lint, formatting and type checks. Use Code style to repair style findings.',
+    argv: ['./bin/pan', 'repository-check'],
+    installation: 'embedded',
+    fields: [
+      actions([
+        action(
+          'Validate configuration',
+          ['validate'],
+          ['Check the installation’s repository check profiles.'],
+          { preview: readOnly },
+        ),
+        action(
+          'Run static checks',
+          ['static'],
+          [
+            'Run the probes and commands configured by this repository and report failures with the log path.',
+          ],
+          {
+            confirm: 'Run the repository’s configured static commands?',
+            preview: {
+              replace: ['validate'],
+              omit: ['worktree'],
+              steps: [
+                'Validate the installation’s check configuration without running repository commands.',
+              ],
+            },
+          },
+        ),
+      ]),
+      { ...worktree, when: ['Run static checks'] },
+    ],
+  },
+  {
+    id: 'manage-run',
+    category: 'Harness',
+    name: 'Manage run',
+    icon: 'circle-pause',
+    description:
+      'Inspect, pause or resume a workflow. Use List runs to find the run ID.',
+    argv: ['./bin/pan'],
+    installation: 'embedded',
+    fields: [
+      actions([
+        action(
+          'Status',
+          ['status'],
+          ['Show the stage and outstanding actions for this run.'],
+          { preview: readOnly },
+        ),
+        action(
+          'Pause',
+          ['pause'],
+          ['Record an operator pause and preserve the pending action.'],
+          {
+            confirm: 'Pause this run as the operator?',
+            preview: runPreview,
+          },
+        ),
+        action(
+          'Resume',
+          ['resume'],
+          [
+            'Resume the paused run. This can accept workspace changes made during the pause.',
+            'Continue supervision in the original client using the reported next command.',
+          ],
+          {
+            confirm:
+              'Resume this run and accept any workspace changes made during the pause?',
+            preview: runPreview,
+          },
+        ),
+      ]),
+      run,
+      { key: 'note', label: 'Pause reason', flag: '--note', when: ['Pause'] },
+      { ...worktree, when: ['Resume'] },
+    ],
+  },
 ]
+
+const harnessIds = [
+  'host',
+  'style',
+  'lint',
+  'runs',
+  'manage-run',
+  'goal-status',
+]
+
+export function navigationFor(installation) {
+  if (installation.kind !== 'embedded') {
+    return [
+      installationUpdate,
+      ...commands.filter((entry) => entry.installation !== 'embedded'),
+    ]
+  }
+
+  // Manage run and Lint checks include the standalone inspections.
+  const harness = harnessIds.map((id) => ({
+    ...commands.find((entry) => entry.id === id),
+    category: 'Harness',
+    defaultAction: id === 'style' ? 'Scan' : undefined,
+  }))
+  const remaining = commands.filter(
+    ({ id, installation }) =>
+      installation === 'any' &&
+      !harnessIds.includes(id) &&
+      id !== 'status' &&
+      id !== 'repository-checks',
+  )
+  return [...harness, installationUpdate, ...remaining]
+}

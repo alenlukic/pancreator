@@ -21,6 +21,18 @@ function json(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
+function configuration(harness) {
+  const read = (name) => {
+    try {
+      return json(path.join(harness, name))
+    } catch {
+      // Missing or malformed configuration belongs in the diagnostics.
+      return null
+    }
+  }
+  return { ...read('config.json'), ...read('config_overrides.json') }
+}
+
 function message(error) {
   return error instanceof Error ? error.message : String(error)
 }
@@ -106,10 +118,19 @@ export function installationRegistry(
   const hasSource = !lstatSync(path.join(source, 'install.json'), {
     throwIfNoEntry: false,
   })
+  const config = hasSource ? {} : configuration(source)
+  const embeddedHere =
+    !hasSource &&
+    path.basename(source) === '.pancreator' &&
+    config.installation_mode !== 'detached'
   const local = {
     id: 'local',
-    kind: hasSource ? 'self' : 'local',
-    target: hasSource ? source : path.dirname(source),
+    kind: hasSource ? 'self' : embeddedHere ? 'embedded' : 'local',
+    target: hasSource
+      ? source
+      : !embeddedHere && typeof config.workspace_root === 'string'
+        ? path.resolve(source, config.workspace_root)
+        : path.dirname(source),
     harness: source,
   }
 
@@ -159,18 +180,7 @@ export function installationRegistry(
     ) {
       throw new Error('The embedded installation marker is invalid.')
     }
-    const readConfig = (name) => {
-      try {
-        return json(path.join(harness, name))
-      } catch {
-        // Missing or malformed configuration belongs in the diagnostics.
-        return null
-      }
-    }
-    const config = {
-      ...readConfig('config.json'),
-      ...readConfig('config_overrides.json'),
-    }
+    const config = configuration(harness)
     if (config?.installation_mode && config.installation_mode !== 'embedded') {
       throw new Error('Only embedded installations can be registered.')
     }
@@ -193,6 +203,9 @@ export function installationRegistry(
 
   function resolve(id) {
     if (id === 'local') {
+      if (embeddedHere) {
+        return { ...embedded(local.target), id }
+      }
       return local
     }
     if (typeof id !== 'string' || !registered().includes(id)) {
@@ -206,21 +219,18 @@ export function installationRegistry(
   }
 
   function list() {
-    return [
-      local,
-      ...registered().map((target) => {
-        try {
-          return resolve(target)
-        } catch (error) {
-          return {
-            id: target,
-            target,
-            kind: 'embedded',
-            unavailable: message(error),
-          }
+    return ['local', ...registered()].map((id) => {
+      try {
+        return resolve(id)
+      } catch (error) {
+        return {
+          id,
+          target: id === 'local' ? local.target : id,
+          kind: 'embedded',
+          unavailable: message(error),
         }
-      }),
-    ]
+      }
+    })
   }
 
   function register(target, dryRun) {

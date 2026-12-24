@@ -11,9 +11,10 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { WebSocket } from 'ws'
 import { installationRegistry } from './installations.js'
 import { consoleServer } from './server.js'
-import { commands, installationUpdate } from './catalog.js'
+import { commands, installationUpdate, navigationFor } from './catalog.js'
 import { build } from './public/args.js'
 
 function fixture(t) {
@@ -58,6 +59,141 @@ test('check, register, deduplicate and retain an unavailable embedded target', a
   renameSync(target, `${target} moved`)
   assert.ok(restarted.list()[1].unavailable)
   assert.throws(() => restarted.resolve(target))
+})
+
+test('only local and registered embedded targets have Harness navigation', (t) => {
+  const { registry, target } = fixture(t)
+  const harness = path.join(target, '.pancreator')
+  const installed = installationRegistry(harness)
+  const registered = registry.register(target, false).installation
+  const local = installed.resolve('local')
+  assert.deepEqual(local, { ...registered, id: 'local' })
+  for (const entry of [local, registered]) {
+    const menu = navigationFor(entry)
+    assert.deepEqual(
+      menu.filter(({ category }) => category === 'Harness').map(({ id }) => id),
+      ['host', 'style', 'lint', 'runs', 'manage-run', 'goal-status'],
+    )
+    assert.ok(menu.every(({ installation }) => installation !== 'self'))
+  }
+  writeFileSync(
+    path.join(harness, 'config_overrides.json'),
+    JSON.stringify({ installation_mode: 'detached', workspace_root: target }),
+  )
+  assert.throws(() => registry.resolve(registered.id), /Only embedded/)
+  assert.ok(installed.list()[0].unavailable)
+  for (const entry of [
+    registry.resolve('local'),
+    installationRegistry(harness).resolve('local'),
+  ]) {
+    const menu = navigationFor(entry)
+    assert.ok(!menu.some(({ category }) => category === 'Harness'))
+    assert.ok(menu.some(({ id }) => id === 'status'))
+  }
+})
+
+test('run and lint previews omit mutation parameters and real actions require confirmation', () => {
+  const manage = commands.find(({ id }) => id === 'manage-run')
+  const lint = commands.find(({ id }) => id === 'lint')
+  for (const [command, values, expected, preview] of [
+    [
+      manage,
+      { action: 'Pause', run: 'one', note: 'check tests' },
+      ['pause', 'one', '--note', 'check tests'],
+      ['status', 'one'],
+    ],
+    [
+      manage,
+      { action: 'Resume', run: 'one', worktree: 'dev' },
+      ['resume', 'one', '--worktree', 'dev'],
+      ['status', 'one'],
+    ],
+    [
+      lint,
+      { action: 'Run static checks', worktree: 'dev' },
+      ['repository-check', 'static', '--worktree', 'dev'],
+      ['repository-check', 'validate'],
+    ],
+  ]) {
+    const actual = build(command, values)
+    assert.ok(actual.confirmation)
+    assert.deepEqual(actual.argv, ['./bin/pan', ...expected])
+    const dry = build(command, values, { dryRun: true })
+    assert.equal(dry.confirmation, undefined)
+    assert.deepEqual(dry.argv, ['./bin/pan', ...preview])
+  }
+  assert.throws(() => build(manage, { action: 'Pause' }), /Run ID/)
+  assert.throws(
+    () => build(manage, { action: 'Resume', run: 'one', note: 'no' }),
+    /Unexpected/,
+  )
+})
+
+test('the server runs Harness commands in the selected harness and enforces scope', async (t) => {
+  const { registry, source, target } = fixture(t)
+  const { harness, id } = registry.register(target, false).installation
+  const probe = commands.map((entry) => ({
+    ...entry,
+    argv: [
+      process.execPath,
+      '-e',
+      'console.log(process.cwd(), process.env.PANCREATOR_ROOT, ...process.argv.slice(1))',
+      '--',
+      ...entry.argv.slice(1),
+    ],
+  }))
+  const server = consoleServer(probe, { source, registry })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.shutdown())
+  const host = `127.0.0.1:${server.address().port}`
+  async function execute(command, values = {}, extra = {}) {
+    const ws = new WebSocket(`ws://${host}/run`, { origin: `http://${host}` })
+    let output = ''
+    ws.on('message', (data) => {
+      const msg = JSON.parse(data)
+      output += msg.message ?? msg.data ?? ''
+    })
+    await once(ws, 'open')
+    ws.send(
+      JSON.stringify({
+        type: 'run',
+        id: command,
+        installation: id,
+        values,
+        cols: 120,
+        rows: 24,
+        ...extra,
+      }),
+    )
+    await once(ws, 'close')
+    return output.trim()
+  }
+  assert.equal(
+    await execute('host', { action: 'Cursor' }, { dryRun: true }),
+    `${harness} ${harness} host cursor --dry-run`,
+  )
+  assert.equal(
+    await execute('style', { action: 'Repair' }, { dryRun: true }),
+    `${harness} ${harness} style scan`,
+  )
+  assert.match(
+    await execute('manage-run', { action: 'Pause', run: 'one' }),
+    /Confirmation required/,
+  )
+  assert.match(
+    await execute('host', { action: 'Cursor' }),
+    /Confirmation required/,
+  )
+  assert.match(
+    await execute('lint', {}, { installation: 'local' }),
+    /embedded installation/,
+  )
+  assert.match(await execute('debloat'), /unavailable/)
+  assert.match(
+    await execute('style', {}, { installation: source }),
+    /registered installation/,
+  )
 })
 
 test('installation endpoints enforce local origin and registration', async (t) => {

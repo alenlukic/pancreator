@@ -1,5 +1,11 @@
 # Changelog
 
+## [11.12.0] - 2026-12-24
+
+### Added
+
+- Add Harness controls for embedded installations, including execution environments, code style, lint checks, and run management ([admin console](docs/admin-console.md)).
+
 ## [11.11.1] - 2026-12-24
 
 ### Fixed

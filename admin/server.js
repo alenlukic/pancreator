@@ -326,9 +326,12 @@ export function consoleServer(
           }
 
           const selected = registry.resolve(msg.installation ?? 'local')
-          if (command.installation === 'self' && selected.id !== 'local') {
+          if (
+            command.installation === 'self' &&
+            (selected.id !== 'local' || selected.kind === 'embedded')
+          ) {
             throw new Error(
-              'This command runs on the local console installation.',
+              'This command is unavailable for embedded installations.',
             )
           }
           if (

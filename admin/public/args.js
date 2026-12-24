@@ -107,6 +107,9 @@ export function build(command, values, { dryRun = false, target } = {}) {
   }
 
   for (const field of fields) {
+    if (dryRun && preview.omit?.includes(field.key)) {
+      continue
+    }
     const raw = values[field.key] ?? ''
 
     if (
