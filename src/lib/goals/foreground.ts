@@ -35,7 +35,7 @@ import type {
 import {
   openGoalBaseline,
   openGoalChanges,
-  openGoalChecks,
+  goalChecks,
   SESSION_REPORT,
 } from './open.js'
 
@@ -327,7 +327,7 @@ export class ForegroundGoal {
         checks: [
           ...new Set([...view.obligations.values()].map((o) => o.requirement)),
         ],
-        check_results: openGoalChecks(view),
+        check_results: goalChecks(view),
         ...openGoalChanges(this.roots.workspace_root, foreground.baseline),
         assessment,
       }
@@ -344,6 +344,7 @@ export class ForegroundGoal {
       criteria: view.criteria,
       proof: foreground.proof,
       obligations: [...view.obligations.values()],
+      check_results: goalChecks(view),
       assessment,
     }
   }

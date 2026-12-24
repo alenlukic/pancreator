@@ -5,6 +5,7 @@ import {
   type ForegroundRequest,
 } from '../lib/goals/foreground.js'
 import { openGoalRequest } from '../lib/goals/open.js'
+import { goalWorkspaceSetup } from '../lib/goals/workspace-setup.js'
 import { validatePanInvocation } from '../lib/pan-command-grammar.js'
 import { isFile, resolveInside } from '../lib/io.js'
 import { wrapPanCommand } from '../lib/project-config.js'
@@ -47,7 +48,7 @@ function printGoal(view: ReturnType<ForegroundGoal['status']>): void {
   const { assessment, ...summary } = view
 
   print(
-    'check_results' in view && !('error' in assessment) ? summary : view,
+    'changed_paths' in view && !('error' in assessment) ? summary : view,
     true,
   )
 }
@@ -80,12 +81,17 @@ export function goalCommand({ root, pan, args }: CliContext): void {
             options(args, '--criterion'),
           ),
     )
+    const setup = trees[0] ? goalWorkspaceSetup(root, started.workspace) : null
+    const report = {
+      ...started,
+      ...(setup ? { workspace_setup: setup } : {}),
+    }
 
     print(
       request === null
-        ? { ...started, assessment }
+        ? { ...report, assessment }
         : {
-            ...started,
+            ...report,
             finish:
               `${wrapPanCommand(pan)} goal finish ${id}` +
               (trees[0] ? ` --worktree ${trees[0]}` : '') +

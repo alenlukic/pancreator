@@ -133,7 +133,8 @@ export function policyInstructionText(
  * Validate one policy instruction and return it in object form; a bare string
  * becomes an `agent`-audience instruction. Throws `PanError` `INVALID_POLICY`
  * for empty text, an empty, unknown, or duplicate audience, `harness` or
- * `operator` combined with another audience, or a non-boolean `excerpt`.
+ * `operator` combined with another audience, or a non-boolean `excerpt` or
+ * `shell_wrapper`.
  */
 export function normalizePolicyInstruction(
   value: unknown,
@@ -210,6 +211,12 @@ export function normalizePolicyInstruction(
     `${source}.excerpt MUST be a boolean when present.`,
     { code: 'INVALID_POLICY' },
   )
+  invariant(
+    value.shell_wrapper === undefined ||
+      typeof value.shell_wrapper === 'boolean',
+    `${source}.shell_wrapper MUST be a boolean when present.`,
+    { code: 'INVALID_POLICY' },
+  )
 
   if (value.capabilities !== undefined) {
     invariant(
@@ -252,6 +259,7 @@ export function normalizePolicyInstruction(
       ? { load: load as PolicyLoad }
       : {}),
     ...(value.excerpt === true ? { excerpt: true } : {}),
+    ...(value.shell_wrapper === true ? { shell_wrapper: true } : {}),
     ...(isRecord(value.capabilities)
       ? { capabilities: value.capabilities }
       : {}),

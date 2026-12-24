@@ -9,7 +9,12 @@ import {
   HELP_BODY,
   requiredPositional,
 } from '../../src/cli.js'
+import { helpText } from '../../src/cli/args.js'
 import { PanError } from '../../src/lib/errors.js'
+import {
+  commandHelpBody,
+  panCommandFamilies,
+} from '../../src/lib/pan-command-grammar.js'
 
 test('required positional arguments reject a flag in their slot', () => {
   assert.throws(
@@ -105,6 +110,33 @@ test('pan init help states what a named worktree binds and how each plan route u
     /refuses while the planning worktree holds uncommitted work/u,
   )
   assert.doesNotMatch(init, /in its own worktree/u)
+})
+
+test('command help holds the lines and prose of that command alone', () => {
+  const goal = commandHelpBody('goal') ?? ''
+
+  assert.match(goal, /^ {2}pan goal start /mu)
+  assert.match(goal, /^ {2}pan goal pause\|resume\|cancel /mu)
+  assert.match(goal, /^ {6}Foreground operator-session goals/mu)
+  assert.ok(goal.length < HELP_BODY.length / 10)
+
+  for (const family of panCommandFamilies()) {
+    const usage = (commandHelpBody(family) ?? '')
+      .split('\n')
+      .filter((line) => line.startsWith('  pan '))
+
+    assert.ok(usage.length > 0, family)
+    assert.deepEqual(
+      usage.filter((line) => !line.includes(`pan ${family}`)),
+      [],
+      family,
+    )
+  }
+
+  // An unknown command keeps the complete help.
+  assert.equal(commandHelpBody('unknown'), null)
+  assert.ok(helpText(process.cwd(), 'unknown').includes(HELP_BODY))
+  assert.ok(helpText(process.cwd()).includes(HELP_BODY))
 })
 
 // AC-012. A guard that cannot read the filesystem answered "not the

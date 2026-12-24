@@ -226,7 +226,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "Background-plus-watch rule by role. Every agent that starts a subagent MUST launch it in the background and MUST NOT wait on the platform's subagent wait. In Cursor the launch sets `run_in_background: true` on the `Task` call, and the `preToolUse` deny hook refuses every `Task` call without that flag in every installation.\n\n(1) Any agent outside an in-run worker delegation, which is the operator session or a child agent that launches an auxiliary subagent: it MUST observe the subagent in the same turn with `pan watch --agent <id>`. (2) Supervisor (in-run worker delegation): it MUST run `pan watch <run-id> --mark-background` in the same turn as the launch, because it blocks on the watch for the worker result. When the platform detaches the blocking `pan watch` call, the supervisor MUST run `pan watch --attach <ledger>` at once.",
@@ -345,7 +346,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "`bin/pan-run` MUST print its command header before helper work. Nested wrappers MAY reuse the enclosing header. Verbose mode prints the wrapper PID. The agent MUST treat a top-level wrapped call with no header 5 seconds after launch as a stalled launch.",
@@ -354,7 +356,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "An agent MUST use the host shell bounds in `governance/registries/host_tools.json`. Ordinary Cursor `Shell` calls use `block_until_ms: 5000`, Visual Studio Code `run_in_terminal` calls use `timeout: 5000`, and Copilot `bash` calls use `initial_wait: 30` (supported range 30–600 seconds). Watch calls MUST retain the separate 330-second block bound: `block_until_ms: 330000`, `timeout: 330000`, or `initial_wait: 330`, respectively. The 60-second observation cadence remains fixed.",
@@ -363,7 +366,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "On a stalled launch the agent MUST run `bin/pan-run -- bin/pan-unstick` at once. When it releases nothing, the agent MUST report the stalled call with its terminal and elapsed time. `bin/pan-unstick` releases only a stalled Cursor shell launcher. In Visual Studio Code and Copilot CLI the agent MUST report the stalled call instead, because their shell tools have no launcher it can release.",
@@ -389,7 +393,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "The wrapper's heartbeat cadence MUST NOT exceed 60 seconds.",
@@ -397,7 +402,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "`bin/pan-run` writes one record directory per command under `runtime/logs/shell/`. `runtime/logs/shell/latest` names the newest record. An agent MUST read the record files as the evidence of a wrapped command. `record.json.ended_at` null means the command still runs, and a numeric `exit_code` means it finished. A `heartbeat.json` younger than two heartbeat cadences means the wrapper is alive. Growth in `log_bytes` or a newer `last_output_at` means output progress, and `recent_lines` is the tail.",
@@ -405,7 +411,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "`pan watch --process` has no `stalled` state. It reports `exited`, `elapsed`, `timed_out`, `unverified`, or `interrupted`. At its bound it prints a rearm command, and the agent MUST rearm it on the same cadence. A `timed_out` process watch is a bound, not a verdict on the command.",
@@ -422,7 +429,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "Only a watch verdict `stalled` (exit 2) is a stall signal. A supervisor MUST NOT treat `unverified` (exit 4) or `timed_out` (exit 3) as a stall. A file modification time is not a stall signal, and a quiet transcript is not one. On `unverified` or `timed_out`, the supervisor MUST inspect the worker before any recovery. A worker inside a live wrapped command gets a rearmed watch with `--agent-state running`.",
@@ -502,7 +510,8 @@
       "capabilities": {
         "delegation": true
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "For a stage with evidence workers, the supervisor MUST block on `pan watch <run-id> --until-evidence-complete` in the turn that launches them. When that watch exits 0, every report passed, and the supervisor launches the stage worker and arms `pan watch <run-id> --mark-background` for it. When it exits 5, a report did not pass: the supervisor MUST NOT launch the stage worker, because the harness recorded the stage failure from the reports and routed the run.",
@@ -535,7 +544,8 @@
         "shell": true,
         "delegation": false
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "Shell-capable workers MUST own their commands. They MUST observe their own asynchronous commands every 60 seconds through `pan watch`. They MUST NOT end their turn with an unfinished command they own.",
@@ -552,7 +562,8 @@
         "shell": true,
         "delegation": false
       },
-      "load": "tool:shell"
+      "load": "tool:shell",
+      "shell_wrapper": true
     },
     {
       "text": "Workers MUST NOT use platform await tools as timers or waits. Completed result reads may return immediately with terminal evidence. Workers MUST retain wrapper process identity and inherited PAN_RUN_RECORD, and MUST record observation gaps. Workers MUST NOT run parallel shell commands when any builds or tests the same worktree.",

@@ -25,6 +25,19 @@ test('goal finish accepts a report file and preserves the worktree selection', (
   )
 })
 
+test('pan-goal creates a missing worktree before the goal starts in it', () => {
+  const resolve = COMMAND.indexOf('worktree resolve <name> --json')
+
+  assert.ok(resolve > 0)
+  assert.ok(resolve < COMMAND.indexOf('--worktree <name>` to start'))
+  assert.equal(
+    validatePanInvocation(['worktree', 'resolve', 'example', '--json']).valid,
+    true,
+  )
+  assert.match(COMMAND, /`workspace_setup`/u)
+  assert.match(COMMAND, /`failed_commands`/u)
+})
+
 test('pan-goal resolves the goal card and may launch auxiliary subagents', () => {
   assert.match(COMMAND, /governance card --mode goal/u)
   assert.doesNotMatch(COMMAND, /governance card --mode unbound/u)

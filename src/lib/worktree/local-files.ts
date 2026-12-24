@@ -15,6 +15,7 @@ import {
   lstatSync,
   realpathSync,
   statSync,
+  symlinkSync,
 } from 'node:fs'
 import path from 'node:path'
 
@@ -29,14 +30,19 @@ import { ensureDir, fileExists, readText } from '../io.js'
 import {
   configuredWorkspaceRoot,
   isCopyableLocalFile,
+  isEmbeddedInstallation,
   worktreesConfig,
 } from '../project-config.js'
+import { repositoryChecksPath } from '../repository-checks/paths.js'
 
 const ENV_PATHSPECS = [':(top,glob)**/.env', ':(top,glob)**/.env.*']
 const ENV_FILE = /^\.env(?:\..+)?$/u
 /** Templates and backups are not configuration that an application reads. */
 const ENV_TEMPLATE_OR_BACKUP =
   /(?:\.(?:example|sample|template|dist|bak|backup|old|orig|swp)|~)$/iu
+
+/** Installed dependencies, which each worktree needs to have for itself. */
+const DEPENDENCY_DIRECTORIES = new Set(['node_modules', '.venv', 'venv'])
 
 const EXCLUDE_COMMENT = '# Local files that Pancreator copied into a worktree'
 
@@ -46,10 +52,13 @@ export interface LocalFilePlan {
   source: string
   /** Repository-relative paths, sorted. */
   paths: string[]
+  /** Repository-relative paths the worktree links to instead of copying. */
+  links: string[]
 }
 
 export interface LocalFileCopyResult {
   copied: string[]
+  linked: string[]
   /** One line for each path that needs operator attention. */
   notices: string[]
 }
@@ -167,6 +176,32 @@ function sourceProblem(source: string, relative: string): string | null {
 }
 
 /**
+ * The embedded installation's check configuration, as a path in the target
+ * checkout. Target code that reads `.pancreator/runtime/repository-checks.json`
+ * finds nothing in a worktree, because Git never checks the harness out. A
+ * link keeps one authority, where a copy would go stale. It names this one
+ * file, so no other runtime state is shared.
+ */
+function linkedChecksConfig(root: string, source: string): string[] {
+  const config = repositoryChecksPath(root)
+
+  if (!isEmbeddedInstallation(root) || !fileExists(config)) {
+    return []
+  }
+
+  const harness = path.relative(source, realpathSync(root))
+
+  return harness === '' || harness.startsWith('..') || path.isAbsolute(harness)
+    ? []
+    : [
+        path
+          .join(harness, path.relative(root, config))
+          .split(path.sep)
+          .join('/'),
+      ]
+}
+
+/**
  * Decide which local files a worktree of `repositoryRoot` needs, and refuse
  * when one cannot be copied. Pass `worktreePath` for a worktree that already
  * exists, so a file it holds needs no original. Throws `PanError`
@@ -182,7 +217,7 @@ export function planLocalFiles(
   const { source, configured } = localFileSource(root, repositoryRoot)
 
   if (worktreePath && gitToplevel(worktreePath) === source) {
-    return { source, paths: [] }
+    return { source, paths: [], links: [] }
   }
 
   // Declared paths describe the configured target, so they do not apply to a
@@ -224,7 +259,42 @@ export function planLocalFiles(
     }
   }
 
-  return { source, paths }
+  return {
+    source,
+    paths,
+    links: configured ? linkedChecksConfig(root, source) : [],
+  }
+}
+
+/**
+ * Dependency directories the source checkout has installed and a worktree
+ * lacks. Git lists an ignored directory without reading its contents.
+ */
+export function missingDependencies(
+  root: string,
+  worktreePath: string,
+): string[] {
+  const checkout = gitToplevel(worktreePath)
+  const { source } = localFileSource(root, checkout)
+
+  if (source === checkout) {
+    return []
+  }
+
+  return listFiles(source, [
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+  ])
+    .map((entry) => entry.replace(/\/$/u, ''))
+    .filter(
+      (relative) =>
+        DEPENDENCY_DIRECTORIES.has(path.posix.basename(relative)) &&
+        entryExists(path.join(checkout, path.posix.dirname(relative))) &&
+        !entryExists(path.join(checkout, relative)),
+    )
+    .sort()
 }
 
 /** The given paths Git would report as untracked changes in a worktree. */
@@ -294,19 +364,21 @@ function hasPlainParents(checkout: string, relative: string): boolean {
 }
 
 /**
- * Copy the planned files into a worktree, with their permissions. A path the
- * worktree tracks or already holds is left alone. A copy never shows as a
- * workspace change: a path Git does not ignore is excluded first, and one the
- * repository's own rules keep visible is not copied. Throws `PanError`
- * `WORKTREE_LOCAL_FILE_COPY_FAILED` when a copy fails.
+ * Copy the planned files into a worktree, with their permissions, and make the
+ * planned links. A path the worktree tracks or already holds is left alone.
+ * Neither shows as a workspace change: a path Git does not ignore is excluded
+ * first, and one the repository's own rules keep visible is skipped. Throws
+ * `PanError` `WORKTREE_LOCAL_FILE_COPY_FAILED` when a copy or link fails.
  */
 export function copyPlannedLocalFiles(
   plan: LocalFilePlan,
   worktreePath: string,
 ): LocalFileCopyResult {
   const notices: string[] = []
-  const tracked = trackedPaths(worktreePath, plan.paths)
-  const missing = plan.paths.filter((relative) => {
+  const links = new Set(plan.links)
+  const planned = [...plan.paths, ...plan.links]
+  const tracked = trackedPaths(worktreePath, planned)
+  const missing = planned.filter((relative) => {
     if (tracked.has(relative)) {
       return false
     }
@@ -341,6 +413,7 @@ export function copyPlannedLocalFiles(
   }
 
   const copied: string[] = []
+  const linked: string[] = []
 
   for (const relative of missing) {
     if (stillVisible.has(relative)) {
@@ -351,6 +424,13 @@ export function copyPlannedLocalFiles(
 
     try {
       ensureDir(path.dirname(target))
+
+      if (links.has(relative)) {
+        symlinkSync(path.join(plan.source, relative), target)
+        linked.push(relative)
+        continue
+      }
+
       // The resolved path makes a linked original arrive as a regular file.
       copyFileSync(
         realpathSync(path.join(plan.source, relative)),
@@ -374,7 +454,7 @@ export function copyPlannedLocalFiles(
     }
   }
 
-  return { copied, notices }
+  return { copied, linked, notices }
 }
 
 /** Copy the local files an existing worktree lacks. */
@@ -390,11 +470,14 @@ export function fillLocalFiles(
   )
 }
 
-/** Progress lines for one copy: the copied paths, then each notice. */
+/** Progress lines for one copy: the copied and linked paths, then each notice. */
 export function describeLocalFiles(result: LocalFileCopyResult): string[] {
   return [
     ...(result.copied.length > 0
       ? [`copied local files into the worktree: ${result.copied.join(', ')}`]
+      : []),
+    ...(result.linked.length > 0
+      ? [`linked local files into the worktree: ${result.linked.join(', ')}`]
       : []),
     ...result.notices,
   ]

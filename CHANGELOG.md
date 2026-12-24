@@ -1,5 +1,19 @@
 # Changelog
 
+## [11.10.1] - 2026-12-24
+
+### Changed
+
+- Create a worktree that does not exist before `/pan-goal` starts ([pan-goal](library/cursor/commands/pan-goal.md)).
+- Print only the named command in `pan <command> --help` and `pan help <command>` ([cli](src/cli/args.ts)).
+- Omit wrapper-only DELEGATE-001 clauses from the hook text on hosts that run shell commands directly ([DELEGATE-001](governance/policies/DELEGATE-001.json)).
+
+### Fixed
+
+- Link `.pancreator/runtime/repository-checks.json` into each worktree of an embedded target ([local files](src/lib/worktree/local-files.ts)).
+- Report absent dependency directories and the target setup commands when a goal starts in a worktree ([workspace setup](src/lib/goals/workspace-setup.ts)).
+- Name each failed command, its exit code, and the end of its output in goal check results ([check output](src/lib/check-output.ts)).
+
 ## [11.10.0] - 2026-12-23
 
 ### Changed

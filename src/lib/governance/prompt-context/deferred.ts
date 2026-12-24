@@ -311,6 +311,17 @@ export function pendingDeferredGroups(
   return [...pending.values()]
 }
 
+/**
+ * The clauses of a group that bind this host. The digest and the receipt stay
+ * those of the whole group, so a card, a pull, and a hook on different hosts
+ * agree on what was delivered.
+ */
+function hostTexts(group: DeferredClauseGroup): string[] {
+  return usesShellWrapper()
+    ? group.texts
+    : group.texts.filter((text) => !group.wrapperTexts?.includes(text))
+}
+
 /** Render pending groups as one block, in the card's clause text. */
 export function renderDeferredDelivery(
   pending: readonly { group: DeferredClauseGroup; title: string }[],
@@ -488,7 +499,16 @@ export function deliverDeferredClauses(
     fired,
     receiptsFor(root, delivery),
     options.includeOutstanding ? firedFor(root, delivery) : [],
-  )
+  ).filter(({ group }) => {
+    if (hostTexts(group).length > 0) {
+      return true
+    }
+
+    // Nothing in the group binds this host, so there is nothing to read.
+    recordClauseFired(root, delivery.scope, group, now)
+    recordClauseReceipt(root, delivery.scope, group, 'hook', now)
+    return false
+  })
 
   if (pending.length === 0) {
     return null
@@ -518,7 +538,7 @@ export function deliverDeferredClauses(
     [
       `**${group.policy_id} · ${title}** · \`${group.trigger}\``,
       '',
-      ...group.texts.map((text) => `- ${text}`),
+      ...hostTexts(group).map((text) => `- ${text}`),
     ].join('\n'),
   )
 

@@ -469,6 +469,11 @@ A structured instruction MAY set `excerpt: true`. The card then quotes that
 instruction under the pointer, for a clause a worker has to meet on the card
 itself. Keep excerpts few: each one grows every Cursor worker card.
 
+A deferred instruction MAY set `shell_wrapper: true` when it applies only where
+`bin/pan-run` wraps shell commands. The hook leaves it out on Claude Code and
+Codex. The group digest, the card index, and `pan governance clause` still
+cover the complete group.
+
 A deferred clause receipt is scoped to the receiving worker, not just its
 stage invocation. Parallel evidence workers and the stage worker use their
 own canonical agent identity (host aliases resolve to the same identity).

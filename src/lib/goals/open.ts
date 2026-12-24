@@ -4,8 +4,12 @@
  * of refusing it.
  */
 
+import { readFileSync } from 'node:fs'
+
+import { entryOutput, outputTail } from '../check-output.js'
 import { gitWorkspaceSnapshot } from '../git.js'
 import { workspaceChangedPathsFromSnapshots } from '../git/workspace.js'
+import type { RepositoryCheckResult } from '../repository-checks/config.js'
 import { potentialTestPath } from './change-scope.js'
 import type { ForegroundRequest } from './foreground.js'
 import type { GoalView } from './model.js'
@@ -91,18 +95,59 @@ export function openGoalChanges(
   }
 }
 
-export interface OpenGoalCheck {
+/** Output lines, and characters of each, that one failed command reports. */
+const TAIL_LINES = 20
+const TAIL_LINE_LENGTH = 300
+
+/** One command of a check that did not pass. The receipt has all its output. */
+export interface FailedCheckCommand {
+  command: string
+  exit_code: number | null
+  timed_out?: true
+  signal?: string
+  output_tail: string[]
+}
+
+export interface GoalCheckReport {
   requirement: string
   result: string
+  /** Why a check that ran proves nothing, such as a workspace that moved. */
+  reason?: string
   errors?: string[]
+  failed_commands?: FailedCheckCommand[]
   receipt?: string
   /** Earlier runs of this check that did not pass. */
   earlier_failures?: number
 }
 
+/** The failed commands a check receipt holds. A lost receipt names none. */
+function failedCommands(receiptPath: string): FailedCheckCommand[] {
+  let result: RepositoryCheckResult
+
+  try {
+    result = JSON.parse(readFileSync(receiptPath, 'utf8'))
+  } catch {
+    return []
+  }
+
+  return result.results
+    .filter((entry) => !entry.passed)
+    .map((entry) => ({
+      command: entry.command,
+      exit_code: entry.exit_code,
+      ...(entry.timed_out ? { timed_out: true as const } : {}),
+      ...(entry.signal ? { signal: entry.signal } : {}),
+      output_tail: outputTail(entryOutput(entry), TAIL_LINES).map((line) =>
+        line.length > TAIL_LINE_LENGTH
+          ? `${line.slice(0, TAIL_LINE_LENGTH)}…`
+          : line,
+      ),
+    }))
+}
+
 /** The latest result of each check, with the failures it named. */
-export function openGoalChecks(view: GoalView): OpenGoalCheck[] {
-  const latest = new Map<string, OpenGoalCheck>()
+export function goalChecks(view: GoalView): GoalCheckReport[] {
+  const latest = new Map<string, GoalCheckReport>()
 
   for (const { fact } of view.evidence.values()) {
     if (fact.kind !== 'check') {
@@ -117,6 +162,9 @@ export function openGoalChecks(view: GoalView): OpenGoalCheck[] {
     latest.set(fact.requirement, {
       requirement: fact.requirement,
       result: fact.result,
+      ...(fact.result === 'gap' && fact.explanation
+        ? { reason: fact.explanation }
+        : {}),
       ...(fact.structuredErrors?.length
         ? { errors: fact.structuredErrors.slice(0, 20) }
         : {}),
@@ -125,5 +173,9 @@ export function openGoalChecks(view: GoalView): OpenGoalCheck[] {
     })
   }
 
-  return [...latest.values()]
+  return [...latest.values()].map((check) => {
+    const failed = check.receipt ? failedCommands(check.receipt) : []
+
+    return failed.length > 0 ? { ...check, failed_commands: failed } : check
+  })
 }

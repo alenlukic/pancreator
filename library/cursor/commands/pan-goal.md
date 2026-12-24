@@ -10,11 +10,13 @@ This file is complete for an ordinary goal. Do not read the operating card or a 
    {{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} goal start <id> --request runtime/inbox/queue/<request>.md
    ```
 
-   The request carries its own acceptance criteria, so do not restate them. When the operator selected an existing worktree, name it on every goal command. Use `goal start <id> --request runtime/inbox/queue/<request>.md --worktree <name>` to start and `goal finish <id> --worktree <name> --note-file runtime/inbox/queue/<report>.md` to finish. The workspace may already hold other changes. Leave them alone.
+   The request carries its own acceptance criteria, so do not restate them. The workspace may already hold other changes. Leave them alone.
+
+   When the operator names a worktree, run `{{PANCREATOR_PAN_RUN_COMMAND}} -- {{PANCREATOR_PAN_COMMAND}} worktree resolve <name> --json` first. It creates the worktree when none has that name, and reports its path. Do the work there, and name the worktree on every goal command. Use `goal start <id> --request runtime/inbox/queue/<request>.md --worktree <name>` to start and `goal finish <id> --worktree <name> --note-file runtime/inbox/queue/<report>.md` to finish. When the start output has `workspace_setup`, the worktree lacks each path in `missing`. Run `commands` in the worktree before you finish, because the checks need them.
 
 2. Do the work in this session. Make the smallest coherent change that delivers the request, and test it. Edit whatever files the work needs. Make ordinary judgment calls yourself. Ask only when the request is ambiguous in a way that changes the result, or when an action is destructive or hard to reverse.
 3. Use the file tool to save your report under `{{PANCREATOR_HARNESS_PATH}}runtime/inbox/queue/`. Pass its harness-relative path to the printed finish command with `--note-file`. The report states what you delivered and how you tested it. The command runs the configured checks and closes the goal when they pass.
-4. When a check fails because of your change, fix it and finish again. When it fails for another reason, or still fails after three attempts, stop and leave the goal open. Report the failure and its cause.
+4. When a check fails, `failed_commands` holds each failed command, its exit code, and the end of its output. When your change is the cause, fix it and finish again. When it fails for another reason, or still fails after three attempts, stop and leave the goal open. Report the failure and its cause.
 5. Report what changed, the check results, each entry in `review_notes`, and any known gap. An open goal reserves the workspace, so say so when one stays open.
 
 Finishing a goal does not authorize a commit, push, publication, or release. Do not edit the journal.

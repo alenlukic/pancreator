@@ -261,6 +261,7 @@ function addWorktree(
     ...record,
     carried_paths: carriedPaths,
     copied_local_files: localFiles.copied,
+    linked_local_files: localFiles.linked,
     local_file_notices: localFiles.notices,
   }
 }
@@ -468,6 +469,7 @@ export function resolveOrCreateWorktree(
     ...existing,
     path: path.relative(root, workspace) || '.',
     copied_local_files: localFiles.copied,
+    linked_local_files: localFiles.linked,
     local_file_notices: localFiles.notices,
   }
 }

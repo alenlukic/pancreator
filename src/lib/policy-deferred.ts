@@ -34,6 +34,8 @@ export interface DeferredClauseGroup {
   texts: string[]
   /** Digest of `texts` as `deferredClauseDigest` computes it. */
   sha256: string
+  /** The `texts` that apply only where `bin/pan-run` wraps shell commands. */
+  wrapperTexts?: string[]
   /** Non-default pull arguments needed to reproduce these exact clauses. */
   pullArgs?: string
   /** A projection may contain different groups for different capabilities. */
@@ -130,12 +132,21 @@ export function deferredClauseGroups(
           ]
             .filter(Boolean)
             .join(' ')
+    const wrapperTexts = policy.instructions
+      .filter(
+        (instruction) =>
+          typeof instruction !== 'string' && instruction.shell_wrapper === true,
+      )
+      .map(policyInstructionText)
+      .filter((text) => texts.includes(text))
+
     return {
       policy_id: policy.id,
       trigger,
       summary: firstSentence(texts[0]),
       texts,
       sha256: deferredClauseDigest(texts),
+      ...(wrapperTexts.length > 0 ? { wrapperTexts } : {}),
       ...(pullArgs ? { pullArgs } : {}),
     }
   })

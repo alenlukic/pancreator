@@ -128,6 +128,11 @@ export interface PolicyInstruction {
    * the card itself, beside the rule.
    */
   excerpt?: boolean
+  /**
+   * The clause applies only where shell commands run through `bin/pan-run`.
+   * The hook route leaves it out on a host that runs commands directly.
+   */
+  shell_wrapper?: boolean
 }
 
 /**

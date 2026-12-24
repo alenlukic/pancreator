@@ -4,7 +4,7 @@ The installed `pan goal` interface uses the versioned goal journal. `/pan-goal <
 
 ## Common commands
 
-From the resolved installation, use `./bin/pan` (or the executable for your target installation). Forward the same `--worktree <name>` to every goal command if selected. This selects an existing worktree, not a request to create a new one. The CLI emits JSON even without `--json`.
+From the resolved installation, use `./bin/pan` (or the executable for your target installation). Forward the same `--worktree <name>` to every goal command if selected. This selects an existing worktree. `pan worktree resolve <name>` creates one first when none has that name, and `/pan-goal` runs it for you. The CLI emits JSON even without `--json`.
 
 | Command                                               | Purpose / parameters                                                                                                                                                               |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,6 +26,10 @@ From the resolved installation, use `./bin/pan` (or the executable for your targ
 ## Open and fixed scope
 
 A `--request` goal suits ordinary work. It records the request, runs each configured `configuration`, `static`, and `fast` profile at the finish, and lists the changed paths. `review_notes` names changed tests, changed check or package definitions, and files that already held changes at the start. When no profile is configured, or a criterion has no check, the proof is the session's own report. The journal labels that evidence `session-report`.
+
+When a check does not pass, its entry in `check_results` lists `failed_commands`: each failed command, its exit code, and the last lines of its output. The receipt holds the complete output.
+
+A goal in a worktree does not run the target's setup commands. When the worktree lacks a dependency directory that the target checkout has, such as `client/node_modules`, or a declared `worktrees.readiness_paths` entry, `goal start` reports `workspace_setup`. It holds the `missing` paths and the `commands` that provide them. Run the commands in the worktree before you finish the goal.
 
 A `--spec` goal enforces an exact scope, as the rest of this page describes. Use it when the operator wants the harness to refuse any other change.
 

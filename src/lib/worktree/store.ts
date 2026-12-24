@@ -131,6 +131,8 @@ export interface CreatedWorktree extends WorktreeRecord {
   carried_paths: string[]
   /** Untracked local files, such as `.env`, copied from the target checkout. */
   copied_local_files: string[]
+  /** Local files the worktree links to, so that they never go stale. */
+  linked_local_files: string[]
   /** One line for each local file that needs operator attention. */
   local_file_notices: string[]
 }

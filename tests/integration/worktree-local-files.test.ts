@@ -5,6 +5,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -20,8 +21,10 @@ import {
   createWorktree,
   fillLocalFiles,
   materializeBranchCheckout,
+  missingDependencies,
   readWorktreeIndex,
   reconcileWorktrees,
+  removeWorktree,
   resolveOrCreateWorktree,
 } from '../../src/lib/worktrees.js'
 import { createFixture, writeJson } from '../helpers.js'
@@ -132,6 +135,75 @@ test('an embedded target worktree receives its env files with no configuration',
 
   // Git removes the worktree without force, so a copy never blocks cleanup.
   git(target, ['worktree', 'remove', worktree])
+})
+
+test('an embedded worktree links the check configuration and shares nothing else', () => {
+  const { target, root } = embeddedTarget()
+  const relative = '.pancreator/runtime/repository-checks.json'
+  const config = path.join(target, relative)
+  const older = path.join(root, createWorktree(root, 'older').path)
+
+  writeJson(config, { schema_version: 1, profiles: {} })
+  writeFileSync(path.join(root, 'runtime', 'state.json'), '{}\n')
+
+  const record = createWorktree(root, 'fresh')
+  const worktree = path.join(root, record.path)
+
+  assert.deepEqual(record.copied_local_files, [])
+  assert.deepEqual(record.linked_local_files, [relative])
+  assert.equal(lstatSync(path.join(worktree, relative)).isSymbolicLink(), true)
+  assert.deepEqual(readdirSync(path.join(worktree, '.pancreator')), ['runtime'])
+  assert.deepEqual(readdirSync(path.join(worktree, '.pancreator/runtime')), [
+    'repository-checks.json',
+  ])
+  assert.equal(status(worktree), '')
+
+  // A later edit of the installation's file reaches the worktree.
+  writeJson(config, { schema_version: 1, profiles: { fast: {} } })
+  assert.match(readFileSync(path.join(worktree, relative), 'utf8'), /fast/u)
+
+  // Selecting an older worktree adds the link, and only once.
+  assert.deepEqual(
+    resolveOrCreateWorktree(root, 'older', 'Older').linked_local_files,
+    [relative],
+  )
+  assert.deepEqual(fillLocalFiles(root, older).linked, [])
+
+  removeWorktree(root, 'fresh')
+  assert.equal(existsSync(worktree), false)
+  assert.equal(existsSync(config), true)
+})
+
+test('a worktree reports the dependency directories only the target has', () => {
+  const { target, root } = embeddedTarget()
+
+  writeFileSync(
+    path.join(target, '.gitignore'),
+    '.pancreator/\nnode_modules/\n.venv/\ncache/\n',
+  )
+  git(target, ['add', '.'])
+  git(target, ['commit', '-qm', 'ignore dependencies'])
+
+  const worktree = path.join(root, createWorktree(root, 'bare').path)
+
+  // The worktree has no `untracked` directory, so nothing there needs one.
+  for (const directory of [
+    '.venv',
+    'client/node_modules',
+    'cache',
+    'untracked/node_modules',
+  ]) {
+    writeLocal(target, `${directory}/file`)
+  }
+
+  assert.deepEqual(missingDependencies(root, worktree), [
+    '.venv',
+    'client/node_modules',
+  ])
+  mkdirSync(path.join(worktree, 'client/node_modules'))
+  symlinkSync(path.join(target, '.venv'), path.join(worktree, '.venv'))
+  assert.deepEqual(missingDependencies(root, worktree), [])
+  assert.deepEqual(missingDependencies(root, target), [])
 })
 
 test('worktree creation copies local files before setup and keeps values out of output', () => {
@@ -317,9 +389,11 @@ test('an existing worktree is filled and its own files are never replaced', () =
   // A file the worktree already holds needs no original.
   rmSync(path.join(root, '.env'))
   symlinkSync('missing-original', path.join(root, '.env'))
-  assert.deepEqual(fillLocalFiles(root, worktree), { copied: [], notices: [] })
+  const nothing = { copied: [], linked: [], notices: [] }
+
+  assert.deepEqual(fillLocalFiles(root, worktree), nothing)
   // The source checkout never copies into itself.
-  assert.deepEqual(fillLocalFiles(root, root), { copied: [], notices: [] })
+  assert.deepEqual(fillLocalFiles(root, root), nothing)
 })
 
 test('best-of-N candidates and reconcile targets receive local files that never merge', () => {

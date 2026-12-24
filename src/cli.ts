@@ -109,7 +109,7 @@ async function main(): Promise<void> {
   const json = hasFlag(args, '--json')
 
   if (hasFlag(args, '--help') || hasFlag(args, '-h')) {
-    print(help)
+    print(helpText(root, command === 'help' ? args[0] : command))
     return
   }
 
@@ -129,6 +129,8 @@ async function main(): Promise<void> {
     case 'exception':
       return exceptionsCommand(context)
     case 'help':
+      print(helpText(root, args[0]))
+      return
     case '--help':
     case '-h':
       print(help)

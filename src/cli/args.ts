@@ -16,7 +16,11 @@ import {
   resolveInside,
   toRepoRelative,
 } from '../lib/io.js'
-import { HELP_BODY, validatePanInvocation } from '../lib/pan-command-grammar.js'
+import {
+  commandHelpBody,
+  HELP_BODY,
+  validatePanInvocation,
+} from '../lib/pan-command-grammar.js'
 import {
   readWorktreeIndex,
   worktreeIndexHost,
@@ -27,8 +31,12 @@ import {
   type WorktreeRecord,
 } from '../lib/worktrees.js'
 
-/** The CLI help text, headed by the harness version read from `VERSION` (`unknown` when the file is absent). */
-export function helpText(root: string): string {
+/**
+ * The CLI help text, headed by the harness version read from `VERSION`
+ * (`unknown` when the file is absent). A known `command` selects its own part;
+ * anything else gets the complete text.
+ */
+export function helpText(root: string, command?: string): string {
   const versionPath = path.join(root, 'VERSION')
   const version = fileExists(versionPath)
     ? readText(versionPath).trim()
@@ -36,7 +44,7 @@ export function helpText(root: string): string {
 
   return `Pancreator v${version}
 
-${HELP_BODY}`
+${(command && commandHelpBody(command)) || HELP_BODY}`
 }
 
 /**
@@ -329,6 +337,7 @@ export function sharedWorktreeWorkspace(
 
   for (const message of describeLocalFiles({
     copied: record.copied_local_files,
+    linked: record.linked_local_files,
     notices: record.local_file_notices,
   })) {
     process.stderr.write(`[pan worktree:${name}] ${message}\n`)

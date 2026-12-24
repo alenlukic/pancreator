@@ -162,6 +162,74 @@ test('a clause is delivered once, with a receipt, then stays silent', () => {
   })
 })
 
+test('a host without the shell wrapper skips the clauses about it', () => {
+  const policy = loadPolicyCatalog(process.cwd()).get('DELEGATE-001')
+
+  assert.ok(policy)
+
+  const wrapperOnly: Policy = {
+    ...policy,
+    id: 'WRAPPER-001',
+    instructions: [
+      {
+        text: 'Wrapped commands MUST print a header.',
+        audience: ['agent'],
+        load: 'tool:shell',
+        shell_wrapper: true,
+      },
+    ],
+  }
+  const previous = process.env.PAN_HOOK_HOST
+  const deliver = (host: string, policies: Policy[]) => {
+    let result: { text: string | null; digests: string[] } | undefined
+
+    process.env.PAN_HOOK_HOST = host
+    withTempRoot((root) => {
+      const text = deliverDeferredClauses(
+        root,
+        'conv-1',
+        fired({ classes: ['shell'] }),
+        new Date(),
+        { ...DELIVERY, policies },
+      )
+
+      result = {
+        text,
+        digests: readClauseReceipts(root, 'conv-1').map(({ sha256 }) => sha256),
+      }
+    })
+    assert.ok(result)
+
+    return result
+  }
+
+  try {
+    const cursor = deliver('cursor', [policy])
+
+    assert.match(cursor.text ?? '', /MUST run inside `bin\/pan-run`/u)
+
+    for (const host of ['claude', 'codex']) {
+      const direct = deliver(host, [policy])
+
+      assert.match(direct.text ?? '', /MUST NOT issue parallel shell calls/u)
+      assert.doesNotMatch(direct.text ?? '', /pan-run|Cursor|Visual Studio/u)
+      // The receipt names the whole group, so every host records one digest.
+      assert.deepEqual(direct.digests, cursor.digests)
+
+      const empty = deliver(host, [wrapperOnly])
+
+      assert.equal(empty.text, null)
+      assert.equal(empty.digests.length, 1)
+    }
+  } finally {
+    if (previous === undefined) {
+      delete process.env.PAN_HOOK_HOST
+    } else {
+      process.env.PAN_HOOK_HOST = previous
+    }
+  }
+})
+
 test('an unrelated call delivers nothing and writes no receipt', () => {
   withTempRoot((root) => {
     assert.equal(

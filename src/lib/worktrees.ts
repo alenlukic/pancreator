@@ -37,6 +37,7 @@ export {
   copyPlannedLocalFiles,
   describeLocalFiles,
   fillLocalFiles,
+  missingDependencies,
   planLocalFiles,
 } from './worktree/local-files.js'
 export type {

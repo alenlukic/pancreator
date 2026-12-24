@@ -5,7 +5,8 @@ const STANDALONE_MODE_NAMES =
   'unbound|write-pr'
 
 export const HELP_BODY = `Usage:
-  pan help
+  pan help [<command>]
+      Without a command, print this complete help. 'pan <command> --help' prints the same part as 'pan help <command>'.
   pan goal start <goal-id> --request <installation-relative-file|-> [--criterion <text>]... [--worktree <name>] [--json]
   pan goal start <goal-id> --spec <installation-relative-json> [--worktree <name>] [--json]
   pan goal status <goal-id> [--worktree <name>] [--json]
@@ -398,6 +399,36 @@ function commandSurfaces(help: string): CommandSurface[] {
   return [...merged.values()].sort(
     (left, right) => right.tokens.length - left.tokens.length,
   )
+}
+
+/**
+ * The usage lines of one command family with the prose beneath each, or null
+ * when the usage text declares no such command. A family prints whole, because
+ * its last usage line often carries the prose for every subcommand above it.
+ */
+export function commandHelpBody(command: string): string | null {
+  const kept: string[] = []
+  let selected = false
+
+  for (const line of HELP_BODY.split('\n')) {
+    const usage = USAGE_LINE.exec(line)
+
+    if (usage) {
+      selected = (usage[1] as string)
+        .split(/\s+\|\s+pan\s+/u)
+        .some((segment) => segment.split(/\s/u, 1)[0] === command)
+    } else if (!CONTINUATION_LINE.test(line)) {
+      selected = false
+    }
+
+    if (selected) {
+      kept.push(line)
+    }
+  }
+
+  return kept.length > 0
+    ? `Usage:\n${kept.join('\n')}\n\nRun 'pan help' for every command.\n`
+    : null
 }
 
 const COMMAND_SURFACES = commandSurfaces(HELP_BODY)

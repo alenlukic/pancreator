@@ -280,7 +280,8 @@ export function renderFailureDetail(
     : ['  (no output)']
 }
 
-function entryOutput(entry: RepositoryCheckCommandResult): string {
+/** Everything one probe or command printed, then its launch error if any. */
+export function entryOutput(entry: RepositoryCheckCommandResult): string {
   return [entry.stdout, entry.stderr, entry.error ?? '']
     .map((part) => part.replace(/\n$/u, ''))
     .filter((part) => part.length > 0)
