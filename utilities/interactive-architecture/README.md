@@ -109,15 +109,29 @@ Keep a map in the repository it describes, so the two change together. **Open** 
 
 A program can write these files directly. `validate` and `Graph` in `src/architecture/model.js` do not need a browser.
 
+## Refresh or create a map
+
+Run `/pan-map` in any host. With the name of a map, the agent brings that map up to date with the code. With a description, such as `/pan-map how an order is paid`, it draws a new one. It leaves the result uncommitted for you to review.
+
+A map is written from reading the code, so no script can regenerate it. The two commands below find what to look at.
+
 ## Check
+
+```bash
+node changes.js
+```
+
+This compares the code with `source.commit`, the commit at which the map was last reviewed. It lists cited code that changed or is gone, and changed files next to it that the map does not cite, such as a new module. Code that only moved is not listed.
 
 ```bash
 node check.js
 ```
 
-This confirms that every component and connection cites a file and an anchor that still exist. It takes `--architectures` too. `--fix` updates stored line numbers. It cannot tell whether a description is still true.
+This confirms that every component and connection cites a file and an anchor that still exist. `--fix` updates stored line numbers. `--stamp` does the same and, when there are no problems, sets `source.commit` to the current commit. Stamp a map only after you review it.
 
-Run it after changing code that a map describes. No repository gate runs it.
+Both take map names and `--architectures <folder>`. Neither can tell whether a description is still true, and no repository gate runs them.
+
+To test the tool itself:
 
 ```bash
 node --test
@@ -135,4 +149,6 @@ node --test
 | `src/sketch/model.js`                               | Format, geometry and edits of a sketch                      |
 | `src/sketch/render.js`, `inspector.js`              | Drawing; fields for the selection                           |
 | `src/architecture/mode.js`, `src/sketch/mode.js`    | Connect each mode's parts to the shell                      |
-| `serve.js`, `check.js`                              | Local server; reference checker                             |
+| `serve.js`                                          | Local server                                                |
+| `check.js`, `changes.js`                            | Reference checker; what changed since the last review       |
+| `folders.js`, `git.js`                              | Finding maps; reading commits                               |

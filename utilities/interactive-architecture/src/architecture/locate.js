@@ -35,3 +35,42 @@ export function locate(source, { symbol, text }) {
   }
   return at + 1
 }
+
+const ENCLOSING =
+  /^\s*(?:(?:export|default|async|pub|abstract|public|private|static)\s+)*(?:def|class|function\*?|func|fn)\s|=>\s*[{(]?\s*$/
+
+const indent = (line) => line.search(/\S/)
+
+/**
+ * The code a reference stands for, or null when the anchor is gone. A symbol
+ * stands for its whole definition. A line of text stands for the function or
+ * class around it, or for itself at the top level. Blocks are read from
+ * indentation, so this needs no parser and works for any indented language.
+ */
+export function citedCode(source, ref) {
+  const line = locate(source, ref)
+  if (!line) return null
+  const lines = source.split('\n')
+  let start = line - 1
+  if (ref.text) {
+    let depth = indent(lines[start])
+    for (let i = start - 1; i >= 0 && depth > 0; i--) {
+      const at = indent(lines[i])
+      if (at < 0 || at >= depth) continue
+      depth = at
+      if (ENCLOSING.test(lines[i])) {
+        start = i
+        break
+      }
+    }
+  }
+  const depth = indent(lines[start])
+  let end = start + 1
+  // A closing bracket at the same depth still belongs to the definition.
+  const inside = (text) => {
+    const at = indent(text)
+    return at < 0 || at > depth || (at === depth && /^\s*[)\]}]/.test(text))
+  }
+  while (end < lines.length && inside(lines[end])) end++
+  return lines.slice(start, end).join('\n').trimEnd()
+}

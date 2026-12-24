@@ -194,6 +194,7 @@ function buildReleaseFixtureTemplate(): string {
     'target-extensions',
     'tests',
     'tsconfig.json',
+    'utilities',
   ]
 
   for (const entry of entries) {

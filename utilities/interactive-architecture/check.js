@@ -1,18 +1,16 @@
 // Checks architecture files and the source references they cite.
-// Usage: node check.js [name]... [--architectures <folder>]... [--fix]
-//   --fix  rewrite line numbers that have moved
+// Usage: node check.js [name]... [--architectures <folder>]... [--fix | --stamp]
+//   --fix    rewrite line numbers that have moved
+//   --stamp  also record the current commit as the one the map was reviewed at,
+//            unless there are problems
 
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import {
-  foldersFrom,
-  listArchitectures,
-  options,
-  sourceRoot,
-} from './folders.js'
+import { eachArchitecture, sourceRoot } from './folders.js'
+import { headCommit } from './git.js'
 import { locate } from './src/architecture/locate.js'
 import { Graph, validate } from './src/architecture/model.js'
 
@@ -81,22 +79,23 @@ export async function check(doc, file) {
   return { errors, moved, refs }
 }
 
+/** Record the current commit in a map. Throws outside a Git repository. */
+export function stampCommit(doc, file) {
+  const commit = headCommit(sourceRoot(doc, file))
+  if (!commit) throw new Error('its source.root is not in a Git repository')
+  doc.source = { ...doc.source, commit }
+  return commit
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
-  const fix = args.includes('--fix')
-  const folders = options(args, '--architectures')
-  const names = args.filter((a) => !a.startsWith('--') && !folders.includes(a))
-  const files = await listArchitectures(foldersFrom(args))
-  for (const name of names.length ? names : files.keys()) {
-    const file = files.get(name.replace(/\.json$/, ''))
-    if (!file) {
-      console.error(`No architecture named ${name}`)
-      process.exitCode = 1
-      continue
-    }
+  const stamp = args.includes('--stamp')
+  const fix = stamp || args.includes('--fix')
+  await eachArchitecture(args, async (name, file) => {
     const doc = JSON.parse(await readFile(file, 'utf8'))
     const { errors, moved, refs } = await check(doc, file)
-    if (fix && moved) {
+    const commit = stamp && !errors.length ? stampCommit(doc, file) : null
+    if ((fix && moved) || commit) {
       await writeFile(file, `${JSON.stringify(doc, null, 2)}\n`)
     }
     for (const error of errors) console.error(`  ${error}`)
@@ -105,6 +104,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         `${refs} references, ${moved} lines ${fix ? 'updated' : 'moved'}, ` +
         `${errors.length} problems`,
     )
+    if (commit) console.log(`${name}: reviewed at ${commit}`)
+    else if (stamp)
+      console.error(`${name}: not stamped, fix the problems first`)
     if (errors.length) process.exitCode = 1
-  }
+  })
 }

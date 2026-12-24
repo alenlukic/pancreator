@@ -12,7 +12,7 @@ A tool belongs in `utilities/` when all of these are true:
 
 - **It is general.** It works on any repository. Knowledge about one project lives in a data file, not in code.
 - **It stands alone.** It imports nothing from `src/`, and nothing in `src/`, `bin/` or `library/` imports it.
-- **It is started by hand.** No workflow, hook or gate runs it.
+- **It is started by hand**, directly or with a command such as `/pan-map`. No workflow, hook or gate runs it.
 
 Other tools have other homes:
 
@@ -29,4 +29,4 @@ Other tools have other homes:
 - Put tests in `test/`. They run with `node --test`, and `npm run test:integration` at the repository root runs them too.
 - Follow the [JavaScript conventions](../governance/handbooks/target/javascript/style-guide.md).
 
-Installations do not include `utilities/`. Run a utility from a Pancreator checkout.
+Installations include `utilities/`, without the tests and the map of Pancreator itself. When you add a folder that only Pancreator needs, list it under `SELF_DEVELOPMENT_ONLY_PAYLOAD_PATHS` in `bin/install`.

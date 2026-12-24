@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.11.0] - 2026-12-24
+
+### Changed
+
+- Copy `utilities/` into each installation, without the Pancreator map and the tool tests ([installer](bin/install)).
+
+### Added
+
+- Add `/pan-map` to refresh or create an architecture map from the code ([pan-map](library/cursor/commands/pan-map.md)).
+- List cited files that changed after the last map review ([changes](utilities/interactive-architecture/changes.js)).
+
 ## [11.10.2] - 2026-12-24
 
 ### Fixed

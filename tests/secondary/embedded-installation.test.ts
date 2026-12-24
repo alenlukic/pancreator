@@ -120,6 +120,28 @@ test('embedded installer creates a runnable-layout harness under .pancreator', (
     true,
   )
 
+  // `/pan-map` runs this tool from the installation. Pancreator's own map and
+  // the tool's tests stay behind.
+  const mapTool = path.join(
+    project,
+    '.pancreator/utilities/interactive-architecture',
+  )
+
+  for (const entry of ['changes.js', 'check.js', 'serve.js', 'src/app.js']) {
+    assert.ok(existsSync(path.join(mapTool, entry)), entry)
+  }
+  for (const entry of ['architectures', 'test']) {
+    assert.equal(existsSync(path.join(mapTool, entry)), false, entry)
+  }
+
+  const mapCheck = run(
+    process.execPath,
+    [path.join(mapTool, 'check.js')],
+    project,
+  )
+  assert.equal(mapCheck.status, 1)
+  assert.match(mapCheck.stderr, /No architecture files/)
+
   const config = readJson<{
     schema_version: number
     workspace_id: string

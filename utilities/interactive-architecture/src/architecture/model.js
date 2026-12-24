@@ -32,6 +32,18 @@ const PATH_SEARCH_STEPS = 60000
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
+/** Every source reference with the part of the map that cites it. */
+export function references(doc) {
+  const from = (owner, refs = []) => refs.map((ref) => ({ owner, ref }))
+  return [
+    ...doc.nodes.flatMap((n) => [
+      ...from(`node ${n.id}`, n.refs),
+      ...(n.notes ?? []).flatMap((note) => from(`note on ${n.id}`, note.refs)),
+    ]),
+    ...doc.edges.flatMap((e) => from(`edge ${e.id}`, e.refs)),
+  ]
+}
+
 /** Return a list of problems. An empty list means the document is usable. */
 export function validate(doc) {
   if (!isObject(doc)) return ['The document is not a JSON object.']

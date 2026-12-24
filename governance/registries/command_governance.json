@@ -32,6 +32,10 @@
       "card_mode": "harden"
     },
     {
+      "command": "pan-map",
+      "card_mode": "unbound"
+    },
+    {
       "command": "pan-polish",
       "card_mode": "polish"
     },
@@ -103,6 +107,12 @@
     {
       "command": "pan-harden",
       "worktree_forwarding": ["governance card --mode harden --worktree <name>"]
+    },
+    {
+      "command": "pan-map",
+      "worktree_forwarding": [
+        "governance card --mode unbound --worktree <name>"
+      ]
     },
     {
       "command": "pan-polish",

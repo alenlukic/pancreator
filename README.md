@@ -161,6 +161,7 @@ For indexed release updates:
 - `/pan-repair`: audit a harness problem or workflow run and write a transcript-aware self-development intake
 - `/pan-build-docs`: generate or refresh repository orientation for future agent work
 - `/pan-build-briefs`: generate or refresh project brief semantics and design tokens
+- `/pan-map [map name | what to draw]`: refresh or create an interactive architecture map of the codebase
 - `/pan-summarize-context`: emit a copyable Markdown handoff for a fresh agent conversation
 - `/pan-cleanup`: report and apply configured retention to harness runtime state and finished worktrees
 - `/pan-spend [--days <1..365>]`: render Cursor token volume, cost, and Pancreator attribution in Canvas

@@ -35,6 +35,7 @@ SOURCE_PAYLOAD_ENTRIES=(
   src
   target-extensions
   tsconfig.json
+  utilities
 )
 GENERATED_PAYLOAD_ENTRIES=(AGENTS.md .gitignore dist node_modules)
 
@@ -50,6 +51,9 @@ SELF_DEVELOPMENT_ONLY_PAYLOAD_PATHS=(
   library/skills/review-squad-pancreator.md
   # The generated function index describes Pancreator's own source.
   docs/function-index
+  # The map of Pancreator's own workflow engine, and the tool's tests.
+  utilities/interactive-architecture/architectures
+  utilities/interactive-architecture/test
 )
 
 usage() {
@@ -239,6 +243,8 @@ run_smoke() {
       && test ! -e "$project/.pancreator/docs/operator-briefs" \
       && test -f "$project/.pancreator/library/skills/review-squad.md" \
       && test ! -e "$project/.pancreator/library/skills/review-squad-pancreator.md" \
+      && test -f "$project/.pancreator/utilities/interactive-architecture/check.js" \
+      && test ! -e "$project/.pancreator/utilities/interactive-architecture/architectures" \
       && test ! -e "$project/.pancreator/runtime/target-repo-primer.md" \
       && test -f "$project/.pancreator/runtime/repository-checks.json" \
       && node -e 'const c=require(process.argv[1]); process.exit(c.profiles?.secondary ? 0 : 1)' \

@@ -441,6 +441,55 @@ test('pan-research is registered with its research card and validates its docume
   )
 })
 
+test('pan-map is registered with the unbound card and uses the shipped tool', () => {
+  const root = createFixture()
+  const command = readFileSync(
+    path.join(root, 'library/cursor/commands/pan-map.md'),
+    'utf8',
+  )
+
+  for (const invocation of panInvocations(command)) {
+    assert.doesNotThrow(
+      () =>
+        assertWorktreeOptionSupported(
+          invocation[0] as string,
+          invocation.slice(1),
+        ),
+      invocation.join(' '),
+    )
+  }
+
+  const registry = JSON.parse(
+    readFileSync(path.join(root, COMMAND_GOVERNANCE_REGISTRY_PATH), 'utf8'),
+  ) as {
+    card_commands: Array<{ command: string; card_mode: string }>
+    target_mutating_commands: Array<{
+      command: string
+      worktree_forwarding: string[]
+    }>
+  }
+
+  assert.deepEqual(
+    registry.card_commands.find((entry) => entry.command === 'pan-map'),
+    { command: 'pan-map', card_mode: 'unbound' },
+  )
+  assert.deepEqual(
+    registry.target_mutating_commands.find(
+      (entry) => entry.command === 'pan-map',
+    )?.worktree_forwarding,
+    ['governance card --mode unbound --worktree <name>'],
+  )
+  assert.deepEqual(run(root).errors, [])
+
+  // The command names scripts by hand, so a renamed one would break it.
+  const tool = 'utilities/interactive-architecture'
+  assert.ok(command.includes(`${tool}/README.md`))
+  for (const script of ['changes.js', 'check.js', 'serve.js']) {
+    assert.ok(command.includes(`\`${script} `), script)
+    assert.ok(existsSync(path.join(process.cwd(), tool, script)), script)
+  }
+})
+
 test('pan-spend and pan-cost are registered with the spend card and keep raw usage private', () => {
   const root = createFixture()
   const registryPath = path.join(root, COMMAND_GOVERNANCE_REGISTRY_PATH)

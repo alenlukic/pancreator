@@ -48,7 +48,7 @@ DAILY_QUALITY_TRAILER='Pancreator-Daily-Quality:'
 installable=(
   .gitignore config.json .npmrc .prettierignore README.md CHANGELOG.md VERSION
   bin docs governance library package-lock.json package.json prettier.config.js
-  release src target-extensions tsconfig.json
+  release src target-extensions tsconfig.json utilities
 )
 
 current_branch() {

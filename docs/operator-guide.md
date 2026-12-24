@@ -603,6 +603,31 @@ In an embedded or detached installation the primer also carries an `## Observabi
 
 Every agent reads this primer before expanding repository context. It is a navigation aid rather than an instruction to preload all referenced files: agents may follow a primer path only when the active task creates a concrete need for that file.
 
+## Draw or refresh an architecture map
+
+Use `/pan-map` for an interactive diagram of how the software works. Open a
+component to see its parts, follow one value from start to end, and read the
+code behind any box or line.
+
+```text
+/pan-map how an order is paid
+/pan-map checkout
+```
+
+The first form draws a new map. The second brings the map `checkout` up to date:
+the agent lists the code that changed since the last review, reads it, and
+corrects the map. Add `--worktree <name>` to work in a managed worktree. The
+session creates no run and commits nothing.
+
+A map is one JSON file in the repository it describes. Open it with:
+
+```sh
+node .pancreator/utilities/interactive-architecture/serve.js --architectures architectures
+```
+
+See `utilities/interactive-architecture/README.md` for the viewer and the file
+format.
+
 ## Build the operator brief system
 
 Run `/pan-build-briefs` after installation and whenever recurring operator-facing use cases or project visual conventions materially change. The command scaffolds missing files, then asks the librarian to derive a minimal target-specific ontology and design-token layer from bounded repository evidence. It writes `docs/operator-briefs/project.json` and `docs/operator-briefs/project.css` (`.pancreator/docs/operator-briefs/` when embedded) and validates collisions and emoji consistency.
