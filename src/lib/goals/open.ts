@@ -105,6 +105,8 @@ export interface FailedCheckCommand {
   exit_code: number | null
   timed_out?: true
   signal?: string
+  process_group_unsettled?: true
+  process_group_id?: number
   output_tail: string[]
 }
 
@@ -131,12 +133,18 @@ function failedCommands(receiptPath: string): FailedCheckCommand[] {
   }
 
   return result.results
-    .filter((entry) => !entry.passed)
+    .filter((entry) => !entry.passed || entry.process_group_unsettled)
     .map((entry) => ({
       command: entry.command,
       exit_code: entry.exit_code,
       ...(entry.timed_out ? { timed_out: true as const } : {}),
       ...(entry.signal ? { signal: entry.signal } : {}),
+      ...(entry.process_group_unsettled
+        ? {
+            process_group_unsettled: true as const,
+            process_group_id: entry.process_group_id,
+          }
+        : {}),
       output_tail: outputTail(entryOutput(entry), TAIL_LINES).map((line) =>
         line.length > TAIL_LINE_LENGTH
           ? `${line.slice(0, TAIL_LINE_LENGTH)}…`

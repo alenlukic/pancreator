@@ -25,7 +25,11 @@ import {
   writeJsonAtomic,
 } from '../io.js'
 import { isGitRepository } from '../git.js'
-import { resolveRunLayout } from '../run-layout.js'
+import {
+  attemptStampedName,
+  nextAttemptOrdinal,
+  resolveRunLayout,
+} from '../run-layout.js'
 import {
   appendTargetFastWallRun,
   calibrateFastWallCeiling,
@@ -342,9 +346,24 @@ export function ensureWorkspaceProvisioned(
 
   if (setup.status === 'failed') {
     const failedCommand = setup.results.find((result) => !result.passed)
+    const layout = resolveRunLayout(root, state.run_id)
+    const stem = 'workspace-setup'
+    const attempt = nextAttemptOrdinal(
+      layout.evidence('.').absolute,
+      stem,
+      '.json',
+    )
+    const evidence = layout.evidence(attemptStampedName(stem, attempt, '.json'))
+    // Keep installer output in run evidence, out of the operator prompt.
+    writeJsonAtomic(evidence.absolute, failedCommand ?? setup)
+    const outcome = failedCommand?.timed_out
+      ? 'timed out'
+      : (failedCommand?.signal ??
+        `exit ${failedCommand?.exit_code ?? 'unknown'}`)
     const reason =
       `Workspace setup command failed before stage '${state.current_stage}' ` +
-      `could prepare: ${failedCommand?.command ?? 'unknown'}.`
+      `could prepare: ${failedCommand?.command ?? 'unknown'} (${outcome}). ` +
+      `See ${evidence.relative} for the command output.`
 
     state.status = 'paused'
     state.pause_reason = reason

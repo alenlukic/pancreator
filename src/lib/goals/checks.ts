@@ -117,20 +117,38 @@ export function goalCheckEvidence(
     /* missing config is a gap */
   }
   const current = classifyCheckReceipt(before, after, receipt)
-  const coverageComplete =
-    current === 'current' &&
-    configMatches &&
-    result.workspace_root === before.workspaceRoot &&
-    result.profile === obligation.requirement &&
-    expected.length > 0 &&
-    (profile?.commands.length ?? 0) > 0 &&
-    sha256(expected) === sha256(actual) &&
-    result.results.every(
-      (entry) =>
-        !entry.stdout.includes('[output truncated by Pancreator]') &&
-        !entry.stderr.includes('[output truncated by Pancreator]') &&
-        !entry.process_group_unsettled,
-    )
+  const gaps: string[] = []
+
+  if (current !== 'current') {
+    gaps.push(current)
+  }
+  if (!configMatches) {
+    gaps.push('check configuration changed or missing')
+  }
+  if (result.workspace_root !== before.workspaceRoot) {
+    gaps.push('wrong workspace')
+  }
+  if (result.profile !== obligation.requirement) {
+    gaps.push('wrong profile')
+  }
+  if (!profile?.commands.length || sha256(expected) !== sha256(actual)) {
+    gaps.push('recorded commands do not match the configured profile')
+  }
+
+  for (const entry of result.results) {
+    if (entry.process_group_unsettled) {
+      const group = entry.process_group_id ? ` ${entry.process_group_id}` : ''
+      gaps.push(`process group${group} did not settle after ${entry.command}`)
+    }
+    if (
+      entry.stdout.includes('[output truncated by Pancreator]') ||
+      entry.stderr.includes('[output truncated by Pancreator]')
+    ) {
+      gaps.push(`truncated output from ${entry.command}`)
+    }
+  }
+
+  const coverageComplete = gaps.length === 0
   const structuredErrors = [
     ...new Set([
       ...inspectedErrors,
@@ -172,7 +190,7 @@ export function goalCheckEvidence(
           undefined),
     structuredErrors,
     explanation: !coverageComplete
-      ? `Check proof incomplete: ${current}; config/identity/command coverage must match`
+      ? `Check proof incomplete: ${gaps.join('; ')}`
       : allPassed
         ? 'Matching profile commands and inspected output passed'
         : 'Matching profile has a failing or contradictory result; diagnose before repair',

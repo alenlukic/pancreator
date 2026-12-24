@@ -45,6 +45,8 @@ export interface RepositoryCheckCommandResult {
   error?: string
   /** A synchronous shell exited without proving its process group drained. */
   process_group_unsettled?: boolean
+  /** POSIX group observed at check exit, for investigating a retained lock. */
+  process_group_id?: number
 }
 
 export interface RepositoryCheckResult {

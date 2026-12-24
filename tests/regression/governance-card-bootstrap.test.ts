@@ -95,6 +95,20 @@ test('startup distinguishes bounded reads from work that requires a card', () =>
   )
 })
 
+test('goal startup and workspace custody agree across operating cards and host rules', () => {
+  for (const surface of [
+    ...BOOTSTRAP_SURFACES,
+    'library/templates/embedded-AGENTS.md',
+    'library/templates/detached-AGENTS.md',
+  ]) {
+    const content = readSurface(surface)
+    assert.match(content, /ordinary `\/pan-goal` .*without a governance card/u)
+    assert.match(content, /fixed-scope goal requires the goal card/u)
+    assert.match(content, /open goal reserves its workspace/iu)
+    assert.doesNotMatch(content, /does not create persistent workspace locks/u)
+  }
+})
+
 test('the unbound mode resolves COMMS-001', () => {
   const mode = STANDALONE_MODES.unbound
 

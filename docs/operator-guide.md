@@ -897,8 +897,9 @@ restores the full contract without regenerating anything. Session directories
 follow the configured `RUNTIME-001` retention window as workflow runs, with the
 same 30-day default.
 
-Every non-workflow mode takes its governance from a generated card rather than
-hand-assembled policy text:
+An ordinary `/pan-goal` starts directly from its command instructions. Fixed-scope
+goals and other standalone modes use a generated governance card. For example,
+pair mode uses the following command.
 
 ```sh
 ./bin/pan governance card --mode pair
@@ -1636,6 +1637,8 @@ A worktree is a second working directory of the same repository. Every worktree 
 A worktree that the harness did not fully provision used to fail at the first gate, with a missing build reported as a product failure. Readiness is now a property the harness asserts before a run works in the tree. It covers the declared setup outputs — the dependency tree and the build output in this repository — and the local configuration handoff a self-development worktree needs. A gap is reported by name, before the first prepare.
 
 An installation that declares no `worktrees.readiness_paths` cannot have its provisioning judged, so its runs keep running the workspace setup step exactly as before.
+
+If workspace setup fails before a workflow stage, the pause reason links to the failed command's output in the run's evidence directory. Each failure gets a separate file. Inspect that file before retrying setup.
 
 Best-of-N candidate worktrees are separate. They live under `worktrees/<bon-id>/` and remain owned by `./bin/pan best-of-n`, so `pan worktree` neither lists nor removes them. Existing sessions may still reference legacy paths under `runtime/worktrees/<bon-id>/`; those paths remain authoritative until the operator removes the session.
 

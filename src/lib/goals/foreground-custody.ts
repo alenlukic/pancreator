@@ -41,8 +41,8 @@ export function withWorkspaceLock<T>(
 
     throw new PanError(
       `Another pan command holds this workspace through ${lock}. ` +
-        'Retry when it ends. When none runs, an interrupted check left it: ' +
-        'confirm that no process still writes here, then remove the directory.',
+        'Retry when it ends. If the lock remains, the operator must reconcile ' +
+        'any remaining writers and their effects before clearing it.',
       { code: 'GOAL_WORKSPACE_LOCKED' },
     )
   }

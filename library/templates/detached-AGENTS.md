@@ -63,7 +63,8 @@ This harness is installed outside the target repository. The target repository i
 - A `prototype` run applies `PROTO-001`: thinner up-front design, deprioritized QA breadth, declared shortcuts, and an operator-ratified evaluation of what the spike proved. Its output MUST NOT be represented as production-ready, and productionizing an adopted approach MUST route to a systematic run.
 - `lightweight` MAY be selected only by an explicit `/pan-spotfix` invocation under `WORK-001` and `SPOT-001`.
 - `interactive` MAY be selected only by an explicit `/pan-pair` invocation under `PAIR-001`. The agent applies its persona's governance and is bound to no workflow, stage contract, gate, or run contract; the operator owns scope, sequencing, and completion. It MUST NOT create or advance a workflow run.
-- Every non-workflow mode MUST take its governance from `<harness>/bin/pan-run -- <harness>/bin/pan governance card --mode <mode>` rather than hand-assembled policy text. In Claude Code and Codex, omit the `bin/pan-run --` prefix here and wherever an instruction shows it.
+- An ordinary `/pan-goal` starts from its command instructions without a governance card. A fixed-scope goal requires the goal card.
+- Every other non-workflow mode MUST take its governance from `<harness>/bin/pan-run -- <harness>/bin/pan governance card --mode <mode>` rather than hand-assembled policy text. In Claude Code and Codex, omit the `bin/pan-run --` prefix here and wherever an instruction shows it.
 - `config.json.operator_involvement` declares named profiles mapping a stage slug, or `*`, to the gate that stage uses. `<harness>/bin/pan init --involvement <profile>` selects one for a run; `<harness>/bin/pan involvement` lists them. A run snapshots its resolved profile, so later configuration edits MUST NOT change a run in flight.
 - The `technical_director` contract applies `DIRECTOR-001` and escalates the `technical_plan` and `independent_review` checkpoints to operator gates. `<harness>/bin/pan decide <run-id> revise --note <directive>` records a refinement and re-runs the stage without consuming its failure retry budget.
 - A stage declaring `gate_relaxable: false` MUST NOT be lowered by an involvement profile.
@@ -71,7 +72,7 @@ This harness is installed outside the target repository. The target repository i
 ## Change and safety boundaries
 
 - Source-allowed systematic stages MAY edit tracked target files directly within their declared scope.
-- Operators SHOULD NOT run concurrent mutating workflows against the same target workspace unless they deliberately accept the attribution and conflict risk. Pancreator does not create persistent workspace locks or leases.
+- Operators SHOULD NOT run concurrent mutating workflows against the same target workspace unless they deliberately accept the attribution and conflict risk. An open goal reserves its workspace. An unsettled check can retain a lock until the operator reconciles remaining writers and their effects.
 - Agents MUST NOT hand-edit workflow state or generated records.
 - Agents MUST NOT originate push, publish, deploy, history-rewrite, or destructive-reset decisions, but MUST execute them when the operator explicitly authorizes the action.
 - Agents follow the target repository's branch, commit, and release conventions. If none are declared, preserve the current branch and do not invent a release or merge destination.

@@ -27,9 +27,11 @@ From the resolved installation, use `./bin/pan` (or the executable for your targ
 
 A `--request` goal suits ordinary work. It records the request, runs each configured `configuration`, `static`, and `fast` profile at the finish, and lists the changed paths. `review_notes` names changed tests, changed check or package definitions, and files that already held changes at the start. When no profile is configured, or a criterion has no check, the proof is the session's own report. The journal labels that evidence `session-report`.
 
-When a check does not pass, its entry in `check_results` lists `failed_commands`: each failed command, its exit code, and the last lines of its output. The receipt holds the complete output.
+When a check does not pass, inspect `reason` for evidence gaps and `failed_commands` for exit codes and output tails. The receipt holds the captured output.
 
-A goal in a worktree does not run the target's setup commands. When the worktree lacks a dependency directory that the target checkout has, such as `client/node_modules`, or a declared `worktrees.readiness_paths` entry, `goal start` reports `workspace_setup`. It holds the `missing` paths and the `commands` that provide them. Run the commands in the worktree before you finish the goal.
+On POSIX, foreground checks allow up to 250 ms within the profile deadline for helpers to exit after their shell. If the group still exists or its exit cannot be confirmed, even a zero exit code leaves a gap. The report flags `process_group_unsettled` and includes the observed `process_group_id` when available. The ID can be reused. The operator must reconcile any remaining writers and their effects before clearing the retained lock.
+
+`goal start` reports missing `worktrees.readiness_paths` and the worktree setup commands in `workspace_setup`. Without declared readiness paths, it also looks for missing dependency directories such as `client/node_modules` by comparing with the target checkout. Run the reported commands in the worktree before you finish the goal.
 
 A `--spec` goal enforces an exact scope, as the rest of this page describes. Use it when the operator wants the harness to refuse any other change.
 

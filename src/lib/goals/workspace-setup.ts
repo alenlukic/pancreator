@@ -20,10 +20,14 @@ export function goalWorkspaceSetup(
   root: string,
   workspace: string,
 ): GoalWorkspaceSetup | null {
+  const readiness = worktreeReadiness(root, workspace)
+  // Match workflow provisioning. An optional dependency in the main checkout
+  // need not be an output of the worktree's declared setup.
+  const declaredPaths = readiness.declared_setup_paths.length > 0
   const missing = [
     ...new Set([
-      ...worktreeReadiness(root, workspace).gaps.map((gap) => gap.path),
-      ...missingDependencies(root, workspace),
+      ...readiness.gaps.map((gap) => gap.path),
+      ...(declaredPaths ? [] : missingDependencies(root, workspace)),
     ]),
   ].sort()
 
@@ -31,10 +35,11 @@ export function goalWorkspaceSetup(
     return null
   }
 
-  const declared = loadRepositoryChecks(root, workspace).setup ?? []
-
-  return {
-    missing,
-    commands: declared.length > 0 ? declared : worktreesConfig(root).setup,
+  const worktreeSetup = worktreesConfig(root).setup
+  if (declaredPaths && worktreeSetup.length > 0) {
+    return { missing, commands: worktreeSetup }
   }
+
+  const declared = loadRepositoryChecks(root, workspace).setup ?? []
+  return { missing, commands: declared.length > 0 ? declared : worktreeSetup }
 }

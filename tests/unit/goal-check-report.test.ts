@@ -64,6 +64,38 @@ test('a check report names each failed command of the latest run', () => {
   })
 })
 
+test('a successful shell with an unsettled group reports the blocked command', () => {
+  const receipt = path.join(createTestTempDirectory('pan-receipt-'), 'r.json')
+  writeFileSync(
+    receipt,
+    JSON.stringify({
+      results: [
+        {
+          command: 'test',
+          passed: true,
+          exit_code: 0,
+          stdout: 'all passed',
+          stderr: '',
+          process_group_unsettled: true,
+          process_group_id: 123,
+        },
+      ],
+    }),
+  )
+  const [check] = goalChecks(
+    view({ result: 'gap', receipt: { path: receipt } }),
+  )
+  assert.deepEqual(check.failed_commands, [
+    {
+      command: 'test',
+      exit_code: 0,
+      output_tail: ['all passed'],
+      process_group_unsettled: true,
+      process_group_id: 123,
+    },
+  ])
+})
+
 test('a gap states its reason, and a lost receipt still reports the result', () => {
   const [check] = goalChecks(
     view({

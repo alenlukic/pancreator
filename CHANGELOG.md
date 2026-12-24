@@ -1,5 +1,15 @@
 # Changelog
 
+## [11.11.1] - 2026-12-24
+
+### Fixed
+
+- Allow foreground check helpers time to exit and report unsettled process groups with their command and evidence ([runner](src/lib/repository-checks/runner.ts), [goals](src/lib/goals/checks.ts)).
+- Preserve failed workspace setup output in workflow evidence ([baselines](src/lib/engine/baselines.ts)).
+- Respect declared worktree readiness when reporting goal setup ([workspace setup](src/lib/goals/workspace-setup.ts)).
+- Align goal startup and retained workspace lock guidance across operating cards and host rules ([pan-goal](library/cursor/commands/pan-goal.md)).
+- Run installer smoke checks against isolated shipped configuration instead of local host overrides ([installer](bin/install)).
+
 ## [11.11.0] - 2026-12-24
 
 ### Changed

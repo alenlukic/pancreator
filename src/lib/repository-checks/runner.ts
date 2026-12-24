@@ -219,14 +219,41 @@ function readCapturedDescriptor(fd: number): string {
   }
 }
 
+const SETTLE_GRACE_MS = 250
+const settleSleep = new Int32Array(new SharedArrayBuffer(4))
+
+/** A helper may still be exiting when its shell returns. Only ESRCH proves
+ * the group is gone. Keep the synchronous wait inside the profile budget. */
+function groupStillPresent(pid: number, deadline: number): boolean {
+  const until = Math.min(deadline, performance.now() + SETTLE_GRACE_MS)
+
+  for (;;) {
+    try {
+      process.kill(-pid, 0)
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+    }
+
+    const remaining = until - performance.now()
+
+    if (remaining <= 0) {
+      return true
+    }
+
+    Atomics.wait(settleSleep, 0, 0, Math.min(10, remaining))
+  }
+}
+
 function execute(
   kind: RepositoryCheckCommandResult['kind'],
   command: string,
   workspaceRoot: string,
   timeoutMs: number,
   env: Record<string, string> = {},
+  requireSettled = false,
 ): RepositoryCheckCommandResult {
   const startedAt = Date.now()
+  const deadline = requireSettled ? performance.now() + timeoutMs : 0
 
   // Output goes to files, not pipes. `spawnSync` with pipes returns only when
   // every holder of the pipe has closed it, so a timed-out `npm test` whose
@@ -264,6 +291,14 @@ function execute(
       result.error instanceof Error &&
       'code' in result.error &&
       result.error.code === 'ETIMEDOUT'
+    // Capture after normal teardown so late diagnostics reach the receipt.
+    // Timeouts still kill the group before inspecting it.
+    const group = detached && result.pid > 0 ? result.pid : undefined
+    let groupUnsettled = !detached
+
+    if (!timedOut && group) {
+      groupUnsettled = groupStillPresent(group, deadline)
+    }
     const stdout = readCapturedDescriptor(stdoutFd)
     const stderr = readCapturedDescriptor(stderrFd)
 
@@ -277,32 +312,24 @@ function execute(
       // unlinked files and leaves nothing behind on disk.
       rmSync(captureDirectory, { recursive: true, force: true })
 
-      if (detached && typeof result.pid === 'number') {
+      if (group) {
         try {
-          process.kill(-result.pid, 'SIGKILL')
+          process.kill(-group, 'SIGKILL')
         } catch {
           // The group already ended with the shell.
         }
+        groupUnsettled = groupStillPresent(group, 0)
       }
     }
 
     // Exit of the shell does not establish exit of its descendants. Keep the
     // observation distinct from the command result. A foreground goal cannot
     // treat an unsettled group as proof or release its workspace reservation.
-    let groupUnsettled = !detached
-
-    if (detached && result.pid > 0) {
-      try {
-        process.kill(-result.pid, 0)
-        groupUnsettled = true
-      } catch (error) {
-        groupUnsettled = (error as NodeJS.ErrnoException).code !== 'ESRCH'
-      }
-    }
     return {
       kind,
       command,
       ...(groupUnsettled ? { process_group_unsettled: true } : {}),
+      ...(groupUnsettled && group ? { process_group_id: group } : {}),
       exit_code: result.status,
       signal: result.signal,
       stdout,
@@ -496,7 +523,7 @@ function executeWithinProfileBudget(
   workspaceRoot: string,
   deadlineMs: number,
   timeoutMs: number,
-  env: Record<string, string> = {},
+  options: RepositoryCheckRunOptions,
 ): RepositoryCheckCommandResult {
   const remainingMs = deadlineMs - Date.now()
 
@@ -504,7 +531,14 @@ function executeWithinProfileBudget(
     return profileTimeoutResult(kind, command, timeoutMs)
   }
 
-  return execute(kind, command, workspaceRoot, remainingMs, env)
+  return execute(
+    kind,
+    command,
+    workspaceRoot,
+    remainingMs,
+    options.env,
+    options.require_settled,
+  )
 }
 
 async function executeStreamingWithinProfileBudget(
@@ -627,7 +661,7 @@ export function runRepositoryCheck(
       workspaceRoot,
       deadlineMs,
       timeoutMs,
-      options.env,
+      options,
     )
     results.push(result)
 
@@ -661,7 +695,7 @@ export function runRepositoryCheck(
       workspaceRoot,
       deadlineMs,
       timeoutMs,
-      options.env,
+      options,
     )
     results.push(result)
 

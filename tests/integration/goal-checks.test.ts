@@ -202,7 +202,30 @@ test('actual runner coverage and exact dirty inputs bind check evidence; green T
   assert.notEqual(snap().inputs.parent, greenBefore.inputs.parent)
 
   if (process.platform !== 'win32') {
+    // A helper shutting down just after its parent can still emit a failure.
+    setProfile(['(sleep 0.04; echo "not ok 1 - late failure") &', 'echo next'])
+    const drainingBefore = snap()
+    const drained = runRepositoryCheck(root, 'fast', {
+      workspace: root,
+      require_settled: true,
+    })
+    assert.equal(drained.status, 'passed')
+    assert.equal(drained.results.length, 2)
+    writeFileSync(resultPath, JSON.stringify(drained))
+    const late = goalCheckEvidence(
+      identity,
+      check,
+      root,
+      drainingBefore,
+      snap(),
+      resultPath,
+      [],
+    )
+    assert.equal(late.result, 'fail')
+    assert.deepEqual(late.structuredErrors, ['late failure'])
+
     setProfile(['node -e "setTimeout(() => {}, 500)" &', 'echo unexpected'])
+    const pendingBefore = snap()
     const pending = runRepositoryCheck(root, 'fast', {
       workspace: root,
       require_settled: true,
@@ -210,5 +233,19 @@ test('actual runner coverage and exact dirty inputs bind check evidence; green T
     assert.equal(pending.status, 'failed')
     assert.equal(pending.results.length, 1)
     assert.equal(pending.results[0]?.process_group_unsettled, true)
+    assert.ok(pending.results[0]?.process_group_id)
+    writeFileSync(resultPath, JSON.stringify(pending))
+    const gap = goalCheckEvidence(
+      identity,
+      check,
+      root,
+      pendingBefore,
+      snap(),
+      resultPath,
+      [],
+    )
+    assert.equal(gap.result, 'gap')
+    assert.match(gap.explanation, /process group \d+ did not settle/u)
+    assert.doesNotMatch(gap.explanation, /incomplete: current/u)
   }
 })

@@ -159,6 +159,27 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+copy_payload_sources() {
+  local staging="$1"
+  local entry
+
+  mkdir -p "$staging"
+
+  for entry in "${SOURCE_PAYLOAD_ENTRIES[@]}"; do
+    if [[ ! -e "$PANCREATOR_ROOT/$entry" ]]; then
+      echo "Error: Pancreator payload entry is missing: $entry" >&2
+      exit 1
+    fi
+
+    if [[ "$entry" == admin ]]; then
+      mkdir -p "$staging/admin"
+      cp -Rp "$PANCREATOR_ROOT"/admin/{*.js,*.json,public} "$staging/admin/"
+    else
+      cp -Rp "$PANCREATOR_ROOT/$entry" "$staging/$entry"
+    fi
+  done
+}
+
 smoke_source_commit() {
   local head
 
@@ -175,7 +196,7 @@ smoke_source_commit() {
 run_smoke() {
   local smoke_root failures fresh_project existing_cursor_project partial_project no_gitignore_project git_project
   local committed_project committed_head committed_branch preexisting_project preexisting_pan_dev
-  local detached_project detached_harness reconcile_project
+  local detached_project detached_harness reconcile_project smoke_head
   local -a smoke_source_args
 
   smoke_root="$(mktemp -d "${TMPDIR:-/tmp}/pancreator-smoke.XXXXXX")"
@@ -186,7 +207,17 @@ run_smoke() {
   # would otherwise fail the whole harness on any clean checkout carrying an
   # unreleased change — the normal state of the repository between releases.
   # `false` is the honest value: the payload is not the indexed release.
-  smoke_source_args=(--source-commit "$(smoke_source_commit)" --source-indexed false)
+  smoke_head="$(smoke_source_commit)"
+  smoke_source_args=(--source-commit "$smoke_head" --source-indexed false)
+
+  # Embedded installs inherit local host overrides. Exercise the shipped
+  # Cursor defaults even when the developer runs only Codex or Claude Code.
+  copy_payload_sources "$smoke_root/source"
+  cp "$PANCREATOR_ROOT/config.json" "$smoke_root/source/"
+  if [[ -d "$PANCREATOR_ROOT/dist" ]]; then
+    cp -Rp "$PANCREATOR_ROOT/dist" "$smoke_root/source/dist"
+  fi
+  PANCREATOR_ROOT="$smoke_root/source"
 
   smoke_step() {
     local step="$1"
@@ -228,14 +259,16 @@ run_smoke() {
       commit -q -m "$message"
   }
 
-  smoke_verify() {
+  smoke_verify() (
+    # Log the failing assertion when a test or grep exits silently.
+    set -x
     local project="$1"
 
     test -x "$project/.pancreator/bin/pan" \
       && test -f "$project/.pancreator/config.json" \
       && test -f "$project/.pancreator/install.json" \
       && node -e 'const m=require(process.argv[1]); process.exit(m.source_indexed===false&&m.source_commit===process.argv[2]?0:1)' \
-        "$project/.pancreator/install.json" "$(smoke_source_commit)" \
+        "$project/.pancreator/install.json" "$smoke_head" \
       && test -d "$project/.pancreator/runtime/inbox" \
       && test -f "$project/.pancreator/docs/target-repo-primer.md" \
       && test -f "$project/.pancreator/library/operator-briefs/primitives.json" \
@@ -282,7 +315,7 @@ run_smoke() {
       && node -e 'const s=require(process.argv[1]).scripts||{}; process.exit(Object.keys(s).some((k)=>k==="test"||k.startsWith("test:"))||!s.build||!s.check||!s.lint||!s.validate?1:0)' \
         "$project/.pancreator/package.json" \
       && test -d "$project/.pancreator/worktrees"
-  }
+  )
 
   fresh_project="$(smoke_project)"
   smoke_step "fresh install" bash "$0" --target "$fresh_project" \
@@ -1112,23 +1145,8 @@ prompt_partial_choice() {
 
 prepare_staging_payload() {
   local staging="$1"
-  local entry
 
-  mkdir -p "$staging"
-
-  for entry in "${SOURCE_PAYLOAD_ENTRIES[@]}"; do
-    if [[ ! -e "$PANCREATOR_ROOT/$entry" ]]; then
-      echo "Error: Pancreator payload entry is missing: $entry" >&2
-      exit 1
-    fi
-
-    if [[ "$entry" == admin ]]; then
-      mkdir -p "$staging/admin"
-      cp -Rp "$PANCREATOR_ROOT"/admin/{*.js,*.json,public} "$staging/admin/"
-    else
-      cp -Rp "$PANCREATOR_ROOT/$entry" "$staging/$entry"
-    fi
-  done
+  copy_payload_sources "$staging"
 
   local self_development_only
   for self_development_only in "${SELF_DEVELOPMENT_ONLY_PAYLOAD_PATHS[@]}"; do

@@ -100,6 +100,39 @@ function fixture() {
   return { root, write, run, spec, git }
 }
 
+test(
+  'finish accepts normal teardown but retains custody for a lingering helper',
+  {
+    skip: process.platform === 'win32',
+  },
+  () => {
+    const { write, run } = fixture()
+    const finish = (id: string, command: string, success: boolean) => {
+      write(
+        'runtime/repository-checks.json',
+        JSON.stringify({
+          schema_version: 1,
+          profiles: { fast: { probes: [], commands: [command] } },
+        }),
+      )
+      run(['goal', 'start', id, '--request', '-'], true, 'Check teardown.')
+      return run(['goal', 'finish', id, '--note', 'Checked.'], success)
+    }
+    assert.equal(finish('brief', 'sleep 0.04 &', true).state, 'accepted')
+    const blocked = finish('lingering', 'sleep 1 &', false)
+    assert.equal(blocked.state, 'active')
+    const [check] = blocked.check_results
+    assert.equal(check.result, 'gap')
+    assert.match(check.reason, /process group \d+ did not settle/u)
+    assert.equal(check.failed_commands[0].exit_code, 0)
+    assert.equal(check.failed_commands[0].process_group_unsettled, true)
+    assert.match(
+      run(['goal', 'verify', 'lingering'], false),
+      /GOAL_WORKSPACE_LOCKED/u,
+    )
+  },
+)
+
 test('foreground CLI starts, resumes, rejects green failing TAP and stale evidence, then accepts actual proof', () => {
   const { root, write, run } = fixture()
   const start = run(['goal', 'start', 'smoke', '--spec', 'runtime/goal.json'])

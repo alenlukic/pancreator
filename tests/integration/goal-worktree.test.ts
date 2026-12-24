@@ -72,6 +72,43 @@ function embeddedTarget() {
   return { root, pan }
 }
 
+test('declared readiness takes precedence over optional dependencies in the main checkout', () => {
+  const { root, pan } = embeddedTarget()
+  writeJson(path.join(root, 'runtime', 'repository-checks.json'), {
+    schema_version: 1,
+    profiles: { fast: { probes: [], commands: ['test -d ready'] } },
+  })
+  writeJson(path.join(root, 'config_overrides.json'), {
+    worktrees: {
+      readiness_paths: ['ready'],
+      setup: ["node -e \"require('fs').mkdirSync('ready')\""],
+    },
+  })
+  pan(['worktree', 'resolve', 'prepared', '--json'])
+  const start = pan([
+    'goal',
+    'start',
+    'ready',
+    '--request',
+    'runtime/request.md',
+    '--worktree',
+    'prepared',
+  ])
+  assert.equal('workspace_setup' in start, false)
+  assert.equal(
+    pan([
+      'goal',
+      'finish',
+      'ready',
+      '--worktree',
+      'prepared',
+      '--note',
+      'Ready.',
+    ]).state,
+    'accepted',
+  )
+})
+
 test('a goal in a new worktree names its missing setup and each failed command', () => {
   const { root, pan } = embeddedTarget()
   const { worktree } = pan(['worktree', 'resolve', 'fresh', '--json'])

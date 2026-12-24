@@ -5,7 +5,7 @@ alwaysApply: true
 
 The terms MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY use RFC 2119 meanings.
 
-Follow the startup rules in `AGENTS.md`. Ordinary questions and bounded local reads use the operating card directly. Workers read their invocation card first. For a named standalone mode, run `./bin/pan-run -- ./bin/pan governance card --mode <mode>`.
+Follow the startup rules in `AGENTS.md`. Ordinary questions and bounded local reads use the operating card directly. Workers read their invocation card first. An ordinary `/pan-goal` starts from its command instructions without a governance card. A fixed-scope goal requires the goal card. For other named standalone modes, run `./bin/pan-run -- ./bin/pan governance card --mode <mode>`.
 
 For broader unbound work or supervisor intake, run `./bin/pan-run -- ./bin/pan governance card --mode unbound`. Read the returned `card_absolute_path` before that work. Resolve and attest the supervisor card once a run ID exists.
 
@@ -21,6 +21,6 @@ Ad-hoc Subagent calls MUST omit `model` by default. This lets them inherit the p
 
 For source-allowed systematic stages, agents MAY edit tracked files directly within declared scope and MUST NOT hand-edit generated run records. The self-development ship stage MAY edit only release metadata and version-bearing README/docs files under its `release_metadata_only` policy. `/pan-release` applies the same bounded release-steward ownership outside a workflow.
 
-Pancreator does not create persistent workspace locks or leases. Thus, concurrent mutating workflows against the same workspace are forbidden by governance rather than blocked by stale state. An operator-selected `/pan-spotfix` MAY edit tracked files directly only under the active `SPOT-001` guidance. It MAY do so only when no mutating workflow agent runs against the same workspace.
+Do not run concurrent mutating workflows against the same workspace. An open goal reserves its workspace. An unsettled check can retain a lock until the operator reconciles remaining writers and their effects. An operator-selected `/pan-spotfix` MAY edit tracked files directly only under the active `SPOT-001` guidance. It MAY do so only when no mutating workflow agent runs against the same workspace.
 
 `DELEGATE-001` governs observation and recovery for work you start. Under a long-horizon contract you stop only for a hard block `HORIZON-001` enumerates. A cost-, speed-, or wall-time-backed bound is decided, recorded, and passed. So is a condition you caused yourself, a transient failure, or any judgment call `MOMENTUM-001` lets you make.

@@ -82,6 +82,37 @@ test('init --worktree creates a missing worktree and setup commands prepare it',
   assert.match(conflicting.stderr, /cannot be used together/u)
 })
 
+test('a setup pause points to the failed command output without overwriting earlier evidence', () => {
+  const root = createFixture()
+  writeJson(path.join(root, 'runtime', 'repository-checks.json'), {
+    ...loadRepositoryChecks(root),
+    setup: ['node -e "console.error(6 * 7); process.exit(9)"'],
+  })
+  const worktree = createWorktreeRecord(root, 'setup-failure')
+  const run = createRun(root, {
+    workflowSlug: 'delivery',
+    requestPath: 'request.md',
+    workspace: worktree.path,
+    worktree,
+  })
+  const layout = resolveRunLayout(root, run.run_id)
+  const prior = layout.evidence('workspace-setup.json')
+  writeJson(prior.absolute, { previous: true })
+  const prepared = prepareInvocation(root, run.run_id)
+  const evidence = layout.evidence('workspace-setup.attempt-2.json')
+
+  assert.equal(prepared.state.status, 'paused')
+  assert.match(prepared.state.pause_reason ?? '', /exit 9/u)
+  assert.ok(prepared.state.pause_reason?.includes(evidence.relative))
+  assert.equal(
+    JSON.parse(readFileSync(evidence.absolute, 'utf8')).stderr.trim(),
+    '42',
+  )
+  assert.deepEqual(JSON.parse(readFileSync(prior.absolute, 'utf8')), {
+    previous: true,
+  })
+})
+
 test('workspace setup runs only for a worktree run whose workflow works in the tree', () => {
   const root = createFixture()
   const markerName = 'workspace-setup-marker.txt'
