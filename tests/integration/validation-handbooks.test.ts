@@ -86,6 +86,10 @@ test('repository validation requires a policy to deliver each engineering handbo
       /governance\/handbooks\/design\/ux-guide\.md MUST be delivered by at least one policy/u,
     ],
     [
+      'design tooling handbook delivery',
+      /governance\/handbooks\/design\/tooling-and-iteration\.md MUST be delivered by at least one policy/u,
+    ],
+    [
       'Python handbook delivery',
       /governance\/handbooks\/python\/style-guide\.md MUST be delivered by at least one policy/u,
     ],

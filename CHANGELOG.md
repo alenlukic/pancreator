@@ -1,5 +1,20 @@
 # Changelog
 
+## [11.13.0] - 2026-12-25
+
+### Changed
+
+- Give design personas concrete interface patterns, UX laws, and a severity scale for critique ([UX guide](governance/handbooks/design/ux-guide.md)).
+- Move the visual iteration loop and the design tool guidance to a separate handbook ([tooling and iteration](governance/handbooks/design/tooling-and-iteration.md)).
+
+### Added
+
+- Require the design tool handbook for each design persona ([DESIGN-001](governance/policies/DESIGN-001.json), [validation](src/lib/validation/governance.ts)).
+
+### Fixed
+
+- Describe the `chrome-devtools` connection as the shipped MCP configuration sets it ([tooling and iteration](governance/handbooks/design/tooling-and-iteration.md)).
+
 ## [11.12.0] - 2026-12-24
 
 ### Added

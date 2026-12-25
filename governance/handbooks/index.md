@@ -8,7 +8,8 @@ Handbooks define durable repository standards. Handbook content reaches an invoc
 - [`eng/testing.md`](eng/testing.md) defines the self-development test standard and stable test principles.
 - [`horizon/long-horizon.md`](horizon/long-horizon.md) defines the selectable long-horizon mode, its invariants, and its bounded escalation ladder.
 - [`writing/simplified-technical-english.md`](writing/simplified-technical-english.md) defines the Simplified Technical English standard for artifacts an operator reads, adapted from ASD-STE100 Issue 9.
-- [`design/ux-guide.md`](design/ux-guide.md) defines UI/UX design laws, critique, accessibility, tokens, mock media, and tooling.
+- [`design/ux-guide.md`](design/ux-guide.md) defines UI/UX design laws, interface patterns, critique, accessibility, tokens, and mock media.
+- [`design/tooling-and-iteration.md`](design/tooling-and-iteration.md) defines the visual iteration loop and the installed design tools.
 - [`python/style-guide.md`](python/style-guide.md) defines normative Python engineering and style guidance.
 - [`typescript/style-guide.md`](typescript/style-guide.md) defines normative TypeScript and TSX style.
 - [`typescript/node.md`](typescript/node.md) defines Node.js runtime and durable-state practices.

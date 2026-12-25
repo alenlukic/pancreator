@@ -108,6 +108,11 @@ export const HANDBOOK_POLICY_REQUIREMENTS: HandbookPolicyRequirement[] = [
     label: 'design handbook',
     personas: DESIGN_PERSONAS,
   },
+  {
+    handbook_path: 'governance/handbooks/design/tooling-and-iteration.md',
+    label: 'design tooling handbook',
+    personas: DESIGN_PERSONAS,
+  },
 ]
 
 /**
