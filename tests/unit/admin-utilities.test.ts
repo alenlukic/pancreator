@@ -104,6 +104,76 @@ test('admin utility defaults and confirmation follow the selected action', () =>
   assert.equal(actionOptions('cleanup')[0]?.label, 'Report plan')
 })
 
+test('debloat admin steps match CLI progress, including dry-run', () => {
+  const expected: Record<
+    string,
+    { count: number; shared: number; last: [string, string] }
+  > = {
+    Scan: {
+      count: 11,
+      shared: 10,
+      last: ['Writing report', 'Previewing report not written'],
+    },
+    'Apply selection': {
+      count: 4,
+      shared: 2,
+      last: ['Verifying result', 'Previewing verification not run'],
+    },
+    Impact: {
+      count: 4,
+      shared: 3,
+      last: ['Writing closure', 'Previewing closure not written'],
+    },
+    Verify: {
+      count: 5,
+      shared: 4,
+      last: ['Writing verification', 'Previewing verification not written'],
+    },
+    Select: {
+      count: 3,
+      shared: 2,
+      last: ['Writing selection', 'Previewing selection not written'],
+    },
+    Adjudicate: {
+      count: 3,
+      shared: 2,
+      last: ['Writing adjudication', 'Previewing adjudication not written'],
+    },
+  }
+
+  for (const { label } of actionOptions('debloat')) {
+    const spec = expected[label]
+    assert.ok(spec, label)
+    const values: Record<string, string> = { action: label }
+    if (label !== 'Scan') {
+      values.session = 'demo'
+    }
+    if (label === 'Select' || label === 'Adjudicate') {
+      values.facility = 'command:demo'
+    }
+    if (label === 'Adjudicate') {
+      values.verdict = 'Remove'
+      values.reason = 'unused'
+      values.evidence = 'scan'
+    }
+    const live = build(command('debloat'), values)
+    const dry = build(command('debloat'), values, { dryRun: true })
+    assert.equal(live.steps.length, spec.count, `${label} live`)
+    assert.equal(dry.steps.length, spec.count, `${label} dry-run`)
+    assert.deepEqual(
+      live.steps.slice(0, spec.shared),
+      dry.steps.slice(0, spec.shared),
+      label,
+    )
+    assert.equal(live.steps.at(-1), spec.last[0], `${label} live last`)
+    assert.equal(dry.steps.at(-1), spec.last[1], `${label} dry-run last`)
+    if (label === 'Apply selection') {
+      assert.equal(live.steps[2], 'Launching agent')
+      assert.equal(dry.steps[2], 'Previewing agent not launched')
+    }
+  }
+})
+
 test('all admin actions and previews conform to the documented grammar', () => {
   for (const entry of commands) {
     const actions = entry.fields?.find(({ key }) => key === 'action')

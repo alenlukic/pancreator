@@ -24,6 +24,7 @@ import {
   scanDebloat,
   selectDebloatFacilities,
   verifyDebloat,
+  writeDebloatProgress,
 } from '../lib/debloat.js'
 
 import type { CliContext } from './context.js'
@@ -228,6 +229,7 @@ export async function debloatCommand({
         ...previewMarker,
         ...(await scanDebloat(root, {
           dryRun,
+          onProgress: writeDebloatProgress,
           ...(days === null ? {} : { windowDays: Number(days) }),
           worktreeName: option(args, '--worktree'),
           ...(transcripts === null ? {} : { transcriptsRoot: transcripts }),
@@ -254,6 +256,7 @@ export async function debloatCommand({
           options(args, '--evidence'),
           new Date(),
           dryRun,
+          writeDebloatProgress,
         ),
       },
       asJson,
@@ -271,7 +274,11 @@ export async function debloatCommand({
           requiredArgument(option(args, '--session'), '--session'),
           options(args, '--facility'),
           new Date(),
-          { replace: hasFlag(args, '--replace'), dryRun },
+          {
+            replace: hasFlag(args, '--replace'),
+            dryRun,
+            onProgress: writeDebloatProgress,
+          },
         ),
       },
       asJson,
@@ -289,6 +296,7 @@ export async function debloatCommand({
           requiredArgument(option(args, '--session'), '--session'),
           new Date(),
           dryRun,
+          writeDebloatProgress,
         )),
       },
       asJson,
@@ -302,6 +310,7 @@ export async function debloatCommand({
       requiredArgument(option(args, '--session'), '--session'),
       new Date(),
       dryRun,
+      writeDebloatProgress,
     )
 
     print({ ...result, ...previewMarker }, asJson)
@@ -322,7 +331,12 @@ export async function debloatCommand({
       print(
         {
           dry_run: true,
-          ...(await previewDebloatApply(root, session, worktreeName)),
+          ...(await previewDebloatApply(
+            root,
+            session,
+            worktreeName,
+            writeDebloatProgress,
+          )),
         },
         asJson,
       )
@@ -332,6 +346,7 @@ export async function debloatCommand({
     const result = await applyDebloat(root, session, {
       worktreeName,
       liveOutput: !asJson && process.stdout.isTTY === true,
+      onProgress: writeDebloatProgress,
     })
 
     print(

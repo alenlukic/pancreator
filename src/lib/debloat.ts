@@ -2,6 +2,7 @@ import path from 'node:path'
 
 import {
   computeClosure,
+  createClosureIndex,
   previewCandidate,
   type CandidatePreview,
   type ClosureRecord,
@@ -24,6 +25,16 @@ import {
   orphanFacilities,
   type OrphanFinding,
 } from './debloat/orphans.js'
+import {
+  createDebloatProgress,
+  DEBLOAT_ADJUDICATE_STEPS,
+  DEBLOAT_APPLY_STEPS,
+  DEBLOAT_IMPACT_STEPS,
+  DEBLOAT_SCAN_STEPS,
+  DEBLOAT_SELECT_STEPS,
+  DEBLOAT_VERIFY_STEPS,
+  type DebloatProgressHandler,
+} from './debloat/progress.js'
 import { renderScanReport } from './debloat/report.js'
 import {
   newSessionId,
@@ -98,6 +109,21 @@ export {
   type Facility,
   type FacilityCategory,
 } from './debloat/inventory.js'
+export {
+  createDebloatProgress,
+  formatDebloatProgress,
+  writeDebloatProgress,
+  DEBLOAT_ADJUDICATE_STEPS,
+  DEBLOAT_APPLY_STEPS,
+  DEBLOAT_IMPACT_STEPS,
+  DEBLOAT_SCAN_STEPS,
+  DEBLOAT_SELECT_STEPS,
+  DEBLOAT_VERIFY_STEPS,
+  type DebloatCommand,
+  type DebloatProgressEvent,
+  type DebloatProgressHandler,
+  type DebloatProgressReport,
+} from './debloat/progress.js'
 export { DEBLOAT_ROOT, sessionPaths } from './debloat/session.js'
 export type { EvidenceTier, FacilityUsage } from './debloat/usage/model.js'
 export { scanUsage } from './debloat/usage/scan.js'
@@ -177,6 +203,7 @@ export interface DebloatScanOptions {
   readonly now?: Date
   readonly sessionId?: string
   readonly dryRun?: boolean
+  readonly onProgress?: DebloatProgressHandler
 }
 
 /**
@@ -258,10 +285,14 @@ interface FunctionalGraph {
 async function buildFunctionalGraph(
   workspaceRoot: string,
   classifier: IntentClassifier,
+  report?: (phase: string, detail?: string) => void,
 ): Promise<FunctionalGraph> {
+  report?.('Inventorying facilities')
   const base = collectFacilities(workspaceRoot)
+  report?.('Indexing symbols')
   const symbolIndex = await buildSymbolIndex(workspaceRoot)
   const symbols = sourceSymbolFacilities(base, symbolIndex)
+  report?.('Checking orphans')
   const orphanFindings = findOrphans(symbolIndex)
 
   const facilities = [
@@ -270,6 +301,7 @@ async function buildFunctionalGraph(
     ...orphanFacilities(orphanFindings),
   ].sort((left, right) => left.id.localeCompare(right.id))
 
+  report?.('Building reference graph')
   return {
     facilities,
     graph: buildReferenceGraph(workspaceRoot, facilities, { classifier }),
@@ -296,17 +328,30 @@ export async function scanDebloat(
   const windowStart = new Date(
     now.getTime() - windowDays * MILLISECONDS_PER_DAY,
   )
+  const dryRun = options.dryRun === true
+  const report = createDebloatProgress(
+    'scan',
+    DEBLOAT_SCAN_STEPS,
+    dryRun,
+    options.onProgress,
+  )
 
   const workspace = resolveDebloatWorkspace(root, options.worktreeName)
+  report('Loading classifier')
   const classifier = loadIntentClassifier(root)
 
-  const functional = await buildFunctionalGraph(workspace.absolute, classifier)
+  const functional = await buildFunctionalGraph(
+    workspace.absolute,
+    classifier,
+    report,
+  )
   const { facilities, graph, symbolIndex, orphanFindings } = functional
 
   const scan = scanUsage(root, facilities, {
     windowStart,
     graph,
     classifier,
+    onProgress: report,
     ...(options.transcriptsRoot === undefined
       ? {}
       : { transcriptsRoot: options.transcriptsRoot }),
@@ -337,20 +382,33 @@ export async function scanDebloat(
   const usageById = new Map(
     scan.usage.map((entry) => [entry.facility_id, entry]),
   )
-  const assessments = candidates.map((id) =>
-    assessCandidate(
-      facilities.find((entry) => entry.id === id) as Facility,
+  const facilityById = new Map(facilities.map((entry) => [entry.id, entry]))
+  const closureIndex = createClosureIndex(facilities, graph, symbolIndex)
+  const candidateCount = candidates.length
+  report('Assessing candidates', `${candidateCount}`)
+  const assessments = candidates.map((id, index) => {
+    report.tick(
+      'Assessing candidates',
+      `${index + 1}/${candidateCount} ${id}`,
+    )
+    return assessCandidate(
+      facilityById.get(id) as Facility,
       usageById.get(id),
-    ),
-  )
-  const previews = candidates.map((id) =>
-    previewCandidate(facilities, graph, id, {
+    )
+  })
+  const previews = candidates.map((id, index) => {
+    report.tick(
+      'Previewing candidates',
+      `${index + 1}/${candidateCount} ${id}`,
+    )
+    return previewCandidate(facilities, graph, id, {
       sessionId: options.sessionId ?? '00000000-000000-000000',
       now,
       symbolIndex,
       usage: scan.usage,
-    }),
-  )
+      index: closureIndex,
+    })
+  })
 
   const sessionId = options.sessionId ?? newSessionId(now)
   const paths = sessionPaths(root, sessionId)
@@ -379,7 +437,10 @@ export async function scanDebloat(
     protected_candidates: protectedCandidates.sort(),
   }
 
-  if (!options.dryRun) {
+  if (dryRun) {
+    report('Previewing report', 'not written')
+  } else {
+    report('Writing report')
     writeJsonAtomic(paths.candidates, record)
     writeTextAtomic(
       paths.report,
@@ -410,7 +471,7 @@ export async function scanDebloat(
     candidate_count: record.candidates.length,
     protected_candidate_count: record.protected_candidates.length,
     sources: scan.sources,
-    ...(options.dryRun ? { candidates } : {}),
+    ...(dryRun ? { candidates } : {}),
   }
 }
 
@@ -475,7 +536,15 @@ export function recordDebloatAdjudication(
   evidence: readonly string[],
   now = new Date(),
   dryRun = false,
+  onProgress?: DebloatProgressHandler,
 ): DebloatAdjudicationSummary {
+  const report = createDebloatProgress(
+    'adjudicate',
+    DEBLOAT_ADJUDICATE_STEPS,
+    dryRun,
+    onProgress,
+  )
+  report('Loading scan')
   const paths = sessionPaths(root, sessionId)
   const scan = readScanRecord(paths)
   const assessment = scan.candidate_assessments.find(
@@ -503,6 +572,7 @@ export function recordDebloatAdjudication(
     code: 'INVALID_ARGUMENT',
   })
 
+  report('Recording verdict', facilityId)
   const record = readAdjudicationRecord(paths)
   const adjudication: AgenticAdjudication = {
     facility_id: facilityId,
@@ -522,7 +592,10 @@ export function recordDebloatAdjudication(
     ].sort((left, right) => left.facility_id.localeCompare(right.facility_id)),
   }
 
-  if (!dryRun) {
+  if (dryRun) {
+    report('Previewing adjudication', 'not written')
+  } else {
+    report('Writing adjudication')
     writeJsonAtomic(paths.adjudication, updated)
   }
 
@@ -546,8 +619,20 @@ export function selectDebloatFacilities(
   sessionId: string,
   facilityIds: readonly string[],
   now = new Date(),
-  options: { replace?: boolean; dryRun?: boolean } = {},
+  options: {
+    replace?: boolean
+    dryRun?: boolean
+    onProgress?: DebloatProgressHandler
+  } = {},
 ): DebloatSelectSummary {
+  const dryRun = options.dryRun === true
+  const report = createDebloatProgress(
+    'select',
+    DEBLOAT_SELECT_STEPS,
+    dryRun,
+    options.onProgress,
+  )
+  report('Loading scan')
   const paths = sessionPaths(root, sessionId)
   const record = readScanRecord(paths)
 
@@ -555,6 +640,7 @@ export function selectDebloatFacilities(
     code: 'INVALID_ARGUMENT',
   })
 
+  report('Validating selection')
   const candidates = new Set(record.candidates)
   const known = new Set(record.facilities.map((entry) => entry.id))
   const assessments = new Map(
@@ -607,7 +693,10 @@ export function selectDebloatFacilities(
     selected: [...new Set([...previous, ...facilityIds])].sort(),
   }
 
-  if (!options.dryRun) {
+  if (dryRun) {
+    report('Previewing selection', 'not written')
+  } else {
+    report('Writing selection')
     writeJsonAtomic(paths.selection, selection)
   }
 
@@ -655,11 +744,20 @@ export async function computeDebloatImpact(
   sessionId: string,
   now = new Date(),
   dryRun = false,
+  onProgress?: DebloatProgressHandler,
 ): Promise<DebloatImpactSummary> {
+  const report = createDebloatProgress(
+    'impact',
+    DEBLOAT_IMPACT_STEPS,
+    dryRun,
+    onProgress,
+  )
+  report('Loading session')
   const paths = sessionPaths(root, sessionId)
   const scan = readScanRecord(paths)
   const selection = readSelectionRecord(paths)
 
+  report('Rebuilding graph')
   const workspace = resolveDebloatWorkspace(root, scan.workspace.worktree)
   const functional = await buildFunctionalGraph(
     workspace.absolute,
@@ -670,6 +768,7 @@ export async function computeDebloatImpact(
   // The scan's usage records travel with the session. The graph is rebuilt
   // from the workspace, but nothing re-measures use here, so the closure reads
   // the same evidence the candidate list was decided on.
+  report('Computing closure')
   const closure = computeClosure(facilities, graph, selection.selected, {
     sessionId,
     now,
@@ -677,7 +776,10 @@ export async function computeDebloatImpact(
     usage: scan.usage,
   })
 
-  if (!dryRun) {
+  if (dryRun) {
+    report('Previewing closure', 'not written')
+  } else {
+    report('Writing closure')
     writeJsonAtomic(paths.closure, closure)
   }
 
@@ -727,11 +829,20 @@ export async function verifyDebloat(
   sessionId: string,
   now = new Date(),
   dryRun = false,
+  onProgress?: DebloatProgressHandler,
 ): Promise<DebloatVerifySummary> {
+  const report = createDebloatProgress(
+    'verify',
+    DEBLOAT_VERIFY_STEPS,
+    dryRun,
+    onProgress,
+  )
+  report('Loading session')
   const paths = sessionPaths(root, sessionId)
   const scan = readScanRecord(paths)
   const closure = readClosureRecord(paths)
 
+  report('Checking surviving paths')
   const workspace = resolveDebloatWorkspace(root, scan.workspace.worktree)
   const removed = new Set(closure.removed_facilities)
   const surviving = closure.remove
@@ -746,6 +857,7 @@ export async function verifyDebloat(
   // The facility records come from the session rather than from the tree. A
   // removed facility no longer has a definition to inventory, so rebuilding
   // the graph would drop its node and report every leftover reference clean.
+  report('Checking dangling references')
   const removedFacilities = scan.facilities.filter((entry) =>
     removed.has(entry.id),
   )
@@ -760,6 +872,7 @@ export async function verifyDebloat(
     }))
     .sort((left, right) => left.path.localeCompare(right.path))
 
+  report('Checking surviving freed')
   const symbolIndex = await buildSymbolIndex(workspace.absolute)
   const survivingFreed = closure.freed
     .filter((entry) =>
@@ -792,7 +905,10 @@ export async function verifyDebloat(
     surviving_freed: survivingFreed,
   }
 
-  if (!dryRun) {
+  if (dryRun) {
+    report('Previewing verification', 'not written')
+  } else {
+    report('Writing verification')
     writeJsonAtomic(paths.verification, record)
   }
 
@@ -846,19 +962,56 @@ export async function previewDebloatApply(
   root: string,
   sessionId: string,
   worktreeName?: string | null,
+  onProgress?: DebloatProgressHandler,
 ) {
+  const report = createDebloatProgress(
+    'apply',
+    DEBLOAT_APPLY_STEPS,
+    true,
+    onProgress,
+  )
+  report('Checking selection')
   debloatApplyWorkspace(root, sessionId, worktreeName)
-  return computeDebloatImpact(root, sessionId, new Date(), true)
+  report('Computing impact')
+  const impact = await computeDebloatImpact(
+    root,
+    sessionId,
+    new Date(),
+    true,
+    onProgress,
+  )
+  report('Previewing agent', 'not launched')
+  report('Previewing verification', 'not run')
+  return impact
 }
 
 export async function applyDebloat(
   root: string,
   sessionId: string,
-  options: { worktreeName?: string | null; liveOutput?: boolean } = {},
+  options: {
+    worktreeName?: string | null
+    liveOutput?: boolean
+    onProgress?: DebloatProgressHandler
+  } = {},
 ): Promise<DebloatApplySummary> {
+  const report = createDebloatProgress(
+    'apply',
+    DEBLOAT_APPLY_STEPS,
+    false,
+    options.onProgress,
+  )
+  report('Checking selection')
   const paths = sessionPaths(root, sessionId)
   const workspace = debloatApplyWorkspace(root, sessionId, options.worktreeName)
-  const impact = await computeDebloatImpact(root, sessionId)
+  report('Computing impact')
+  const impact = await computeDebloatImpact(
+    root,
+    sessionId,
+    new Date(),
+    false,
+    options.onProgress,
+  )
+  report('Launching agent')
   const agent = runUtilityCursorAgent({
     installationRoot: root,
     cwd: workspace.absolute,
@@ -875,7 +1028,14 @@ export async function applyDebloat(
 
   requireUtilityAgentOk(agent, 'Debloat apply')
 
-  const verification = await verifyDebloat(root, sessionId)
+  report('Verifying result')
+  const verification = await verifyDebloat(
+    root,
+    sessionId,
+    new Date(),
+    false,
+    options.onProgress,
+  )
 
   return {
     session_id: sessionId,

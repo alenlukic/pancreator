@@ -76,6 +76,8 @@ export interface UsageScanOptions {
   readonly classifier: IntentClassifier
   /** Overrides the derived Cursor transcript directory. */
   readonly transcriptsRoot?: string | null
+  /** Named usage-scan phases, for the parent command's progress reporter. */
+  readonly onProgress?: (phase: string, detail?: string) => void
 }
 
 export interface Hit {

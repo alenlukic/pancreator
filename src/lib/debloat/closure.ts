@@ -3,7 +3,11 @@ import path from 'node:path'
 import { invariant } from '../errors.js'
 import { PROTECTED_PATHS, type Facility } from './inventory.js'
 import type { Reference, ReferenceGraph, ReferrerClass } from './graph/model.js'
-import type { SymbolIndex } from './symbols.js'
+import type {
+  CrossModuleSymbolUse,
+  ExportedSymbol,
+  SymbolIndex,
+} from './symbols.js'
 import type { FacilityUsage } from './usage/model.js'
 
 export interface RemovalEntry {
@@ -153,25 +157,30 @@ function usageReason(usage: FacilityUsage): string {
  * same scan measured at hundreds of executions.
  */
 function cascade(
-  facilities: readonly Facility[],
   graph: ReferenceGraph,
   selected: readonly string[],
   used: ReadonlyMap<string, FacilityUsage>,
+  index: ClosureIndex,
 ): { removed: Set<string>; retained: RetainedEntry[] } {
   const removed = new Set(selected)
   const retained = new Map<string, RetainedEntry>()
-  let changed = true
+  const queue = [...selected]
 
-  while (changed) {
-    changed = false
-    retained.clear()
+  while (queue.length > 0) {
+    const owner = queue.shift() as string
 
-    for (const facility of facilities) {
-      if (removed.has(facility.id) || facility.protected) {
+    for (const target of index.ownedOutgoing.get(owner) ?? []) {
+      if (removed.has(target)) {
         continue
       }
 
-      const references = graph.incoming.get(facility.id) ?? []
+      const facility = index.byId.get(target)
+
+      if (!facility || facility.protected) {
+        continue
+      }
+
+      const references = graph.incoming.get(target) ?? []
       const strandedBy = references.filter(
         (reference) =>
           reference.owner_facility !== null &&
@@ -185,16 +194,17 @@ function cascade(
       const blocking = references.filter((reference) =>
         isBlocking(reference, removed),
       )
-      const usage = used.get(facility.id)
+      const usage = used.get(target)
 
       if (blocking.length === 0 && !usage) {
-        removed.add(facility.id)
-        changed = true
+        removed.add(target)
+        retained.delete(target)
+        queue.push(target)
         continue
       }
 
-      retained.set(facility.id, {
-        facility_id: facility.id,
+      retained.set(target, {
+        facility_id: target,
         retained_by: [
           ...new Map(
             blocking.map((reference) => [
@@ -230,28 +240,12 @@ function cascade(
  * edit instead, because deleting it would drop live coverage.
  */
 function dedicatedTests(
-  graph: ReferenceGraph,
+  index: ClosureIndex,
   removed: ReadonlySet<string>,
 ): Map<string, string> {
-  const byFile = new Map<string, Set<string>>()
-
-  for (const reference of graph.references) {
-    if (reference.referrer_class !== 'test') {
-      continue
-    }
-
-    const existing = byFile.get(reference.from)
-
-    if (existing) {
-      existing.add(reference.to)
-    } else {
-      byFile.set(reference.from, new Set([reference.to]))
-    }
-  }
-
   const dedicated = new Map<string, string>()
 
-  for (const [file, targets] of byFile) {
+  for (const [file, targets] of index.testTargetsByFile) {
     const removedTargets = [...targets].filter((target) => removed.has(target))
 
     if (removedTargets.length === 0 || removedTargets.length !== targets.size) {
@@ -275,6 +269,126 @@ export interface ComputeClosureOptions {
    * the older and more destructive reading.
    */
   readonly usage?: readonly FacilityUsage[]
+  /**
+   * Shared lookups for a scan that previews many candidates. Build once with
+   * `createClosureIndex` and pass it to every call.
+   */
+  readonly index?: ClosureIndex
+}
+
+/**
+ * Graph and symbol lookups that `computeClosure` would otherwise rebuild on
+ * every candidate. A scan of a thousand unused facilities shares one of these.
+ */
+export interface ClosureIndex {
+  readonly byId: ReadonlyMap<string, Facility>
+  readonly ownedOutgoing: ReadonlyMap<string, ReadonlySet<string>>
+  readonly testTargetsByFile: ReadonlyMap<string, ReadonlySet<string>>
+  readonly ownerByPath: ReadonlyMap<string, string>
+  readonly usesBySymbol: ReadonlyMap<string, readonly CrossModuleSymbolUse[]>
+  readonly srcFiles: readonly string[]
+  readonly declarations: readonly ExportedSymbol[]
+  readonly dependents: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+/** Build the lookups `computeClosure` reuses across candidate previews. */
+export function createClosureIndex(
+  facilities: readonly Facility[],
+  graph: ReferenceGraph,
+  symbolIndex?: SymbolIndex,
+): ClosureIndex {
+  const byId = new Map(facilities.map((entry) => [entry.id, entry]))
+  const ownedOutgoing = new Map<string, Set<string>>()
+  const testTargetsByFile = new Map<string, Set<string>>()
+
+  for (const reference of graph.references) {
+    if (reference.owner_facility !== null) {
+      const targets = ownedOutgoing.get(reference.owner_facility)
+
+      if (targets) {
+        targets.add(reference.to)
+      } else {
+        ownedOutgoing.set(reference.owner_facility, new Set([reference.to]))
+      }
+    }
+
+    if (reference.referrer_class !== 'test') {
+      continue
+    }
+
+    const targets = testTargetsByFile.get(reference.from)
+
+    if (targets) {
+      targets.add(reference.to)
+    } else {
+      testTargetsByFile.set(reference.from, new Set([reference.to]))
+    }
+  }
+
+  const usesBySymbol = new Map<string, CrossModuleSymbolUse[]>()
+  const ownerByPath = new Map<string, string>()
+  const srcFiles: string[] = []
+  let dependents: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+  let declarations: readonly ExportedSymbol[] = []
+
+  if (symbolIndex) {
+    declarations = symbolIndex.declarations
+    dependents = symbolIndex.graph.dependents
+    srcFiles.push(
+      ...symbolIndex.graph.files.filter((entry) => entry.startsWith('src/')),
+    )
+
+    for (const use of symbolIndex.uses) {
+      const existing = usesBySymbol.get(use.symbol_id)
+
+      if (existing) {
+        existing.push(use)
+      } else {
+        usesBySymbol.set(use.symbol_id, [use])
+      }
+    }
+
+    const paths = new Set<string>()
+
+    for (const declaration of symbolIndex.declarations) {
+      paths.add(declaration.file)
+    }
+
+    for (const use of symbolIndex.uses) {
+      paths.add(use.from)
+    }
+
+    for (const file of symbolIndex.graph.files) {
+      paths.add(file)
+    }
+
+    for (const [file, importers] of symbolIndex.graph.dependents) {
+      paths.add(file)
+
+      for (const importer of importers) {
+        paths.add(importer)
+      }
+    }
+
+    for (const relative of paths) {
+      const owner = pathOwner(facilities, relative)
+
+      if (owner !== null) {
+        ownerByPath.set(relative, owner)
+      }
+    }
+  }
+
+  return {
+    byId,
+    ownedOutgoing,
+    testTargetsByFile,
+    ownerByPath,
+    usesBySymbol,
+    srcFiles,
+    declarations,
+    dependents,
+  }
 }
 
 function pathOwner(
@@ -297,12 +411,11 @@ function pathOwner(
 }
 
 function computeFreed(
-  facilities: readonly Facility[],
   removed: ReadonlySet<string>,
   removedPaths: ReadonlySet<string>,
-  index: SymbolIndex | undefined,
+  index: ClosureIndex,
 ): FreedEntry[] {
-  if (!index) {
+  if (index.declarations.length === 0) {
     return []
   }
 
@@ -311,9 +424,9 @@ function computeFreed(
       return true
     }
 
-    const owner = pathOwner(facilities, relative)
+    const owner = index.ownerByPath.get(relative)
 
-    return owner !== null && removed.has(owner)
+    return owner !== undefined && removed.has(owner)
   }
   const freed: FreedEntry[] = []
 
@@ -322,38 +435,52 @@ function computeFreed(
       continue
     }
 
-    const uses = index.uses.filter(
-      (entry) => entry.symbol_id === declaration.id,
-    )
-    const stranded = uses.filter((entry) => removedFile(entry.from))
-    const surviving = uses.filter((entry) => !removedFile(entry.from))
+    const uses = index.usesBySymbol.get(declaration.id) ?? []
+    let strandedFrom: string | undefined
+    let surviving = false
 
-    if (stranded.length > 0 && surviving.length === 0) {
+    for (const entry of uses) {
+      if (removedFile(entry.from)) {
+        strandedFrom ??= entry.from
+      } else {
+        surviving = true
+        break
+      }
+    }
+
+    if (strandedFrom !== undefined && !surviving) {
       freed.push({
         kind: 'symbol',
         path: declaration.file,
         symbol: declaration.name,
-        stranded_by: stranded[0]?.from ?? 'removed facility',
+        stranded_by: strandedFrom,
       })
     }
   }
 
-  for (const file of index.graph.files.filter((entry) =>
-    entry.startsWith('src/'),
-  )) {
+  for (const file of index.srcFiles) {
     if (removedFile(file)) {
       continue
     }
 
-    const importers = [...(index.graph.dependents.get(file) ?? [])]
-    const stranded = importers.filter(removedFile)
-    const surviving = importers.filter((entry) => !removedFile(entry))
+    const importers = [...(index.dependents.get(file) ?? [])]
+    let strandedFrom: string | undefined
+    let surviving = false
 
-    if (stranded.length > 0 && surviving.length === 0) {
+    for (const importer of importers) {
+      if (removedFile(importer)) {
+        strandedFrom ??= importer
+      } else {
+        surviving = true
+        break
+      }
+    }
+
+    if (strandedFrom !== undefined && !surviving) {
       freed.push({
         kind: 'path',
         path: file,
-        stranded_by: stranded[0] ?? 'removed facility',
+        stranded_by: strandedFrom,
       })
     }
   }
@@ -386,7 +513,10 @@ export function computeClosure(
   selected: readonly string[],
   options: ComputeClosureOptions,
 ): ClosureRecord {
-  const byId = new Map(facilities.map((entry) => [entry.id, entry]))
+  const index =
+    options.index ??
+    createClosureIndex(facilities, graph, options.symbolIndex)
+  const byId = index.byId
 
   for (const id of selected) {
     const facility = byId.get(id)
@@ -410,10 +540,10 @@ export function computeClosure(
   }
 
   const { removed, retained } = cascade(
-    facilities,
     graph,
     selected,
     directlyUsed(options.usage),
+    index,
   )
   const protectedPaths = new Set(PROTECTED_PATHS)
   const remove: RemovalEntry[] = []
@@ -441,7 +571,7 @@ export function computeClosure(
     }
   }
 
-  for (const [file, facilityId] of [...dedicatedTests(graph, removed)].sort()) {
+  for (const [file, facilityId] of [...dedicatedTests(index, removed)].sort()) {
     remove.push({
       path: file,
       kind: 'dedicated_test',
@@ -494,33 +624,35 @@ export function computeClosure(
     })
   }
 
-  for (const reference of graph.references) {
-    if (!removed.has(reference.to) || removedPaths.has(reference.from)) {
-      continue
-    }
-
-    if (removedPrefixes.some((prefix) => reference.from.startsWith(prefix))) {
-      continue
-    }
-
-    const existing = edits.get(reference.from)
-
-    if (existing) {
-      if (!existing.references.includes(reference.to)) {
-        existing.references.push(reference.to)
+  for (const id of removed) {
+    for (const reference of graph.incoming.get(id) ?? []) {
+      if (removedPaths.has(reference.from)) {
+        continue
       }
-      continue
-    }
 
-    edits.set(reference.from, {
-      path: reference.from,
-      referrer_class: reference.referrer_class,
-      references: [reference.to],
-      reason:
-        reference.referrer_class === 'registry'
-          ? 'Registry row or index entry names a removed facility.'
-          : 'Survives the removal but still names a removed facility.',
-    })
+      if (removedPrefixes.some((prefix) => reference.from.startsWith(prefix))) {
+        continue
+      }
+
+      const existing = edits.get(reference.from)
+
+      if (existing) {
+        if (!existing.references.includes(reference.to)) {
+          existing.references.push(reference.to)
+        }
+        continue
+      }
+
+      edits.set(reference.from, {
+        path: reference.from,
+        referrer_class: reference.referrer_class,
+        references: [reference.to],
+        reason:
+          reference.referrer_class === 'registry'
+            ? 'Registry row or index entry names a removed facility.'
+            : 'Survives the removal but still names a removed facility.',
+      })
+    }
   }
 
   const edit = [...edits.values()]
@@ -537,10 +669,9 @@ export function computeClosure(
     remove: remove.sort((left, right) => left.path.localeCompare(right.path)),
     edit,
     freed: computeFreed(
-      facilities,
       removed,
       new Set(remove.map((entry) => entry.path)),
-      options.symbolIndex,
+      index,
     ),
     retained_because: retained,
     adjudication_required: [...ADJUDICATION_CATEGORIES],

@@ -10,6 +10,7 @@ import {
 } from '../../src/lib/debloat.js'
 import {
   computeClosure,
+  createClosureIndex,
   previewCandidate,
 } from '../../src/lib/debloat/closure.js'
 import { buildReferenceGraph } from '../../src/lib/debloat/graph.js'
@@ -228,6 +229,14 @@ test('closure records paths and symbols stranded by a removal', async () => {
   })
 
   assert.deepEqual(preview.freed, closure.freed)
+  assert.deepEqual(
+    previewCandidate(facilities, graph, owner.id, {
+      sessionId: '20260920-000000-abcdef',
+      symbolIndex,
+      index: createClosureIndex(facilities, graph, symbolIndex),
+    }),
+    preview,
+  )
 })
 
 test('verification stays incomplete while a freed symbol survives', async () => {

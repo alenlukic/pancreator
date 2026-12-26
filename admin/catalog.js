@@ -121,6 +121,33 @@ function maintenance(name, prose) {
   }
 }
 
+const scanProgress = [
+  'Loading classifier',
+  'Inventorying facilities',
+  'Indexing symbols',
+  'Checking orphans',
+  'Building reference graph',
+  'Reading workflow runs',
+  'Reading transcripts',
+  'Reading operator requests',
+  'Scoring usage',
+  'Assessing candidates',
+]
+const selectProgress = ['Loading scan', 'Validating selection']
+const adjudicateProgress = ['Loading scan', 'Recording verdict']
+const impactProgress = [
+  'Loading session',
+  'Rebuilding graph',
+  'Computing closure',
+]
+const verifyProgress = [
+  'Loading session',
+  'Checking surviving paths',
+  'Checking dangling references',
+  'Checking surviving freed',
+]
+const applyProgress = ['Checking selection', 'Computing impact']
+
 const debloat = {
   id: 'debloat',
   category: 'Utilities',
@@ -135,86 +162,68 @@ const debloat = {
       action(
         'Scan',
         ['scan'],
-        [
-          'Build the facility and reference graph, collect usage evidence for the selected window, and assess candidates.',
-          'Write candidates.json and report.md in a new runtime session.',
-        ],
+        [...scanProgress, 'Writing report'],
         {
           confirm: 'Create a Debloat scan session?',
-          preview: dryRun(
-            'Compute the candidate list and show the proposed session paths.',
-          ),
+          preview: dryRun(...scanProgress, 'Previewing report not written'),
         },
       ),
       action(
         'Apply selection',
         ['apply'],
-        [
-          'Validate the recorded selection and its workspace. Rebuild the reference graph and write closure.json.',
-          'Launch cursor-agent using the librarian model mapping to remove the listed facilities and repair references.',
-          'If the agent succeeds, check for surviving paths and references and write verification.json.',
-        ],
+        [...applyProgress, 'Launching agent', 'Verifying result'],
         {
           confirm:
             'Remove the selected facilities and repair their references?',
           preview: dryRun(
-            'Validate the recorded selection and compute the closure, including proposed removals and edits.',
+            ...applyProgress,
+            'Previewing agent not launched',
+            'Previewing verification not run',
           ),
         },
       ),
       action(
         'Impact',
         ['impact'],
-        [
-          'Read the recorded scan and selection and rebuild the reference graph in the session workspace.',
-          'Compute the removal closure and write closure.json.',
-        ],
+        [...impactProgress, 'Writing closure'],
         {
           confirm: 'Record the computed removal closure?',
-          preview: dryRun(
-            'Compute and display the closure for the recorded selection.',
-          ),
+          preview: dryRun(...impactProgress, 'Previewing closure not written'),
         },
       ),
       action(
         'Verify',
         ['verify'],
-        [
-          'Read the recorded scan and closure. Check for surviving paths, symbols and references in the session workspace.',
-          'Write verification.json and return failure if the removal is incomplete.',
-        ],
+        [...verifyProgress, 'Writing verification'],
         {
           confirm: 'Record the removal verification?',
           preview: dryRun(
-            'Check surviving paths, symbols and references and report the proposed verification.',
+            ...verifyProgress,
+            'Previewing verification not written',
           ),
         },
       ),
       action(
         'Select',
         ['select'],
-        [
-          'Check that each facility is a candidate and that its assessment or adjudication permits selection.',
-          'Add the approved facilities to selection.json.',
-        ],
+        [...selectProgress, 'Writing selection'],
         {
           confirm: 'Record these facilities as selected?',
           preview: dryRun(
-            'Validate candidates and show the resulting selection and record path.',
+            ...selectProgress,
+            'Previewing selection not written',
           ),
         },
       ),
       action(
         'Adjudicate',
         ['adjudicate'],
-        [
-          'Validate the unclear candidate, verdict, reason and evidence against the scan record.',
-          'Create or replace the candidate’s entry in adjudication.json.',
-        ],
+        [...adjudicateProgress, 'Writing adjudication'],
         {
           confirm: 'Record this adjudication?',
           preview: dryRun(
-            'Validate the adjudication and show the resulting record and path.',
+            ...adjudicateProgress,
+            'Previewing adjudication not written',
           ),
         },
       ),

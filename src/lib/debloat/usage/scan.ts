@@ -257,6 +257,7 @@ export function scanUsage(
     }
   }
 
+  options.onProgress?.('Reading workflow runs')
   const runs = collectRunHits(root, facilities, windowStartMs, record)
 
   const tokenOwners = new Map<string, string[]>()
@@ -296,6 +297,7 @@ export function scanUsage(
     options.transcriptsRoot === undefined
       ? defaultTranscriptsRoot(root)
       : options.transcriptsRoot
+  options.onProgress?.('Reading transcripts')
   const corpus = readTranscriptCorpus(transcriptsRoot, windowStartMs)
   const transcripts = scanTranscripts(corpus, scorer, lookup)
 
@@ -305,6 +307,7 @@ export function scanUsage(
 
   const directionHits = [...transcripts.directionHits]
   const incidental = new Map(transcripts.incidental)
+  options.onProgress?.('Reading operator requests')
   const requestEnumeration = listFilesInWindow(
     [path.join(root, 'runtime', 'inbox')],
     windowStartMs,
@@ -339,6 +342,7 @@ export function scanUsage(
     addCounts(incidental, scored.incidental)
   }
 
+  options.onProgress?.('Scoring usage')
   const coverage = readEvidenceCoverage(root, windowStartMs)
   const unread = [
     ...new Set([

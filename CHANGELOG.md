@@ -1,5 +1,19 @@
 # Changelog
 
+## [11.14.1] - 2026-12-26
+
+### Changed
+
+- Match admin console debloat steps to the CLI progress sequence ([admin catalog](admin/catalog.js)).
+
+### Added
+
+- Print numbered `[debloat <stage>]` progress on stderr for each stage and for `--dry-run` ([progress](src/lib/debloat/progress.ts)).
+
+### Fixed
+
+- Index the closure graph once so a candidate preview matches the indexed result ([closure](src/lib/debloat/closure.ts)).
+
 ## [11.14.0] - 2026-12-26
 
 ### Changed

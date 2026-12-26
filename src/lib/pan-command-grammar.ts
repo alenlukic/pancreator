@@ -139,6 +139,7 @@ export const HELP_BODY = `Usage:
       Confirm the workspace matches the closure after removal. Exits 1 while a listed path, freed entry, or reference to a removed facility survives.
   pan debloat apply --session <id> [--worktree <name>] [--dry-run] [--json]
       Self-development only. Require a recorded selection, compute its impact, launch cursor-agent to delete the listed paths and repair the listed edits, then verify. Refuses an empty selection. Does not commit or start a release. Exits 1 while verification is incomplete.
+      Each stage prints numbered [debloat <stage>] progress on stderr, including --dry-run.
   pan worktree create <name> [--from <branch|commit|worktree>] [--description <text>] [--json]
   pan worktree resolve <name> [--description <text>] [--json]
   pan worktree list [--unmerged] [--json]
