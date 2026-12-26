@@ -39,15 +39,13 @@ function assertLocalFile(target: string): void {
   })
 }
 
-/**
- * Show enabled hosts, or switch this installation to one host and rewrite its
- * projections. The switch writes `hosts` and `model_config.execution_host` in
- * local overrides, then regenerates Cursor, VS Code, Codex, or Claude
- * Code surfaces.
- */
+/** Replace the enabled set in one transaction. Keep the first host as the
+ * fallback for shells without a session identity. */
 export function hostCommand({ root, args, json }: CliContext): void {
   const dryRun = args.includes('--dry-run')
-  const hosts = args.filter((arg) => arg !== '--json' && arg !== '--dry-run')
+  const hosts = args.filter(
+    (arg) => arg !== '--json' && arg !== '--dry-run',
+  ) as ProjectHost[]
 
   if (!hosts.length) {
     invariant(!dryRun, '--dry-run requires a host to switch to.')
@@ -56,8 +54,9 @@ export function hostCommand({ root, args, json }: CliContext): void {
   }
   const host = hosts[0] as ProjectHost
   invariant(
-    hosts.length === 1 && PROJECT_HOSTS.includes(host),
-    'Choose one host: cursor, vscode, codex, or claude.',
+    new Set(hosts).size === hosts.length &&
+      hosts.every((item) => PROJECT_HOSTS.includes(item)),
+    'Choose distinct hosts from cursor, vscode, codex, or claude.',
     { code: 'INVALID_HOST' },
   )
   const applyOrPlan = () => {
@@ -68,7 +67,7 @@ export function hostCommand({ root, args, json }: CliContext): void {
       code: 'INVALID_PROJECT_CONFIG',
     })
     const options = {
-      hosts: [host],
+      hosts,
       pipeline: loadPipelineConfig(root, undefined, host),
     }
     const changes = syncCursorProjection(root, options).filter(
@@ -92,14 +91,16 @@ export function hostCommand({ root, args, json }: CliContext): void {
 
     try {
       syncCursorProjection(root, { ...options, write: true })
-      writeJsonAtomic(config, {
+      const next = {
         ...overrides,
-        hosts: [host],
+        hosts,
         model_config: {
           ...(isRecord(overrides.model_config) ? overrides.model_config : {}),
           execution_host: host,
         },
-      })
+      }
+      if (JSON.stringify(next) !== JSON.stringify(overrides))
+        writeJsonAtomic(config, next)
     } catch (error) {
       for (const { target, original } of originals) {
         if (original === null) {
@@ -121,13 +122,13 @@ export function hostCommand({ root, args, json }: CliContext): void {
       )
 
   if (dryRun) {
-    print({ dry_run: true, hosts: [host], ...result }, json)
+    print({ dry_run: true, hosts, ...result }, json)
     return
   }
 
   print(
     json
-      ? { hosts: [host], changed: result.changed }
-      : `Selected ${host}. Updated ${result.changed} projections.`,
+      ? { hosts, changed: result.changed }
+      : `Selected ${hosts.join(', ')}. Updated ${result.changed} projections.`,
   )
 }

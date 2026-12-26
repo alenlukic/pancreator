@@ -1345,12 +1345,24 @@ without the key behaves as `["cursor"]`:
 { "hosts": ["cursor", "vscode"] }
 ```
 
-Run `./bin/pan host` to list enabled hosts. `./bin/pan host cursor`,
-`./bin/pan host vscode`, `./bin/pan host codex`, and `./bin/pan host claude`
-each select one host for
-this installation, write `hosts` and `model_config.execution_host` in local
-overrides, and regenerate projections. From an embedded target, use
-`./.pancreator/bin/pan host`.
+Run `./bin/pan host` to list enabled hosts. Give the full list to replace it.
+For example, preview with `./bin/pan host codex claude --dry-run`, then run
+`./bin/pan host codex claude`. From an embedded target use
+`./.pancreator/bin/pan host codex claude`. The command writes `hosts` and
+the first host as the `model_config.execution_host` fallback in local overrides.
+It preserves persona mappings and `active_config`. A single name still selects
+just that client.
+
+Open the installation in both clients. Start a Codex run with
+`$pan-start --worktree api …` and a Claude Code run with
+`/pan-start --worktree docs …`. Each mutating run needs its own workspace.
+Pancreator detects `CODEX_THREAD_ID`, `CLAUDECODE` or `CURSOR_CONVERSATION_ID`.
+Set `PAN_HOST` in the calling shell to select an enabled host explicitly,
+especially in VS Code or when a nested shell inherits several markers.
+For example, `PAN_HOST=claude ./bin/pan models` shows Claude's mappings
+without editing local overrides. Each client keeps models mapped to its
+executor and inherits its session model for the other personas. Resume each
+run in its original client.
 
 Keep `hosts` in `config_overrides.json` when host availability varies per
 checkout or machine. Run `./bin/pan models --sync` after every change.

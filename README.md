@@ -180,17 +180,18 @@ For indexed release updates:
 
 ## Execution environments and admin console
 
-Run `./bin/pan host` to see the enabled hosts. Use `./bin/pan host codex`,
-`./bin/pan host cursor`, `./bin/pan host vscode`, or `./bin/pan host claude` to
-select a host for this installation. From an embedded target, use `./.pancreator/bin/pan host`.
-Open the workspace in the selected client to pick up its agents and skills.
-In Codex, review the projected hooks with `/hooks` and invoke command skills with
-`$pan-start` or `$pan-resume`. New runs dispatch their stage and evidence workers in the selected client.
-The switch records `model_config.execution_host` in local overrides. A persona
-already mapped to that client keeps its mapping. Other personas inherit the
-new client's model. Their original mappings remain available when switching
-back. Existing runs retain their recorded executor and model. Reopen their
-original client and switch back before resuming a run.
+Run `./bin/pan host` to see the enabled hosts. To use Codex and Claude Code
+together, run `./bin/pan host codex claude` once, or
+`./.pancreator/bin/pan host codex claude` from an embedded target. Open the
+workspace in both clients and give each run a different `--worktree` name.
+In Codex, review hooks with `/hooks` and invoke skills with `$pan-start` or
+`$pan-resume`. In Claude Code, use `/pan-start` or `/pan-resume`.
+
+Each `host` command with names replaces the enabled list. The first host is
+the fallback for shells without a client identity. A new run uses the calling
+client and keeps its executor and model on resume. See
+[Choose editor hosts](docs/operator-guide.md#choose-editor-hosts) for model
+selection, shell overrides and the files each client reads.
 
 From the harness directory, run `npm ci --prefix admin` and
 `npm start --prefix admin`. Open http://127.0.0.1:4311. The local console

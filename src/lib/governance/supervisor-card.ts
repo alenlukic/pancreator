@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { runSupervisorHost } from '../pipeline-config.js'
 import { invariant } from '../errors.js'
 import { STANDALONE_MODES } from '../governance-card/modes.js'
 import { renderGovernanceCardMarkdown } from '../governance-card/render.js'
@@ -19,6 +20,7 @@ import { readRedlineRecord } from '../watch/redline.js'
 import { readWorktreeIndex } from '../worktrees.js'
 import type { WorktreeRecord } from '../worktrees.js'
 import {
+  supervisorSessionHost,
   harnessPathPrefix,
   isTargetInstallation,
   panCommand,
@@ -206,6 +208,18 @@ function runWorktree(root: string, state: RunState): WorktreeRecord | null {
   )
 }
 
+/** Check before rendering, attesting or resuming another client's run. */
+export function assertSupervisorHost(root: string, state: RunState): void {
+  const host = supervisorSessionHost(root)
+  if (!host) return
+  const expected = runSupervisorHost(root, state)
+  invariant(
+    !expected || expected === host,
+    `This run uses ${expected}. Reopen it in that client instead of ${host}.`,
+    { code: 'RUN_HOST_UNAVAILABLE' },
+  )
+}
+
 /**
  * Render the supervisor card for a run and record it in `state.supervisor_card`.
  * The write is idempotent: an unchanged digest rewrites nothing unless the file
@@ -216,6 +230,7 @@ export function renderSupervisorCard(
   state: RunState,
   workflow: WorkflowDefinition,
 ): SupervisorCardRender {
+  assertSupervisorHost(root, state)
   const mode = STANDALONE_MODES.supervisor
 
   invariant(mode, 'The supervisor mode is not registered.', {
@@ -432,6 +447,7 @@ export function assertSupervisorCardAttested(
   state: RunState,
   action: 'prepare' | 'submit',
 ): void {
+  assertSupervisorHost(root, state)
   // A handoff fences a card-less run too: its generation is 0 until attested.
   checkHandoffFence(state, action)
 
@@ -539,6 +555,7 @@ export function attestSupervisorCard(
 ): SupervisorCardState {
   return withOperationMutex(operationMutexPath(root, runId), () => {
     const state = loadState(root, runId)
+    assertSupervisorHost(root, state)
     const card = state.supervisor_card
 
     invariant(

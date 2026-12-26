@@ -988,7 +988,11 @@ function cursorSourceFiles(sourceRoot, hosts = DEFAULT_PROJECT_HOSTS) {
   // Mirrors the invariant in src/lib/projection.ts: every file installed into a
   // target repository's .cursor/ MUST be pan-namespaced so it can never collide
   // with a target-authored agent, command, or rule.
+  const targets = new Set()
   for (const entry of expanded) {
+    if (targets.has(entry.relative))
+      fail(`multiple projections target ${entry.relative}`)
+    targets.add(entry.relative)
     if (
       !/^pan(-|creator\.)/u.test(projectionOwnedName(entry.relative)) &&
       !HOST_OWNED_HOOK_FILES.has(entry.relative) &&
@@ -1399,7 +1403,11 @@ function resolveProjectionModels(models, aliases, host) {
   )
 }
 
-function personaModelsForProjection(personaConfigPath, sourceRoot) {
+function personaModelsForProjection(
+  personaConfigPath,
+  sourceRoot,
+  projectionHost,
+) {
   const sourceConfigPath = path.join(sourceRoot, 'config.json')
   const template = readJson(
     path.join(sourceRoot, 'library/templates/config-overrides.json'),
@@ -1419,7 +1427,7 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
     return resolveProjectionModels(
       { ...sourceDefaults, ...personaMapFromNamedConfig(active) },
       sourceAliases,
-      sourceConfig.model_config?.execution_host,
+      projectionHost ?? sourceConfig.model_config?.execution_host,
     )
   }
 
@@ -1457,7 +1465,7 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
     return resolveProjectionModels(
       mergedSource,
       mergedAliases,
-      targetConfig.model_config?.execution_host,
+      projectionHost ?? targetConfig.model_config?.execution_host,
     )
   }
 
@@ -1470,7 +1478,7 @@ function personaModelsForProjection(personaConfigPath, sourceRoot) {
   return resolveProjectionModels(
     merged,
     mergedAliases,
-    targetConfig.model_config?.execution_host,
+    projectionHost ?? targetConfig.model_config?.execution_host,
   )
 }
 
@@ -2276,16 +2284,21 @@ function projectCursor() {
   const personaConfigPath = option('--persona-config')
   // Absolute installation root for a detached install; `.pancreator` otherwise.
   const harnessPrefix = option('--harness-prefix') ?? EMBEDDED_HARNESS_PREFIX
-  const personaModels = personaModelsForProjection(
-    personaConfigPath ? path.resolve(personaConfigPath) : null,
-    sourceRoot,
-  )
-
-  const hosts = enabledHostsFromConfig(
-    personaConfigPath ? path.resolve(personaConfigPath) : null,
+  const configPath = personaConfigPath ? path.resolve(personaConfigPath) : null
+  const hosts = enabledHostsFromConfig(configPath)
+  const models = new Map(
+    hosts.map((host) => [
+      host,
+      personaModelsForProjection(
+        configPath,
+        sourceRoot,
+        hosts.length > 1 ? host : undefined,
+      ),
+    ]),
   )
 
   for (const entry of cursorSourceFiles(sourceRoot, hosts)) {
+    const personaModels = models.get(entry.host)
     const destination = path.join(targetRoot, entry.relative)
     if (
       (entry.host === 'codex' || entry.host === 'claude') &&
@@ -2437,15 +2450,19 @@ function projectCursor() {
     if (existsSync(destination)) {
       const existing = readFileSync(destination)
       const existingDigest = sha256(existing)
+      if (existingDigest === digest) {
+        projected.push({ path: entry.relative, sha256: digest })
+        continue
+      }
       const previousDigest = previous.get(entry.relative)
       const isOperatorFile = previousDigest === undefined
       const wasModifiedAfterInstall =
         previousDigest !== undefined && previousDigest !== existingDigest
 
       if (
-        existingDigest !== digest &&
         (isOperatorFile || wasModifiedAfterInstall) &&
         !mergesHooks &&
+        !hookHost &&
         backupRoot
       ) {
         const backupPath = path.join(path.resolve(backupRoot), entry.relative)
@@ -2686,6 +2703,14 @@ function writeProject() {
   const localOverrides = detachedWorkspace
     ? {}
     : normalizeConfigOverrides(readConfigOverrides(source))
+
+  // Inherit host selection only on first install. A source checkout's next
+  // switch must not change the target's hosts or its fallback executor.
+  if (existing) {
+    delete localOverrides.hosts
+    if (localOverrides.model_config)
+      delete localOverrides.model_config.execution_host
+  }
 
   // The target owns its identity, paths, and worktree setup.
   for (const key of [

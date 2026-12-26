@@ -6,6 +6,7 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
+import { sessionHost } from '../../project-config/resolve.js'
 import { sameWorkspaceRepository } from '../../repository-checks/paths.js'
 import { STANDALONE_MODES } from '../../governance-card/modes.js'
 import {
@@ -29,7 +30,8 @@ import {
 import type { RunState } from '../../types.js'
 import {
   ROLE_SET,
-  TURN_REMINDER_STATE_PATH,
+  conversationPath,
+  conversationReadPath,
   loadTurnReminderRegistry,
   type TurnReminderRegistry,
   type TurnReminderRole,
@@ -321,11 +323,9 @@ function readConversationStore(
   root: string,
   registry: TurnReminderRegistry,
   now: Date,
+  host: string | null,
 ): ConversationStore {
-  const statePath = path.join(root, TURN_REMINDER_STATE_PATH)
-  const readPath = fileExists(statePath)
-    ? statePath
-    : path.join(root, '.cursor/hooks/state/conversations.json')
+  const readPath = conversationReadPath(root, host)
 
   if (!fileExists(readPath)) {
     return { schema_version: 1, conversations: {} }
@@ -393,6 +393,7 @@ function writeConversationStore(
   root: string,
   registry: TurnReminderRegistry,
   store: ConversationStore,
+  host: string | null,
 ): void {
   const entries = Object.entries(store.conversations)
     .sort(
@@ -401,7 +402,7 @@ function writeConversationStore(
     )
     .slice(0, registry.state.max_entries)
 
-  writeJsonAtomic(path.join(root, TURN_REMINDER_STATE_PATH), {
+  writeJsonAtomic(conversationPath(root, host), {
     schema_version: 1,
     conversations: Object.fromEntries(entries),
   })
@@ -416,21 +417,25 @@ export function recordCodexStartRoute(
 ): void {
   const session = process.env.CODEX_THREAD_ID
 
-  if (!session || !/^[A-Za-z0-9_-]+$/u.test(session)) {
+  if (
+    sessionHost() !== 'codex' ||
+    !session ||
+    !/^[A-Za-z0-9_-]+$/u.test(session)
+  ) {
     return
   }
 
   try {
     const now = new Date()
     const registry = loadTurnReminderRegistry(root)
-    const store = readConversationStore(root, registry, now)
+    const store = readConversationStore(root, registry, now, 'codex')
     store.conversations[session] = {
       role: lean ? 'unbound' : 'regular-supervisor',
       mode: lean ? LEAN_MODE : 'supervisor',
       run_id: run.run_id,
       updated_at: now.toISOString(),
     }
-    writeConversationStore(root, registry, store)
+    writeConversationStore(root, registry, store, 'codex')
   } catch {
     process.stderr.write(
       'Pancreator could not record the Codex reminder route. Use the prepared workflow contract.\n',
@@ -541,6 +546,7 @@ function defersPolicyText(
     root,
     loadTurnReminderRegistry(root),
     now,
+    payload.host,
   )
 
   const worker = findInvocationWorker(
@@ -554,13 +560,13 @@ function defersPolicyText(
       : conversations[payload.conversation_id]
 
   if (!worker && stored?.mode === PENDING_START) {
-    return !startedSupervisedRun(payload, stored, liveRuns(root))
+    return !startedSupervisedRun(payload, stored, liveRuns(root, payload.host))
   }
 
   // The card of a lean run is its worker's whole contract on every host.
   if (
     worker &&
-    liveRuns(root).some(
+    liveRuns(root, payload.host).some(
       (run) => run.run_id === worker.run_id && launchedLean(run),
     )
   ) {
@@ -583,11 +589,15 @@ function defersPolicyText(
       return (
         !worker &&
         payload.host !== 'codex' &&
-        !startedSupervisedRun(payload, record, liveRuns(root))
+        !startedSupervisedRun(payload, record, liveRuns(root, payload.host))
       )
     }
 
-    if (record && !worker && supervisionEnded(record, liveRuns(root))) {
+    if (
+      record &&
+      !worker &&
+      supervisionEnded(record, liveRuns(root, payload.host))
+    ) {
       return true
     }
 
@@ -761,6 +771,7 @@ export function resolvePromptContext(
       root,
       payload.conversation_id,
       payload.parent_tool_call_id,
+      payload.host,
     )
     const deferred = deliverDeferredClauses(
       root,
@@ -813,6 +824,7 @@ export function resolvePreToolDecision(
       root,
       payload.conversation_id,
       payload.parent_tool_call_id,
+      payload.host,
     )
 
     // The unified exec alias can carry the native argument name. The
@@ -894,7 +906,7 @@ function resolveBaseContext(
         )
 
         if (isRecord(worker) && typeof worker.run_id === 'string') {
-          const run = liveRuns(root).find(
+          const run = liveRuns(root, payload.host).find(
             (entry) => entry.run_id === worker.run_id,
           )
           const active = run?.current_invocation
@@ -928,8 +940,8 @@ function resolveBaseContext(
       }
     }
 
-    const store = readConversationStore(root, registry, now)
-    const runs = liveRuns(root)
+    const store = readConversationStore(root, registry, now, payload.host)
+    const runs = liveRuns(root, payload.host)
     const rolePayload =
       payload.hook_event_name !== null &&
       TOOL_HOOK_EVENTS.has(payload.hook_event_name)
@@ -946,7 +958,7 @@ function resolveBaseContext(
           ? {}
           : { run_id: resolution.run_id }),
       }
-      writeConversationStore(root, registry, store)
+      writeConversationStore(root, registry, store, payload.host)
     }
 
     const reminder = renderTurnReminder(

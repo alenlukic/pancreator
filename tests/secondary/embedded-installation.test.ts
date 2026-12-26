@@ -877,3 +877,43 @@ test('embedded installer warns on existing Cursor state, preserves custom files,
     rmSync(project, { recursive: true, force: true })
   }
 })
+
+test('embedded refresh keeps both native hosts and operator settings', () => {
+  const project = cloneInstalledProject()
+  const read = (file: string) => readFileSync(path.join(project, file), 'utf8')
+  const config = '.pancreator/config_overrides.json'
+  const overrides = JSON.parse(read(config))
+  overrides.defaults = {
+    ...overrides.defaults,
+    coder: 'claude:opus[effort=high]',
+    planner: 'codex:gpt-6-luna',
+  }
+  writeFileSync(path.join(project, config), JSON.stringify(overrides))
+  for (const file of ['.codex/hooks.json', '.claude/settings.local.json']) {
+    mkdirSync(path.dirname(path.join(project, file)), { recursive: true })
+    writeFileSync(path.join(project, file), JSON.stringify({ custom: file }))
+  }
+  const select = runInstalledPan(project, ['host', 'codex', 'claude'])
+  assert.equal(select.status, 0, select.stderr)
+  const files = [
+    '.codex/hooks.json',
+    '.claude/settings.local.json',
+    '.agents/skills/pan-start/SKILL.md',
+    '.claude/skills/pan-start/SKILL.md',
+    '.codex/agents/pan-planner.toml',
+    '.claude/agents/pan-coder.md',
+  ]
+  const before = files.map(read)
+  assert.match(read(files[4]!), /model = "gpt-6-luna"/u)
+  assert.match(read(files[5]!), /model: "opus"/u)
+  const refresh = runInstaller(project, ['--yes'])
+  assert.equal(refresh.status, 0, refresh.stderr)
+  assert.deepEqual(JSON.parse(read(config)).hosts, ['codex', 'claude'])
+  assert.deepEqual(files.map(read), before)
+  for (const file of files.slice(0, 2))
+    assert.equal(JSON.parse(read(file)).custom, file)
+  assert.equal(
+    existsSync(path.join(project, '.cursor/commands/pan-start.md')),
+    false,
+  )
+})

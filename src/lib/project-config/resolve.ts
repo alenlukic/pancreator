@@ -263,6 +263,66 @@ export function configuredWorkspaceRoot(root: string): string {
   return loadProjectConfig(root).workspace_root ?? '.'
 }
 
+/** Explicit hook and shell identities take precedence over inherited markers. */
+export function sessionHost(
+  env: NodeJS.ProcessEnv = process.env,
+): ProjectHost | null {
+  const named = env.PAN_HOOK_HOST || env.PAN_HOST
+  if (named) {
+    return PROJECT_HOSTS.find((host) => host === named) ?? null
+  }
+  const candidates: ProjectHost[] = []
+  if (env.CODEX_THREAD_ID) candidates.push('codex')
+  if (env.CLAUDECODE) candidates.push('claude')
+  if (env.CURSOR_CONVERSATION_ID) candidates.push('cursor')
+  return candidates.length === 1 ? (candidates[0] ?? null) : null
+}
+
+/** Only a shell with no host signals may silently use the configured fallback. */
+export function supervisorSessionHost(root: string): ProjectHost | null {
+  const hosts = enabledHosts(root)
+  if (hosts.length === 1) return null
+  const host = sessionHost()
+  const {
+    PAN_HOST,
+    PAN_HOOK_HOST,
+    CODEX_THREAD_ID,
+    CLAUDECODE,
+    CURSOR_CONVERSATION_ID,
+  } = process.env
+  invariant(
+    host
+      ? hosts.includes(host)
+      : !(
+          PAN_HOST ||
+          PAN_HOOK_HOST ||
+          CODEX_THREAD_ID ||
+          CLAUDECODE ||
+          CURSOR_CONVERSATION_ID
+        ),
+    `Cannot select an enabled supervisor host. Set PAN_HOST to one of ${hosts.join(', ')}.`,
+    { code: 'RUN_HOST_UNAVAILABLE' },
+  )
+  return host
+}
+
+/** Keep legacy ledger paths for single-host installations. Never put a raw
+ * hook payload into a filename. */
+export function governanceHost(
+  root: string,
+  reported?: string | null,
+): ProjectHost | null {
+  const host =
+    reported === 'copilot-cli'
+      ? 'vscode'
+      : reported
+        ? PROJECT_HOSTS.find((item) => item === reported)
+        : sessionHost()
+  if (!host) return null
+  const hosts = readProjectConfig(root)?.hosts
+  return hosts && hosts.length > 1 ? host : null
+}
+
 /** Hosts `config.json` enables, `["cursor"]` when it names none. */
 export function enabledHosts(root: string): ProjectHost[] {
   return [...(loadProjectConfig(root).hosts ?? DEFAULT_PROJECT_HOSTS)]

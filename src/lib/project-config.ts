@@ -40,6 +40,8 @@ export {
   readInstallationIdentity,
   configuredWorkspaceRoot,
   enabledHosts,
+  sessionHost,
+  supervisorSessionHost,
   registeredInstallations,
   resolveRegisteredInstallation,
   worktreesConfig,

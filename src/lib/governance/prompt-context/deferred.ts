@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { governanceHost } from '../../project-config/resolve.js'
 import { readJson, sha256, writeJsonAtomic } from '../../io.js'
 import {
   normalizeToolPaths,
@@ -166,6 +167,7 @@ export function triggerFires(
 
 export interface DeliveryScope {
   scope: string
+  sessionScope?: string
   policies: Policy[]
   capabilities: PolicyCapabilities
   audiences: ('agent' | 'supervisor')[]
@@ -193,11 +195,12 @@ export function deliveryScope(
   root: string,
   conversationId: string | null,
   parentToolCallId?: string | null,
+  host?: string | null,
 ): DeliveryScope {
   const worker = findInvocationWorker(root, conversationId, parentToolCallId)
 
   if (worker) {
-    const active = liveRuns(root).find(
+    const active = liveRuns(root, host).find(
       (run) => run.run_id === worker.run_id,
     )?.current_invocation
 
@@ -212,8 +215,11 @@ export function deliveryScope(
     }
   }
 
+  const key = governanceHost(root, host)
+  const scope = safeScope(conversationId)
   return {
-    scope: safeScope(conversationId),
+    scope: key ? `${key}-${scope}` : scope,
+    sessionScope: key ? `${key}-session` : SESSION_RECEIPT_SCOPE,
     policies: loadInstallationPolicies(root),
     capabilities: FULL_CAPABILITIES,
     audiences: ['agent', 'supervisor'],
@@ -240,14 +246,15 @@ function receiptsFor(
         )
       : readClauseReceipts(root, delivery.scope)
 
+  const session = delivery.sessionScope ?? SESSION_RECEIPT_SCOPE
   if (
-    delivery.scope === SESSION_RECEIPT_SCOPE ||
+    delivery.scope === session ||
     !delivery.audiences.includes('supervisor')
   ) {
     return own
   }
 
-  return [...own, ...readClauseReceipts(root, SESSION_RECEIPT_SCOPE)]
+  return [...own, ...readClauseReceipts(root, session)]
 }
 
 function firedFor(

@@ -184,8 +184,8 @@ export const HELP_BODY = `Usage:
       Collect this instance's attributed Cursor usage, merge it into runtime/spend/ledger.json, and upload the ledger as this instance's snapshot to the Vercel service at spend.vercel_host. PAN_SPEND_SYNC_TOKEN must exist in the process environment or the installation/workspace .env file. Snapshots carry only hashed event and conversation keys.
   pan spend report [--days <1..365>] [--canvas <path.canvas.tsx> [--trends]] [--brackets <labels>] [--brackets-file <path.json>] [--json]
       Download every instance's latest snapshot from the Vercel service, count each Cursor event once, and report the combined cost computation with a per-instance breakdown. Needs spend.vercel_host and PAN_SPEND_SYNC_TOKEN, and makes no Cursor request. --canvas writes the report into the Cursor Canvas template library/templates/spend-report.canvas.tsx at that path and prints a summary of the written canvas instead of the report. A relative --canvas path resolves against the installation root. --trends and --brackets work as they do for pan spend.
-  pan host [cursor|vscode|codex|claude] [--dry-run] [--json]
-      Show enabled hosts or switch this installation to one host and regenerate its projections.
+  pan host [cursor|vscode|codex|claude]... [--dry-run] [--json]
+      Show enabled hosts or set the complete host list and regenerate projections. The first host is the fallback outside a recognized session.
   pan models [--sync] [--check-live] [--force] [--probe] [--migrate-from <previous-config.json>] [--json]
   pan models evidence --run <run-id> --role supervisor --effective-model <model> --source <source> [--json]
   pan models evidence --run <run-id> --invocation <invocation-id> --role <worker|evidence-role> --effective-model <model> --source <source> --launch-handle <handle> [--json]

@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { governanceHost } from './project-config/resolve.js'
 import { PanError } from './errors.js'
 import { appendJsonLine, isRecord, readJson, resolveInside } from './io.js'
 import {
@@ -227,7 +228,9 @@ export function resolveDeferredClause(
     )
   }
 
-  const scope = delivery?.scope ?? invocationId
+  const host = invocationId ? null : governanceHost(root)
+  const scope =
+    delivery?.scope ?? invocationId ?? (host ? `${host}-session` : undefined)
   const receipt = delivery
     ? recordClauseReceipt(root, delivery.scope, group, 'pull')
     : {

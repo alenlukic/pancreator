@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { invariant } from '../errors.js'
 import {
-  PROJECT_HOSTS,
+  sessionHost,
   enabledHosts,
   type ProjectHost,
 } from '../project-config.js'
@@ -25,27 +25,8 @@ export function workerCardHost(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
 ): ProjectHost | null {
-  const named = env.PAN_HOST
-
-  if ((PROJECT_HOSTS as readonly unknown[]).includes(named)) {
-    return named as ProjectHost
-  }
-
-  if (named !== undefined && named !== '') {
-    return null
-  }
-
-  if (env.CODEX_THREAD_ID) {
-    return 'codex'
-  }
-
-  if (env.CLAUDECODE) {
-    return 'claude'
-  }
-
-  if ((env.CURSOR_CONVERSATION_ID ?? '') !== '') {
-    return 'cursor'
-  }
+  const host = sessionHost(env)
+  if (host || env.PAN_HOST || env.PAN_HOOK_HOST) return host
 
   const hosts = enabledHosts(root)
 

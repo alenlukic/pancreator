@@ -4,6 +4,7 @@
 
 import { randomUUID } from 'node:crypto'
 
+import { assertSupervisorHost } from '../governance/supervisor-card.js'
 import { invariant } from '../errors.js'
 import { resolveInside, withOperationMutex, writeTextAtomic } from '../io.js'
 import { resolveRunLayout } from '../run-layout.js'
@@ -275,6 +276,7 @@ function resumeRunWithActor(
   return withOperationMutex(operationMutexPath(root, runId), () => {
     const state = loadState(root, runId)
 
+    assertSupervisorHost(root, state)
     invariant(
       state.status === 'paused',
       `Only paused runs can be resumed: this run's status is '${state.status}'. ` +

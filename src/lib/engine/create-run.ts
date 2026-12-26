@@ -43,6 +43,7 @@ import {
 import {
   configuredWorkspaceRoot,
   enabledHosts,
+  supervisorSessionHost,
   isDetachedInstallation,
   isTargetInstallation,
   panCommand,
@@ -410,13 +411,22 @@ function createRunUnderAdmission(
     pipelineConfig.config,
     'orchestrator',
   )
+  const hosts = enabledHosts(root)
+  const session = supervisorSessionHost(root)
+  invariant(
+    !session ||
+      session === supervisor.executor ||
+      (session === 'vscode' && supervisor.executor === 'copilot'),
+    `The supervisor mapping does not match the calling client ${session}.`,
+    { code: 'RUN_HOST_UNAVAILABLE' },
+  )
   const copilotSupervisor =
-    supervisor.executor === 'copilot' && enabledHosts(root).includes('vscode')
+    supervisor.executor === 'copilot' && hosts.includes('vscode')
 
   invariant(
     (isNativeExecutor(supervisor.executor) &&
       (supervisor.executor === 'cursor' ||
-        enabledHosts(root).includes(supervisor.executor))) ||
+        hosts.includes(supervisor.executor))) ||
       copilotSupervisor,
     `Persona 'orchestrator' MUST use the active in-host executor: cursor, codex, claude or vscode with its host enabled, or the copilot executor with the vscode host enabled; ` +
       `'${supervisor.raw}' routes it to '${supervisor.executor}'.`,

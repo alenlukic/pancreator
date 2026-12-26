@@ -6,13 +6,36 @@
 
 import path from 'node:path'
 
-import { isRecord, readJson } from '../../io.js'
+import { governanceHost } from '../../project-config/resolve.js'
+import { fileExists, isRecord, readJson } from '../../io.js'
 
 export const TURN_REMINDER_REGISTRY_PATH =
   'governance/registries/turn_reminder_profiles.json'
 export const TURN_REMINDER_SCHEMA_PATH =
   'library/schemas/turn-reminder-profiles.schema.json'
 export const TURN_REMINDER_STATE_PATH = 'runtime/reminders/conversations.json'
+
+export function conversationPath(root: string, host: string | null): string {
+  const key = governanceHost(root, host)
+  return path.join(
+    root,
+    key
+      ? `runtime/reminders/${key}/conversations.json`
+      : TURN_REMINDER_STATE_PATH,
+  )
+}
+
+/** Only the original shared store may inherit Cursor's legacy cache. */
+export function conversationReadPath(
+  root: string,
+  host: string | null,
+): string {
+  const statePath = conversationPath(root, host)
+  return statePath !== path.join(root, TURN_REMINDER_STATE_PATH) ||
+    fileExists(statePath)
+    ? statePath
+    : path.join(root, '.cursor/hooks/state/conversations.json')
+}
 
 export const TURN_REMINDER_ROLES = [
   'regular-supervisor',

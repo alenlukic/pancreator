@@ -20,6 +20,7 @@ import type { Policy, PolicyDelivery, PolicyDeliveryCoverage } from './types.js'
 import { fileExists, readText, sha256, writeTextAtomic } from './io.js'
 import {
   loadPipelineConfig,
+  resolveConfigPersonas,
   type LoadedPipelineConfig,
 } from './pipeline-config.js'
 import {
@@ -43,7 +44,6 @@ import {
 } from './projection/host-content.js'
 import {
   HOST_OWNED_HOOK_FILES,
-  SKILLS_ROOTS,
   expandProjection,
   projectionOwnedName,
   projectionTargetPath,
@@ -51,7 +51,13 @@ import {
   readProjectionManifest,
 } from './projection/manifest.js'
 import { mergeHostHooks } from './projection/host-hooks.js'
-import { sweepableCandidates } from './projection/sweep.js'
+import {
+  PANCREATOR_OWNED_DIRECTORIES,
+  isSkillsDirectory,
+  pruneEmptyHostDirectories,
+  removeEmptySkillFolder,
+  sweepableCandidates,
+} from './projection/sweep.js'
 import {
   VARIANT_SEPARATOR,
   assertVariantSuffix,
@@ -80,64 +86,6 @@ export {
 
 /** Filenames Pancreator may own inside a target repository's `.cursor/`. */
 const PANCREATOR_OWNED_BASENAME = /^pan(-|creator\.)/u
-
-/**
- * Projection directories whose `pan`-namespaced files Pancreator owns. A full
- * sync removes each such file no enabled projection renders, which is also how
- * disabling a host removes that host's projections.
- */
-const PANCREATOR_OWNED_DIRECTORIES = [
-  '.cursor/agents',
-  '.cursor/commands',
-  '.cursor/rules',
-  '.github/agents',
-  '.codex/agents',
-  '.github/hooks',
-  '.github/instructions',
-  '.github/skills',
-  '.agents/skills',
-  '.claude/agents',
-  '.claude/rules',
-  '.claude/skills',
-] as const
-
-function isSkillsDirectory(relativeDirectory: string): boolean {
-  return SKILLS_ROOTS.some((root) => root === `${relativeDirectory}/`)
-}
-
-/**
- * Remove each non-Cursor owned directory a sync left empty, then its parent
- * when that is empty too. An empty directory carries no target content, and
- * `.cursor/` keeps its existing layout.
- */
-function pruneEmptyHostDirectories(root: string): void {
-  for (const relativeDirectory of PANCREATOR_OWNED_DIRECTORIES) {
-    if (relativeDirectory.startsWith('.cursor/')) {
-      continue
-    }
-
-    const directory = projectionTargetPath(root, relativeDirectory)
-
-    for (const candidate of [directory, path.dirname(directory)]) {
-      if (fileExists(candidate) && readdirSync(candidate).length === 0) {
-        rmSync(candidate, { recursive: true, force: true })
-      }
-    }
-  }
-}
-
-/** A removed skill leaves its `pan-*` folder behind unless it is now empty. */
-function removeEmptySkillFolder(target: string, targetPath: string): void {
-  const folder = path.dirname(targetPath)
-
-  if (
-    SKILLS_ROOTS.some((root) => target.startsWith(root)) &&
-    fileExists(folder) &&
-    readdirSync(folder).length === 0
-  ) {
-    rmSync(folder, { recursive: true, force: true })
-  }
-}
 
 /** True when a Cursor basename belongs to Pancreator's reserved namespace. */
 export function isPancreatorOwnedCursorBasename(basename: string): boolean {
@@ -350,9 +298,23 @@ function renderProjections(
   const hosts = options.hosts ?? enabledHosts(root)
 
   const pipeline = options.pipeline ?? loadPipelineConfig(root)
+  // Render from the original mappings, never another client's resolved
+  // inherits. Shared entries are still expanded only once.
+  const models = new Map(
+    hosts.map((host) => [
+      host,
+      hosts.length === 1
+        ? pipeline.config.personas
+        : resolveConfigPersonas(
+            { ...pipeline.file, execution_host: host },
+            pipeline.name,
+          ),
+    ]),
+  )
   const resolveModel = resolveCursorModelSlug
   const only = options.only === undefined ? null : new Set(options.only)
 
+  const targets = new Set<string>()
   const rendered: RenderedProjection[] = []
   const removals: ProjectionRemoval[] = []
 
@@ -372,6 +334,10 @@ function renderProjections(
       continue
     }
 
+    const personas =
+      projection.host === 'shared'
+        ? pipeline.config.personas
+        : models.get(projection.host)
     for (const entry of expandProjection(root, projection)) {
       if (
         (projection.host === 'codex' || projection.host === 'claude') &&
@@ -379,6 +345,12 @@ function renderProjections(
       ) {
         continue
       }
+      invariant(
+        !targets.has(entry.target),
+        `multiple projections target ${entry.target}`,
+        { code: 'INVALID_PROJECTION_MANIFEST' },
+      )
+      targets.add(entry.target)
       const absoluteSource = path.join(root, entry.source)
 
       invariant(
@@ -415,7 +387,7 @@ function renderProjections(
           { code: 'INVALID_PROJECTION_MANIFEST' },
         )
 
-        const model = pipeline.config.personas[entry.variable]
+        const model = personas?.[entry.variable]
 
         invariant(
           typeof model === 'string' && model.length > 0,
@@ -499,7 +471,7 @@ function renderProjections(
       ) {
         const persona = variableFor(projection.id, entry.variable)
         const readOnly = projection.transforms.includes('readonly-agent')
-        const spec = pipeline.config.personas[persona]
+        const spec = personas?.[persona]
         const mapping = spec ? parsePersonaMapping(spec) : null
 
         const model =

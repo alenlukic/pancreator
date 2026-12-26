@@ -7,8 +7,12 @@ import {
   type ParsedPersonaMapping,
 } from './executors/mapping.js'
 import { fileExists, isRecord, readJson, resolveInside, sha256 } from './io.js'
-import { harnessConfigName, readHarnessConfig } from './project-config.js'
-import type { PersonaExecutorKind } from './types.js'
+import {
+  harnessConfigName,
+  readHarnessConfig,
+  sessionHost,
+} from './project-config.js'
+import type { PersonaExecutorKind, RunState } from './types.js'
 
 const MODEL_ALIAS_FAMILIES = [
   'anthropic',
@@ -595,6 +599,13 @@ export function loadPipelineConfig(
 
   if (executionHost) {
     file.execution_host = executionHost
+  } else if (
+    isRecord(raw) &&
+    Array.isArray(raw.hosts) &&
+    raw.hosts.length > 1
+  ) {
+    const host = sessionHost()
+    if (host && raw.hosts.includes(host)) file.execution_host = host
   }
 
   const resolvedName = name ?? file.active_config
@@ -740,4 +751,15 @@ export function resolvePersonaModel(
   persona: string,
 ): string {
   return resolvePersonaMapping(config, persona).model_spec
+}
+
+/** Reminders and lifecycle actions use the supervisor frozen at run creation. */
+export function runSupervisorHost(
+  root: string,
+  state: RunState,
+): string | null {
+  if (!state.pipeline_config) return null
+  const snapshot = loadPipelineConfigSnapshot(root, state.pipeline_config.path)
+  const executor = resolvePersonaMapping(snapshot, 'orchestrator').executor
+  return executor === 'copilot' ? 'vscode' : executor
 }

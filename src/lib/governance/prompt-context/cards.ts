@@ -2,6 +2,8 @@
 
 import path from 'node:path'
 
+import { governanceHost } from '../../project-config/resolve.js'
+import { runSupervisorHost } from '../../pipeline-config.js'
 import { sha256, readText } from '../../io.js'
 import {
   isTargetInstallation,
@@ -19,9 +21,14 @@ export interface ActiveCard {
 /**
  * Return the live runs of the workspace, most recently updated first.
  */
-export function liveRuns(root: string): RunState[] {
+export function liveRuns(
+  root: string,
+  reportedHost?: string | null,
+): RunState[] {
+  const host = governanceHost(root, reportedHost)
   return listRunStates(root)
     .filter(runIsLive)
+    .filter((run) => !host || runSupervisorHost(root, run) === host)
     .sort(
       (left, right) =>
         Date.parse(right.updated_at) - Date.parse(left.updated_at),

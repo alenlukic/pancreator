@@ -19,6 +19,8 @@ import {
   syncCursorProjection,
   validateProjectionDrift,
 } from '../../src/lib/projection.js'
+import { resolvePromptContext } from '../../src/lib/governance/prompt-context.js'
+import { deliveryScope } from '../../src/lib/governance/prompt-context/deferred.js'
 import { prepareInvocation, setRunStage } from '../../src/lib/engine.js'
 import { recordSupervisorModelEvidence } from '../../src/lib/engine/model-evidence.js'
 import { createRun } from '../run-helpers.js'
@@ -605,4 +607,170 @@ test('host switching rejects a directory at a projection path before writing any
   assert.deepEqual(enabledHosts(root), ['cursor'])
   assert.equal(existsSync(path.join(root, '.codex/hooks.json')), false)
   assert.equal(existsSync(path.join(root, '.cursor/agents/pan-coder.md')), true)
+})
+
+test('Codex and Claude share an installation without sharing execution or reminders', () => {
+  const root = createFixture()
+  pinFixturePersonaModel(root, 'coder', 'claude:opus[effort=high]')
+  pinFixturePersonaModel(root, 'planner', 'codex:gpt-6-luna')
+  const read = (file: string) => readFileSync(path.join(root, file), 'utf8')
+  const cli = (host: string, ...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [path.resolve('dist/src/cli.js'), ...args, '--json'],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PANCREATOR_ROOT: root,
+          PAN_HOST: '',
+          CODEX_THREAD_ID: host === 'claude' ? '' : 'same',
+          CLAUDECODE: host === 'codex' ? '' : '1',
+        },
+      },
+    )
+  const before = read('config_overrides.json')
+  for (const args of [
+    ['codex', 'claude', '--dry-run'],
+    ['codex', 'codex'],
+  ]) {
+    const result = cli('codex', 'host', ...args)
+    assert.equal(result.status === 0, args.includes('--dry-run'))
+    assert.equal(read('config_overrides.json'), before)
+  }
+  const selected = cli('codex', 'host', 'codex', 'claude')
+  assert.equal(selected.status, 0, selected.stderr)
+  assert.deepEqual(enabledHosts(root), ['codex', 'claude'])
+  const settings = read('config_overrides.json')
+  assert.match(
+    read('.claude/agents/pan-coder.md'),
+    /model: "opus"\neffort: high/u,
+  )
+  assert.match(read('.codex/agents/pan-planner.toml'), /model = "gpt-6-luna"/u)
+  assert.doesNotMatch(
+    read('.codex/agents/pan-coder.toml'),
+    /opus|effort: high/u,
+  )
+  assert.doesNotMatch(read('.claude/agents/pan-planner.md'), /gpt-6-luna/u)
+  const projections = syncCursorProjection(root)
+  assert.equal(
+    new Set(projections.map((change) => change.path)).size,
+    projections.length,
+  )
+  assert.deepEqual(
+    projections.filter((change) => change.changed),
+    [],
+  )
+  const hook = (host: string, prompt: string) =>
+    resolvePromptContext(
+      root,
+      JSON.stringify({
+        host,
+        conversation_id: 'same',
+        hook_event_name: 'beforeSubmitPrompt',
+        prompt,
+      }),
+    ).additional_context
+  assert.equal(hook('claude', '/pan-start'), undefined)
+  assert.match(hook('codex', 'hello') ?? '', /Role: unbound/u)
+  assert.notEqual(
+    deliveryScope(root, 'same', null, 'claude').scope,
+    deliveryScope(root, 'same', null, 'codex').scope,
+  )
+  const ambiguous = cli(
+    'both',
+    'init',
+    '--workflow',
+    'planning',
+    '--request',
+    'request.md',
+  )
+  assert.notEqual(ambiguous.status, 0)
+  assert.match(ambiguous.stderr + ambiguous.stdout, /Set PAN_HOST/u)
+  const init = cli(
+    'codex',
+    'init',
+    '--workflow',
+    'planning',
+    '--request',
+    'request.md',
+    '--worktree',
+    'first',
+  )
+  assert.equal(init.status, 0, init.stderr)
+  const id = JSON.parse(init.stdout).run_id
+  assert.equal(hook('claude', ''), undefined)
+  const second = cli(
+    'claude',
+    'init',
+    '--workflow',
+    'planning',
+    '--request',
+    'request.md',
+    '--worktree',
+    'second',
+  )
+  assert.equal(second.status, 0, second.stderr)
+  assert.notEqual(
+    JSON.parse(init.stdout).workspace_root,
+    JSON.parse(second.stdout).workspace_root,
+  )
+  for (const [host, run] of [
+    ['codex', id],
+    ['claude', JSON.parse(second.stdout).run_id],
+  ] as const) {
+    const card = cli(
+      host,
+      'governance',
+      'card',
+      '--mode',
+      'supervisor',
+      '--run',
+      run,
+    )
+    assert.equal(card.status, 0, card.stderr)
+    const attest = cli(
+      host,
+      'governance',
+      'attest-supervisor',
+      run,
+      '--sha256',
+      JSON.parse(card.stdout).sha256,
+    )
+    assert.equal(attest.status, 0, attest.stderr)
+    const prepared = cli(host, 'prepare', run)
+    assert.equal(prepared.status, 0, prepared.stderr)
+    assert.equal(
+      JSON.parse(read(JSON.parse(prepared.stdout).invocation_json)).stage
+        .persona_executor,
+      host,
+    )
+  }
+  const wrong = cli('claude', 'prepare', id)
+  assert.notEqual(wrong.status, 0)
+  assert.match(wrong.stderr + wrong.stdout, /This run uses codex/u)
+  assert.equal(read('config_overrides.json'), settings)
+  const again = cli('claude', 'host', 'codex', 'claude')
+  assert.equal(again.status, 0, again.stderr)
+  assert.equal(JSON.parse(again.stdout).changed, 0)
+})
+
+test('a shared target cannot overwrite an expanded Codex skill', () => {
+  const root = createFixture()
+  setHosts(root, ['claude', 'codex'])
+  addProjection(root, {
+    id: 'shared-collision',
+    host: 'shared',
+    source: 'library/cursor/commands/pan-status.md',
+    target: '.agents/skills/pan-status/SKILL.md',
+    installation_modes: ['self_development'],
+    generated_fields: [],
+    transforms: [],
+  })
+  assert.throws(
+    () => syncCursorProjection(root, { write: true }),
+    /multiple projections target/u,
+  )
+  assert.equal(existsSync(path.join(root, '.codex/hooks.json')), false)
 })

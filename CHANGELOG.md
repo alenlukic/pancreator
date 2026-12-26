@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.14.0] - 2026-12-26
+
+### Changed
+
+- Accept a complete host list on `./bin/pan host`, and keep one name as a one-host selection ([operator guide](docs/operator-guide.md#choose-editor-hosts)).
+
+### Added
+
+- Enable more than one editor host, each with its own worktree ([operator guide](docs/operator-guide.md#choose-editor-hosts)).
+- Set `PAN_HOST` to select one enabled host from the list ([operator guide](docs/operator-guide.md#choose-editor-hosts)).
+
 ## [11.13.0] - 2026-12-25
 
 ### Changed
