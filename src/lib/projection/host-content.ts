@@ -86,7 +86,7 @@ export function renderVscodeInstructions(content: string): string {
 }
 
 /**
- * Render an operator command as a slash-only skill. The skill `name` MUST
+ * Render an operator command as a skill. Claude can also invoke an explicit pan-goal request. The skill `name` MUST
  * equal its folder name, or VS Code and Copilot CLI skip it without an error.
  * A host that substitutes `$ARGUMENTS` itself needs no note explaining it.
  */
@@ -101,6 +101,7 @@ export function renderCommandSkill(
     { code: 'INVALID_PROJECTION_MANIFEST' },
   )
 
+  const claudeGoal = substitutesArguments && name === 'pan-goal'
   const arguments_ =
     !substitutesArguments && content.includes('$ARGUMENTS')
       ? [
@@ -112,8 +113,8 @@ export function renderCommandSkill(
   return [
     '---',
     `name: ${name}`,
-    `description: ${yamlString(limitDescription(firstSentence(content)))}`,
-    'disable-model-invocation: true',
+    `description: ${yamlString(claudeGoal ? 'Follow the Pancreator goal instructions when the operator explicitly requests /pan-goal.' : limitDescription(firstSentence(content)))}`,
+    ...(claudeGoal ? [] : ['disable-model-invocation: true']),
     '---',
     '',
     ...arguments_,

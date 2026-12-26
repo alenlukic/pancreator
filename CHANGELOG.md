@@ -1,5 +1,18 @@
 # Changelog
 
+## [11.14.2] - 2026-12-26
+
+### Changed
+
+- Point embedded worktree `.pancreator/` paths at the primary checkout ([embedded AGENTS](library/templates/embedded-AGENTS.md)).
+
+### Fixed
+
+- Project Claude Code and Codex files into a managed worktree of an embedded target ([worktree projection](src/lib/worktree/projection.ts)).
+- Keep other host handlers when Codex and Claude hooks merge ([merge hooks](library/codex/merge-hooks.cjs)).
+- Load the `pan-goal` skill in Claude Code for an explicit `/pan-goal` request ([host rule](library/claude/rules/host.md)).
+- Remove byte-identical imported Cursor skills from Codex ([installer](bin/install-support)).
+
 ## [11.14.1] - 2026-12-26
 
 ### Changed

@@ -893,6 +893,27 @@ test('embedded refresh keeps both native hosts and operator settings', () => {
     mkdirSync(path.dirname(path.join(project, file)), { recursive: true })
     writeFileSync(path.join(project, file), JSON.stringify({ custom: file }))
   }
+  gitInit(project)
+  const tracked = '.claude/skills/pan-status/SKILL.md'
+  mkdirSync(path.dirname(path.join(project, tracked)), { recursive: true })
+  writeFileSync(path.join(project, tracked), 'local status')
+  git(project, ['add', '-f', tracked])
+  git(project, ['add', 'README.md'])
+  git(project, ['commit', '-qm', 'fixture'])
+  const hooks = path.join(project, '.codex/hooks.json')
+  const custom = { type: 'command', command: 'my-command' }
+  const imported = {
+    type: 'command',
+    command: '.pancreator/bin/pan-hook-deferred-clause',
+    timeout: 5,
+  }
+  writeFileSync(
+    hooks,
+    JSON.stringify({
+      custom: '.codex/hooks.json',
+      hooks: { PreToolUse: [{ matcher: '.*', hooks: [custom, imported] }] },
+    }),
+  )
   const select = runInstalledPan(project, ['host', 'codex', 'claude'])
   assert.equal(select.status, 0, select.stderr)
   const files = [
@@ -903,12 +924,66 @@ test('embedded refresh keeps both native hosts and operator settings', () => {
     '.codex/agents/pan-planner.toml',
     '.claude/agents/pan-coder.md',
   ]
+  assert.deepEqual(JSON.parse(read(files[0]!)).hooks.PreToolUse[0].hooks, [
+    custom,
+  ])
+  const goal = '.claude/skills/pan-goal/SKILL.md'
+  assert.doesNotMatch(read(goal), /disable-model-invocation/u)
+  assert.match(
+    read('.claude/skills/pan-start/SKILL.md'),
+    /disable-model-invocation: true/u,
+  )
+  files.push(goal)
   const before = files.map(read)
   assert.match(read(files[4]!), /model = "gpt-6-luna"/u)
   assert.match(read(files[5]!), /model: "opus"/u)
+  const legacy = '.agents/skills/source-command-pan-validate/SKILL.md'
+  const edited = '.agents/skills/source-command-pan-tune-harness/SKILL.md'
+  for (const file of [legacy, edited])
+    mkdirSync(path.dirname(path.join(project, file)), { recursive: true })
+  writeFileSync(path.join(project, edited), 'operator edit')
+  writeFileSync(
+    path.join(project, legacy),
+    '---\nname: "source-command-pan-validate"\ndescription: "Migrated source command `pan-validate`"\n---\n\n# source-command-pan-validate\n\nUse this skill when the user asks to run the migrated source command `pan-validate`.\n\n## Command Template\n\nRun `./.pancreator/bin/pan doctor`, then `./.pancreator/bin/pan validate`. Report each check separately with evidence. Do not claim success for skipped or failed checks.\n',
+  )
   const refresh = runInstaller(project, ['--yes'])
   assert.equal(refresh.status, 0, refresh.stderr)
   assert.deepEqual(JSON.parse(read(config)).hosts, ['codex', 'claude'])
+  assert.equal(existsSync(path.join(project, legacy)), false)
+  assert.equal(read(edited), 'operator edit')
+  const resolve = () => {
+    const result = runInstalledPan(project, [
+      'worktree',
+      'resolve',
+      'native-test',
+      '--json',
+    ])
+    assert.equal(result.status, 0, result.stderr || result.stdout)
+    return path.resolve(
+      project,
+      '.pancreator',
+      JSON.parse(result.stdout).worktree.path,
+    )
+  }
+  const workspace = resolve()
+  assert.equal(
+    readFileSync(path.join(workspace, tracked), 'utf8'),
+    'local status',
+  )
+  for (const file of files)
+    assert.ok(existsSync(path.join(workspace, file)), file)
+  assert.ok(
+    readFileSync(path.join(workspace, goal), 'utf8').includes(
+      path.join(project, '.pancreator/bin/pan'),
+    ),
+  )
+  const settings = path.join(workspace, '.claude/settings.local.json')
+  assert.equal(JSON.parse(readFileSync(settings, 'utf8')).custom, undefined)
+  writeFileSync(settings, JSON.stringify({ custom: 'local' }))
+  rmSync(path.join(workspace, goal))
+  resolve()
+  assert.equal(JSON.parse(readFileSync(settings, 'utf8')).custom, 'local')
+  assert.ok(existsSync(path.join(workspace, goal)))
   assert.deepEqual(files.map(read), before)
   for (const file of files.slice(0, 2))
     assert.equal(JSON.parse(read(file)).custom, file)

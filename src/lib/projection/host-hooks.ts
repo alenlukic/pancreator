@@ -23,8 +23,11 @@ export function mergeHostHooks(
   host: ProjectHost,
   target: string,
   canonical: string | null,
+  workspace?: string,
 ): { content: string | null } | 'unchanged' {
-  const targetPath = projectionTargetPath(root, target)
+  const targetPath = workspace
+    ? path.join(workspace, target)
+    : projectionTargetPath(root, target)
   const previous = fileExists(targetPath) ? readText(targetPath) : null
 
   if (canonical === null && !previous?.includes(`PAN_HOOK_HOST=${host} `)) {

@@ -5,6 +5,7 @@
 
 import path from 'node:path'
 
+import { syncTargetWorktreeProjection } from './projection.js'
 import { invariant } from '../errors.js'
 import {
   gitBranchNameIsValid,
@@ -255,6 +256,8 @@ function addWorktree(
 
   if (isSelfDevelopmentInstallation(root)) {
     syncSelfDevelopmentWorktreeProjection(worktreePath)
+  } else {
+    syncTargetWorktreeProjection(root, worktreePath)
   }
 
   return {
@@ -437,6 +440,8 @@ export function resolveWorktreeWorkspace(root: string, name: string): string {
   // projection already matches.
   if (isSelfDevelopmentInstallation(root)) {
     syncSelfDevelopmentWorktreeProjection(worktreePath)
+  } else {
+    syncTargetWorktreeProjection(root, worktreePath)
   }
 
   return record.path

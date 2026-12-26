@@ -283,9 +283,10 @@ export interface RenderProjectionsOptions {
   mergeHooks?: boolean
 }
 
-function renderProjections(
+export function renderProjections(
   root: string,
   options: RenderProjectionsOptions = {},
+  worktree?: { path: string; protectedPath: (target: string) => boolean },
 ): {
   rendered: RenderedProjection[]
   removals: ProjectionRemoval[]
@@ -294,7 +295,7 @@ function renderProjections(
   const mode = installationMode(root)
   const manifestMode = projectionMode(mode)
 
-  const harnessPrefix = harnessPathPrefix(root)
+  const harnessPrefix = worktree ? path.resolve(root) : harnessPathPrefix(root)
   const hosts = options.hosts ?? enabledHosts(root)
 
   const pipeline = options.pipeline ?? loadPipelineConfig(root)
@@ -320,6 +321,9 @@ function renderProjections(
 
   for (const projection of manifest.projections) {
     if (
+      (worktree &&
+        projection.host !== 'codex' &&
+        projection.host !== 'claude') ||
       !projection.installation_modes.includes(manifestMode) ||
       (!projectsForHosts(projection, hosts) &&
         !(
@@ -341,7 +345,9 @@ function renderProjections(
     for (const entry of expandProjection(root, projection)) {
       if (
         (projection.host === 'codex' || projection.host === 'claude') &&
-        gitTracksFile(projectionTargetPath(root, entry.target))
+        (worktree
+          ? worktree.protectedPath(entry.target)
+          : gitTracksFile(projectionTargetPath(root, entry.target)))
       ) {
         continue
       }
@@ -440,6 +446,7 @@ function renderProjections(
           hookHost,
           entry.target,
           hosts.includes(hookHost) ? content : null,
+          worktree?.path,
         )
 
         if (merged === 'unchanged') {

@@ -733,6 +733,7 @@ function renderCommandSkill(name, content, substitutesArguments = false) {
     )
   }
 
+  const claudeGoal = substitutesArguments && name === 'pan-goal'
   const argumentsLine =
     !substitutesArguments && content.includes('$ARGUMENTS')
       ? [
@@ -744,8 +745,8 @@ function renderCommandSkill(name, content, substitutesArguments = false) {
   return [
     '---',
     `name: ${name}`,
-    `description: ${JSON.stringify(limitDescription(firstSentence(content)))}`,
-    'disable-model-invocation: true',
+    `description: ${JSON.stringify(claudeGoal ? 'Follow the Pancreator goal instructions when the operator explicitly requests /pan-goal.' : limitDescription(firstSentence(content)))}`,
+    ...(claudeGoal ? [] : ['disable-model-invocation: true']),
     '---',
     '',
     ...argumentsLine,
@@ -2271,6 +2272,40 @@ function previousCursorFiles(markerPath) {
   )
 }
 
+// Only the byte-identical December command imports belong to this migration.
+// A name alone cannot distinguish an operator's edited copy.
+function retireImportedSkills(targetRoot) {
+  const imports = {
+    'summarize-context':
+      '159e6b488c0df29579ff1d6ac905e1c0ab7efcd4dba34ce76eb7978356efb2c6',
+    'tune-harness':
+      'bc900cc686a3ecfa4708cb7bdd2f792777b6bc7e179b633dbc28d8ca8c959d29',
+    validate:
+      '4a5eae6b28d80511fde295106bdf2da0eb5324e090bbefbf9c1c332bb78be87a',
+  }
+  for (const [name, digest] of Object.entries(imports)) {
+    const relative = `.agents/skills/source-command-pan-${name}/SKILL.md`
+    const file = path.join(targetRoot, relative)
+    let current = targetRoot
+    if (
+      relative.split('/').some((part) => {
+        current = path.join(current, part)
+        return lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()
+      })
+    )
+      continue
+    if (
+      existsSync(file) &&
+      lstatSync(file).isFile() &&
+      sha256(readFileSync(file)) === digest &&
+      !targetTracksCursorHooks(targetRoot, relative)
+    ) {
+      rmSync(file)
+      removeEmptyParents(file, targetRoot)
+    }
+  }
+}
+
 function projectCursor() {
   const sourceRoot = path.resolve(requiredOption('--source-root'))
   const targetRoot = path.resolve(requiredOption('--target-root'))
@@ -2477,6 +2512,8 @@ function projectCursor() {
     writeFileSync(destination, content)
     projected.push({ path: entry.relative, sha256: digest })
   }
+
+  if (hosts.includes('codex')) retireImportedSkills(targetRoot)
 
   for (const [relative, previousDigest] of previous) {
     if (currentPaths.has(relative)) {

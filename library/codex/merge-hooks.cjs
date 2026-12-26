@@ -1,3 +1,27 @@
+// Signatures of the direct Cursor handlers imported into Codex before adapters.
+const imported = new Set([
+  'UserPromptSubmit::governance-reminder',
+  'PreToolUse:AwaitShell|Await|Task:deny-await-shell',
+  'PreToolUse:.*:agent-index preToolUse',
+  'PreToolUse:.*:deferred-clause',
+  'PostToolUse:.*:agent-index postToolUse',
+  'PostToolUse:.*:governance-reminder',
+  'SubagentStart::agent-index subagentStart',
+  'SubagentStop::agent-index subagentStop',
+])
+
+function importedHandler(event, group, handler) {
+  const prefix = '.pancreator/bin/pan-hook-'
+  return (
+    handler.type === 'command' &&
+    handler.timeout === 5 &&
+    handler.command?.startsWith(prefix) &&
+    imported.has(
+      `${event}:${group.matcher ?? ''}:${handler.command.slice(prefix.length)}`,
+    )
+  )
+}
+
 // Both the compiled CLI and the standalone installer merge these host-owned
 // files: .codex/hooks.json and Claude Code's .claude/settings.local.json.
 function mergeHooks(previous, canonical, host = 'codex') {
@@ -21,7 +45,9 @@ function mergeHooks(previous, canonical, host = 'codex') {
       }
 
       const retained = group.hooks.filter(
-        (handler) => !handler.command?.startsWith(`PAN_HOOK_HOST=${host} `),
+        (handler) =>
+          !handler.command?.startsWith(`PAN_HOOK_HOST=${host} `) &&
+          !(host === 'codex' && importedHandler(event, group, handler)),
       )
 
       if (retained.length === group.hooks.length) {
