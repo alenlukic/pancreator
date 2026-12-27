@@ -498,3 +498,133 @@ test('an open goal without configured checks records the session report as its p
   assert.match(journal, /"requirement": "session-report"/u)
   assert.doesNotMatch(journal, /"kind": "check"/u)
 })
+
+test('an open goal excludes only test failures verified on the opening tree', () => {
+  const { write, run } = fixture()
+  write(
+    'runtime/repository-checks.json',
+    JSON.stringify({
+      schema_version: 1,
+      profiles: {
+        fast: {
+          probes: [],
+          commands: [
+            `node -e 'console.log("not ok 1 - inherited"); if(require("fs").existsSync("regression"))console.log("not ok 2 - new defect"); process.exitCode=1'`,
+          ],
+        },
+      },
+    }),
+  )
+  run(['goal', 'start', 'known', '--request', '-'], true, 'Add documentation.')
+  const first = run(['goal', 'verify', 'known'], false)
+  assert.equal(first.check_results[0].result, 'fail')
+  write('regression', 'temporary')
+  const fail = () =>
+    run(['goal', 'finish', 'known', '--note', 'Documented.'], false)
+  assert.equal(fail().check_results[0].result, 'fail')
+  assert.equal(fail().check_results[0].result, 'fail')
+  unlinkSync(path.join(first.workspace, 'regression'))
+  write('example.md', 'Documentation')
+  const done = run(['goal', 'finish', 'known', '--note', 'Documented.'])
+  assert.equal(done.state, 'accepted')
+  assert.equal(done.check_results[0].result, 'warning')
+  assert.deepEqual(done.check_results[0].errors, ['inherited'])
+  assert.equal(done.check_results[0].failed_commands[0].exit_code, 1)
+  assert.match(done.check_results[0].reason, /before implementation/u)
+})
+
+test('cosmetic diagnostics retain the receipt and cannot hide a type failure', () => {
+  const { write, run } = fixture()
+  write(
+    'runtime/repository-checks.json',
+    JSON.stringify({
+      schema_version: 1,
+      profiles: {
+        static: {
+          probes: [],
+          commands: [
+            `node -e 'console.log("check-shell: 28 Bash script(s) parse under bash 3.2.57(1)-release (shellcheck -S error clean)");console.error("[warn] example.js");console.error("[warn] Code style issues found in the above file. Run Prettier with --write to fix.");if(!require("fs").existsSync("fixed"))console.error("error TS2322: wrong type");process.exitCode=1'`,
+          ],
+        },
+      },
+    }),
+  )
+  run(['goal', 'start', 'format', '--request', '-'], true, 'Repair typing.')
+  const finish = (pass: boolean) =>
+    run(['goal', 'finish', 'format', '--note', 'Checked.'], pass)
+  assert.equal(finish(false).check_results[0].result, 'fail')
+  write('fixed', 'ok')
+  const done = finish(true)
+  assert.equal(done.state, 'accepted')
+  assert.equal(done.check_results[0].result, 'warning')
+  assert.ok(done.check_results[0].receipt)
+})
+
+test('ordinary goals distinguish a presentation policy from a failed behavior check', () => {
+  const { write, run } = fixture()
+  write(
+    'runtime/repository-checks.json',
+    JSON.stringify({
+      schema_version: 1,
+      profiles: {
+        fast: {
+          probes: [],
+          commands: [
+            `printf '%s\\n' 'not ok - no source or test file exceeds the line limit (dist/tests/regression/file-size-limit.test.js:32)' '# fail 1' '# cancelled 0'; exit 1`,
+          ],
+        },
+      },
+    }),
+  )
+  run(
+    ['goal', 'start', 'presentation', '--request', '-'],
+    true,
+    'Document the interface.',
+  )
+  const result = run([
+    'goal',
+    'finish',
+    'presentation',
+    '--note',
+    'Documented.',
+  ])
+  assert.equal(result.check_results[0].result, 'warning')
+})
+
+test('fixed-scope goals still require clean static proof', () => {
+  const { write, run, spec } = fixture()
+  write(
+    'runtime/repository-checks.json',
+    JSON.stringify({
+      schema_version: 1,
+      profiles: {
+        static: {
+          probes: [],
+          commands: [
+            `printf '%s\\n' 'example.js' '1:3 error Missing semicolon semi' '✖ 1 problem (1 error, 0 warnings)'; exit 1`,
+          ],
+        },
+      },
+    }),
+  )
+  spec.proof[0]!.profiles = ['static']
+  write('runtime/goal.json', JSON.stringify(spec))
+  run(['goal', 'start', 'strict', '--spec', 'runtime/goal.json'])
+  write('example.js', 'export const result = 2\n')
+  assert.equal(
+    run(['goal', 'finish', 'strict', '--note', 'Checked.'], false)
+      .check_results[0].result,
+    'fail',
+  )
+  run(['goal', 'cancel', 'strict', '--note', 'End fixture.'])
+  run(
+    ['goal', 'start', 'ordinary', '--request', '-'],
+    true,
+    'Document the result.',
+  )
+  assert.equal(
+    run(['goal', 'finish', 'ordinary', '--note', 'Checked.']).check_results[0]
+      .result,
+    'warning',
+  )
+})

@@ -12,7 +12,7 @@ From the resolved installation, use `./bin/pan` (or the executable for your targ
 | `/pan-goal status <id>`                               | Recover the journal view and current proof.                                                                                                                                        |
 | `/pan-goal resume <id>`                               | Continue the existing goal in the foreground; paused goals require the operator-directed resume transition.                                                                        |
 | `pan goal start <id> --request <path or ->`           | Start from the request alone. Paths stay open, existing changes are allowed, and the result reports what changed.                                                                  |
-| `pan goal finish <id> --note <report>`                | Verify, then accept when every check passes. Nonzero means the goal stays open.                                                                                                    |
+| `pan goal finish <id> --note <report>`                | Verify, then accept when proof is complete and no blocking check remains. Nonzero means the goal stays open.                                                                       |
 | `pan goal start <id> --spec <path>`                   | Reserve a clean workspace, bind the request and proof. `id`: 1–128 alphanumeric, underscore or hyphen characters, starting alphanumeric. `path`: installation-relative JSON input. |
 | `pan goal status <id>`                                | Inspect state, revision, scope, criteria, obligations and current assessment. Read-only.                                                                                           |
 | `pan goal verify <id> --revision <n>`                 | Execute configured check profiles and file observations. Nonzero means proof remains incomplete or execution failed.                                                               |
@@ -26,6 +26,10 @@ From the resolved installation, use `./bin/pan` (or the executable for your targ
 ## Open and fixed scope
 
 A `--request` goal suits ordinary work. It records the request, runs each configured `configuration`, `static`, and `fast` profile at the finish, and lists the changed paths. `review_notes` names changed tests, changed check or package definitions, and files that already held changes at the start. When no profile is configured, or a criterion has no check, the proof is the session's own report. The journal labels that evidence `session-report`.
+
+For known or suspected pre-existing test failures, run `pan goal verify <id>` after setup and before edits. Include the worktree option where applicable. For ordinary goals, the runner compares failing tests against the same profile on the opening revision and workspace fingerprint. A later retry cannot establish that baseline. New or worsened diagnostics block completion.
+
+Ordinary goals report excluded failures as `warning` with the reason, receipt and failed commands. These include unchanged test failures, formatting-only Prettier output, recognized stylistic ESLint rules, and the file-length and communications brevity policies. A warning supplies no positive evidence. When all checks for a criterion are advisory, finish records the session report as its proof. Address any warning that is itself part of the request. Mixed failures, unknown diagnostics, invalid evidence, unsettled commands and fixed-scope proof requirements remain blocking.
 
 When a check does not pass, inspect `reason` for evidence gaps and `failed_commands` for exit codes and output tails. The receipt holds the captured output.
 

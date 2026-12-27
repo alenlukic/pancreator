@@ -154,20 +154,15 @@ const debloat = {
   name: 'Debloat',
   icon: 'scissors',
   description:
-    'Inventory facilities, record the operator’s selection, and verify its removal.',
+    'Review unused facilities, choose what to remove and verify the changes.',
   argv: ['./bin/pan', 'debloat'],
   installation: 'self',
   fields: [
     actions([
-      action(
-        'Scan',
-        ['scan'],
-        [...scanProgress, 'Writing report'],
-        {
-          confirm: 'Create a Debloat scan session?',
-          preview: dryRun(...scanProgress, 'Previewing report not written'),
-        },
-      ),
+      action('Scan', ['scan'], [...scanProgress, 'Writing report'], {
+        confirm: 'Create a Debloat scan session?',
+        preview: dryRun(...scanProgress, 'Previewing report not written'),
+      }),
       action(
         'Apply selection',
         ['apply'],
@@ -182,15 +177,10 @@ const debloat = {
           ),
         },
       ),
-      action(
-        'Impact',
-        ['impact'],
-        [...impactProgress, 'Writing closure'],
-        {
-          confirm: 'Record the computed removal closure?',
-          preview: dryRun(...impactProgress, 'Previewing closure not written'),
-        },
-      ),
+      action('Impact', ['impact'], [...impactProgress, 'Writing closure'], {
+        confirm: 'Record the computed removal closure?',
+        preview: dryRun(...impactProgress, 'Previewing closure not written'),
+      }),
       action(
         'Verify',
         ['verify'],
@@ -203,18 +193,10 @@ const debloat = {
           ),
         },
       ),
-      action(
-        'Select',
-        ['select'],
-        [...selectProgress, 'Writing selection'],
-        {
-          confirm: 'Record these facilities as selected?',
-          preview: dryRun(
-            ...selectProgress,
-            'Previewing selection not written',
-          ),
-        },
-      ),
+      action('Select', ['select'], [...selectProgress, 'Writing selection'], {
+        confirm: 'Record these facilities as selected?',
+        preview: dryRun(...selectProgress, 'Previewing selection not written'),
+      }),
       action(
         'Adjudicate',
         ['adjudicate'],

@@ -1,10 +1,10 @@
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 
 import {
   computeClosure,
   createClosureIndex,
   previewCandidate,
-  type CandidatePreview,
   type ClosureRecord,
 } from './debloat/closure.js'
 import { buildReferenceGraph, findReferences } from './debloat/graph/build.js'
@@ -18,7 +18,6 @@ import {
   assessCandidate,
   type AgenticAdjudication,
   type AgenticVerdict,
-  type CandidateAssessment,
 } from './debloat/adjudication.js'
 import {
   findOrphans,
@@ -38,11 +37,17 @@ import {
 import { renderScanReport } from './debloat/report.js'
 import {
   newSessionId,
-  readSessionArtifact,
+  readScanRecord,
+  readAdjudicationRecord,
+  readSelectionRecord,
+  readClosureRecord,
+  type DebloatScanRecord,
+  type DebloatAdjudicationRecord,
+  type DebloatSelectionRecord,
+  type DebloatVerificationRecord,
   sessionPaths,
-  type DebloatSessionPaths,
 } from './debloat/session.js'
-import type { FacilityUsage, UsageScanSources } from './debloat/usage/model.js'
+import type { UsageScanSources } from './debloat/usage/model.js'
 import { scanUsage } from './debloat/usage/scan.js'
 import {
   buildSymbolIndex,
@@ -124,7 +129,18 @@ export {
   type DebloatProgressHandler,
   type DebloatProgressReport,
 } from './debloat/progress.js'
-export { DEBLOAT_ROOT, sessionPaths } from './debloat/session.js'
+export {
+  DEBLOAT_ROOT,
+  sessionPaths,
+  readScanRecord,
+  readAdjudicationRecord,
+  readSelectionRecord,
+  readClosureRecord,
+  type DebloatScanRecord,
+  type DebloatAdjudicationRecord,
+  type DebloatSelectionRecord,
+  type DebloatVerificationRecord,
+} from './debloat/session.js'
 export type { EvidenceTier, FacilityUsage } from './debloat/usage/model.js'
 export { scanUsage } from './debloat/usage/scan.js'
 export { defaultTranscriptsRoot } from './debloat/usage/transcripts.js'
@@ -148,52 +164,6 @@ export interface DebloatWorkspace {
   absolute: string
   /** Recorded worktree name, or null when the installation root is used. */
   worktree: string | null
-}
-
-export interface DebloatScanRecord {
-  schema_version: 1
-  session_id: string
-  generated_at: string
-  window_days: number
-  window_start: string
-  workspace: { path: string; worktree: string | null }
-  sources: UsageScanSources
-  facilities: Facility[]
-  usage: FacilityUsage[]
-  /** Removable facility ids with no evidence in the window, sorted. */
-  candidates: string[]
-  candidate_assessments: CandidateAssessment[]
-  previews: CandidatePreview[]
-  orphan_findings: OrphanFinding[]
-  /** Unused ids the protected set withholds from removal, sorted. */
-  protected_candidates: string[]
-}
-
-export interface DebloatAdjudicationRecord {
-  schema_version: 1
-  session_id: string
-  adjudications: AgenticAdjudication[]
-}
-
-export interface DebloatSelectionRecord {
-  schema_version: 1
-  session_id: string
-  recorded_at: string
-  /** Operator-chosen facility ids, sorted. Never broadened by an agent. */
-  selected: string[]
-}
-
-export interface DebloatVerificationRecord {
-  schema_version: 1
-  session_id: string
-  verified_at: string
-  status: 'clean' | 'incomplete'
-  /** Removal paths that still exist in the workspace. */
-  surviving_paths: string[]
-  /** Files that still name a removed facility, with the reference. */
-  dangling_references: Array<{ path: string; references: string[] }>
-  /** Freed paths or symbols that still survive. */
-  surviving_freed: Array<{ path: string; symbol?: string }>
 }
 
 export interface DebloatScanOptions {
@@ -387,20 +357,11 @@ export async function scanDebloat(
   const candidateCount = candidates.length
   report('Assessing candidates', `${candidateCount}`)
   const assessments = candidates.map((id, index) => {
-    report.tick(
-      'Assessing candidates',
-      `${index + 1}/${candidateCount} ${id}`,
-    )
-    return assessCandidate(
-      facilityById.get(id) as Facility,
-      usageById.get(id),
-    )
+    report.tick('Assessing candidates', `${index + 1}/${candidateCount} ${id}`)
+    return assessCandidate(facilityById.get(id) as Facility, usageById.get(id))
   })
   const previews = candidates.map((id, index) => {
-    report.tick(
-      'Previewing candidates',
-      `${index + 1}/${candidateCount} ${id}`,
-    )
+    report.tick('Previewing candidates', `${index + 1}/${candidateCount} ${id}`)
     return previewCandidate(facilities, graph, id, {
       sessionId: options.sessionId ?? '00000000-000000-000000',
       now,
@@ -475,18 +436,6 @@ export async function scanDebloat(
   }
 }
 
-/**
- * Reads the session's scan record (candidates and assessments). Throws
- * `DEBLOAT_SESSION_INCOMPLETE`, naming the scan command, when the scan has
- * not run.
- */
-export function readScanRecord(paths: DebloatSessionPaths): DebloatScanRecord {
-  return readSessionArtifact<DebloatScanRecord>(
-    paths.candidates,
-    `pan debloat scan --days 30`,
-  )
-}
-
 export interface DebloatSelectSummary {
   session_id: string
   selection_path: string
@@ -497,27 +446,6 @@ export interface DebloatAdjudicationSummary {
   session_id: string
   adjudication_path: string
   adjudications: AgenticAdjudication[]
-}
-
-/**
- * Reads the session's agentic adjudication record, or returns an empty record
- * when none has been written yet.
- */
-export function readAdjudicationRecord(
-  paths: DebloatSessionPaths,
-): DebloatAdjudicationRecord {
-  if (!fileExists(paths.adjudication)) {
-    return {
-      schema_version: 1,
-      session_id: paths.sessionId,
-      adjudications: [],
-    }
-  }
-
-  return readSessionArtifact<DebloatAdjudicationRecord>(
-    paths.adjudication,
-    `pan debloat adjudicate --session ${paths.sessionId} --facility <id>`,
-  )
 }
 
 /**
@@ -707,19 +635,6 @@ export function selectDebloatFacilities(
   }
 }
 
-/**
- * Reads the operator's recorded facility selection for the session. Throws
- * `DEBLOAT_SESSION_INCOMPLETE` when nothing has been selected yet.
- */
-export function readSelectionRecord(
-  paths: DebloatSessionPaths,
-): DebloatSelectionRecord {
-  return readSessionArtifact<DebloatSelectionRecord>(
-    paths.selection,
-    `pan debloat select --session ${paths.sessionId} --facility <id>`,
-  )
-}
-
 export interface DebloatImpactSummary {
   session_id: string
   closure_path: string
@@ -745,6 +660,7 @@ export async function computeDebloatImpact(
   now = new Date(),
   dryRun = false,
   onProgress?: DebloatProgressHandler,
+  expectedReview?: string,
 ): Promise<DebloatImpactSummary> {
   const report = createDebloatProgress(
     'impact',
@@ -776,6 +692,17 @@ export async function computeDebloatImpact(
     usage: scan.usage,
   })
 
+  if (expectedReview) {
+    const actual = createHash('sha256')
+      .update(JSON.stringify({ ...closure, computed_at: null }))
+      .digest('hex')
+    invariant(
+      actual === expectedReview,
+      'Impact changed. Compute and review impact again before removal.',
+      { code: 'DEBLOAT_IMPACT_CHANGED' },
+    )
+  }
+
   if (dryRun) {
     report('Previewing closure', 'not written')
   } else {
@@ -794,17 +721,6 @@ export async function computeDebloatImpact(
     retained_count: closure.retained_because.length,
     ...(dryRun ? { closure } : {}),
   }
-}
-
-/**
- * Reads the session's removal closure computed by the impact step. Throws
- * `DEBLOAT_SESSION_INCOMPLETE` when impact has not run.
- */
-export function readClosureRecord(paths: DebloatSessionPaths): ClosureRecord {
-  return readSessionArtifact<ClosureRecord>(
-    paths.closure,
-    `pan debloat impact --session ${paths.sessionId}`,
-  )
 }
 
 export interface DebloatVerifySummary {
@@ -1010,6 +926,7 @@ export async function applyDebloat(
     new Date(),
     false,
     options.onProgress,
+    process.env.PANCREATOR_DEBLOAT_REVIEW,
   )
   report('Launching agent')
   const agent = runUtilityCursorAgent({

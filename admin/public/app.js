@@ -1,3 +1,4 @@
+import { createDebloat } from './debloat.js'
 import { project, navigationFor, installationUpdate } from './catalog.js'
 import { build, flow } from './args.js'
 
@@ -23,6 +24,13 @@ let statusRequest = 0
 let checkedFolder
 let folderRequest = 0
 
+const debloating = () => current?.id === 'debloat'
+const wizard = createDebloat(
+  $('debloat'),
+  api,
+  (params, dryRun, review, summary) =>
+    runCommand(params, buildOptions(dryRun), review, summary),
+)
 const terminalKey = () => JSON.stringify([current?.id, selectedId])
 const selectedInstallation = () =>
   installations.find(({ id }) => id === selectedId)
@@ -91,6 +99,7 @@ function syncTerminal() {
   $('status').className = view.state
   $('stop').hidden = !running || view.label === 'Connecting…'
   $('stop').disabled = view.label === 'Stopping…'
+  wizard.lock(!!active)
   $('run').disabled =
     !!active ||
     form.hidden ||
@@ -284,12 +293,18 @@ function select(command) {
   $('title').textContent = command.name
   $('description').textContent = command.description
   $('badge').replaceChildren(icon(command.icon))
+  $('debloat').hidden = !debloating() || !!selectedInstallation().unavailable
   $('fields').replaceChildren()
   $('reset').hidden = !command.fields?.length
 
   $('fields').closest('.params').hidden = !command.fields?.length
   $('dry-run').checked = false
 
+  if (debloating()) {
+    updateAvailability()
+    wizard.open()
+    return
+  }
   for (const field of command.fields ?? []) {
     const label = document.createElement('label')
     label.textContent = `${field.label}${field.required ? ' *' : ''}`
@@ -371,21 +386,23 @@ function status(view, label, state) {
 form.onsubmit = (event) => {
   event.preventDefault()
 
-  if (active || !current || form.hidden) {
-    return
-  }
-
+  if (debloating() || active || !current || form.hidden) return
   update()
-  const params = values()
-  const options = buildOptions()
+  runCommand(values(), buildOptions())
+}
+
+function runCommand(params, options, review, summary = '') {
+  if (active || (form.hidden && !debloating()))
+    throw new Error('Command unavailable.')
   const installation = selectedId
   const updatePlan = selectedStatus?.update
   let spec
 
   try {
     spec = build(current, params, options)
-  } catch {
-    document.querySelector('details').open = true
+  } catch (error) {
+    if (debloating()) throw error
+    document.querySelector('footer details').open = true
     $('preview').focus()
     return
   }
@@ -397,104 +414,129 @@ form.onsubmit = (event) => {
   if (
     spec.confirmation &&
     !confirm(
-      `${spec.confirmation}${updateSummary}\n\n${selectedInstallation().target}\n${spec.line}`,
+      `${spec.confirmation}${summary}${updateSummary}\n\n${selectedInstallation().target}\n${spec.line}`,
     )
   ) {
     return
   }
 
   const { id, name } = current
-  const view = terminals.get(terminalKey())
-  const { term, fit } = view
-  const socket = new WebSocket(`ws://${location.host}/run`)
+  return new Promise((resolve) => {
+    let outcome = { error: 'Disconnected. Reload the session before retrying.' }
+    let scanOutput = ''
+    const view = terminals.get(terminalKey())
+    const { term, fit } = view
+    const socket = new WebSocket(`ws://${location.host}/run`)
 
-  active = { socket, view, name }
-  status(view, 'Connecting…', 'running')
-  fit.fit()
-  panel.scrollIntoView({ block: 'nearest' })
+    active = { socket, view, name }
+    status(view, 'Connecting…', 'running')
+    fit.fit()
+    panel.scrollIntoView({ block: 'nearest' })
 
-  let finished = false
-  let started = false
+    let finished = false
+    let started = false
 
-  socket.onopen = () => {
-    send(view, {
-      type: 'run',
-      id,
-      values: params,
-      installation,
-      dryRun: options.dryRun,
-      update: id === installationUpdate.id ? updatePlan : undefined,
-      confirmed: !!spec.confirmation,
-      cols: term.cols,
-      rows: term.rows,
-    })
-  }
-  socket.onmessage = (event) => {
-    const msg = JSON.parse(event.data)
+    socket.onopen = () => {
+      send(view, {
+        type: 'run',
+        id,
+        values: params,
+        review,
+        installation,
+        dryRun: options.dryRun,
+        update: id === installationUpdate.id ? updatePlan : undefined,
+        confirmed: !!spec.confirmation,
+        cols: term.cols,
+        rows: term.rows,
+      })
+    }
+    socket.onmessage = (event) => {
+      const msg = JSON.parse(event.data)
 
-    if (msg.type === 'started' || msg.type === 'data') {
-      if (!started) {
-        started = true
-        status(view, 'Running', 'running')
-        term.writeln(`\x1bc\x1b[38;5;147m❯\x1b[0m ${spec.line}`)
-        term.options.disableStdin = false
+      if (msg.type === 'started' || msg.type === 'data') {
+        if (!started) {
+          started = true
+          status(view, 'Running', 'running')
+          term.writeln(`\x1bc\x1b[38;5;147m❯\x1b[0m ${spec.line}`)
+          term.options.disableStdin = false
 
-        if (terminals.get(terminalKey()) === view) {
-          term.focus()
+          if (terminals.get(terminalKey()) === view) {
+            term.focus()
+          }
         }
+
+        if (msg.type === 'data') {
+          if (id === 'debloat' && params.action === 'Scan' && !options.dryRun)
+            scanOutput = (scanOutput + msg.data).slice(-32768)
+          term.write(msg.data)
+        }
+
+        return
       }
 
-      if (msg.type === 'data') {
-        term.write(msg.data)
-      }
+      finished = true
+      outcome =
+        msg.type === 'exit' &&
+        !msg.stopping &&
+        !msg.signal &&
+        msg.exitCode === 0
+          ? { session: scanOutput.match(/"session_id"\s*:\s*"([^"]+)"/u)?.[1] }
+          : {
+              error:
+                msg.message ||
+                (msg.stopping
+                  ? 'Stopped.'
+                  : 'Command failed. See the terminal for details.'),
+            }
 
-      return
-    }
+      if (msg.type === 'error') {
+        status(view, 'Failed', 'error')
 
-    finished = true
-
-    if (msg.type === 'error') {
-      status(view, 'Failed', 'error')
-
-      if (started || terminals.get(terminalKey()) !== view) {
-        term.writeln(`\r\n${msg.message}`)
+        if (
+          id === 'debloat' ||
+          started ||
+          terminals.get(terminalKey()) !== view
+        ) {
+          term.writeln(`\r\n${msg.message}`)
+        } else {
+          $('preview').textContent = msg.message
+          $('preview').className = 'invalid'
+          document.querySelector('footer details').open = true
+        }
+      } else if (msg.stopping) {
+        status(view, 'Stopped', '')
+      } else if (msg.signal) {
+        status(view, `Signal ${msg.signal}`, 'error')
       } else {
-        $('preview').textContent = msg.message
-        $('preview').className = 'invalid'
-        document.querySelector('details').open = true
+        status(
+          view,
+          msg.exitCode ? `Failed · exit ${msg.exitCode}` : 'Completed · exit 0',
+          msg.exitCode ? 'error' : 'success',
+        )
       }
-    } else if (msg.stopping) {
-      status(view, 'Stopped', '')
-    } else if (msg.signal) {
-      status(view, `Signal ${msg.signal}`, 'error')
-    } else {
-      status(
-        view,
-        msg.exitCode ? `Failed · exit ${msg.exitCode}` : 'Completed · exit 0',
-        msg.exitCode ? 'error' : 'success',
-      )
     }
-  }
-  socket.onclose = () => {
-    active = null
-    term.options.disableStdin = true
+    socket.onclose = () => {
+      active = null
+      term.options.disableStdin = true
 
-    if (!finished) {
-      status(view, 'Disconnected', 'error')
-      term.writeln(
-        '\r\nConnection lost. Check the local server before retrying.',
-      )
-    }
+      if (!finished) {
+        status(view, 'Disconnected', 'error')
+        term.writeln(
+          '\r\nConnection lost. Check the local server before retrying.',
+        )
+      }
 
-    syncTerminal()
-    if (
-      id === installationUpdate.id &&
-      managing() &&
-      selectedId === installation
-    ) {
-      refreshStatus()
+      syncTerminal()
+      resolve(outcome)
+      if (
+        id === installationUpdate.id &&
+        managing() &&
+        selectedId === installation
+      ) {
+        refreshStatus()
+      }
     }
-  }
+  })
 }
 
 $('stop').onclick = () => {
@@ -522,6 +564,7 @@ function updateAvailability() {
   const selected = selectedInstallation()
   $('installations').hidden = !managing()
   form.hidden =
+    debloating() ||
     !!selected?.unavailable ||
     (managing() &&
       (selected?.kind !== 'embedded' || installations[0]?.kind !== 'self'))

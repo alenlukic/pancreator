@@ -1,5 +1,17 @@
 # Changelog
 
+## [11.15.0] - 2026-12-27
+
+### Changed
+
+- Present Debloat as ordered stages with saved inputs, outputs, decisions, and recovery guidance in the admin console ([admin console](docs/admin-console.md)).
+- Improve foreground goal advisory and workspace guidance ([foreground goals](docs/v11-foreground-operator.md)).
+
+### Added
+
+- Provide individual dry runs for Debloat stages and shared workflow interface components ([admin console](docs/admin-console.md)).
+- Check the reviewed Debloat plan against the current removal closure before applying it ([Debloat](src/lib/debloat.ts)).
+
 ## [11.14.2] - 2026-12-26
 
 ### Changed

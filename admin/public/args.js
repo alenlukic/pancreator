@@ -110,6 +110,27 @@ export function build(command, values, { dryRun = false, target } = {}) {
     if (dryRun && preview.omit?.includes(field.key)) {
       continue
     }
+    if (
+      command.id === 'debloat' &&
+      values.action === 'Select' &&
+      field.key === 'facility' &&
+      Array.isArray(values.facility)
+    ) {
+      const ids = [...new Set(values.facility)]
+      if (
+        !ids.length ||
+        ids.length > 2000 ||
+        ids.some(
+          (id) =>
+            typeof id !== 'string' ||
+            !/^[a-z][a-z0-9-]*:[^\x00-\x1f\x7f]{1,2048}$/u.test(id),
+        )
+      )
+        throw new Error('Choose between 1 and 2000 valid facilities.')
+      for (const id of ids) argv.push('--facility', id)
+      argv.push('--replace')
+      continue
+    }
     const raw = values[field.key] ?? ''
 
     if (
@@ -185,6 +206,8 @@ export function build(command, values, { dryRun = false, target } = {}) {
     argv.push(...preview.add)
   }
 
+  if (command.id === 'debloat' && values.action === 'Scan' && !dryRun)
+    argv.push('--json')
   const line = [
     ...Object.entries(env).map(([name, value]) => `${name}=${value}`),
     ...argv.map((arg) =>

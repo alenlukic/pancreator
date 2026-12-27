@@ -170,7 +170,8 @@ export function goalChecks(view: GoalView): GoalCheckReport[] {
     latest.set(fact.requirement, {
       requirement: fact.requirement,
       result: fact.result,
-      ...(fact.result === 'gap' && fact.explanation
+      ...((fact.result === 'gap' || fact.result === 'warning') &&
+      fact.explanation
         ? { reason: fact.explanation }
         : {}),
       ...(fact.structuredErrors?.length

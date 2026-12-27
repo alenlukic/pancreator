@@ -4,7 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-npm run format:check
+# Keep type and shell diagnostics visible even when formatting is advisory.
+format_status=0
+npm run format:check || format_status=$?
 
 # The emitting build type-checks the same program, so a fresh build stamp
 # replaces tsc --noEmit.
@@ -13,3 +15,4 @@ if ! "$ROOT/bin/build" --stamp-fresh; then
 fi
 
 "$ROOT/bin/check-shell"
+exit "$format_status"

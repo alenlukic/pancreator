@@ -15,6 +15,7 @@ import { recordedWorkspace, resolveRoots } from '../workspace/roots.js'
 import { activeAttempt, readSupervision } from '../supervision/store.js'
 import { selectChanges } from './change-scope.js'
 import { changeReviewObligations } from './routed.js'
+import { openGoalAdvisory } from './advisories.js'
 import { goalCheckEvidence } from './checks.js'
 import { assessGoal, captureGoalSnapshot, goalReceipt } from './inputs.js'
 import { criterionDigest, replayGoal } from './model.js'
@@ -482,6 +483,7 @@ export class ForegroundGoal {
       ensureDir(directory)
 
       const changes: GoalChange[] = []
+      const warnings = new Set<string>()
       const priorGaps = (criterionId: string, obligationId?: string) =>
         [...view.evidence.values()]
           .map((e) => e.fact)
@@ -558,6 +560,12 @@ export class ForegroundGoal {
           [],
         )
 
+        const advisory = openGoalAdvisory(view, evidence, result)
+        if (advisory) {
+          evidence.result = 'warning'
+          evidence.explanation = advisory
+          warnings.add(obligation.id)
+        }
         if (evidence.result === 'pass') {
           const gaps = priorGaps(obligation.criterionId, obligation.id)
 
@@ -634,7 +642,9 @@ export class ForegroundGoal {
         // A criterion no check covers rests on what the session reports. The
         // evidence names that basis, so nobody reads it as a passed check.
         const covered = new Set(
-          [...view.obligations.values()].map((o) => o.criterionId),
+          [...view.obligations.values()]
+            .filter((o) => !warnings.has(o.id))
+            .map((o) => o.criterionId),
         )
 
         for (const criterion of view.criteria) {

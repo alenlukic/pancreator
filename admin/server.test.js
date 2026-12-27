@@ -152,6 +152,8 @@ test('serve the console page and every client script', async (t) => {
     '/',
     '/app.js',
     '/args.js',
+    '/workflow.js',
+    '/debloat.js',
     '/catalog.js',
     '/icons.js',
     '/xterm.js',

@@ -161,21 +161,18 @@ test('select dry-run emits three preview steps and writes no selection file', ()
   writeScan(root, [facility])
   const events: DebloatProgressEvent[] = []
 
-  const summary = selectDebloatFacilities(
-    root,
-    SESSION,
-    [facility.id],
-    NOW,
-    {
-      dryRun: true,
-      onProgress: (event) => {
-        events.push(event)
-      },
+  const summary = selectDebloatFacilities(root, SESSION, [facility.id], NOW, {
+    dryRun: true,
+    onProgress: (event) => {
+      events.push(event)
     },
-  )
+  })
 
   assert.equal(events.length, 3)
-  assert.equal(events.every((event) => event.dry_run), true)
+  assert.equal(
+    events.every((event) => event.dry_run),
+    true,
+  )
   assert.deepEqual(
     events.map((event) => event.phase),
     ['Loading scan', 'Validating selection', 'Previewing selection'],
@@ -206,7 +203,10 @@ test('adjudicate dry-run emits three preview steps and writes no adjudication fi
   )
 
   assert.equal(events.length, 3)
-  assert.equal(events.every((event) => event.dry_run), true)
+  assert.equal(
+    events.every((event) => event.dry_run),
+    true,
+  )
   assert.deepEqual(
     events.map((event) => event.phase),
     ['Loading scan', 'Recording verdict', 'Previewing adjudication'],

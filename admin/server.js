@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { spawn } from 'node-pty'
 import { WebSocketServer } from 'ws'
 import { commands, installationUpdate } from './catalog.js'
+import { sessionView, checkReview } from './debloat.js'
 import { build } from './public/args.js'
 import { commandEnvironment, installationRegistry } from './installations.js'
 
@@ -114,6 +115,8 @@ const files = new Map([
   ['/', 'public/index.html'],
   ['/style.css', 'public/style.css'],
   ['/app.js', 'public/app.js'],
+  ['/workflow.js', 'public/workflow.js'],
+  ['/debloat.js', 'public/debloat.js'],
   ['/args.js', 'public/args.js'],
   ['/catalog.js', 'catalog.js'],
   ['/icons.js', 'node_modules/lucide/dist/umd/lucide.min.js'],
@@ -192,6 +195,8 @@ export function consoleServer(
             return respond(200, registry.register(data.path, data.dryRun))
           case '/api/installation-status':
             return respond(200, await registry.status(data.id))
+          case '/api/debloat':
+            return respond(200, sessionView(registry, data))
           default:
             return respond(404, { error: 'Unknown endpoint.' })
         }
@@ -371,6 +376,20 @@ export function consoleServer(
             argv.push('--expect-from', from, '--expect-to', to)
           }
 
+          if (
+            command.id === 'debloat' &&
+            !msg.dryRun &&
+            msg.values.action === 'Apply selection'
+          ) {
+            checkReview(
+              sessionView(registry, {
+                installation: selected.id,
+                session: msg.values.session,
+              }),
+              msg.review,
+            )
+            env.PANCREATOR_DEBLOAT_REVIEW = msg.review
+          }
           const [cols, rows] = size(msg)
           const cwd = command.targetFlag ? source : selected.harness
           const options = {

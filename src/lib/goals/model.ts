@@ -748,8 +748,29 @@ export function evaluateGoal(view: GoalView): {
     const relevant = active.filter(
       ({ fact }) => fact.criterionId === criterion.id,
     )
+    // Excluded checks remain warnings, never positive proof. With only
+    // warnings, an ordinary goal still needs the session report at finish.
+    const excluded = new Set(
+      relevant
+        .filter(
+          ({ fact }) =>
+            view.foreground?.baseline &&
+            fact.kind === 'check' &&
+            fact.producer.role === 'harness' &&
+            fact.producer.id === 'foreground-check-runner' &&
+            !!fact.obligationId &&
+            fact.coverageComplete &&
+            fact.result === 'warning',
+        )
+        .map(({ fact }) => fact.obligationId),
+    )
     const missingObligations = [...view.obligations.values()]
-      .filter((o) => o.criterionId === criterion.id && !supports(view, o))
+      .filter(
+        (o) =>
+          o.criterionId === criterion.id &&
+          !excluded.has(o.id) &&
+          !supports(view, o),
+      )
       .map((o) => o.id)
       .sort()
     const unresolvedFindings = [...view.findings.values()].filter(
@@ -818,7 +839,9 @@ export function evaluateGoal(view: GoalView): {
           fact.requirement === `guide:${pilotGuide.path}` &&
           isPass(fact),
       )
-    const unresolved = relevant.some(({ fact }) => !isPass(fact))
+    const unresolved = relevant.some(
+      ({ fact }) => !excluded.has(fact.obligationId) && !isPass(fact),
+    )
     const status = findings.length
       ? 'defect'
       : missingFileProof ||

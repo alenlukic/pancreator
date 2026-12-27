@@ -514,8 +514,7 @@ export function computeClosure(
   options: ComputeClosureOptions,
 ): ClosureRecord {
   const index =
-    options.index ??
-    createClosureIndex(facilities, graph, options.symbolIndex)
+    options.index ?? createClosureIndex(facilities, graph, options.symbolIndex)
   const byId = index.byId
 
   for (const id of selected) {

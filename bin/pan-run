@@ -725,8 +725,10 @@ function filter(logPath) {
 
   process.stdin.on("data", (chunk) => {
     pending += decoder.write(chunk);
-    const newline = pending.lastIndexOf("\n");
-    emitUpTo(Math.max(newline + 1, pending.length - hold));
+    // Drain complete progress lines before the idle timer can split a
+    // label from a held redaction. emitUpTo still checks secret boundaries.
+    const boundary = Math.max(pending.lastIndexOf("\n"), pending.lastIndexOf("\r"));
+    emitUpTo(Math.max(boundary + 1, pending.length - hold));
   });
   const timer = setInterval(() => {
     if (Date.now() - lastEmit >= IDLE_FLUSH_MS && pending.length > 0) {

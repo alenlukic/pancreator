@@ -377,6 +377,14 @@ test('impact splits deletions from repairs and records the adjudication', async 
     ['library/skills/orphan-technique.md'],
   )
   assert.equal(closure.adjudication_required.length, 3)
+
+  const before = readText(sessionPaths(root, SESSION).closure)
+  await assert.rejects(
+    computeDebloatImpact(root, SESSION, new Date(), false, undefined, 'stale'),
+    (error: unknown) =>
+      error instanceof PanError && error.code === 'DEBLOAT_IMPACT_CHANGED',
+  )
+  assert.equal(readText(sessionPaths(root, SESSION).closure), before)
 })
 
 test('verify fails on a surviving path and on a dangling reference', async () => {

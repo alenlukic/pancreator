@@ -84,6 +84,17 @@
             </div>
           </dialog>
         </section>
+        <section id="debloat" class="workflow" hidden aria-label="Debloat">
+          <div class="workflow-actions">
+            <label
+              >Session ID<input id="session-id" placeholder="Latest scan"
+            /></label>
+            <button type="button" id="load-session">Load session</button>
+          </div>
+          <p id="session-summary"></p>
+          <p role="status" id="session-status"></p>
+          <ol class="workflow-stages"></ol>
+        </section>
         <form>
           <div class="params">
             <div class="row">
